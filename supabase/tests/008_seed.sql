@@ -100,8 +100,8 @@ select ok(
 
 select is((select count(*)::integer from condicao_comercial), 2, 'duas condições comerciais (3x sem juros e Pix)');
 select is(
-  (select requer_aprovacao from condicao_comercial where nome = 'Pix à vista'), true,
-  'Pix exige aprovação registrada (C-04)');
+  (select requer_aprovacao from condicao_comercial where nome = 'Pix à vista'), false,
+  'Pix 5% automático, sem aprovação (C-04, Revisão 1)');
 
 
 -- =============================================================================

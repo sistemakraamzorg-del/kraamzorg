@@ -71,6 +71,9 @@ grant all on t_r to public;
 -- cidade com taxa a confirmar (a do seed, Santo André, ou uma sintética)
 insert into cidade (id, nome, uf, atendida, requer_confirmacao, taxa_deslocamento_centavos)
 values ('c1890000-0000-4000-8000-000000000001', 'Cidade Teste P30', 'SP', true, true, 35000);
+-- condição de teste que pede aprovação (o Pix real deixou de pedir na Revisão 1, C-04)
+insert into condicao_comercial (id, nome, tipo, valor, requer_aprovacao, ativa)
+values ('c1890000-0000-4000-8000-0000000000c4', 'Desconto teste com aprovação', 'desconto_pct', 5.00, true, true);
 
 insert into familia (id, nome_exibicao, dpp, estado_sensivel, cidade_id) values
   ('c1800000-0000-4000-8000-000000000001', 'Família Teste Agenda Um',     '2033-01-10', 'normal', null),
@@ -448,11 +451,11 @@ insert into t_r select 'imersao', to_jsonb(pv.id) from pacote_versao pv join pac
   where p.nome = 'Imersão' and pv.vigencia_fim is null;
 insert into t_r select 'essencial', to_jsonb(pv.id) from pacote_versao pv join pacote p on p.id = pv.pacote_id
   where p.nome = 'Essencial' and pv.vigencia_fim is null;
-insert into t_r select 'pix', to_jsonb(c.id) from condicao_comercial c where c.nome = 'Pix à vista';
+insert into t_r values ('pix', to_jsonb('c1890000-0000-4000-8000-0000000000c4'::text));
 
 select throws_like(
-  format($s$ select api.salvar_proposta('e1800000-0000-4000-8000-000000000011', %L, 4) $s$, (select r #>> '{}' from t_r where chave = 'imersao')),
-  '%venda:parcelas_fora_da_condicao%', 'proposta: 4 parcelas sem condição de parcelamento é recusada');
+  format($s$ select api.salvar_proposta('e1800000-0000-4000-8000-000000000011', %L, 5) $s$, (select r #>> '{}' from t_r where chave = 'imersao')),
+  '%venda:parcelas_fora_da_condicao%', 'proposta: 5 parcelas sem condição de parcelamento é recusada (até 4x sem juros)');
 select throws_like(
   format($s$ select api.salvar_proposta('e1800000-0000-4000-8000-000000000011', %L, 3, null, 'propria', null, null, 10) $s$, (select r #>> '{}' from t_r where chave = 'imersao')),
   '%venda:desconto_sem_motivo%', 'proposta: desconto manual sem motivo é recusado');
@@ -476,8 +479,8 @@ select testes.autenticar_authenticated('a1800000-0000-4000-8000-000000000001', '
 insert into t_r values ('pix_salvo', api.salvar_proposta('e1800000-0000-4000-8000-000000000011',
   (select (r #>> '{}')::uuid from t_r where chave = 'imersao'), 1, (select (r #>> '{}')::uuid from t_r where chave = 'pix')));
 select is((select (r #>> '{conta,desconto_centavos}')::integer from t_r where chave = 'pix_salvo'), 39000,
-  'proposta: Pix 5% sobre o pacote (a taxa fica fora do desconto)');
-select is((select r ->> 'precisa_aprovacao' from t_r where chave = 'pix_salvo'), 'true', 'proposta: Pix exige aprovação (C-04)');
+  'proposta: desconto de 5% sobre o pacote (a taxa fica fora do desconto)');
+select is((select r ->> 'precisa_aprovacao' from t_r where chave = 'pix_salvo'), 'true', 'proposta: condição com requer_aprovacao exige aprovação');
 select throws_like($s$ select api.gerar_link_formulario_contrato('e1800000-0000-4000-8000-000000000011') $s$,
   '%venda:desconto_sem_aprovacao%', 'formulário: condição sem aprovação da diretoria não segue');
 select throws_ok($s$ select api.aprovar_desconto('e1800000-0000-4000-8000-000000000011') $s$, '42501', null,
