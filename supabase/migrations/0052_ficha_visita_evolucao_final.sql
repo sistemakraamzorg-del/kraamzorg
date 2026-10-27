@@ -164,10 +164,16 @@ begin
 
   v_token := pg_catalog.rtrim(pg_catalog.translate(
                pg_catalog.encode(extensions.gen_random_bytes(18), 'base64'), '+/', '-_'), '=');
-  v_expira := pg_catalog.now() + pg_catalog.make_interval(days => v_dias::integer);
+  -- Parâmetro errado (0, negativo, fração) não pode gerar link já vencido.
+  v_expira := pg_catalog.now() + pg_catalog.make_interval(days => greatest(1, pg_catalog.ceil(v_dias))::integer);
   insert into privado.link_evolucao (relatorio_id, token_hash, expira_em, criado_por)
   values (v_r.id, privado.formulario_hash(v_token), v_expira, auth.uid());
 
+  -- Enviado pelo fluxo antigo sem PDF arquivado: arquiva agora, senão o link
+  -- nasceria sem caminho e nunca abriria.
+  if v_r.status = 'enviado' and v_r.pdf_path is null then
+    update public.relatorio_medico r set pdf_path = p_pdf_path where r.id = v_r.id;
+  end if;
   if v_r.status <> 'enviado' then
     update public.relatorio_medico r
        set status = 'enviado', enviado_em = pg_catalog.now(), pdf_path = p_pdf_path, erro_envio = null

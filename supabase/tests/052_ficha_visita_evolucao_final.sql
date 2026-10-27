@@ -15,7 +15,7 @@
 
 begin;
 
-select plan(32);
+select plan(33);
 
 -- -----------------------------------------------------------------------------
 -- 0. Preparação
@@ -179,6 +179,14 @@ select is((select count(*)::integer from privado.link_evolucao l, t_r t
 select is((select count(*)::integer from privado.link_evolucao l, t_r t
             where t.chave = 'link1' and l.token_hash = t.r ->> 'token'), 0,
   'o token em claro não fica no banco');
+
+update parametro set valor = '{"validade_dias":0}' where chave = 'evolucao_link';
+select testes.autenticar_authenticated('a5200000-0000-4000-8000-000000000001', 'aal2');
+insert into t_r select 'link3', api.compartilhar_evolucao(testes.rel('pue'), 'evolucoes/' || testes.rel('pue') || '.pdf');
+select testes.encerrar();
+select ok((select (r ->> 'expira_em')::timestamptz > now() + interval '23 hours' from t_r where chave = 'link3'),
+  'validade zero no parâmetro ainda dá ao menos um dia de link');
+update parametro set valor = '{"validade_dias":30}' where chave = 'evolucao_link';
 
 -- -----------------------------------------------------------------------------
 -- 5. Abrir o link

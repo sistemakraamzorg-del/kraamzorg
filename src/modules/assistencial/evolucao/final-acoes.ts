@@ -33,15 +33,25 @@ export async function acaoSalvarEvolucaoFinal(
   formulario: FormData,
 ): Promise<EstadoAcaoEvolucao> {
   await exigirSessao();
-  const acompanhamentoId = z.uuid().safeParse(formulario.get("acompanhamentoId"));
+  const acompanhamentoId = z
+    .uuid()
+    .safeParse(formulario.get("acompanhamentoId"));
   const slug = z
     .string()
     .regex(/^(puerperal|bebe-[1-9])$/)
     .safeParse(formulario.get("documento"));
-  if (!acompanhamentoId.success || !slug.success) return { erro: FRASE_TELA_VELHA };
-  const texto = String(formulario.get("texto") ?? "").slice(0, LIMITE_TEXTO);
+  if (!acompanhamentoId.success || !slug.success)
+    return { erro: FRASE_TELA_VELHA };
+  const texto = String(formulario.get("texto") ?? "");
+  // Relatório clínico não pode chegar cortado ao médico: recusa em vez de truncar.
+  if (texto.length > LIMITE_TEXTO) {
+    return {
+      erro: "O texto passou do tamanho que o relatório aceita. Encurte e salve de novo.",
+    };
+  }
   const versaoBruta = Number(formulario.get("versao"));
-  const versaoBase = Number.isInteger(versaoBruta) && versaoBruta > 0 ? versaoBruta : null;
+  const versaoBase =
+    Number.isInteger(versaoBruta) && versaoBruta > 0 ? versaoBruta : null;
   const entregar = formulario.get("entregar") === "1";
 
   try {
@@ -49,7 +59,12 @@ export async function acaoSalvarEvolucaoFinal(
     const base = await evolucoes.base(acompanhamentoId.data);
     const ref = resolverDocumento(slug.data, base.bebes);
     if (!ref) return { erro: FRASE_TELA_VELHA };
-    const { conteudo, erros } = salvoDoTextoLivre(base, ref.tipo, ref.bebeId, texto);
+    const { conteudo, erros } = salvoDoTextoLivre(
+      base,
+      ref.tipo,
+      ref.bebeId,
+      texto,
+    );
     const salvo = await evolucoes.salvar({
       acompanhamentoId: acompanhamentoId.data,
       tipo: ref.tipo,
@@ -60,7 +75,11 @@ export async function acaoSalvarEvolucaoFinal(
     });
     if (erros.length > 0) {
       revalidar();
-      return { erro: "Salvo, mas ainda falta corrigir:", pontos: erros, versao: salvo.versao };
+      return {
+        erro: "Salvo, mas ainda falta corrigir:",
+        pontos: erros,
+        versao: salvo.versao,
+      };
     }
     if (entregar) {
       await evolucoes.enviarParaRevisao(salvo.id, salvo.versao);
@@ -93,7 +112,8 @@ export async function acaoAprovarEvolucaoFinal(
   }
   revalidar();
   return {
-    sucesso: "Aprovado. A enfermeira já pode compartilhar o relatório com o médico.",
+    sucesso:
+      "Aprovado. A enfermeira já pode compartilhar o relatório com o médico.",
   };
 }
 
@@ -102,13 +122,14 @@ async function enderecoDoApp(): Promise<string> {
   const host = cabecalhos.get("x-forwarded-host") ?? cabecalhos.get("host");
   const protocolo =
     cabecalhos.get("x-forwarded-proto") ??
-    (host?.startsWith("127.0.0.1") || host?.startsWith("localhost") ? "http" : "https");
+    (host?.startsWith("127.0.0.1") || host?.startsWith("localhost")
+      ? "http"
+      : "https");
   return origemPublicaDoApp(`${protocolo}://${host ?? "localhost"}`);
 }
 
 export type ResultadoCompartilhar =
-  | { erro: string }
-  | { texto: string; link: string };
+  { erro: string } | { texto: string; link: string };
 
 /**
  * Gera o PDF (na primeira vez, arquivado em evolucoes/<id>.pdf), pede ao
@@ -118,17 +139,31 @@ export type ResultadoCompartilhar =
 export async function acaoCompartilharEvolucao(
   relatorioId: string,
 ): Promise<ResultadoCompartilhar> {
-  await exigirSessao();
+  const sessao = await exigirSessao();
+  // Mesma regra do banco (api.compartilhar_evolucao), conferida antes de o
+  // PDF ir para o storage: diretoria só lê, e rascunho não vira PDF.
+  if (!sessao.papeis.some((p) => p === "enfermeira" || p === "coordenacao")) {
+    return {
+      erro: "Só a enfermeira do acompanhamento ou a coordenação compartilham o relatório.",
+    };
+  }
   const id = z.uuid().safeParse(relatorioId);
   if (!id.success) return { erro: FRASE_TELA_VELHA };
   try {
     const { evolucoes } = await obterRepositorios();
     const detalhe = await evolucoes.obter(id.data);
+    if (!["aprovado", "erro_envio", "enviado"].includes(detalhe.status)) {
+      return {
+        erro: "O relatório só pode ser compartilhado depois de aprovado pela coordenação.",
+      };
+    }
     const caminho = caminhoEvolucao(id.data);
     if (!detalhe.temPdf) {
       const conteudo = detalhe.conteudo.conteudo as ConteudoEvolucao | null;
       if (!conteudo) {
-        return { erro: "O relatório ainda tem pontos a corrigir e não pode virar PDF." };
+        return {
+          erro: "O relatório ainda tem pontos a corrigir e não pode virar PDF.",
+        };
       }
       const pdf = await renderizarEvolucao(id.data, conteudo);
       if (!pdf.ok) return { erro: "O PDF não pôde ser gerado com este texto." };

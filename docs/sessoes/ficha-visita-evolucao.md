@@ -93,21 +93,55 @@ Sem mudança de RLS em tabela assistencial; `registro_atendimento` intocado.
   travessão bloqueia, entregar, devolver com recado, aprovar, compartilhar e
   abrir o link curto sem sessão (PDF), token errado dá 404.
 
-Resultado: pgTAP 42 arquivos, 4867 testes, verde (banco local sem Docker,
+Revisão independente (subagente, só leitura), sem achado sério de
+segurança. Corrigido a partir dela:
+- `api.compartilhar_evolucao`: validade mínima de um dia mesmo com parâmetro
+  0 ou fração (teste novo no 052); relatório `enviado` pelo fluxo antigo sem
+  PDF arquivado ganha o `pdf_path` na hora, senão o link nunca abriria.
+- `acaoCompartilharEvolucao`: confere papel e status aprovado antes de gerar
+  e gravar o PDF no storage (antes a recusa vinha só do banco, depois).
+- `acaoSalvarEvolucaoFinal`: texto acima do limite é recusado com aviso, em
+  vez de cortado em silêncio.
+- `FaixaHorario`: saída igual ou anterior à chegada é recusada com aviso.
+
+Resultado final: pgTAP 42 arquivos, 4868 testes; `pnpm test` inteiro 239
+arquivos, 3396 testes; e2e checklist 24/24 e evolução 18/18 depois das
+correções; `pnpm lint` sem erro (um aviso antigo em `rotina.test.ts`, fora
+desta frente); `gitleaks` limpo nos commits da frente.
+
+Resultado da primeira rodada: pgTAP 42 arquivos, 4867 testes, verde (banco local sem Docker,
 Postgres 17 do Homebrew). Vitest de checklist, assistencial, instrumentos,
 PDF e regras de alerta: 35 arquivos, 406 testes. e2e do checklist 24/24,
 evolução 18/18, offline 5/5. `tsc` e eslint limpos nos arquivos mexidos.
 
+## Item 1c: um valor por medida e por visita
+
+Fonte: transcrição da reunião de 15/10, minuto 81, e ata 6.5: pressão,
+frequência cardíaca, temperatura e peso têm "um campo por medida, por
+visita. A variação entre menor e maior valor aparece apenas na evolução
+final, calculada sobre a série de D1 a D6, não é um campo de preenchimento,
+é um resultado."
+
+Conferido em 27/10:
+- Ficha (DOC 2): 2.1 e 3.1 são campos `numero` simples, um valor por visita
+  (a pressão tem as partes sistólica e diastólica de uma aferição só).
+  Nenhum campo de nenhum instrumento pede maior ou menor medida (o único
+  "maior" é o tempo de amamentação da entrevista pré-natal, DOC 1).
+- Evolução final: o "menor e maior" do painel (`final.ts`, `agregar.ts`) é
+  calculado sobre a série das visitas; o texto é livre e não tem campo de
+  faixa. O PDF neonatal calcula menor peso e ganho pela curva.
+- O editor estruturado antigo (`campos.ts`, `editor-evolucao.tsx`,
+  `montar-evolucao.tsx`) tinha campos de faixa para digitar, mas nenhuma
+  rota o renderiza desde a 0052. Apagar depois do aceite, como já previsto.
+
 ## O que falta, em ordem
 
-1. Item 1c (sinais vitais e peso com um valor só por visita): NÃO feito. O
-   instrumento já guarda um valor por campo e por visita (2.1 e 3.1, campo
-   número simples) e não achei caminho na ficha que aceite duas medidas.
-   Falta saber o que a reunião pediu de fato: se é o painel da evolução
-   mostrar o valor de cada visita no lugar de "menor e maior", ou outra
-   coisa. Pergunta enviada à sessão que abriu esta.
-2. `pnpm test` inteiro, `pnpm lint` inteiro e `gitleaks detect` (rodei só
-   as áreas mexidas).
+1. Item 1c: atendido, sem mudança de código (ver "Item 1c" abaixo).
+2. Limite de tentativas do link curto: a origem vem do primeiro item de
+   `x-forwarded-for` (forjável) e, sem cabeçalho, todos caem no mesmo
+   balde. É o mesmo padrão da pesquisa pública; o token tem 144 bits, então
+   não abre brecha, mas o limite só vale de fato com o IP do proxy confiável.
+   Decidir junto com a pesquisa, no deploy.
 3. Conferir na tela em 390 px a saída no encerramento (os e2e passam em
    390, mas ninguém olhou a tela).
 4. Contagem da visita em gêmeos: blocos comuns da aba Recém-nascido contam

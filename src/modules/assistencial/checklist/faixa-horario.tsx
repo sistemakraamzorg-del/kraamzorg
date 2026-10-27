@@ -46,6 +46,7 @@ export function FaixaHorario({
   const [horasPrevistas, definirHoras] = React.useState<number | null>(null);
   const [ocupado, definirOcupado] = React.useState(false);
   const [hora, definirHora] = React.useState("");
+  const [erro, definirErro] = React.useState<string | null>(null);
 
   const ler = React.useCallback(async () => {
     if (!banco) return;
@@ -90,10 +91,17 @@ export function FaixaHorario({
 
   async function registrar() {
     if (!banco || !passo) return;
+    const ajustada = hora ? instanteEmBrasilia(visita.data, hora) : null;
+    const quando = ajustada ?? new Date();
+    if (passo === "saida" && chegada && quando <= new Date(chegada)) {
+      definirErro(
+        "A saída ficou antes da chegada. Confira a hora e registre de novo.",
+      );
+      return;
+    }
+    definirErro(null);
     definirOcupado(true);
     try {
-      const ajustada = hora ? instanteEmBrasilia(visita.data, hora) : null;
-      const quando = ajustada ?? new Date();
       if (passo === "chegada") {
         await registrarChegadaNoAparelho(
           banco,
@@ -160,6 +168,11 @@ export function FaixaHorario({
         <p className="text-apoio text-texto-2">
           A saída fica disponível depois de registrar a chegada, no alto da
           ficha.
+        </p>
+      ) : null}
+      {erro ? (
+        <p role="alert" className="text-apoio text-alerta font-semibold">
+          {erro}
         </p>
       ) : null}
       {podeRegistrar ? (
