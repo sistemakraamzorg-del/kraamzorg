@@ -74,17 +74,13 @@ export function BotaoArteBoasVindas({
   );
   const [nome, definirNome] = React.useState(nomeMae);
   const [foto, definirFoto] = React.useState<Imagem | null>(null);
-  const [arquivo, definirArquivo] = React.useState<File | null>(null);
-  const [previa, definirPrevia] = React.useState<string | null>(null);
+  const [arquivoGerado, definirArquivo] = React.useState<File | null>(null);
   const [erro, definirErro] = React.useState<string | null>(null);
   const logo = React.useRef<Imagem | null>(null);
 
   // Redesenha a cada mudança enquanto o diálogo está aberto.
   React.useEffect(() => {
-    if (!aberto || !nome.trim()) {
-      definirArquivo(null);
-      return;
-    }
+    if (!aberto || !nome.trim()) return;
     let cancelado = false;
     (async () => {
       try {
@@ -128,15 +124,18 @@ export function BotaoArteBoasVindas({
     };
   }, [aberto, modelo, nome, foto, textos]);
 
-  React.useEffect(() => {
-    if (!arquivo) {
-      definirPrevia(null);
-      return;
-    }
-    const url = URL.createObjectURL(arquivo);
-    definirPrevia(url);
-    return () => URL.revokeObjectURL(url);
-  }, [arquivo]);
+  // Fechado ou sem nome, a arte da rodada anterior não vale.
+  const arquivo = aberto && nome.trim() ? arquivoGerado : null;
+  const previa = React.useMemo(
+    () => (arquivo ? URL.createObjectURL(arquivo) : null),
+    [arquivo],
+  );
+  React.useEffect(
+    () => () => {
+      if (previa) URL.revokeObjectURL(previa);
+    },
+    [previa],
+  );
 
   async function escolherFoto(evento: React.ChangeEvent<HTMLInputElement>) {
     const escolhido = evento.target.files?.[0];

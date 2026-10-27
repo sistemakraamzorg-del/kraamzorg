@@ -72,18 +72,6 @@ export function tamanhoQueCabe(
   return minimo;
 }
 
-function retanguloArredondado(
-  ctx: Ctx,
-  x: number,
-  y: number,
-  l: number,
-  a: number,
-  r: number,
-) {
-  ctx.beginPath();
-  ctx.roundRect(x, y, l, a, r);
-}
-
 function comSombra(
   ctx: Ctx,
   desfoque: number,
