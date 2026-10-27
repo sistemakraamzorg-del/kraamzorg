@@ -10,6 +10,8 @@ Branch `auditoria-criticos`, a partir de `drop/redesenho-camila-v2` (2c509f9). R
 - **Jobs (S-09, O-02, O-08, 34 semanas)**: `privado.escalonar_pendencias()` de hora em hora e `privado.resumo_coordenacao()` às 7h15, ambos por `pg_cron`. Parâmetro `alerta_clinico_escalonar_minutos` (30).
 - **Transições (O-05, K-01)**: `privado.gerar_visitas` ativa o acompanhamento que ficou em "aguardando" com visitas já marcadas.
 - **Ligar para a coordenação clínica** no alerta: parâmetro `coordenacao_clinica_telefone`, `api.coordenacao_clinica_telefone()`, `telefoneCoordenacao()` nos repositórios, botão na lista de alertas.
+- **Ficha pendente (S-09, retomada de 27/10)**: a etapa `ficha_pendente` do recálculo diário deixa de ser vazia. `privado.recalculo_ficha_pendente()` (seção 6 da 0053): visita concluída sem registro há mais de `gatilho.horas` (6) avisa a profissional; mais `escalar_coordenacao_horas` (6), a coordenação. Uma vez cada por visita, sem nome de família. Os prazos vêm da automação `ficha_pendente`, que segue desligada no seed (Fase 2, PRD 10.1).
+- **Matriz de permissões**: `api.coordenacao_clinica_telefone` entrou no ADR 0002 (seções 5 e 6) e na lista do `007_permissoes.sql`.
 - Migration `supabase/migrations/0053_auditoria_criticos.sql` (escrita, **não aplicada**) e teste `supabase/tests/053_auditoria_criticos.sql`.
 
 ## O que ficou de fora
@@ -17,7 +19,13 @@ Branch `auditoria-criticos`, a partir de `drop/redesenho-camila-v2` (2c509f9). R
 - **Termos de alerta (A-03, A-06)**: mudança pronta, fora do commit, esperando o OK do Gabriel (regra clínica). Liga os nove termos e cadastra variações desligadas para a Edilaine.
 - Conferir `pg_cron` em homologação e recarregar o seed: sem acesso ao projeto daqui; consulta no documento de aceite.
 - WhatsApp interno e push do resumo e do escalonamento: nenhum gatilho chama `/api/interno/notificar` ainda.
-- Etapa `ficha_pendente` do recálculo (vazia), K-02, O-03, O-04, F-01, S-06, fonte única de estado entre P2, P3 e Radar.
+- **K-02** (pré-natal urgente na família errada): o texto do achado não está no repositório. `privado.abrir_prenatal` grava consulta, tarefa e aviso na própria família; sem o caso da auditoria não há defeito a corrigir com segurança. Precisa do print ou da família citada.
+- **O-03** (agenda vazia com famílias em execução): a causa de código era a do K-01 (corrigida). O resto é o seed parado em homologação; recarregar depende do OK do Gabriel.
+- **O-04** (agenda sem sábado e domingo): frente da agenda (kz-agenda). Não mexido.
+- **F-01** (custo assistencial zerado): o custo vem de `pagamento_equipe`, e o valor da hora segue em aberto (PRD 22, C-33, Leonardo e contadora). Não mexido.
+- **S-06** (tela do log de auditoria): a leitura existe (`api.log_auditoria`, diretoria, AAL2, ADR 0002), mas o PRD não define a tela (quem vê, filtros, campos). Precisa de decisão antes de codar.
+- Fonte única de estado entre P2, P3 e Radar (O-05).
+- A etapa `ficha_pendente` roda uma vez por dia, às 7h (PRD 10.2): o aviso sai até um dia depois das 6 horas. Se precisar sair na hora, mover para `escalonar_pendencias`.
 
 ## Decisões
 
@@ -43,4 +51,21 @@ No app: abrir uma conversa com transferência aberta e pausa vencida: aparece co
 
 ## Invariantes nesta máquina
 
-Sem Docker, `pg_prove`, `pgtap` ou `pg_cron`: os invariantes 1, 2 e 3 (pgTAP) não rodaram. Resultado de Vitest, typecheck e lint no relatório final da sessão.
+Retomada de 27/10, no Mac sem Docker:
+
+- pgTAP completo (invariantes 1, 2 e 3) no Postgres 17 do Homebrew com `pg_cron` e pgTAP: 42 arquivos, 4.836 testes, todos passam (inclui `053_auditoria_criticos.sql` com 14 testes e `011_ocupacao.sql` com a etapa `ficha_pendente` em `ok`).
+- `pnpm typecheck` limpo; `pnpm lint` sem erro (um aviso antigo em `rotina.test.ts`).
+- Vitest das áreas mexidas (agente, alertas, dados, operação, gestão, Início, painel): 49 arquivos, 601 testes, todos passam.
+- Não rodou: `pnpm e2e:offline` e a suíte Vitest inteira (pedido para poupar a máquina).
+
+Como rodar o pgTAP sem Docker no Mac (o `testar.sh` espera Linux):
+
+```bash
+export LC_ALL=C PG_BIN=/opt/homebrew/opt/postgresql@17/bin PG_USER_OS=$(id -un) PGDATA=/tmp/kz-pg-audit PGPORT=54341
+supabase/sem-docker/scripts/iniciar.sh && supabase/sem-docker/scripts/resetar.sh
+PERL5LIB=~/.cpan/build/TAP-Parser-SourceHandler-pgTAP-3.37-0/blib/lib \
+  perl ~/.cpan/build/TAP-Parser-SourceHandler-pgTAP-3.37-0/blib/script/pg_prove \
+  --host 127.0.0.1 --port 54341 --dbname kraamzorg --username postgres $(ls supabase/tests/*.sql | sort)
+```
+
+Sem `LC_ALL=C` o Postgres do Homebrew não sobe ("postmaster became multithreaded during startup").

@@ -48,18 +48,18 @@ Para a demonstração voltar a fazer sentido: recarregar o banco de homologaçã
 
 | ID | Achado | Situação | Evidência |
 | :-- | :-- | :-- | :-- |
-| S-09 | Jobs agendados não rodam | **Ainda vale no ambiente / corrigido em parte** | Ver a seção da causa comum: os jobs existem; falta conferir o `pg_cron` em homologação. A 0053 acrescenta o que faltava (escalonamento de alerta e de evolução com erro, resumo diário). A etapa `ficha_pendente` do recálculo continua vazia: não há função `privado.recalculo_ficha_pendente` e a regra de "ficha pendente" precisa ser definida |
+| S-09 | Jobs agendados não rodam | **Ainda vale no ambiente / corrigido em parte** | Ver a seção da causa comum: os jobs existem; falta conferir o `pg_cron` em homologação. A 0053 acrescenta o que faltava (escalonamento de alerta e de evolução com erro, resumo diário) e a etapa `ficha_pendente` do recálculo (`privado.recalculo_ficha_pendente`, regra do PRD 10.1: 6 horas sem registro avisa a profissional, mais 6 a coordenação; segue desligada no seed como Fase 2) |
 | A-04 | Reclamação e dúvida operacional sem dono | **Corrigido agora** | O destino já vinha da matriz (reclamação para a coordenação clínica, dúvida de visita para a operação, PRD 11.4). Faltava: a pausa não vencer com a transferência aberta (A-01) e alguém ver o prazo vencido. O resumo diário da coordenação conta as transferências com prazo vencido |
 | K-01 | P2 não libera a família ao avançar para o P3 | **Corrigido agora** (causa de código) | `privado.gerar_visitas` saía cedo quando as visitas já existiam e deixava o acompanhamento em "aguardando" para sempre. Agora ativa o acompanhamento também nesse caso. As 34 famílias vistas vêm do seed, que grava os estágios direto |
-| K-02 | Pré-natal urgente aplicado à família errada | **Ainda vale** (fora desta sessão) | Plano de ação item 9 (P1). Não mexido |
+| K-02 | Pré-natal urgente aplicado à família errada | **Ainda vale** (falta o caso) | Plano de ação item 9 (P1). `privado.abrir_prenatal` grava consulta, tarefa e aviso na própria família; sem a família ou o print citados pela auditoria, não deu para reproduzir |
 | K-03 | Pós-assinatura não gera cobrança | **Já resolvido no código** | `contrato_registrar_assinatura` (0019) abre a automação `pos_assinatura`, que gera a cobrança; se o freio ou a automação barram, o financeiro recebe aviso. No ambiente: o webhook do Autentique não está ligado e o seed grava "assinado" direto, sem passar pela função |
 | O-03 | Agenda vazia com famílias em execução | **Ainda vale** | Efeito do seed parado e de K-01. Plano de ação item 10 |
 | O-04 | Agenda semanal sem sábado e domingo | **Ainda vale** (fora desta sessão) | Agenda é de outra sessão (kz-agenda) |
 | O-05 | Mesma família em três estados | **Corrigido em parte** | A causa de código é a mesma do K-01 (acompanhamento preso em "aguardando"). Os três rótulos vêm de três fontes (P2, `acompanhamento.estado`, designação aceita no Radar); a fonte única de estado continua pendente |
-| F-01 | Custo assistencial zerado | **Ainda vale** | Plano de ação item 12. Não mexido |
+| F-01 | Custo assistencial zerado | **Ainda vale** (C-33) | Plano de ação item 12. O custo sai de `pagamento_equipe`, e o valor da hora segue em aberto (PRD 22, C-33). Não mexido |
 | G-01 | Cobertura do ABC não confirmada | **Ainda vale** (decisão do cliente) | Santo André, São Bernardo e São Caetano seguem com `requer_confirmacao` (C-01). Taxas são de outra sessão (kz-ajustes) |
 | S-05 | Verificação em duas etapas sem evidência | **Ainda vale no ambiente** | As políticas exigem AAL2 para assistencial e financeiro; ligar o MFA nas contas é ação do Gabriel e de cada pessoa |
-| S-06 | Log de auditoria sem tela | **Ainda vale** | Leitura assistencial grava `log_auditoria` (`assistencial.ler_*`); não há tela de consulta. Plano de ação item 11 |
+| S-06 | Log de auditoria sem tela | **Ainda vale** (decisão) | Leitura assistencial grava `log_auditoria` (`assistencial.ler_*`) e a consulta existe (`api.log_auditoria`, diretoria, AAL2); não há tela, e o PRD não diz quem vê nem com que filtros. Plano de ação item 11 |
 | S-07 | Portal da enfermeira inexistente | **Já resolvido no código** | Rotas em `src/app/(enfermeira)` (hoje, minhas-familias, minhas-evolucoes, alertas, ofertas, perfil). Conferir no ambiente com um perfil de enfermeira |
 | S-08 | Permissões do cliente conflitam com o escopo | **Ainda vale** (decisão do controlador) | Precisa de decisão registrada da Kraamzorg |
 
@@ -78,6 +78,6 @@ Outros dois Altos da seção 4 da auditoria, sem ID próprio:
 
 ## Limites desta revalidação
 
-- Os testes de banco (pgTAP) **não rodaram**: esta máquina não tem Docker, `pg_prove`, `pgtap` nem `pg_cron`. A 0053 e o teste `053_auditoria_criticos.sql` foram escritos e revisados, sem execução. Rodar `supabase test db` num ambiente com Docker antes de aplicar.
+- Os testes de banco rodaram em 27/10 sem Docker (Postgres 17 local com `pg_cron` e pgTAP): 42 arquivos, 4.836 testes, todos passam, com a 0053 aplicada no banco local. A prova final continua sendo `supabase db reset && supabase test db` com Docker antes de aplicar a 0053 em homologação.
 - Nada foi conferido no ambiente publicado (kraamzorg-five.vercel.app) nem no Supabase de homologação.
 - O envio do resumo diário e do escalonamento fora do app (WhatsApp do grupo, push) depende de ligar o `pg_net` à rota `/api/interno/notificar`, que hoje nenhum gatilho do banco chama. As notificações já saem marcadas com esses canais e aparecem na central do app.
