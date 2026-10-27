@@ -547,7 +547,7 @@ describe("paridade com o seed", () => {
 
   it("os parâmetros de contrato e cobrança são os mesmos do seed", () => {
     for (const [chave, valor] of Object.entries(PARAMETROS_CONTRATO)) {
-      if (chave === "contrato_modelo") continue;
+      if (chave === "contrato_modelo" || chave === "ficha_pedido") continue;
       const achado = new RegExp(`\\('${chave}', '([^']+)'`).exec(seed);
       expect(achado, chave).not.toBeNull();
       expect(JSON.parse(achado![1]!), chave).toEqual(valor);
@@ -569,6 +569,8 @@ describe("paridade com o seed", () => {
     expect(JSON.parse(achado![1]!)).toEqual(
       PARAMETROS_CONTRATO.contrato_modelo,
     );
+    const ficha = /\('ficha_pedido', '([^']+)'/.exec(migration);
+    expect(JSON.parse(ficha![1]!)).toEqual(PARAMETROS_CONTRATO.ficha_pedido);
   });
 
   it("os textos da cobrança são os mesmos do seed, em rascunho", () => {

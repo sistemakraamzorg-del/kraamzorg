@@ -306,3 +306,101 @@ export interface PedidoBaixaManual {
   comprovantePath: string;
   motivo: string;
 }
+
+// --- Pedido de venda (ficha, 0051) ----------------------------------------------------
+
+export interface PedidoVenda {
+  familia: {
+    id: string;
+    nome: string;
+    dpp: string | null;
+    gemelar: boolean;
+    estadoSensivel: EstadoSensivel;
+    naoContatar: boolean;
+    cidade: { nome: string; uf: string; taxaCentavos: number } | null;
+  };
+  oportunidade: {
+    id: string;
+    estagioP1: string | null;
+    estagioP2: EstagioP2 | null;
+    paraQuem: string | null;
+  } | null;
+  pessoas: { id: string; nome: string; papel: string }[];
+  contrato: {
+    id: string;
+    status: string;
+    etapa: EtapaContrato;
+    ficha: boolean;
+    modelo: TipoModeloContrato | null;
+    formaPagamento: FormaPagamento | null;
+    condicoesEspeciais: string | null;
+    pacoteVersaoId: string;
+    conta: ContaProposta;
+    aprovadoEm: string | null;
+    aprovadoPorNome: string | null;
+    formulario: { situacao: string; expiraEm: string | null };
+    pdfGerado: boolean;
+    enviadoEm: string | null;
+    assinadoEm: string | null;
+  } | null;
+  /** A ficha recebida, com CPF e e-mail mascarados pelo banco. */
+  ficha: {
+    recebidaEm: string | null;
+    contratante: {
+      nome: string;
+      email: string | null;
+      cpf: string | null;
+      estadoCivil: EstadoCivil | null;
+      profissao: string | null;
+      cidade: string | null;
+      uf: string | null;
+    };
+    pagador: { nome: string; email: string | null } | null;
+  } | null;
+  cobranca: {
+    id: string;
+    status: string;
+    valorCentavos: number;
+    temLink: boolean;
+    pagoEm: string | null;
+    metodo: string | null;
+  } | null;
+  pacotes: {
+    pacoteVersaoId: string;
+    nome: string;
+    dias: number;
+    gemelar: boolean;
+    horasPorVisita: number;
+    valorCentavos: number;
+    parcelasMaxSemJuros: number;
+    taxaCentavos: number;
+  }[];
+  pixDescontoPct: number;
+  sensivel: boolean;
+}
+
+export interface PedidoLinkFicha {
+  oportunidadeId: string;
+  paraQuem: "propria" | "presente";
+  pagadorPessoaId: string | null;
+  pagadorNome: string | null;
+  gestanteNome: string | null;
+}
+
+export interface RevisaoPedido {
+  contratoId: string;
+  pacoteVersaoId: string;
+  formaPagamento: FormaPagamento;
+  modelo: TipoModeloContrato;
+  taxaCentavos: number;
+  /** Nulo: o desconto da regra (Pix). */
+  descontoCentavos: number | null;
+  condicoesEspeciais: string | null;
+  motivo: string;
+}
+
+/** Cobrança do pedido (api.pedido_cobranca): dados do link e se ele já existe. */
+export interface CobrancaPedido extends DadosLinkPagamento {
+  status: string;
+  temLink: boolean;
+}

@@ -26,6 +26,7 @@ import {
   criarCobrancaDemonstracao,
   criarContratoDemonstracao,
 } from "./contrato";
+import { criarPedidoDemonstracao } from "./pedido";
 import { criarOperacaoDemonstracao, obterLojaOperacao } from "./operacao";
 import { obterLojaRelacao } from "./relacao-loja";
 import { criarAssistencialDemonstracao } from "./assistencial";
@@ -839,6 +840,7 @@ export function criarRepositoriosDemonstracao(
     venda: criarVendaDemonstracao(contexto),
     contratos: criarContratoDemonstracao(contexto),
     cobrancas: criarCobrancaDemonstracao(contexto),
+    pedido: criarPedidoDemonstracao(contexto),
     operacao: criarOperacaoDemonstracao(contexto),
     equipe: criarEquipeDemonstracao(contexto),
     portal: criarPortalDemonstracao(contexto),

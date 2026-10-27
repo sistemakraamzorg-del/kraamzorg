@@ -93,7 +93,10 @@ function formularioRecebido(k: ContratoDemo): boolean {
   return k.tokenHash === null && k.expiraEm !== null;
 }
 
-function etapaDe(k: ContratoDemo | null, agora = Date.now()): EtapaContrato {
+export function etapaDe(
+  k: ContratoDemo | null,
+  agora = Date.now(),
+): EtapaContrato {
   if (!k) return "sem_proposta";
   if (k.status === "rascunho") return "sem_formulario";
   if (k.status === "aguardando_dados") {
@@ -102,6 +105,7 @@ function etapaDe(k: ContratoDemo | null, agora = Date.now()): EtapaContrato {
         ? "aguardando_dados"
         : "formulario_vencido";
     }
+    if (k.ficha && !k.aprovadoEm) return "aguardando_aprovacao";
     return "pronto_para_gerar";
   }
   if (k.status === "gerado") {
@@ -141,17 +145,48 @@ function textoOuNulo(v: Json | undefined): string | null {
 
 // --- Efeitos compartilhados (o webhook e a simulação passam por aqui) -----------------
 
-/** privado.cobranca_gerar: uma cobrança com o total; idempotente; P2 cobranca_gerada. */
-function criarCobranca(
+/** A cobrança viva de um contrato (aberta, vencida ou paga), se houver. */
+export function cobrancaDemoPorContrato(contratoId: string): CobrancaDemo | null {
+  return (
+    obterLojaVenda().cobrancas.find(
+      (c) =>
+        c.contratoId === contratoId &&
+        c.status !== "cancelada" &&
+        c.status !== "estornada",
+    ) ?? null
+  );
+}
+
+/** Descrição do item na InfinitePay (parametro.cobranca.descricao_item). */
+export function descricaoCobranca(): string {
+  return textoOuNulo(param("cobranca").descricao_item) ?? "";
+}
+
+/**
+ * privado.cobranca_gerar (0051): contrato assinado, ou pedido aprovado já
+ * gerado ou enviado; idempotente; P2 cobranca_gerada quando assinado. Com a
+ * cobrança já paga antes da assinatura, a venda se realiza aqui.
+ */
+export function criarCobranca(
   l: LojaDemonstracao,
   lv: LojaVenda,
   k: ContratoDemo,
 ): CobrancaDemo {
-  if (k.status !== "assinado") recusar("contrato_nao_assinado");
+  const antesDaAssinatura =
+    Boolean(k.aprovadoEm) && (k.status === "gerado" || k.status === "enviado");
+  if (k.status !== "assinado" && !antesDaAssinatura)
+    recusar("contrato_nao_assinado");
   const existente = lv.cobrancas.find(
     (c) => c.contratoId === k.id && c.status !== "cancelada",
   );
-  if (existente) return existente;
+  if (existente) {
+    const o = oportunidadeAberta(l, k.familiaId);
+    if (k.status === "assinado" && o?.estagioP2 === "assinado") {
+      transicionar(l, o.id, "p2", "cobranca_gerada");
+      if (existente.status === "paga") vendaRealizada(l, lv, existente, true);
+    }
+    return existente;
+  }
   const dias = numeroParam("cobranca", "vencimento_dias");
   if (dias === null || dias < 0) recusar("cobranca_sem_parametro");
   const conta = contaDe({ ...k, parcelas: 1 });
@@ -258,15 +293,29 @@ function confirmarPagamento(
   c.metodo = dados.metodo;
   c.comprovante = dados.comprovante;
   c.pagoEm = new Date().toISOString();
-  c.notaStatus = "pendente";
   evento(l, c.familiaId, "cobranca", "Pagamento confirmado", {
     cobranca_id: c.id,
     valor_pago_centavos: c.valorPagoCentavos,
     via: dados.via,
   });
 
+  // pago antes de assinar: a baixa fica e a venda se realiza na assinatura
+  const k = lv.contratos.find((x) => x.id === c.contratoId);
+  if (k?.status !== "assinado") return { mudou: true };
   const o = oportunidadeAberta(l, c.familiaId);
-  if (o?.estagioP2 !== "cobranca_gerada") return { mudou: true };
+  return vendaRealizada(l, lv, c, o?.estagioP2 === "cobranca_gerada");
+}
+
+/** privado.venda_realizada: nota pendente, P2 pagamento_confirmado e, na primeira vez, as tarefas. */
+function vendaRealizada(
+  l: LojaDemonstracao,
+  lv: LojaVenda,
+  c: CobrancaDemo,
+  primeira: boolean,
+): { mudou: boolean; prenatalUrgente?: boolean } {
+  c.notaStatus ??= "pendente";
+  const o = oportunidadeAberta(l, c.familiaId);
+  if (!primeira || o?.estagioP2 !== "cobranca_gerada") return { mudou: true };
   transicionar(l, o.id, "p2", "pagamento_confirmado");
 
   const familia = l.familias.find((f) => f.id === c.familiaId);
@@ -322,7 +371,7 @@ function confirmarPagamento(
 }
 
 /** privado.cobranca_gravar_link: só https, um link por cobrança, tarefa link_pagamento. */
-function gravarLink(
+export function gravarLink(
   l: LojaDemonstracao,
   lv: LojaVenda,
   c: CobrancaDemo,

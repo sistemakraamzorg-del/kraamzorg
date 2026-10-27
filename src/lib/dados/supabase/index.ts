@@ -4,6 +4,7 @@ import { criarAgenteSupabase } from "./agente";
 import { criarAssistencialSupabase } from "./assistencial";
 import type { ContextoSupabase } from "./comum";
 import { criarCobrancaSupabase } from "./cobranca";
+import { criarPedidoSupabase } from "./pedido";
 import { criarConfiguracoesSupabase } from "./configuracoes";
 import { criarContratoSupabase } from "./contrato";
 import { criarFamiliasSupabase } from "./familias";
@@ -36,6 +37,7 @@ export function criarRepositoriosSupabase(
     venda: criarVendaSupabase(contexto),
     contratos: criarContratoSupabase(contexto),
     cobrancas: criarCobrancaSupabase(contexto),
+    pedido: criarPedidoSupabase(contexto),
     operacao: criarOperacaoSupabase(contexto),
     equipe: criarEquipeSupabase(contexto),
     portal: criarPortalSupabase(contexto),
