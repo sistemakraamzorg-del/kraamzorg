@@ -5,6 +5,7 @@ import { formatarData, formatarMoeda } from "@/lib/formatacao";
 import { obterRepositorioModulo } from "../dados";
 import { AlternarPacoteAtivo } from "./alternar-pacote-ativo";
 import { FormularioNovaVersao } from "./formulario-nova-versao";
+import { FormularioNovoPacote } from "./formulario-novo-pacote";
 
 /** Pacotes e versões (P13, "Fazer" item 2): preço novo sempre cria versão com vigência. */
 export async function SecaoPacotes() {
@@ -22,6 +23,9 @@ export async function SecaoPacotes() {
 
   return (
     <div className="flex flex-col gap-4">
+      <div className="flex justify-end">
+        <FormularioNovoPacote />
+      </div>
       {pacotes.map((pacote) => {
         const vigente =
           pacote.versoes.find((v) => v.vigenciaFim === null) ?? null;
@@ -38,7 +42,8 @@ export async function SecaoPacotes() {
                 </h3>
                 <p className="text-apoio text-texto-2">
                   {pacote.dias} dias
-                  {pacote.gemelar ? " · gemelar" : ""} ·{" "}
+                  {pacote.gemelar ? " · gemelar" : ""}
+                  {pacote.sobMedida ? " · sob medida" : ""} ·{" "}
                   {pacote.linha ?? "sem linha definida"}
                 </p>
               </div>

@@ -117,6 +117,7 @@ export const PACOTES_SEED: Pacote[] = PACOTES.map((pacote) => ({
   paginaPdf: PAGINA_PDF_PACOTE[pacote.nome] ?? null,
   ordem: pacote.ordem,
   ativo: true,
+  sobMedida: false,
 }));
 
 // --- Versões: mesmos ids e valores, com horas por visita e conteúdo ---

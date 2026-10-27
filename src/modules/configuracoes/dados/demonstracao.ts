@@ -164,6 +164,7 @@ export function criarConfiguracoesModuloDemonstracao(
         paginaPdf: pedido.paginaPdf,
         ordem: loja.pacotes.length + 1,
         ativo: true,
+        sobMedida: pedido.sobMedida,
       };
       loja.pacotes.push(pacote);
       const versaoId = proximoId("versao");

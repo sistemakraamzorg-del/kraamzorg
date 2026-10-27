@@ -121,6 +121,33 @@ describe("pacotes e versões: preço novo sempre cria versão, a antiga não é 
     expect(atual.vigenciaFim).toBeNull();
   });
 
+  it("a diretoria cria um pacote sob medida com a primeira versão (Revisão 1)", async () => {
+    const repo = repoDiretoria();
+    const pacote = await repo.criarPacote({
+      nome: "Essencial 8 dias",
+      linha: null,
+      dias: 8,
+      gemelar: false,
+      paginaPdf: null,
+      sobMedida: true,
+      valorCentavos: 560000,
+      horasPorVisita: 4,
+      parcelasMaxSemJuros: 4,
+      vigenciaInicio: "2026-10-27",
+      inclui: [],
+      naoInclui: [],
+    });
+    expect(pacote.sobMedida).toBe(true);
+    const lista = await repo.listarPacotesComVersoes();
+    const criado = lista.find((p) => p.id === pacote.id)!;
+    expect(criado.dias).toBe(8);
+    expect(criado.versoes).toHaveLength(1);
+    expect(criado.versoes[0]!.parcelasMaxSemJuros).toBe(4);
+    await expect(
+      repoCoordenacao().criarPacote({ ...criado, ...criado.versoes[0]! }),
+    ).rejects.toBeInstanceOf(ErroRepositorio);
+  });
+
   it("coordenação não vê pacotes nem preços", async () => {
     const coordenacao = repoCoordenacao();
     expect(await coordenacao.listarPacotesComVersoes()).toEqual([]);
