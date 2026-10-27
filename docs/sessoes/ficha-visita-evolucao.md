@@ -70,33 +70,53 @@ Sem mudança de RLS em tabela assistencial; `registro_atendimento` intocado.
   e-mail) ficou no repositório, sem uso na tela. Apagar depois do aceite.
 - PRD atualizado em commit separado (a56024d): 9.2, 9.5, K-29 e K-30.
 
+## Segunda sessão (27/10, repo em ~/kraamzorg)
+
+- Item 1a: o horário de chegada (`1.horario`) não abre mais preenchido; só a
+  data vem do check-in (`use-checklist.ts`).
+- Item 1b: a `FaixaHorario` ganhou `parte`. No alto da ficha fica só a
+  chegada; a saída (check-out) e o resumo de horas feitas ficam no
+  encerramento, antes do resumo e da assinatura. A leitura de visita
+  assinada continua mostrando as duas.
+- 0052: `link_evolucao` foi para `privado` (como `privado.pesquisa_tentativa`:
+  sem grant, só as funções leem). Os testes de estrutura (003, 004, 005,
+  007) exigiam isso ou exceções novas. `api.compartilhar_evolucao` entrou no
+  ADR 0002 (tabela da seção 5 e lista do `authenticated`) e na matriz do 007.
+- pgTAP novo `supabase/tests/052_ficha_visita_evolucao_final.sql` (32
+  testes): seções do DOC 2, grants, aprovação com telefone e recusa sem
+  contato, compartilhar (só aprovado, caminho pelo id, MFA, enfermeira de
+  outro caso), token só em sha256, link válido, vencido, errado e limite de
+  tentativas. O 024 passou a provar a recusa sem nenhum contato do médico.
+- `linha-evolucao.tsx`: a lista rolável recebeu `tabIndex={0}` (o axe
+  reprovava `scrollable-region-focusable` no celular; vinha do redesenho).
+- e2e da evolução reescrito para o texto livre: escrever com o painel,
+  travessão bloqueia, entregar, devolver com recado, aprovar, compartilhar e
+  abrir o link curto sem sessão (PDF), token errado dá 404.
+
+Resultado: pgTAP 42 arquivos, 4867 testes, verde (banco local sem Docker,
+Postgres 17 do Homebrew). Vitest de checklist, assistencial, instrumentos,
+PDF e regras de alerta: 35 arquivos, 406 testes. e2e do checklist 24/24,
+evolução 18/18, offline 5/5. `tsc` e eslint limpos nos arquivos mexidos.
+
 ## O que falta, em ordem
 
-1. Itens que vieram da kz-ajustes para esta sessão (ainda NÃO feitos):
-   a. horário de chegada manual: o campo `1.horario` não pode vir
-      preenchido ao abrir a tela (procurar onde `use-checklist.ts` ou a
-      `FaixaHorario` preenchem a hora sozinhos);
-   b. horário de saída (check-out) dentro do encerramento (hoje fica na
-      `FaixaHorario`, no alto);
-   c. sinais vitais e peso com um valor só por visita.
-2. Rodar os invariantes e o resto: `supabase test db` (pgTAP da 0052 ainda
-   não escrito: grants, token, validade, aprovação com telefone), `pnpm
-   test` inteiro, `pnpm e2e:offline`, `pnpm e2e` do checklist e da
-   evolução (os specs do checklist foram ajustados, não rodados),
-   `pnpm lint`, `gitleaks detect`.
-3. Conferir na tela em 390 px: abas cabendo, abertura travada, painel da
-   evolução embaixo do texto no celular.
+1. Item 1c (sinais vitais e peso com um valor só por visita): NÃO feito. O
+   instrumento já guarda um valor por campo e por visita (2.1 e 3.1, campo
+   número simples) e não achei caminho na ficha que aceite duas medidas.
+   Falta saber o que a reunião pediu de fato: se é o painel da evolução
+   mostrar o valor de cada visita no lugar de "menor e maior", ou outra
+   coisa. Pergunta enviada à sessão que abriu esta.
+2. `pnpm test` inteiro, `pnpm lint` inteiro e `gitleaks detect` (rodei só
+   as áreas mexidas).
+3. Conferir na tela em 390 px a saída no encerramento (os e2e passam em
+   390, mas ninguém olhou a tela).
 4. Contagem da visita em gêmeos: blocos comuns da aba Recém-nascido contam
    uma vez por bebê no anel de progresso (detalhe visual).
 5. `src/lib/db/types.ts`: regenerar depois de aplicar a 0052.
 
-Verificado nesta sessão: os testes das áreas mexidas passaram (etapas,
-seções, instrumentos, acesso, cliente de serviço, PDF, evolução incluindo
-`final.test.ts` com o link abrindo o PDF sem sessão). `tsc --noEmit` limpo.
-
 ## Depende do Gabriel ou da Kraamzorg
 
-- Gabriel: revisar e aplicar a 0052; colar o texto validado de
+- Gabriel: revisar e aplicar a 0052 (agora com `privado.link_evolucao`); colar o texto validado de
   encaminhamento da ata de 15/10 nas duas `mensagem_modelo` (K-30). Não
   consegui ler o Drive.
 - Edilaine: validar `docs/aceite/mapeamento-ficha-visita.md` (K-29),
@@ -107,9 +127,13 @@ seções, instrumentos, acesso, cliente de serviço, PDF, evolução incluindo
 ## Para retomar
 
 ```bash
-cd ~/Desktop/kraamzorg/.claude/worktrees/local-ficha-visita-7c06a5
+cd ~/kraamzorg/.claude/worktrees/local-ficha-visita-7c06a5
 git log --oneline -4
 npx vitest run --maxWorkers=1 src/lib/checklist src/modules/assistencial/evolucao/final.test.ts
-# primeiro item: horário de chegada manual (item 1a acima)
-grep -rn "horario\|ao_abrir" src/modules/assistencial/checklist src/lib/checklist
+# banco local sem Docker (porta e pasta próprias, LC_ALL obrigatório no Mac)
+export LC_ALL=pt_BR.UTF-8 PG_BIN=/opt/homebrew/opt/postgresql@17/bin PG_USER_OS=$(whoami) PGDATA=/tmp/kz-pg-ficha PGPORT=54352
+supabase/sem-docker/scripts/iniciar.sh && supabase/sem-docker/scripts/resetar.sh
+# o testar.sh chama /usr/bin/pg_prove; no Mac o pg_prove está no cpan:
+P=~/.cpan/build/TAP-Parser-SourceHandler-pgTAP-3.37-0
+perl -I $P/blib/lib $P/blib/script/pg_prove --host 127.0.0.1 --port 54352 --dbname kraamzorg --username postgres $(ls supabase/tests/*.sql | sort)
 ```
