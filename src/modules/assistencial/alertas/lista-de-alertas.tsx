@@ -42,6 +42,8 @@ export interface ListaDeAlertasProps {
   alertas: AlertaClinicoResumo[];
   /** Telefone da supervisão médica em E.164 (parâmetro); vazio se não informado. */
   telefone: string;
+  /** Telefone da coordenação clínica em E.164 (parâmetro, 0053); vazio se não informado. */
+  telefoneCoordenacao?: string;
   papel: PapelNaLista;
 }
 
@@ -83,6 +85,7 @@ function paraAlertaNaTela(a: AlertaClinicoResumo): AlertaNaTela {
 export function ListaDeAlertas({
   alertas,
   telefone,
+  telefoneCoordenacao = "",
   papel,
 }: ListaDeAlertasProps) {
   const router = useRouter();
@@ -152,6 +155,7 @@ export function ListaDeAlertas({
             <ItemDoAlerta
               alerta={a}
               telefone={telefone}
+              telefoneCoordenacao={telefoneCoordenacao}
               papel={papel}
               fechando={fechando === a.id}
               aoRegistrar={() => definirEmFolha(a)}
@@ -173,6 +177,7 @@ export function ListaDeAlertas({
 function ItemDoAlerta({
   alerta,
   telefone,
+  telefoneCoordenacao,
   papel,
   fechando,
   aoRegistrar,
@@ -180,6 +185,7 @@ function ItemDoAlerta({
 }: {
   alerta: AlertaClinicoResumo;
   telefone: string;
+  telefoneCoordenacao: string;
   papel: PapelNaLista;
   fechando: boolean;
   aoRegistrar: () => void;
@@ -192,6 +198,9 @@ function ItemDoAlerta({
     ? "sucesso"
     : varianteDaFaixa(naTela.severidade, naTela.sensivel);
   const link = linkDeLigacao(telefone);
+  // A coordenação não liga para si mesma (0053).
+  const linkCoordenacao =
+    papel === "coordenacao" ? null : linkDeLigacao(telefoneCoordenacao);
   const podeRegistrar = !fechado && papel !== "diretoria";
   const podeFechar = !fechado && papel === "coordenacao";
 
@@ -259,6 +268,14 @@ function ItemDoAlerta({
                 <a href={link}>
                   <PhoneCall className="size-[18px]" aria-hidden="true" />
                   {textos.alerta.ligar}
+                </a>
+              </Botao>
+            ) : null}
+            {!fechado && linkCoordenacao ? (
+              <Botao asChild variante="secundario" tamanho="compacto">
+                <a href={linkCoordenacao}>
+                  <PhoneCall className="size-[18px]" aria-hidden="true" />
+                  {textosAlertas.ligarCoordenacao}
                 </a>
               </Botao>
             ) : null}

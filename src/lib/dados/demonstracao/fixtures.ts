@@ -758,7 +758,7 @@ export const MENSAGENS: MensagemDemonstracao[] = [
     direcao: "saida",
     enviadoPor: "ia",
     conteudo:
-      "Isso mesmo, Renata! Amanhã de manhã, no mesmo horário combinado. Qualquer coisa me avisa por aqui.",
+      "Obrigada por avisar, Renata! Já estou passando para a equipe do atendimento, que confirma o horário da visita com você.",
     haMinutos: 26 * 60 - 5,
   },
   {

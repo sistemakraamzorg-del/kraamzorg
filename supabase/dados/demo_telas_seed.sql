@@ -1736,7 +1736,7 @@ from demo_cv cv
 join (values
   ('sistema', 'saida',   'Lembrete: a visita de amanhã está confirmada. Se precisar mudar o horário, responda esta mensagem.', interval '1 day 2 hours'),
   ('cliente', 'entrada', 'Bom dia! A enfermeira já está a caminho?',                                                           interval '3 hours'),
-  ('ia',      'saida',   'Bom dia! Ela chega no horário combinado. Se houver qualquer mudança, eu aviso por aqui.',            interval '2 hours 55 minutes')
+  ('ia',      'saida',   'Bom dia! Já estou passando para a equipe do atendimento, que confirma o horário da visita com você.',            interval '2 hours 55 minutes')
 ) as t(por, direcao, texto, atras) on true
 where cv.chave in ('pia', 'nair', 'lia', 'rita', 'tuca', 'uma');
 

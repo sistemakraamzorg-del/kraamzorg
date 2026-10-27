@@ -41,7 +41,9 @@ export function criarAgenteSupabase({
           consulta = consulta.not("agente_encerrado_em", "is", null);
           break;
         case "pausada":
-          consulta = consulta.gt("agente_pausado_ate", agora);
+          // Vencida com transferência aberta também é pausa (0053): o
+          // recorte fino é feito abaixo, depois de ler as transferências.
+          consulta = consulta.not("agente_pausado_ate", "is", null);
           break;
         case "nao_lead":
           consulta = consulta.not(
@@ -66,7 +68,19 @@ export function criarAgenteSupabase({
         : [];
       const porConversa = new Map(abertas.map((h) => [h.conversa_id, h.id]));
 
-      return linhas.map((c): ResumoConversa => ({
+      // Pausa vencida só segue valendo com transferência aberta (0053, A-01).
+      const pausada = (c: (typeof linhas)[number]) =>
+        c.agente_pausado_ate !== null &&
+        (porConversa.has(c.id) ||
+          new Date(c.agente_pausado_ate).getTime() > Date.parse(agora));
+      const filtradas =
+        filtro.situacao === "pausada"
+          ? linhas.filter(pausada)
+          : filtro.situacao === "isadora"
+            ? linhas.filter((c) => !pausada(c))
+            : linhas;
+
+      return filtradas.map((c): ResumoConversa => ({
         id: c.id,
         familiaId: c.familia_id,
         nomeFamilia: c.familia?.nome_exibicao ?? null,

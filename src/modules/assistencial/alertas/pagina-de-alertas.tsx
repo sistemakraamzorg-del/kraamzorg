@@ -37,11 +37,13 @@ export async function PaginaDeAlertas({
   const t = textosAlertas[papel];
   let alertas: Awaited<ReturnType<typeof assistencial.listarAlertas>>;
   let telefone: Awaited<ReturnType<typeof assistencial.telefoneSupervisao>>;
+  let telefoneCoordenacao: string;
   try {
-    // O telefone da supervisão só liga o botão de ligar: a falha dele não esconde a lista.
-    [alertas, telefone] = await Promise.all([
+    // Os telefones só ligam os botões de ligar: a falha deles não esconde a lista.
+    [alertas, telefone, telefoneCoordenacao] = await Promise.all([
       assistencial.listarAlertas(situacao),
       assistencial.telefoneSupervisao().catch(() => ""),
+      assistencial.telefoneCoordenacao().catch(() => ""),
     ]);
   } catch (erro) {
     console.error(
@@ -112,7 +114,12 @@ export async function PaginaDeAlertas({
         <VazioDosAlertas situacao={situacao} />
       ) : (
         <div data-tour={`${caminho}:lista`}>
-          <ListaDeAlertas alertas={alertas} telefone={telefone} papel={papel} />
+          <ListaDeAlertas
+            alertas={alertas}
+            telefone={telefone}
+            telefoneCoordenacao={telefoneCoordenacao}
+            papel={papel}
+          />
         </div>
       )}
     </div>

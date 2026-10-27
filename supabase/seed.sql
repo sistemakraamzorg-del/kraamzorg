@@ -1837,7 +1837,7 @@ from (values
   ('vendas', 'entrada', 'cliente', 'Oi, gostaria de saber mais sobre o acompanhamento de vocês', now() - interval '2 hours'),
   ('vendas', 'saida', 'ia', 'Oi, Marina! Que alegria saber que você está esperando bebê 🤍 Me conta, de quantas semanas você está?', now() - interval '2 hours' + interval '2 minutes'),
   ('cliente', 'entrada', 'cliente', 'Oi! A enfermeira vem amanhã de manhã mesmo?', now() - interval '1 days'),
-  ('cliente', 'saida', 'ia', 'Isso mesmo, Renata! Amanhã de manhã, no mesmo horário combinado. Qualquer coisa me avisa por aqui.', now() - interval '1 days' + interval '5 minutes'),
+  ('cliente', 'saida', 'ia', 'Obrigada por avisar, Renata! Já estou passando para a equipe do atendimento, que confirma o horário da visita com você.', now() - interval '1 days' + interval '5 minutes'),
   ('humano_nominal', 'entrada', 'cliente', 'Infelizmente perdi o bebê essa semana', now() - interval '2 days'),
   ('humano_nominal', 'saida', 'sistema', 'Sinto muito, de coração. Se em algum momento precisar da gente, estamos aqui.', now() - interval '2 days' + interval '1 minutes'),
   ('nao_lead', 'entrada', 'cliente', 'Boa tarde, vi a vaga de enfermeira obstétrica, como faço para me candidatar?', now() - interval '6 hours'),
