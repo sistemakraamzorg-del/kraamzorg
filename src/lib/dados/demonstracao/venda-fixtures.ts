@@ -76,7 +76,8 @@ export const CONDICOES = [
     nome: "Pix à vista",
     tipo: "desconto_pct" as const,
     valor: 5,
-    requerAprovacao: true,
+    // Revisão 1 (0050): Pix 5% automático, sem aprovação.
+    requerAprovacao: false,
   },
 ];
 
@@ -94,6 +95,8 @@ export const PARAMETROS_VENDA: Record<string, Json> = {
     tentativas_janela_minutos: 15,
   },
   termo_lgpd_contrato_versao: "1-rascunho",
+  // Revisão 1 (0050): a taxa da cidade vale para esta base de dias.
+  taxa_deslocamento_dias_base: 6,
   contrato_template_versao: "C-11 provisório",
 };
 
