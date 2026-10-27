@@ -878,6 +878,7 @@ function Edicao({
         visita={checklist.visita}
         banco={c.aparelho?.banco ?? null}
         usuarioId={usuarioId}
+        parte="chegada"
       />
       <AvisoSemSinal c={c} />
       <div className="mt-3">
@@ -921,8 +922,7 @@ function Edicao({
       <div className="mt-3 flex flex-col gap-6">
         {aberturas.map((e) => {
           const IconeAbertura = ICONE_DA_ETAPA[e.id] ?? ClipboardList;
-          const completa =
-            estadosDasEtapas[etapas.indexOf(e)] === "completa";
+          const completa = estadosDasEtapas[etapas.indexOf(e)] === "completa";
           return (
             <section
               key={e.id}
@@ -999,79 +999,79 @@ function Edicao({
                 ),
               }))}
             />
-          {/* Bloco da etapa (DESIGN.md, 2.5): o agora em dourado-claro, em
+            {/* Bloco da etapa (DESIGN.md, 2.5): o agora em dourado-claro, em
               forma colo, com o assunto no tile e a barra das perguntas. */}
-          <section
-            aria-labelledby="titulo-etapa"
-            className={cn(
-              "flex flex-col gap-4 px-5 pt-5",
-              semTom
-                ? "rounded-3 bg-superficie border-linha border pb-5"
-                : "rounded-3 border-linha bg-superficie shadow-1 border pb-5",
-            )}
-          >
-            <div className="flex items-start gap-4">
-              <TileIcone
-                tom={semTom ? "branco" : "dourado"}
-                forma="quadrado"
-                tamanho="g"
-                className={semTom ? "border-linha border" : undefined}
-              >
-                <IconeEtapa />
-              </TileIcone>
-              <div className="min-w-0 flex-1">
-                <p className="text-apoio text-texto-2 font-medium">
-                  {textos.blocoAberto}
-                </p>
-                <h2
-                  id="titulo-etapa"
-                  ref={tituloRef}
-                  tabIndex={-1}
-                  className="font-titulo text-display text-texto outline-none"
+            <section
+              aria-labelledby="titulo-etapa"
+              className={cn(
+                "flex flex-col gap-4 px-5 pt-5",
+                semTom
+                  ? "rounded-3 bg-superficie border-linha border pb-5"
+                  : "rounded-3 border-linha bg-superficie shadow-1 border pb-5",
+              )}
+            >
+              <div className="flex items-start gap-4">
+                <TileIcone
+                  tom={semTom ? "branco" : "dourado"}
+                  forma="quadrado"
+                  tamanho="g"
+                  className={semTom ? "border-linha border" : undefined}
                 >
-                  {etapa.rotulo}
-                </h2>
-              </div>
-              {daVisita.total > 0 ? (
-                <div className="flex shrink-0 flex-col items-center gap-1">
-                  {/* O anel encaixado num disco branco: a trilha neutra e o
+                  <IconeEtapa />
+                </TileIcone>
+                <div className="min-w-0 flex-1">
+                  <p className="text-apoio text-texto-2 font-medium">
+                    {textos.blocoAberto}
+                  </p>
+                  <h2
+                    id="titulo-etapa"
+                    ref={tituloRef}
+                    tabIndex={-1}
+                    className="font-titulo text-display text-texto outline-none"
+                  >
+                    {etapa.rotulo}
+                  </h2>
+                </div>
+                {daVisita.total > 0 ? (
+                  <div className="flex shrink-0 flex-col items-center gap-1">
+                    {/* O anel encaixado num disco branco: a trilha neutra e o
                       dourado da etapa atual aparecem sobre o branco, não
                       sobre o dourado do bloco. */}
-                  <span className="rounded-pilula bg-superficie p-1.5">
-                    <AnelProgresso
-                      segmentos={segmentos}
-                      tamanho={80}
-                      espessura={7}
-                      centro={
-                        <span className="font-titulo text-numero-sm text-texto font-medium tabular-nums">
-                          {pctVisita}
-                          <span className="text-apoio">%</span>
-                        </span>
-                      }
-                    />
-                  </span>
-                  <span className="text-mini text-texto font-medium">
-                    <span className="sr-only">
-                      {textos.visitaRespondida(pctVisita)}
+                    <span className="rounded-pilula bg-superficie p-1.5">
+                      <AnelProgresso
+                        segmentos={segmentos}
+                        tamanho={80}
+                        espessura={7}
+                        centro={
+                          <span className="font-titulo text-numero-sm text-texto font-medium tabular-nums">
+                            {pctVisita}
+                            <span className="text-apoio">%</span>
+                          </span>
+                        }
+                      />
                     </span>
-                    <span aria-hidden="true">{textos.daVisita}</span>
-                  </span>
-                </div>
+                    <span className="text-mini text-texto font-medium">
+                      <span className="sr-only">
+                        {textos.visitaRespondida(pctVisita)}
+                      </span>
+                      <span aria-hidden="true">{textos.daVisita}</span>
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+              {contagem.total > 0 ? (
+                <BarraProgresso
+                  valor={contagem.respondidas}
+                  total={contagem.total}
+                  trilha={semTom ? "neutra" : "dourada"}
+                  texto={textos.respondidasNaEtapa(
+                    contagem.respondidas,
+                    contagem.total,
+                  )}
+                  textoCompleta={textos.etapaRespondida}
+                />
               ) : null}
-            </div>
-            {contagem.total > 0 ? (
-              <BarraProgresso
-                valor={contagem.respondidas}
-                total={contagem.total}
-                trilha={semTom ? "neutra" : "dourada"}
-                texto={textos.respondidasNaEtapa(
-                  contagem.respondidas,
-                  contagem.total,
-                )}
-                textoCompleta={textos.etapaRespondida}
-              />
-            ) : null}
-          </section>
+            </section>
             {conteudoDe(etapa)}
           </div>
         ) : null}
@@ -1090,6 +1090,12 @@ function Edicao({
               {e.rotulo}
             </h2>
             {conteudoDe(e)}
+            <FaixaHorario
+              visita={checklist.visita}
+              banco={c.aparelho?.banco ?? null}
+              usuarioId={usuarioId}
+              parte="saida"
+            />
             <ResumoEAssinatura
               checklist={checklist}
               c={c}

@@ -53,7 +53,6 @@ import {
   processarFila,
   type EnviarLote,
 } from "@/lib/sync/motor";
-import { horaAgoraEmBrasilia } from "../componentes/folha-acionamento";
 
 /**
  * Estado da tela do checklist (P39, P40): o rascunho no aparelho, os
@@ -196,18 +195,15 @@ export function useChecklist({
           },
           agora(),
         );
-        // Data e horário são fatos do check-in (editáveis), não julgamento clínico.
+        // A data é fato do check-in. O horário de chegada é manual: a
+        // enfermeira escreve, a tela não preenche.
         if (checklist.visita.checkinEm) {
           inicial = {
             ...inicial,
             respostas: comValor(
-              comValor(
-                inicial.respostas,
-                { bloco: "1", campo: "data" },
-                checklist.visita.data,
-              ),
-              { bloco: "1", campo: "horario" },
-              horaAgoraEmBrasilia(new Date(checklist.visita.checkinEm)),
+              inicial.respostas,
+              { bloco: "1", campo: "data" },
+              checklist.visita.data,
             ),
           };
         }
