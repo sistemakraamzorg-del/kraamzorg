@@ -228,8 +228,8 @@ $$;
 
 select results_eq(
   $$ select maquina::text, count(*)::integer from privado.transicao_permitida group by maquina order by 1 $$,
-  $$ values ('acompanhamento', 29), ('p1', 22), ('p2', 69), ('p4', 5), ('visita', 22) $$,
-  'transicao_permitida: 22 transições no p1, 69 no p2, 29 no acompanhamento, 22 na visita e 5 no p4');
+  $$ values ('acompanhamento', 29), ('p1', 22), ('p2', 75), ('p4', 5), ('visita', 22) $$,
+  'transicao_permitida: 22 transições no p1, 75 no p2 (0051: seis entradas do P1 direto em ganho), 29 no acompanhamento, 22 na visita e 5 no p4');
 
 select ok(
   (select relrowsecurity from pg_class where oid = 'privado.transicao_permitida'::regclass)
