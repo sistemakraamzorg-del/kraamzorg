@@ -13,7 +13,7 @@
 --    igual ao que está aqui).
 -- 2. Evolução final em texto livre, compartilhada pela enfermeira: o PDF
 --    aprovado fica no storage privado e sai por um link curto (token de 18
---    bytes, só o sha256 no banco, validade em parametro.evolucao_link). O
+--    bytes, só o sha256 em privado.link_evolucao, validade em parametro.evolucao_link). O
 --    sistema não envia nada sozinho: devolve o texto de encaminhamento com
 --    @@LINK@@ e a enfermeira cola no WhatsApp dela.
 -- 3. A aprovação passa a pedir um contato do médico (telefone ou e-mail),
@@ -94,7 +94,7 @@ update public.instrumento i
    and not (i.definicao ? 'secoes');
 
 -- --- 2. Link curto do relatório ----------------------------------------------
-create table public.link_evolucao (
+create table privado.link_evolucao (
   id               uuid primary key default gen_random_uuid(),
   criado_em        timestamptz not null default now(),
   criado_por       uuid references public.perfil(id),
@@ -104,11 +104,11 @@ create table public.link_evolucao (
   acessos          integer not null default 0,
   ultimo_acesso_em timestamptz
 );
-comment on table public.link_evolucao is '[15/10] Links curtos do PDF da evolução que a enfermeira compartilha com o médico. Só o sha256 do token fica aqui (o token tem 18 bytes aleatórios; hash puro basta, ADR 0002). Sem nome, sem caminho: o caminho vem de relatorio_medico.pdf_path. Sem select direto: só pelas funções.';
-create index on public.link_evolucao (relatorio_id);
-create index on public.link_evolucao (criado_por);
-alter table public.link_evolucao enable row level security;
-revoke all on public.link_evolucao from public, anon, authenticated;
+comment on table privado.link_evolucao is '[15/10] Links curtos do PDF da evolução que a enfermeira compartilha com o médico. Só o sha256 do token fica aqui (o token tem 18 bytes aleatórios; hash puro basta, ADR 0002). Sem nome, sem caminho: o caminho vem de relatorio_medico.pdf_path. Em privado, como privado.pesquisa_tentativa: sem grant, só as funções leem e gravam.';
+create index on privado.link_evolucao (relatorio_id);
+create index on privado.link_evolucao (criado_por);
+alter table privado.link_evolucao enable row level security;
+revoke all on privado.link_evolucao from public, anon, authenticated, service_role;
 
 insert into public.parametro (chave, valor, descricao) values
   ('evolucao_link', '{"validade_dias":30}',
@@ -165,7 +165,7 @@ begin
   v_token := pg_catalog.rtrim(pg_catalog.translate(
                pg_catalog.encode(extensions.gen_random_bytes(18), 'base64'), '+/', '-_'), '=');
   v_expira := pg_catalog.now() + pg_catalog.make_interval(days => v_dias::integer);
-  insert into public.link_evolucao (relatorio_id, token_hash, expira_em, criado_por)
+  insert into privado.link_evolucao (relatorio_id, token_hash, expira_em, criado_por)
   values (v_r.id, privado.formulario_hash(v_token), v_expira, auth.uid());
 
   if v_r.status <> 'enviado' then
@@ -205,13 +205,13 @@ create function public.evolucao_por_link(p_token text, p_origem text default nul
   as $$
 declare
   v_origem text := privado.pesquisa_origem('evolucao:' || coalesce(p_origem, ''));
-  v_l      public.link_evolucao;
+  v_l      privado.link_evolucao;
   v_path   text;
 begin
   if privado.pesquisa_limite(v_origem) then
     return pg_catalog.jsonb_build_object('situacao', 'limite');
   end if;
-  select l.* into v_l from public.link_evolucao l
+  select l.* into v_l from privado.link_evolucao l
    where p_token is not null and pg_catalog.length(p_token) between 20 and 100
      and l.token_hash = privado.formulario_hash(p_token)
      and l.expira_em > pg_catalog.now()
@@ -224,7 +224,7 @@ begin
     insert into privado.pesquisa_tentativa (origem_hmac) values (v_origem);
     return pg_catalog.jsonb_build_object('situacao', 'invalido');
   end if;
-  update public.link_evolucao l
+  update privado.link_evolucao l
      set acessos = l.acessos + 1, ultimo_acesso_em = pg_catalog.now()
    where l.id = v_l.id;
   perform privado.registrar_leitura('relatorio_medico', v_l.relatorio_id::text,

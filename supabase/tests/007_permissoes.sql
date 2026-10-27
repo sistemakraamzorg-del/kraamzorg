@@ -332,6 +332,8 @@ insert into matriz values
   -- funções do formulário
   ('privado.formulario_tentativa',   '{}', 'nega'),
   ('privado.pesquisa_tentativa',     '{}', 'nega'),
+  -- 0052 (15/10): hash dos links curtos da evolução, só pelas funções
+  ('privado.link_evolucao',          '{}', 'nega'),
   ('privado.fato_operacao',          '{}', 'nega'),
   ('privado.sync_item',              '{}', 'nega'),
   -- 0025 (P11, P14, P18b): modelos da Cloud API, estado de entrega, inscrição
@@ -1029,6 +1031,7 @@ select set_eq(
             ('api.base_evolucao'), ('api.evolucoes'), ('api.evolucao'), ('api.salvar_evolucao'),
             ('api.enviar_evolucao_para_revisao'), ('api.devolver_evolucao'), ('api.aprovar_evolucao'),
             ('api.dados_envio_evolucao'), ('api.registrar_envio_evolucao'), ('api.pdf_evolucao'),
+            ('api.compartilhar_evolucao'),
             ('api.ocorrencias'), ('api.ocorrencia'), ('api.responsaveis_ocorrencia'),
             ('api.registrar_ocorrencia'), ('api.atualizar_ocorrencia'),
             ('api.pos_vendas'), ('api.gerar_link_pesquisa'), ('api.marcar_pesquisa_enviada'),
