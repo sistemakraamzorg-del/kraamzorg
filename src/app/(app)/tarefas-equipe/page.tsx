@@ -9,20 +9,46 @@ import { exigirSessao } from "@/lib/auth/sessao";
 import { ErroRepositorio } from "@/lib/dados/erros";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import type { VisaoTarefasEquipe } from "@/lib/dados/tipos-relacao";
-import { QuadroEquipes } from "@/modules/relacao/componentes/quadro-equipes";
-import { montarQuadroEquipes } from "@/modules/relacao/quadro-equipes";
+import { ControlesTarefasEquipe } from "@/modules/relacao/componentes/controles-tarefas-equipe";
+import {
+  ListaTarefasEquipe,
+  QuadroEquipes,
+} from "@/modules/relacao/componentes/quadro-equipes";
+import {
+  filtrarPorPessoa,
+  fraseQuadroEquipes,
+  montarQuadroEquipes,
+  opcoesPessoa,
+} from "@/modules/relacao/quadro-equipes";
 
 export const metadata: Metadata = {
   title: "Tarefas por equipe · Kraamzorg OS",
 };
 
+type Pesquisa = Record<string, string | string[] | undefined>;
+
+function texto(pesquisa: Pesquisa, chave: string): string | undefined {
+  const valor = pesquisa[chave];
+  const primeiro = Array.isArray(valor) ? valor[0] : valor;
+  return primeiro?.trim() || undefined;
+}
+
 /**
  * Tarefas por equipe (P51 item 1): a visão da coordenação e da diretoria de
  * quanto cada equipe e cada pessoa tem em aberto, o que venceu e o que está
  * sem responsável. A tarefa em si continua na tela Tarefas.
+ *
+ * Revisão 1 (15/10): duas visões das mesmas tarefas (`?visao=kanban|lista`)
+ * e um filtro por pessoa da equipe (`?pessoa=`), na URL. A pessoa só vale se
+ * estiver entre as que aparecem nas tarefas; outro valor cai em "Todas".
  */
-export default async function PaginaTarefasEquipe() {
+export default async function PaginaTarefasEquipe({
+  searchParams,
+}: {
+  searchParams: Promise<Pesquisa>;
+}) {
   const usuario = await exigirSessao("/tarefas-equipe");
+  const pesquisa = await searchParams;
   const semMfa = exigeMfa(usuario.papeis) && usuario.aal !== "aal2";
 
   let visao: VisaoTarefasEquipe | null = null;
@@ -49,6 +75,14 @@ export default async function PaginaTarefasEquipe() {
       );
     }
   }
+
+  const visaoTela = texto(pesquisa, "visao") === "lista" ? "lista" : "kanban";
+  const opcoes = visao ? opcoesPessoa(visao) : [];
+  const pedida = texto(pesquisa, "pessoa");
+  const pessoa = opcoes.some((o) => o.valor === pedida)
+    ? (pedida ?? null)
+    : null;
+  const visaoFiltrada = visao ? filtrarPorPessoa(visao, pessoa) : null;
 
   return (
     <>
@@ -96,11 +130,33 @@ export default async function PaginaTarefasEquipe() {
               : "Suas próprias tarefas ficam na tela Tarefas."}
           </FaixaAlerta>
         ) : (
-          <QuadroEquipes
-            quadro={montarQuadroEquipes(visao)}
-            pessoas={[...pessoas].map(([id, nome]) => ({ id, nome }))}
-            familias={familias}
-          />
+          <>
+            <ControlesTarefasEquipe
+              visao={visaoTela}
+              pessoa={pessoa}
+              opcoesPessoa={opcoes}
+            />
+            {visaoTela === "lista" ? (
+              <div
+                // A lista rola por dentro: precisa receber foco pelo teclado.
+                tabIndex={0}
+                role="region"
+                aria-label="Lista de tarefas"
+                className="flex min-h-0 flex-col gap-4 overflow-y-auto"
+              >
+                <p className="text-3 text-texto max-w-[60ch]">
+                  {fraseQuadroEquipes(montarQuadroEquipes(visaoFiltrada!))}
+                </p>
+                <ListaTarefasEquipe tarefas={visaoFiltrada!.tarefas} />
+              </div>
+            ) : (
+              <QuadroEquipes
+                quadro={montarQuadroEquipes(visaoFiltrada!)}
+                pessoas={[...pessoas].map(([id, nome]) => ({ id, nome }))}
+                familias={familias}
+              />
+            )}
+          </>
         )}
       </div>
     </>

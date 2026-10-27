@@ -29,7 +29,11 @@ import type { TarefaEquipe } from "@/lib/dados/tipos-relacao";
 import { formatarDataHora } from "@/lib/formatacao";
 import { classesChip } from "@/components/mockup";
 import { cn } from "@/lib/utils";
-import { fraseQuadroEquipes, type EquipeNoQuadro } from "../quadro-equipes";
+import {
+  fraseQuadroEquipes,
+  ordenarPorPrazo,
+  type EquipeNoQuadro,
+} from "../quadro-equipes";
 import { ROTULO_EQUIPE, ROTULO_ORIGEM_TAREFA } from "../rotulos";
 
 /** "30/09, 17:00": dia, mês e hora, sem o ano (a lista é do agora). */
@@ -761,5 +765,59 @@ function FormularioNovaTarefa({
         </Botao>
       </DialogoRodape>
     </form>
+  );
+}
+
+/**
+ * Visão em lista das mesmas tarefas, ordenadas pelo prazo (o vencido vem
+ * primeiro). Cada linha mostra responsável, família, prazo e situação. Não
+ * tem ação própria: começar, concluir e passar para outra pessoa ficam no Kanban.
+ * No celular é a visão principal, por isso cada item ocupa a largura toda.
+ */
+export function ListaTarefasEquipe({ tarefas }: { tarefas: TarefaEquipe[] }) {
+  if (tarefas.length === 0) {
+    return (
+      <p className="text-apoio text-texto-2">Nenhuma tarefa com este filtro.</p>
+    );
+  }
+  return (
+    <ul aria-label="Tarefas abertas em lista" className="flex flex-col gap-2">
+      {ordenarPorPrazo(tarefas).map((tarefa) => (
+        <li
+          key={tarefa.id}
+          className="rounded-2 bg-superficie shadow-1 flex flex-col gap-2 p-3.5 lg:flex-row lg:items-center lg:gap-6"
+        >
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <p className="text-apoio text-texto leading-snug font-semibold">
+              {tarefa.titulo}
+            </p>
+            <p className="text-mini text-texto-2">
+              {[tarefa.responsavel ?? "Sem responsável", tarefa.familia]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <SeloPrazo tarefa={tarefa} />
+            <Selo variante="neutro">
+              {tarefa.status === "em_andamento"
+                ? "Em andamento"
+                : tarefa.status === "concluida"
+                  ? "Concluída"
+                  : "A fazer"}
+            </Selo>
+            {tarefa.prioridade !== "normal" ? (
+              <Selo
+                variante={tarefa.prioridade === "maxima" ? "alerta" : "aviso"}
+              >
+                {tarefa.prioridade === "maxima"
+                  ? "Prioridade máxima"
+                  : "Prioridade alta"}
+              </Selo>
+            ) : null}
+          </div>
+        </li>
+      ))}
+    </ul>
   );
 }
