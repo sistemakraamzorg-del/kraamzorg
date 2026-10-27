@@ -14,6 +14,7 @@ export type EtapaContrato =
   | "sem_formulario"
   | "aguardando_dados"
   | "formulario_vencido"
+  | "aguardando_aprovacao"
   | "pronto_para_gerar"
   | "gerado"
   | "envio_em_andamento"
@@ -79,10 +80,49 @@ export interface SituacaoContrato {
   sensivel: boolean;
 }
 
+/** Qual dos modelos da Kraamzorg o contrato usa (contrato.modelo). */
+export type TipoModeloContrato = "padrao" | "gemelar" | "extensao";
+
+/** Forma de pagamento escolhida na ficha de pedido (contrato.forma_pagamento). */
+export type FormaPagamento = "pix" | "cartao";
+
+export type EstadoCivil =
+  "solteira" | "casada" | "uniao_estavel" | "divorciada" | "separada" | "viuva";
+
+/** Rótulos do estado civil: microcopy de campo, como ROTULOS do contrato. */
+export const ROTULO_ESTADO_CIVIL: Record<EstadoCivil, string> = {
+  solteira: "Solteira",
+  casada: "Casada",
+  uniao_estavel: "União estável",
+  divorciada: "Divorciada",
+  separada: "Separada judicialmente",
+  viuva: "Viúva",
+};
+
+/**
+ * Parágrafo ou item do modelo. "modelos" restringe a padrao, gemelar ou
+ * extensao (nulo = todos); "condicoesEspeciais" só entra quando o contrato
+ * tem condição especial.
+ */
+export interface TrechoModelo {
+  texto: string;
+  modelos: TipoModeloContrato[] | null;
+  condicoesEspeciais: boolean;
+}
+
+export interface GrupoModelo {
+  titulo: string;
+  itens: string[];
+}
+
 /** Cláusula do modelo de contrato (parametro.contrato_modelo). */
 export interface ClausulaModelo {
   titulo: string;
   texto: string;
+  paragrafos?: TrechoModelo[];
+  itens?: TrechoModelo[];
+  paragrafosFinais?: TrechoModelo[];
+  grupos?: GrupoModelo[];
   comFrentes?: boolean;
   valores?: boolean;
   somentePresente?: boolean;
@@ -93,6 +133,7 @@ export interface ModeloContrato {
   aprovado: boolean;
   titulo: string;
   avisoRascunho: string | null;
+  preambulo: string | null;
   profissional: string;
   partes: {
     contratada: string;
@@ -109,6 +150,8 @@ export interface ModeloContrato {
     forma: string;
     formaUmaVez: string;
     formaParcelada: string;
+    formaPix: string;
+    formaCartao: string;
   };
   clausulas: ClausulaModelo[];
   assinaturas: string;
@@ -120,6 +163,9 @@ export interface DadosKraamzorgContrato {
   razaoSocial: string;
   documento: string;
   endereco: string;
+  /** Preenchidos à mão em homologação; CPF e RG nunca no repositório. */
+  representanteNome: string;
+  representanteDocumento: string;
 }
 
 export interface PessoaDoContrato {
@@ -137,6 +183,9 @@ export interface DadosParaContrato {
     variante: VarianteContrato;
     conta: ContaProposta;
     parcelasMaxSemJuros: number;
+    modelo?: TipoModeloContrato;
+    formaPagamento?: FormaPagamento | null;
+    condicoesEspeciais?: string | null;
   };
   pacote: {
     nome: string;
@@ -146,7 +195,11 @@ export interface DadosParaContrato {
     horasPorVisita: number;
   };
   familia: { id: string; enderecoAtendimento: EnderecoFormulario | null };
-  contratante: PessoaDoContrato & { dataNascimento: string };
+  contratante: PessoaDoContrato & {
+    dataNascimento: string;
+    estadoCivil?: EstadoCivil | null;
+    profissao?: string | null;
+  };
   pagador: PessoaDoContrato | null;
   testemunha: { nome: string; email: string | null } | null;
   modelo: ModeloContrato;

@@ -83,6 +83,10 @@ export function DocumentoContrato({
           </Secao>
         ))}
 
+        {conteudo.preambulo ? (
+          <Text style={estilos.paragrafo}>{conteudo.preambulo}</Text>
+        ) : null}
+
         {conteudo.clausulas.map((clausula) => (
           <Secao key={clausula.titulo} titulo={clausula.titulo}>
             {clausula.paragrafos.map((p, i) => (
@@ -94,6 +98,22 @@ export function DocumentoContrato({
               <View key={i} style={estilos.listaItem}>
                 <Text style={estilos.listaMarcador}>{i + 1}.</Text>
                 <Text style={{ flex: 1 }}>{item}</Text>
+              </View>
+            ))}
+            {clausula.paragrafosFinais.map((p, i) => (
+              <Text key={`f${i}`} style={estilos.paragrafo}>
+                {p}
+              </Text>
+            ))}
+            {clausula.grupos.map((g) => (
+              <View key={g.titulo} style={{ marginBottom: 4 }}>
+                <Text style={estilos.campoRotulo}>{g.titulo}</Text>
+                {g.itens.map((item, i) => (
+                  <View key={i} style={estilos.listaItem}>
+                    <Text style={estilos.listaMarcador}>•</Text>
+                    <Text style={{ flex: 1 }}>{item}</Text>
+                  </View>
+                ))}
               </View>
             ))}
             {clausula.valores.map((v) => (
