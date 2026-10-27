@@ -32,6 +32,9 @@
 -- 5. Botão de ligar para a coordenação clínica a partir do alerta: parâmetro
 --    coordenacao_clinica_telefone (vazio até a Kraamzorg informar) e
 --    api.coordenacao_clinica_telefone(), no molde do telefone da supervisão.
+-- 6. S-09: a etapa ficha_pendente do recálculo diário, que ficava vazia, passa
+--    a existir (privado.recalculo_ficha_pendente), com os prazos da automação
+--    ficha_pendente, ainda desligada no seed.
 -- =============================================================================
 
 -- --- 1. Pausa presa à transferência aberta (A-01) ------------------------------
@@ -784,3 +787,81 @@ $$;
 comment on function api.coordenacao_clinica_telefone() is '[0053] Telefone da coordenação clínica (parâmetro coordenacao_clinica_telefone, E.164) para o botão Ligar da lista de alertas. Enfermeira, coordenação e diretoria, AAL2. Vazio até a Kraamzorg informar.';
 revoke execute on function api.coordenacao_clinica_telefone() from public, anon, service_role;
 grant execute on function api.coordenacao_clinica_telefone() to authenticated;
+
+-- --- 6. Ficha pendente (etapa do recálculo diário, S-09) ------------------------
+-- privado.recalculo_diario procura privado.recalculo_ficha_pendente pelo nome
+-- (0011); até aqui a etapa ficava 'vazia'. Regra do PRD 10.1: visita concluída
+-- há mais de N horas sem registro avisa a profissional; mais M horas, a
+-- coordenação. N e M vêm da automação ficha_pendente (gatilho.horas e a ação
+-- escalar_coordenacao_horas), que nasce desligada no seed (Fase 2).
+-- ponytail: roda uma vez por dia, às 7h, junto com o recálculo (PRD 10.2); se
+-- o aviso precisar sair na hora exata, mover para privado.escalonar_pendencias.
+
+create function privado.recalculo_ficha_pendente() returns jsonb
+  language plpgsql
+  volatile
+  set search_path = ''
+  as $$
+declare
+  v_auto    public.automacao;
+  v_aviso   numeric;
+  v_escala  numeric;
+  v_rec     record;
+  v_avisos  integer := 0;
+  v_escalas integer := 0;
+begin
+  select a.* into v_auto from public.automacao a where a.id = 'ficha_pendente';
+  if not coalesce(v_auto.ativa, false) then
+    return pg_catalog.jsonb_build_object('ativa', false);
+  end if;
+  if privado.origem_atual() is null then
+    perform pg_catalog.set_config('app.origem', 'cron', true);
+  end if;
+
+  v_aviso := coalesce((v_auto.gatilho ->> 'horas')::numeric, 6);
+  v_escala := v_aviso + coalesce((select (x ->> 'horas')::numeric
+                                    from pg_catalog.jsonb_array_elements(v_auto.acoes) x
+                                   where x ->> 'tipo' = 'escalar_coordenacao_horas' limit 1), 6);
+
+  for v_rec in
+    select v.id as visita_id, a.familia_id, pr.usuario_id, v.checkout_em
+    from public.visita v
+    join public.acompanhamento a on a.id = v.acompanhamento_id
+    join public.profissional pr on pr.id = v.profissional_id
+    where v.estado in ('concluida', 'ficha_pendente')
+      and v.checkout_em is not null
+      and v.checkout_em <= pg_catalog.now() - pg_catalog.make_interval(mins => (v_aviso * 60)::integer)
+      and not exists (select 1 from public.registro_atendimento r where r.visita_id = v.id)
+  loop
+    if not exists (select 1 from public.automacao_execucao e
+                    where e.automacao_id = 'ficha_pendente'
+                      and e.payload ->> 'visita_id' = v_rec.visita_id::text
+                      and e.payload ->> 'etapa' = 'aviso') then
+      if v_rec.usuario_id is not null then
+        insert into public.notificacao (usuario_id, prioridade, titulo, link, canais)
+        values (v_rec.usuario_id, 'alta', 'Uma ficha de visita ainda não foi enviada', '/hoje', '{app,push}');
+      end if;
+      insert into public.automacao_execucao (automacao_id, familia_id, agendada_para, executada_em, status, payload)
+      values ('ficha_pendente', v_rec.familia_id, pg_catalog.now(), pg_catalog.now(), 'executada',
+              pg_catalog.jsonb_build_object('visita_id', v_rec.visita_id, 'etapa', 'aviso'));
+      v_avisos := v_avisos + 1;
+    end if;
+
+    if v_rec.checkout_em <= pg_catalog.now() - pg_catalog.make_interval(mins => (v_escala * 60)::integer)
+       and not exists (select 1 from public.automacao_execucao e
+                        where e.automacao_id = 'ficha_pendente'
+                          and e.payload ->> 'visita_id' = v_rec.visita_id::text
+                          and e.payload ->> 'etapa' = 'escala') then
+      perform privado.venda_avisar('coordenacao', 'alta', 'Ficha de visita pendente: chegou à coordenação', '/agenda');
+      insert into public.automacao_execucao (automacao_id, familia_id, agendada_para, executada_em, status, payload)
+      values ('ficha_pendente', v_rec.familia_id, pg_catalog.now(), pg_catalog.now(), 'executada',
+              pg_catalog.jsonb_build_object('visita_id', v_rec.visita_id, 'etapa', 'escala'));
+      v_escalas := v_escalas + 1;
+    end if;
+  end loop;
+
+  return pg_catalog.jsonb_build_object('avisos', v_avisos, 'escaladas', v_escalas);
+end;
+$$;
+comment on function privado.recalculo_ficha_pendente() is '[0053] Etapa ficha_pendente do recálculo diário (PRD 10.1, 10.2): visita concluída sem registro há gatilho.horas avisa a profissional; mais escalar_coordenacao_horas, a coordenação. Uma vez cada por visita, sem nome de família. Desligada com a automação ficha_pendente. Sem grant.';
+revoke execute on function privado.recalculo_ficha_pendente() from public, anon, authenticated, service_role;
