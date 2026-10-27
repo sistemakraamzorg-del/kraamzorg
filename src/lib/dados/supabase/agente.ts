@@ -40,11 +40,26 @@ export function criarAgenteSupabase({
         case "equipe":
           consulta = consulta.not("agente_encerrado_em", "is", null);
           break;
-        case "pausada":
-          // Vencida com transferência aberta também é pausa (0053): o
-          // recorte fino é feito abaixo, depois de ler as transferências.
-          consulta = consulta.not("agente_pausado_ate", "is", null);
+        case "pausada": {
+          // Vencida com transferência aberta também é pausa (0053). O recorte
+          // vai ao banco antes do limite, senão pausas antigas empurram as
+          // presas à transferência para fora da página.
+          const comTransferencia = exigir(
+            await cliente
+              .from("handoff")
+              .select("conversa_id")
+              .in("status", ["aberto", "assumido"]),
+            "transferências abertas",
+          ).map((h) => h.conversa_id);
+          consulta = consulta
+            .not("agente_pausado_ate", "is", null)
+            .or(
+              comTransferencia.length
+                ? `agente_pausado_ate.gt.${agora},id.in.(${comTransferencia.join(",")})`
+                : `agente_pausado_ate.gt.${agora}`,
+            );
           break;
+        }
         case "nao_lead":
           consulta = consulta.not(
             "classificacao",

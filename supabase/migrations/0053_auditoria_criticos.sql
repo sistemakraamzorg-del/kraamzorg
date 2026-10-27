@@ -595,7 +595,7 @@ begin
       and f.data_nascimento is null
       and o.estagio_p2 in ('pagamento_confirmado', 'nota_fiscal_emitida', 'consulta_prenatal_agendada',
                            'consulta_realizada', 'enfermeira_designada', 'aguardando_nascimento')
-      and (v_hoje - (f.dpp - 280)) >= v_semanas::integer * 7
+      and (public.ig(f.dpp, v_hoje)).semanas >= v_semanas::integer
       and (not exists (select 1 from public.consulta_prenatal cp
                        where cp.familia_id = f.id and cp.status = 'realizada')
            or (privado.op_designada(f.id, 'titular')).id is null);
@@ -833,6 +833,9 @@ begin
       and v.checkout_em <= pg_catalog.now() - pg_catalog.make_interval(mins => (v_aviso * 60)::integer)
       and not exists (select 1 from public.registro_atendimento r where r.visita_id = v.id)
   loop
+    if not privado.pode_executar(v_rec.familia_id, 'ficha_pendente') then
+      continue;
+    end if;
     if not exists (select 1 from public.automacao_execucao e
                     where e.automacao_id = 'ficha_pendente'
                       and e.payload ->> 'visita_id' = v_rec.visita_id::text

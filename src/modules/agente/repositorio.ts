@@ -334,10 +334,9 @@ export interface EstadoAgenteConversa {
 }
 
 /**
- * Pausa e modo de cada conversa com transferência na fila, para a fila
- * mostrar em vermelho a transferência aberta cuja pausa já venceu (PRD
- * 11.7, modo `pausado`: "o CRM mostra em vermelho e a Isadora volta a
- * responder").
+ * Pausa e encerramento de cada conversa, para assumir a transferência
+ * (`assumirTransferencia`). A pausa não vence com transferência aberta
+ * (0053, PRD 11.7).
  */
 export async function estadoAgentePorConversa(
   conversaIds: string[],

@@ -16,7 +16,7 @@ Branch `auditoria-criticos`, a partir de `drop/redesenho-camila-v2` (2c509f9). R
 
 ## O que ficou de fora
 
-- **Termos de alerta (A-03, A-06)**: mudança pronta, fora do commit, esperando o OK do Gabriel (regra clínica). Liga os nove termos e cadastra variações desligadas para a Edilaine.
+- **Termos de alerta (A-03, A-06)**: feito em commit separado depois do OK do Gabriel (27/10, "Pode ligar"). A mudança antiga não estava no worktree; foi refeita. Os nove sinônimos (óbito, natimorto, faleceu, não resistiu, sem batimento, desmaiou, desmaio, ficou roxo, não respira) ficam ativos no `seed.sql`; dez flexões entram inativas para a Edilaine (natimorta, nasceu morto, nasceu morta, sem batimentos, desmaiei, ficou roxa, ficou roxinho, não está respirando, parou de respirar, sangrando). Os termos só existem no seed: em homologação valem depois de recarregar o banco ou de um `update termo_alerta set ativo = true where termo in (...)` rodado pelo Gabriel.
 - Conferir `pg_cron` em homologação e recarregar o seed: sem acesso ao projeto daqui; consulta no documento de aceite.
 - WhatsApp interno e push do resumo e do escalonamento: nenhum gatilho chama `/api/interno/notificar` ainda.
 - **K-02** (pré-natal urgente na família errada): o texto do achado não está no repositório. `privado.abrir_prenatal` grava consulta, tarefa e aviso na própria família; sem o caso da auditoria não há defeito a corrigir com segurança. Precisa do print ou da família citada.
@@ -26,6 +26,17 @@ Branch `auditoria-criticos`, a partir de `drop/redesenho-camila-v2` (2c509f9). R
 - **S-06** (tela do log de auditoria): a leitura existe (`api.log_auditoria`, diretoria, AAL2, ADR 0002), mas o PRD não define a tela (quem vê, filtros, campos). Precisa de decisão antes de codar.
 - Fonte única de estado entre P2, P3 e Radar (O-05).
 - A etapa `ficha_pendente` roda uma vez por dia, às 7h (PRD 10.2): o aviso sai até um dia depois das 6 horas. Se precisar sair na hora, mover para `escalonar_pendencias`.
+
+## Revisão por subagente (27/10)
+
+Corrigido: o filtro "pausadas" do Supabase vai ao banco antes do limite de 100 (pausa presa à transferência não some da página); `privado.recalculo_ficha_pendente` chama `privado.pode_executar` antes de avisar; o resumo das 34 semanas usa `public.ig()`; comentário velho de `estadoAgentePorConversa`.
+
+Ficou de fora, para decidir:
+
+- `[confirmar: Edilaine]` "óbito" e "faleceu" com `bloqueio_total` pegam qualquer morte citada ("meu pai faleceu") e sobem o freio da família. O lado é o seguro (a equipe assume), mas pode travar uma conversa sem motivo. O PRD 11.11 pede a aprovação dela para os termos; o Gabriel autorizou ligar antes.
+- "Devolver à Isadora" limpa a pausa e deixa a transferência aberta; o resumo diário segue contando-a como vencida. É a decisão já registrada abaixo; se o PRD 11.7 quiser que o botão também resolva a transferência, muda a função.
+- O aviso de sobrecarga de visitas por dia leva o nome da família no corpo. Vem da 0021 e foi só copiado na 0053; trocar por texto sem nome quando a regra "avisos só com contagens" valer para os antigos também.
+- O texto "Família cliente: a Isadora só acolhe" no painel olha só a classificação, não o modo calculado no banco.
 
 ## Decisões
 
@@ -53,7 +64,8 @@ No app: abrir uma conversa com transferência aberta e pausa vencida: aparece co
 
 Retomada de 27/10, no Mac sem Docker:
 
-- pgTAP completo (invariantes 1, 2 e 3) no Postgres 17 do Homebrew com `pg_cron` e pgTAP: 42 arquivos, 4.836 testes, todos passam (inclui `053_auditoria_criticos.sql` com 14 testes e `011_ocupacao.sql` com a etapa `ficha_pendente` em `ok`).
+- pgTAP completo (invariantes 1, 2 e 3) no Postgres 17 do Homebrew com `pg_cron` e pgTAP, depois de reset: 42 arquivos, 4.837 testes, todos passam (inclui `053_auditoria_criticos.sql` com 14 testes, `011_ocupacao.sql` com a etapa `ficha_pendente` em `ok` e os termos no `008` e no `013`). Rodar duas vezes seguidas sem reset fez falhar uma vez o teste 1243 do `007_permissoes.sql` ("comercial vê só a própria tarefa", 8 em vez de 1): sinal de teste anterior que deixa tarefa gravada. Com reset passa.
+- `node --test n8n/build.test.mjs`: 407 passam, 1 pulado. Vitest de Configurações: 43 de 43.
 - `pnpm typecheck` limpo; `pnpm lint` sem erro (um aviso antigo em `rotina.test.ts`).
 - Vitest das áreas mexidas (agente, alertas, dados, operação, gestão, Início, painel): 49 arquivos, 601 testes, todos passam.
 - Não rodou: `pnpm e2e:offline` e a suíte Vitest inteira (pedido para poupar a máquina).
