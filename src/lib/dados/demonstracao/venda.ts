@@ -233,10 +233,7 @@ export function texto(chave: string): string | null {
   );
 }
 
-export function numeroParametro(
-  chave: string,
-  campo?: string,
-): number | null {
+export function numeroParametro(chave: string, campo?: string): number | null {
   const valor = PARAMETROS_VENDA[chave];
   const alvo =
     campo && valor && typeof valor === "object" && !Array.isArray(valor)
@@ -245,10 +242,7 @@ export function numeroParametro(
   return typeof alvo === "number" ? alvo : null;
 }
 
-export function textoParametro(
-  chave: string,
-  campo?: string,
-): string | null {
+export function textoParametro(chave: string, campo?: string): string | null {
   const valor = PARAMETROS_VENDA[chave];
   const alvo =
     campo && valor && typeof valor === "object" && !Array.isArray(valor)

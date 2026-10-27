@@ -26,7 +26,10 @@ export function condicaoDaForma(
       parcelas: 1,
     };
   }
-  return { descontoCentavos: 0, parcelas: Math.max(Math.trunc(parcelasMax), 1) };
+  return {
+    descontoCentavos: 0,
+    parcelas: Math.max(Math.trunc(parcelasMax), 1),
+  };
 }
 
 export function contaDoPedido(

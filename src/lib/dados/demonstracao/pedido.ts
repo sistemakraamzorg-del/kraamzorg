@@ -268,7 +268,9 @@ export function criarPedidoDemonstracao(
           : null,
         pessoas: l.pessoas
           .filter((p) => p.familiaId === familiaId)
-          .sort((a, b) => Number(b.contatoPrincipal) - Number(a.contatoPrincipal))
+          .sort(
+            (a, b) => Number(b.contatoPrincipal) - Number(a.contatoPrincipal),
+          )
           .map((p) => ({ id: p.id, nome: p.nome, papel: p.papel })),
         contrato: k
           ? {
@@ -351,7 +353,10 @@ export function criarPedidoDemonstracao(
               o.estagioP2,
             );
       if (!aberto)
-        recusar("estagio_nao_permite_pedido", String(o.estagioP2 ?? o.estagioP1));
+        recusar(
+          "estagio_nao_permite_pedido",
+          String(o.estagioP2 ?? o.estagioP1),
+        );
       semFreio(l, o.familiaId);
 
       let mae = gestante(l, o.familiaId);
@@ -479,7 +484,9 @@ export function criarPedidoDemonstracao(
         recusar("pedido_fora_de_revisao", k.status);
       if (cobrancaDemoPorContrato(k.id)) recusar("cobranca_ja_gerada");
       semFreio(l, k.familiaId);
-      const p = vigenteHoje().find((x) => x.pacoteVersaoId === v.pacoteVersaoId);
+      const p = vigenteHoje().find(
+        (x) => x.pacoteVersaoId === v.pacoteVersaoId,
+      );
       if (!p) recusar("pacote_fora_de_vigencia");
       if (v.taxaCentavos < 0) recusar("taxa_invalida");
       if (
@@ -510,9 +517,15 @@ export function criarPedidoDemonstracao(
         aprovadoEm: null,
         aprovadoPor: null,
       });
-      evento(l, k.familiaId, "pedido", "Pedido de venda revisado pelo comercial", {
-        contrato_id: k.id,
-      });
+      evento(
+        l,
+        k.familiaId,
+        "pedido",
+        "Pedido de venda revisado pelo comercial",
+        {
+          contrato_id: k.id,
+        },
+      );
       return contaDe(k);
     },
 

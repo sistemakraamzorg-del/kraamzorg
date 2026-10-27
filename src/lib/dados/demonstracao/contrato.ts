@@ -12,6 +12,7 @@ import type {
   CobrancaDoContrato,
   DadosLinkPagamento,
   DadosParaContrato,
+  EstadoCivil,
   EtapaContrato,
   LinhaCobranca,
   ReservaEnvioContrato,
@@ -146,7 +147,9 @@ function textoOuNulo(v: Json | undefined): string | null {
 // --- Efeitos compartilhados (o webhook e a simulação passam por aqui) -----------------
 
 /** A cobrança viva de um contrato (aberta, vencida ou paga), se houver. */
-export function cobrancaDemoPorContrato(contratoId: string): CobrancaDemo | null {
+export function cobrancaDemoPorContrato(
+  contratoId: string,
+): CobrancaDemo | null {
   return (
     obterLojaVenda().cobrancas.find(
       (c) =>
@@ -434,7 +437,9 @@ export function simularAssinaturaDemonstracao(contratoId: string): {
   if (resultado.cobrancaId) {
     const c = lv.cobrancas.find((x) => x.id === resultado.cobrancaId);
     const max = versaoDoContrato(k).versao?.parcelasMaxSemJuros ?? 1;
-    if (c && k.parcelas <= max) {
+    if (c && c.linkPagamento) {
+      // o link saiu antes, com o pedido (0051)
+    } else if (c && k.parcelas <= max) {
       gravarLink(
         l,
         lv,
@@ -629,6 +634,7 @@ export function criarContratoDemonstracao(
         recusar("formulario_pendente");
       }
       if (k.enviadoEm) recusar("contrato_ja_enviado");
+      if (k.ficha && !k.aprovadoEm) recusar("pedido_sem_aprovacao");
       if (sensivel(l, k.familiaId)) recusar("familia_em_estado_sensivel");
       const mae = l.pessoas.find((p) => p.id === k.contratantePessoaId);
       const dadosMae = mae ? lv.dadosContrato[mae.id] : undefined;
@@ -654,6 +660,9 @@ export function criarContratoDemonstracao(
           variante: paraQuem === "presente" ? "presente" : "completa",
           conta: contaDe(k),
           parcelasMaxSemJuros: versao?.parcelasMaxSemJuros ?? 1,
+          modelo: k.modelo ?? (pacote?.gemelar ? "gemelar" : "padrao"),
+          formaPagamento: k.formaPagamento ?? null,
+          condicoesEspeciais: k.condicoesEspeciais ?? null,
         },
         pacote: {
           nome: pacote?.nome ?? "",
@@ -672,6 +681,8 @@ export function criarContratoDemonstracao(
           cpf: dadosMae.cpf,
           endereco: dadosMae.endereco,
           dataNascimento: dadosMae.dataNascimento,
+          estadoCivil: (dadosMae.estadoCivil as EstadoCivil | null) ?? null,
+          profissao: dadosMae.profissao ?? null,
         },
         pagador:
           pagador && dadosPagador
