@@ -32,7 +32,7 @@ Seed atualizado (pacotes já com 4x, Pix sem aprovação, texto do link). Testes
 - "Pacote fora do padrão" virou pacote cadastrado pela diretoria com `sob_medida`, não uma duração digitada na proposta: o preço continua vindo de `pacote_versao` (nada de preço proporcional no código) e a geração de visitas já lê `pacote.dias`.
 - Taxa base da cidade com zero cai para a da região, igual à cobertura da Isadora; antes a proposta só lia a cidade. No seed todas as regiões têm zero, então nada muda nos dados de teste.
 - A condição "3x sem juros no cartão" ficou ativa (desligar quebraria propostas já salvas com ela); com o pacote em 4x ela não limita nada. A diretoria pode desligar pela tela.
-- Texto da Isadora não mudou: por C-17 ela não diz valor de taxa (`taxa_visivel_agente` falso). Se um dia ligar, a linha "Taxa de deslocamento" de `privado.agente_ficha` (0028) precisa dizer que é a cada 6 dias. Não redefini essa função para não conflitar com a sessão da agenda.
+- Texto da Isadora não mudou: por C-17 ela não diz valor de taxa (`taxa_visivel_agente` falso). Se um dia ligar, a linha "Taxa de deslocamento" de `agente.ficha_para_agente` (0028) precisa dizer que é a cada 6 dias. Não redefini essa função para não conflitar com a sessão da agenda.
 - Pix 5% vale na proposta (a condição escolhida). Desconto automático na hora de pagar, se a família escolher Pix no link, não existe: a cobrança tem um valor só.
 
 ## Depende do Gabriel ou da Kraamzorg
@@ -51,7 +51,7 @@ pnpm vitest run src/modules/crm/proposta src/lib/dados --maxWorkers=2
 Banco local sem Docker nesta máquina: pgTAP e pg_cron foram compilados para o Postgres 17 do Homebrew (o pgvector só existe para o 17). Para subir:
 
 ```bash
-export PG_BIN=/opt/homebrew/opt/postgresql@17/bin PG_USER_OS=$(id -un) PGDATA=/tmp/kz-pg17 PGPORT=54351 LC_ALL=en_US.UTF-8
+export PG_BIN=/opt/homebrew/opt/postgresql@17/bin PG_USER_OS=$(id -un) PGDATA=/tmp/kz-pg17-ajustes PGPORT=54351 LC_ALL=en_US.UTF-8
 supabase/sem-docker/scripts/iniciar.sh && supabase/sem-docker/scripts/resetar.sh
 psql -h 127.0.0.1 -p 54351 -U postgres -d kraamzorg -f supabase/tests/000_harness.sql -f supabase/tests/050_ajustes_revisao1.sql
 ```
