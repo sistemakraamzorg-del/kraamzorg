@@ -27,7 +27,7 @@
 
 begin;
 
-select plan(202);
+select plan(203);
 
 -- -----------------------------------------------------------------------------
 -- 0. Preparação
@@ -573,8 +573,10 @@ select is(agente.checar_termos_alerta('o bebê foi para a UTI') ->> 'mensagem_ch
   'UTI devolve a chave alerta_internacao');
 select is(agente.checar_termos_alerta('o bebê foi para a UTI e estou com sangramento') ->> 'mensagem_chave', 'alerta_saude',
   'com internação e sintoma juntos vale alerta_saude (manda procurar urgência)');
-select is((agente.checar_termos_alerta('meu marido desmaiou de cansaço') ->> 'alerta')::boolean, false,
-  'termo inativo (sinônimo aguardando a Edilaine) não dispara');
+select is((agente.checar_termos_alerta('acho que desmaiei de cansaço') ->> 'alerta')::boolean, false,
+  'termo inativo (variação aguardando a Edilaine) não dispara');
+select is((agente.checar_termos_alerta('meu marido desmaiou de cansaço') ->> 'alerta')::boolean, true,
+  'sinônimo ligado na auditoria de 14/10 (A-03) dispara');
 
 
 -- =============================================================================

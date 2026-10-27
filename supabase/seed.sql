@@ -873,8 +873,11 @@ insert into regua_faixa (ordem, semana_min, semana_max, objetivo, gatilho_comerc
 
 -- Dez termos aprovados no onboarding (9.6), ativos. "perdi o bebê" e
 -- "perdi um bebê" com ação bloqueio_total e mensagem perda; "UTI" com
--- alerta_internacao; os demais com handoff_saude e alerta_saude. Sinônimos
--- propostos entram inativos, aguardando aprovação da Edilaine (PRD 11.11).
+-- alerta_internacao; os demais com handoff_saude e alerta_saude.
+-- [auditoria 14/10, A-03 e A-06] Os nove sinônimos propostos ficam ativos
+-- (OK do Gabriel em 27/10). As variações novas entram inativas, aguardando a
+-- Edilaine (PRD 11.11). O filtro compara por palavra inteira, então cada
+-- flexão é uma linha.
 insert into termo_alerta (termo, acao, mensagem_chave, ativo) values
   ('sangramento', 'handoff_saude', 'alerta_saude', true),
   ('visão embaçada', 'handoff_saude', 'alerta_saude', true),
@@ -890,16 +893,27 @@ insert into termo_alerta (termo, acao, mensagem_chave, ativo) values
   -- "já perdi um bebê antes" (perda de gestação anterior), que "perdi o
   -- bebê" sozinho não cobre.
   ('perdi um bebê', 'bloqueio_total', 'perda', true),
-  -- Sinônimos propostos [clínico], inativos até a Edilaine aprovar (PRD 11.11)
-  ('óbito', 'bloqueio_total', 'perda', false),
-  ('natimorto', 'bloqueio_total', 'perda', false),
-  ('faleceu', 'bloqueio_total', 'perda', false),
-  ('não resistiu', 'bloqueio_total', 'perda', false),
-  ('sem batimento', 'bloqueio_total', 'perda', false),
-  ('desmaiou', 'handoff_saude', 'alerta_saude', false),
-  ('desmaio', 'handoff_saude', 'alerta_saude', false),
-  ('ficou roxo', 'handoff_saude', 'alerta_saude', false),
-  ('não respira', 'handoff_saude', 'alerta_saude', false);
+  -- Sinônimos propostos [clínico], ativos desde a auditoria de 14/10 (A-03)
+  ('óbito', 'bloqueio_total', 'perda', true),
+  ('natimorto', 'bloqueio_total', 'perda', true),
+  ('faleceu', 'bloqueio_total', 'perda', true),
+  ('não resistiu', 'bloqueio_total', 'perda', true),
+  ('sem batimento', 'bloqueio_total', 'perda', true),
+  ('desmaiou', 'handoff_saude', 'alerta_saude', true),
+  ('desmaio', 'handoff_saude', 'alerta_saude', true),
+  ('ficou roxo', 'handoff_saude', 'alerta_saude', true),
+  ('não respira', 'handoff_saude', 'alerta_saude', true),
+  -- Variações [clínico], inativas até a Edilaine aprovar (A-06, PRD 11.11)
+  ('natimorta', 'bloqueio_total', 'perda', false),
+  ('nasceu morto', 'bloqueio_total', 'perda', false),
+  ('nasceu morta', 'bloqueio_total', 'perda', false),
+  ('sem batimentos', 'bloqueio_total', 'perda', false),
+  ('desmaiei', 'handoff_saude', 'alerta_saude', false),
+  ('ficou roxa', 'handoff_saude', 'alerta_saude', false),
+  ('ficou roxinho', 'handoff_saude', 'alerta_saude', false),
+  ('não está respirando', 'handoff_saude', 'alerta_saude', false),
+  ('parou de respirar', 'handoff_saude', 'alerta_saude', false),
+  ('sangrando', 'handoff_saude', 'alerta_saude', false);
 
 
 -- =============================================================================
