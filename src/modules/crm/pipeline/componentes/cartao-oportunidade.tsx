@@ -2,6 +2,7 @@ import type { Papel } from "@/lib/auth/papeis";
 import { Selo } from "@/components/ui/selo";
 import { formatarData, localidade } from "@/lib/formatacao";
 import type { EstadoSensivel, NumeroPipeline } from "@/lib/dados/tipos";
+import { ROTULO_SITUACAO_SESSAO } from "../sessao-nao-realizada";
 import type { CartaoPipelineTela } from "../tipos";
 import { ROTULO_ORIGEM_LEAD } from "../estagios";
 import { EXPLICA_CLASSIFICACAO } from "./detalhe-oportunidade";
@@ -132,7 +133,10 @@ export function CartaoOportunidadePipeline({
           {lugar ? <span>{lugar}</span> : null}
         </p>
       ) : null}
-      {(!sensivel && cartao.score !== null) || origemTexto || pendencia ? (
+      {(!sensivel && cartao.score !== null) ||
+      cartao.situacaoSessao ||
+      origemTexto ||
+      pendencia ? (
         <div className={CLASSE_RODAPE}>
           {!sensivel && cartao.score !== null ? (
             <PontuacaoCartao
@@ -144,6 +148,11 @@ export function CartaoOportunidadePipeline({
                   : "Pontuação do lead"
               }
             />
+          ) : null}
+          {cartao.situacaoSessao ? (
+            <Selo variante="aviso" className={ETIQUETA_MIUDA}>
+              {ROTULO_SITUACAO_SESSAO[cartao.situacaoSessao]}
+            </Selo>
           ) : null}
           {origemTexto ? (
             <Selo title="De onde veio esta família" className={ETIQUETA_MIUDA}>

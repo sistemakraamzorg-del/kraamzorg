@@ -31,6 +31,7 @@ import type {
   AbaPipeline,
   CartaoSomenteLeitura,
 } from "@/modules/crm/pipeline/somente-leitura";
+import { situacaoSessaoValida } from "@/modules/crm/pipeline/sessao-nao-realizada";
 import type {
   CartaoPipelineTela,
   FiltroPipelineTela,
@@ -75,6 +76,11 @@ export default async function PaginaPipeline({
   const podeCadastrar =
     sessao.papeis.includes("comercial") || sessao.papeis.includes("diretoria");
 
+  const situacaoSessao =
+    pipeline === 1
+      ? situacaoSessaoValida(texto(pesquisa, "situacaoSessao"))
+      : undefined;
+
   const filtro: FiltroPipelineTela = {
     pipeline,
     regiaoId: texto(pesquisa, "regiaoId"),
@@ -84,6 +90,7 @@ export default async function PaginaPipeline({
     minhas: texto(pesquisa, "minhas") === "1",
     semanasMin: numero(pesquisa, "semanasMin"),
     semanasMax: numero(pesquisa, "semanasMax"),
+    situacaoSessao,
   };
 
   let cartoes: CartaoPipelineTela[] = [];
@@ -192,6 +199,7 @@ export default async function PaginaPipeline({
               minhas: filtro.minhas,
               semanasMin: texto(pesquisa, "semanasMin"),
               semanasMax: texto(pesquisa, "semanasMax"),
+              situacaoSessao,
             }}
           />
         ) : (
