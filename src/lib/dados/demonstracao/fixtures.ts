@@ -244,6 +244,41 @@ export const MENSAGENS_MODELO: Omit<MensagemModelo, "aprovadoEm">[] = [
     variaveis: [],
     status: "aprovado",
   },
+  // Arte de boas-vindas do nascimento (migration 0054).
+  ...(
+    [
+      ["arte_boas_vindas_nome", "{nome},", "aprovado"],
+      [
+        "arte_boas_vindas_titulo",
+        "Uma nova história\nacaba de nascer.",
+        "aprovado",
+      ],
+      [
+        "arte_boas_vindas_texto",
+        "Que a chegada do seu bebê traga\nmuitas bênçãos, amor e alegria\npara toda a família.\n\nAgora começa uma nova etapa.\n\nE estaremos ao seu lado para vivê-la\ncom cuidado, presença e acolhimento.",
+        "aprovado",
+      ],
+      [
+        "arte_boas_vindas_texto_gemeos",
+        "Que a chegada dos seus bebês traga\nmuitas bênçãos, amor e alegria\npara toda a família.\n\nAgora começa uma nova etapa.\n\nE estaremos ao seu lado para vivê-la\ncom cuidado, presença e acolhimento.",
+        "rascunho",
+      ],
+      [
+        "arte_boas_vindas_destaque",
+        "Sejam bem-vindos\na esse novo começo!",
+        "aprovado",
+      ],
+      ["arte_boas_vindas_marca", "Kraamzorg Brasil", "aprovado"],
+      ["arte_boas_vindas_slogan", "Ao seu lado no pós-parto.", "aprovado"],
+    ] as const
+  ).map(([chave, texto, status]) => ({
+    chave,
+    canal: "whatsapp" as const,
+    destinatario: "familia",
+    texto,
+    variaveis: chave === "arte_boas_vindas_nome" ? ["nome"] : [],
+    status,
+  })),
 ];
 
 // --- Famílias, pessoas e oportunidades (seed, seção 9) --------------------

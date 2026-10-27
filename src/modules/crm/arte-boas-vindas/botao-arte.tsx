@@ -1,0 +1,263 @@
+"use client";
+
+import * as React from "react";
+import localFont from "next/font/local";
+import { ImageDown, ImagePlus, Share2, Sparkles } from "lucide-react";
+import { inter, jost } from "@/app/fonts";
+import { Botao } from "@/components/ui/botao";
+import { CampoTexto } from "@/components/ui/campo-texto";
+import {
+  Dialogo,
+  DialogoConteudo,
+  DialogoGatilho,
+} from "@/components/ui/dialogo";
+import { EscolhaUnica } from "@/components/ui/escolha-unica";
+import { FaixaAlerta } from "@/components/ui/faixa-alerta";
+import {
+  desenharArte,
+  LADO,
+  type ModeloArte,
+  type TextosArte,
+} from "./desenho";
+
+// Cursiva livre (SIL OFL 1.1) no lugar da letra de assinatura do Canva. Só
+// esta tela carrega o arquivo.
+const cursiva = localFont({
+  src: "../../../app/fonts/allison-latin-400-normal.woff2",
+  weight: "400",
+  display: "block",
+  preload: false,
+});
+
+// Nome genérico de propósito: nome de paciente nunca vai para nome de arquivo.
+const NOME_ARQUIVO = "boas-vindas-kraamzorg.png";
+
+type Imagem = HTMLImageElement;
+
+function carregarImagem(src: string): Promise<Imagem> {
+  return new Promise((resolver, rejeitar) => {
+    const img = new Image();
+    img.onload = () => resolver(img);
+    img.onerror = rejeitar;
+    img.src = src;
+  });
+}
+
+async function carregarFontes() {
+  await Promise.all([
+    document.fonts.load(`300 60px ${jost.style.fontFamily}`),
+    document.fonts.load(`400 28px ${inter.style.fontFamily}`),
+    document.fonts.load(`600 30px ${inter.style.fontFamily}`),
+    document.fonts.load(`76px ${cursiva.style.fontFamily}`),
+  ]);
+}
+
+/**
+ * Botão "Gerar arte de boas-vindas" (pedido do Leonardo): a equipe escolhe
+ * bebê único ou gêmeos, confere o nome da mãe e, se quiser, uma foto do
+ * próprio aparelho. A imagem é montada aqui no navegador e sai por
+ * compartilhar (WhatsApp no celular) ou baixar. Nada vai para o servidor
+ * nem para o storage.
+ */
+export function BotaoArteBoasVindas({
+  nomeMae,
+  gemeos,
+  textos,
+}: {
+  nomeMae: string;
+  gemeos: boolean;
+  textos: TextosArte;
+}) {
+  const [aberto, definirAberto] = React.useState(false);
+  const [modelo, definirModelo] = React.useState<ModeloArte>(
+    gemeos ? "gemeos" : "unico",
+  );
+  const [nome, definirNome] = React.useState(nomeMae);
+  const [foto, definirFoto] = React.useState<Imagem | null>(null);
+  const [arquivo, definirArquivo] = React.useState<File | null>(null);
+  const [previa, definirPrevia] = React.useState<string | null>(null);
+  const [erro, definirErro] = React.useState<string | null>(null);
+  const logo = React.useRef<Imagem | null>(null);
+
+  // Redesenha a cada mudança enquanto o diálogo está aberto.
+  React.useEffect(() => {
+    if (!aberto || !nome.trim()) {
+      definirArquivo(null);
+      return;
+    }
+    let cancelado = false;
+    (async () => {
+      try {
+        await carregarFontes();
+        logo.current ??= await carregarImagem(
+          "/brand/logo-vertical-dourado.png",
+        ).catch(() => null);
+        const canvas = document.createElement("canvas");
+        canvas.width = LADO;
+        canvas.height = LADO;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("sem canvas");
+        desenharArte(ctx, {
+          modelo,
+          nome,
+          textos,
+          fontes: {
+            titulo: jost.style.fontFamily,
+            corpo: inter.style.fontFamily,
+            cursiva: cursiva.style.fontFamily,
+          },
+          foto,
+          logo: logo.current,
+        });
+        const blob = await new Promise<Blob | null>((r) =>
+          canvas.toBlob(r, "image/png"),
+        );
+        if (!blob) throw new Error("sem imagem");
+        if (cancelado) return;
+        definirArquivo(new File([blob], NOME_ARQUIVO, { type: "image/png" }));
+        definirErro(null);
+      } catch {
+        if (!cancelado)
+          definirErro(
+            "Não deu para montar a arte neste aparelho. Atualize a página e tente de novo.",
+          );
+      }
+    })();
+    return () => {
+      cancelado = true;
+    };
+  }, [aberto, modelo, nome, foto, textos]);
+
+  React.useEffect(() => {
+    if (!arquivo) {
+      definirPrevia(null);
+      return;
+    }
+    const url = URL.createObjectURL(arquivo);
+    definirPrevia(url);
+    return () => URL.revokeObjectURL(url);
+  }, [arquivo]);
+
+  async function escolherFoto(evento: React.ChangeEvent<HTMLInputElement>) {
+    const escolhido = evento.target.files?.[0];
+    if (!escolhido) return;
+    const url = URL.createObjectURL(escolhido);
+    try {
+      definirFoto(await carregarImagem(url));
+    } catch {
+      definirErro("Essa foto não abriu. Escolha outra imagem.");
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  function baixar() {
+    if (!previa) return;
+    const a = document.createElement("a");
+    a.href = previa;
+    a.download = NOME_ARQUIVO;
+    a.click();
+  }
+
+  async function compartilhar() {
+    if (!arquivo) return;
+    if (navigator.canShare?.({ files: [arquivo] })) {
+      try {
+        await navigator.share({ files: [arquivo] });
+      } catch (e) {
+        // Cancelar o compartilhamento não é erro.
+        if ((e as Error).name !== "AbortError") baixar();
+      }
+      return;
+    }
+    baixar();
+  }
+
+  return (
+    <Dialogo open={aberto} onOpenChange={definirAberto}>
+      <DialogoGatilho asChild>
+        <Botao variante="secundario" tamanho="compacto" className="self-start">
+          <Sparkles aria-hidden className="size-4" />
+          Gerar arte de boas-vindas
+        </Botao>
+      </DialogoGatilho>
+      <DialogoConteudo
+        titulo="Arte de boas-vindas"
+        descricao="Confira o nome e escolha a foto. A arte é montada neste aparelho e não fica guardada no sistema."
+        rotuloFechar="Fechar a arte de boas-vindas"
+      >
+        <div className="mt-4 flex flex-col gap-4">
+          <EscolhaUnica
+            rotulo="Modelo"
+            name="modeloArte"
+            opcoes={[
+              { valor: "unico", rotulo: "Bebê único" },
+              { valor: "gemeos", rotulo: "Gêmeos" },
+            ]}
+            valor={modelo}
+            onMudar={(v) => definirModelo(v as ModeloArte)}
+          />
+          {modelo === "gemeos" && textos.gemeosRascunho ? (
+            <FaixaAlerta
+              variante="info"
+              titulo="O texto de gêmeos ainda está em revisão"
+            >
+              Confira a frase antes de enviar à família.
+            </FaixaAlerta>
+          ) : null}
+          <CampoTexto
+            rotulo="Nome da mãe na arte"
+            name="nomeArte"
+            value={nome}
+            onChange={(e) => definirNome(e.target.value)}
+            descricao="Pode deixar só o primeiro nome."
+            autoComplete="off"
+            erro={nome.trim() ? undefined : "Escreva o nome que vai na arte."}
+          />
+          <div className="flex flex-col gap-1.5">
+            <span className="text-apoio text-texto font-medium">
+              Foto (opcional)
+            </span>
+            {/* O input nativo mostra o texto no idioma do navegador; o rótulo é o botão. */}
+            <label className="rounded-2 border-fio-2 bg-superficie text-apoio text-texto hover:bg-creme-2 min-h-toque inline-flex cursor-pointer items-center gap-2 self-start border px-4 font-medium focus-within:outline-2">
+              <ImagePlus aria-hidden className="size-4" />
+              {foto ? "Trocar a foto" : "Escolher a foto"}
+              <input
+                type="file"
+                accept="image/*"
+                onChange={escolherFoto}
+                className="sr-only"
+              />
+            </label>
+            <span className="text-apoio text-texto-2">
+              {foto
+                ? "A foto fica só neste aparelho."
+                : "Sem foto, a arte leva o logo da Kraamzorg."}
+            </span>
+          </div>
+          {erro ? <FaixaAlerta variante="erro" titulo={erro} /> : null}
+          {previa ? (
+            // eslint-disable-next-line @next/next/no-img-element -- prévia local (blob:), sem otimização
+            <img
+              src={previa}
+              alt="Prévia da arte de boas-vindas"
+              className="rounded-2 border-linha aspect-square w-full border"
+            />
+          ) : (
+            <div className="rounded-2 bg-areia-clara aspect-square w-full" />
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Botao onClick={compartilhar} disabled={!arquivo}>
+              <Share2 aria-hidden className="size-4" />
+              Compartilhar
+            </Botao>
+            <Botao variante="secundario" onClick={baixar} disabled={!arquivo}>
+              <ImageDown aria-hidden className="size-4" />
+              Baixar
+            </Botao>
+          </div>
+        </div>
+      </DialogoConteudo>
+    </Dialogo>
+  );
+}
