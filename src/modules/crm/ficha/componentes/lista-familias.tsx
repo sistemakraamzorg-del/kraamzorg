@@ -28,6 +28,7 @@ import {
   combinaComBusca,
   contarPorFiltro,
   FILTROS_FASE,
+  ROTULO_ETIQUETA,
   ORDENS,
   ordenarFamilias,
   pareceTelefone,
@@ -177,10 +178,17 @@ function LinhaFamilia({
             <span className="text-[13px] leading-snug font-semibold">
               {familia.nome}
             </span>
-            {familia.naoContatar || (seloFreio && !emFreio) ? (
+            {familia.naoContatar ||
+            familia.etiqueta ||
+            (seloFreio && !emFreio) ? (
               <span className="flex flex-wrap gap-1.5">
                 {familia.naoContatar ? (
                   <Selo variante="aviso">Não contatar</Selo>
+                ) : null}
+                {familia.etiqueta ? (
+                  <Selo variante="destaque">
+                    {ROTULO_ETIQUETA[familia.etiqueta]}
+                  </Selo>
                 ) : null}
                 {emFreio ? null : seloFreio}
               </span>
@@ -379,7 +387,14 @@ export function ListaFamilias({
         <Kpi rotulo="Famílias cadastradas" valor={total} />
         <Kpi rotulo="Gestando" valor={totais.gestando} />
         <Kpi rotulo="Em atendimento" valor={totais.atendimento} />
-        <Kpi rotulo="Com freio" valor={totais.com_freio} />
+        <Kpi
+          rotulo="Aguardando a família"
+          valor={
+            totais.aguardando_resposta +
+            totais.aguardando_contrato +
+            totais.aguardando_pagamento
+          }
+        />
       </div>
 
       <form
@@ -436,13 +451,6 @@ export function ListaFamilias({
                   !ativo && "hover:bg-creme-3",
                 )}
               >
-                {item.valor === "com_freio" ? (
-                  <OctagonPause
-                    aria-hidden="true"
-                    className="size-4"
-                    strokeWidth={1.75}
-                  />
-                ) : null}
                 {item.rotulo}
                 <span className="font-mono text-[11px] tabular-nums">
                   <span className="sr-only">, </span>
