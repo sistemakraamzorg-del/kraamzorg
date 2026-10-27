@@ -7,60 +7,33 @@ import {
   type Pendencia,
   type RespostasFormulario,
 } from "@/lib/instrumentos/respostas";
-import type { Bloco, DefinicaoInstrumento } from "@/lib/instrumentos/schema";
+import type {
+  Bloco,
+  DefinicaoInstrumento,
+  Secao,
+} from "@/lib/instrumentos/schema";
 
 /**
- * As oito etapas do checklist no celular (docs/design/fluxos.md, fluxo A):
- * a planilha tem nove blocos e dezenas de linhas; no celular vira uma tela
- * por etapa, na ordem da visita real (chegada, mãe, bebê, orientações,
- * fechamento). Só agrupa blocos que já existem na definição aprovada: campo
- * nenhum nasce aqui. Bloco novo de uma versão futura do instrumento que
- * ainda não esteja neste mapa ganha etapa própria antes do resumo, para
- * nunca ficar escondido.
+ * A ficha de visita no celular (reunião de 15/10): abertura no alto, três
+ * blocos de navegação livre (um aberto por vez) e o encerramento embaixo.
+ * Quem diz qual bloco do instrumento vai em qual seção é a própria
+ * definição (`secoes`, validada pela Edilaine); aqui só se monta. Bloco
+ * que nenhuma seção cita vira aba própria, para nunca ficar escondido.
  */
 export interface EtapaChecklist {
   id: string;
-  /** Nome curto da etapa na trilha e na lista de etapas. */
+  /** Nome curto da seção na aba e na lista de seções. */
   rotulo: string;
-  /** Ids dos blocos da definição que esta etapa reúne. */
+  /** Onde a seção aparece: acima das abas, como aba ou abaixo delas. */
+  lugar: Secao["lugar"];
+  /** Ids dos blocos da definição que esta seção reúne. */
   blocos: string[];
-  /** Etapa dos blocos por bebê: uma aba por bebê em gêmeos. */
+  /** Algum bloco é por bebê: uma aba por bebê em gêmeos. */
   porBebe?: boolean;
 }
 
-const ETAPAS_BASE: readonly EtapaChecklist[] = [
-  { id: "chegada", rotulo: "Chegada", blocos: ["1"] },
-  {
-    id: "puerpera",
-    rotulo: "Puérpera",
-    blocos: ["2", "2.2", "2.3", "2.4"],
-  },
-  { id: "sinais_vitais", rotulo: "Sinais vitais", blocos: ["2.1"] },
-  {
-    id: "mamas",
-    rotulo: "Mamas e amamentação",
-    blocos: ["2.5", "2.6", "2.7", "2.8", "2.9", "2.10", "2.11", "2.12", "2.13"],
-  },
-  {
-    id: "bebe",
-    rotulo: "Bebê",
-    blocos: ["3", "3.1", "3.2"],
-    porBebe: true,
-  },
-  { id: "orientacoes", rotulo: "Orientações do dia", blocos: ["4", "5", "6"] },
-  {
-    id: "emocional",
-    rotulo: "Emocional e encerramento",
-    blocos: ["7", "8", "9"],
-  },
-];
-
-/** Etapa final: resumo, assinatura e, no último dia, os contatos dos médicos. */
-export const ETAPA_RESUMO: EtapaChecklist = {
-  id: "resumo",
-  rotulo: "Resumo e assinatura",
-  blocos: ["ultimo_dia", "resumo", "assinatura"],
-};
+/** Blocos do sistema que fecham a visita: sem seção, vão para o encerramento. */
+const BLOCOS_DO_FECHAMENTO = ["ultimo_dia", "resumo", "assinatura"];
 
 export interface EtapaMontada extends EtapaChecklist {
   /** Blocos da definição, já sem os que não se aplicam a esta visita. */
@@ -68,8 +41,9 @@ export interface EtapaMontada extends EtapaChecklist {
 }
 
 /**
- * As etapas desta visita: as do mapa que têm ao menos um bloco visível,
- * mais uma etapa por bloco desconhecido, e por último o resumo.
+ * As seções desta visita, na ordem da definição: as que têm ao menos um
+ * bloco visível, mais uma aba por bloco sem seção, e sempre um
+ * encerramento por último (é nele que a visita é assinada).
  */
 export function montarEtapas(
   definicao: DefinicaoInstrumento,
@@ -79,34 +53,52 @@ export function montarEtapas(
   const ambiente = { definicao, respostas, contexto };
   const visiveis = definicao.blocos.filter((b) => blocoVisivel(b, ambiente));
   const porId = new Map(visiveis.map((b) => [b.id, b]));
-  const conhecidos = new Set([
-    ...ETAPAS_BASE.flatMap((e) => e.blocos),
-    ...ETAPA_RESUMO.blocos,
-  ]);
+  const secoes = definicao.secoes ?? [];
+  const arranjados = new Set(secoes.flatMap((s) => s.blocos));
 
   const etapas: EtapaMontada[] = [];
-  for (const etapa of ETAPAS_BASE) {
-    const blocos = etapa.blocos
+  for (const s of secoes) {
+    const blocos = s.blocos
       .map((id) => porId.get(id))
       .filter((b): b is Bloco => b !== undefined);
-    if (blocos.length > 0) etapas.push({ ...etapa, blocosDaDefinicao: blocos });
+    if (blocos.length === 0 && s.lugar !== "encerramento") continue;
+    etapas.push({
+      id: s.id,
+      rotulo: s.titulo,
+      lugar: s.lugar,
+      blocos: [...s.blocos],
+      porBebe: blocos.some((b) => b.repete_por_bebe) || undefined,
+      blocosDaDefinicao: blocos,
+    });
+  }
+
+  let encerramento = etapas.find((e) => e.lugar === "encerramento");
+  if (!encerramento) {
+    encerramento = {
+      id: "encerramento",
+      rotulo: "Encerramento",
+      lugar: "encerramento",
+      blocos: [],
+      blocosDaDefinicao: [],
+    };
+    etapas.push(encerramento);
   }
   for (const bloco of visiveis) {
-    if (conhecidos.has(bloco.id)) continue;
-    etapas.push({
+    if (arranjados.has(bloco.id)) continue;
+    if (BLOCOS_DO_FECHAMENTO.includes(bloco.id)) {
+      encerramento.blocos.push(bloco.id);
+      encerramento.blocosDaDefinicao.push(bloco);
+      continue;
+    }
+    etapas.splice(etapas.indexOf(encerramento), 0, {
       id: `bloco_${bloco.id}`,
       rotulo: bloco.titulo,
+      lugar: "bloco",
       blocos: [bloco.id],
       porBebe: bloco.repete_por_bebe,
       blocosDaDefinicao: [bloco],
     });
   }
-  etapas.push({
-    ...ETAPA_RESUMO,
-    blocosDaDefinicao: ETAPA_RESUMO.blocos
-      .map((id) => porId.get(id))
-      .filter((b): b is Bloco => b !== undefined),
-  });
   return etapas;
 }
 

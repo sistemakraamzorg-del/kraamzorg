@@ -35,6 +35,9 @@ const AUTORIZADOS = new Set([
   "src/app/api/webhooks/whatsapp/route.ts",
   "src/app/api/saude/route.ts",
   "src/modules/mensageria/push/servidor.ts",
+  // Link curto do relatório de evolução ([15/10], motivo link_evolucao): só
+  // public.evolucao_por_link da 0052.
+  "src/lib/dados/supabase/link-evolucao.ts",
 ]);
 
 function arquivos(pasta: string): string[] {

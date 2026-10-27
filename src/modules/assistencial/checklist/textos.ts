@@ -35,28 +35,34 @@ export const textos = {
       ],
     ],
   },
-  etapa: (atual: number, total: number) => `Etapa ${atual} de ${total}`,
-  verEtapas: (atual: number, total: number) =>
-    `Etapa ${atual} de ${total}. Ver todas as etapas`,
-  etapas: "Etapas",
+  /** Partes da ficha de visita (reunião de 15/10). */
+  verEtapas: "Ver todas as partes da visita",
+  etapas: "Partes da visita",
+  abasRotulo: "Blocos da visita",
+  blocoAberto: "Bloco aberto",
   respondidasNaEtapa: (n: number, total: number) =>
     total === 1
       ? `${n} de 1 pergunta respondida`
       : `${n} de ${total} respondidas`,
-  etapaRespondida: "Tudo respondido nesta etapa",
-  /** Legenda do anel da visita inteira, no bloco da etapa [polimento]. */
+  etapaRespondida: "Tudo respondido neste bloco",
+  /** Legenda do anel da visita inteira, no bloco aberto [polimento]. */
   daVisita: "da visita",
   visitaRespondida: (pct: number) => `${pct}% da visita respondida`,
   etapasAjuda:
-    "Toque numa etapa para ir direto a ela. Dá para avançar com pendências; o que falta aparece na última etapa.",
+    "Toque numa parte para ir direto a ela. Dá para entrar e sair de qualquer bloco sem perder o que preencheu; o que falta aparece no encerramento.",
   estadoDaEtapa: {
     completa: "Completa",
     com_pendencia: "Com pendência",
     com_alerta: "Com alerta",
     nao_iniciada: "Não iniciada",
   },
-  voltar: "Voltar",
-  proximaEtapa: "Próxima etapa",
+  abertura: {
+    registrada: "Registrada",
+    travada:
+      "Abertura registrada. Ela fica fechada para não mudar sem querer.",
+    alterar: "Alterar a abertura",
+    fechar: "Fechar a abertura",
+  },
   registrarOutroSinal: "Registrar outro sinal de alerta",
   carregando:
     "Abrindo o checklist. O que você já respondeu neste aparelho volta sozinho.",

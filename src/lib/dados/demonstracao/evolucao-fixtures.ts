@@ -108,6 +108,10 @@ export interface LojaEvolucao {
   relatorios: RelatorioDemo[];
   textos: Record<string, string>;
   textosEmail: { assunto: string; corpo: string };
+  /** [15/10] Textos de encaminhamento (mesmos da 0052, provisórios). */
+  textosCompartilhar: Record<"puerperal" | "neonatal", string>;
+  /** [15/10] Links curtos gerados (só na memória da demonstração). */
+  linksEvolucao: { token: string; relatorioId: string; expiraEm: string }[];
   emailConfig: { tratamento?: string; coordenacao?: string; contato?: string };
   funcoes: Record<string, string>;
   orientacoesRotulos: Record<string, string>;
@@ -410,6 +414,13 @@ export function criarLojaEvolucao(): LojaEvolucao {
     visitas: [],
     relatorios: [],
     textos: { ...TEXTOS_PADRAO_EVOLUCAO },
+    textosCompartilhar: {
+      puerperal:
+        "Olá, Dr(a). {medico}. Aqui é {enfermeira}, enfermeira da Kraamzorg Brasil. Segue o relatório de evolução de enfermagem da paciente {paciente}, do acompanhamento domiciliar pós-parto: {link}. Fico à disposição.",
+      neonatal:
+        "Olá, Dr(a). {medico}. Aqui é {enfermeira}, enfermeira da Kraamzorg Brasil. Segue o relatório de evolução de enfermagem de {bebe}, filho(a) de {paciente}, do acompanhamento domiciliar pós-parto: {link}. Fico à disposição.",
+    },
+    linksEvolucao: [],
     textosEmail: {
       assunto: "Evolução de enfermagem · Kraamzorg Brasil",
       corpo:

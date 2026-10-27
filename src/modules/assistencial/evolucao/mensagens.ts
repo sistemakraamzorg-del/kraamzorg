@@ -42,6 +42,8 @@ const FRASES: Record<string, string> = {
     "Este documento ainda não foi aprovado. Aprove antes de enviar ao médico.",
   sem_destinatario:
     "Nenhum médico com e-mail recebeu o documento. Confira o cadastro de médicos da família.",
+  sem_contato_do_medico:
+    "O médico dessa especialidade não tem telefone nem e-mail cadastrado. Cadastre um contato na ficha da família e aprove de novo.",
   sem_email_do_medico:
     "O médico dessa especialidade não tem e-mail cadastrado. Cadastre o e-mail na ficha da família e aprove de novo.",
   sem_pdf:

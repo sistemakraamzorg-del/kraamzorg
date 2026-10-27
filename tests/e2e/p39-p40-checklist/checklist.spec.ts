@@ -16,17 +16,22 @@ import { idVisita, TELEFONE_SUPERVISAO_DEMO } from "./apoio";
  * assinatura e o offline estão cobertos no Vitest e no pgTAP.
  */
 test.describe("Checklist da enfermeira", () => {
-  test("abre na chegada, com a trilha de etapas, é acessível e cabe na tela", async ({
+  test("abre com a abertura no alto, os três blocos em abas e o encerramento embaixo, acessível e cabendo na tela", async ({
     page,
   }) => {
     await entrarComo(page, "Enfermeira");
     await page.goto(`/visita/${idVisita(4)}`);
 
     await expect(page).toHaveTitle(/^Checklist/);
-    await expect(page.getByText("Etapa 1 de 8")).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Chegada", level: 2 }),
+      page.getByRole("heading", { name: "Abertura", level: 2 }),
     ).toBeVisible();
+    for (const bloco of ["Puérpera", "Recém-nascido", "Amamentação"]) {
+      await expect(page.getByRole("tab", { name: new RegExp(bloco) })).toBeVisible();
+    }
+    await expect(
+      page.getByRole("heading", { name: "Encerramento", level: 2 }),
+    ).toBeAttached();
     await expect(page.getByText("Checklist do D4")).toBeAttached();
     await expect(page.getByText("Salvo no aparelho").first()).toBeVisible();
     await expect(
@@ -42,9 +47,10 @@ test.describe("Checklist da enfermeira", () => {
   }) => {
     await entrarComo(page, "Enfermeira");
     await page.goto(`/visita/${idVisita(4)}`);
-    await page.getByRole("button", { name: "Próxima etapa" }).click();
-    await page.getByRole("button", { name: "Próxima etapa" }).click();
-    await expect(page.getByText("Etapa 3 de 8")).toBeVisible();
+    await expect(page.getByRole("tab", { name: /Puérpera/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
 
     // Referência do dia anterior, só como referência.
     await expect(page.getByText("No D3 foi 36,9 °C.")).toBeVisible();
@@ -103,20 +109,15 @@ test.describe("Checklist da enfermeira", () => {
   }) => {
     await entrarComo(page, "Enfermeira");
     await page.goto(`/visita/${idVisita(4)}`);
-    await page.getByRole("button", { name: "Próxima etapa" }).click();
-    await page.getByRole("button", { name: "Próxima etapa" }).click();
-
     const frequencia = page.getByLabel(/^Frequência cardíaca/).first();
     await frequencia.fill("82");
     await frequencia.blur();
     await expect(page.getByText("Salvo no aparelho").first()).toBeVisible();
 
+    // Sai do bloco e volta: nada se perde.
+    await page.getByRole("tab", { name: /Recém-nascido/ }).click();
     await page.reload();
-    await page.getByRole("button", { name: /Ver todas as etapas/ }).click();
-    await page
-      .getByRole("button", { name: /Sinais vitais/ })
-      .first()
-      .click();
+    await page.getByRole("tab", { name: /Puérpera/ }).click();
     await expect(page.getByLabel(/^Frequência cardíaca/).first()).toHaveValue(
       "82",
     );
@@ -127,13 +128,11 @@ test.describe("Checklist da enfermeira", () => {
   }) => {
     await entrarComo(page, "Enfermeira");
     await page.goto(`/visita/${idVisita(4)}`);
-    await page.getByRole("button", { name: /Ver todas as etapas/ }).click();
     await page
-      .getByRole("button", { name: /Resumo e assinatura/ })
-      .first()
+      .getByRole("button", { name: /Ver todas as partes da visita/ })
       .click();
+    await page.getByRole("button", { name: /Encerramento/ }).first().click();
 
-    await expect(page.getByText("Etapa 8 de 8")).toBeVisible();
     await expect(page.getByText("Falta para assinar")).toBeVisible();
     await expect(
       page.getByRole("button", {

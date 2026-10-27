@@ -17,9 +17,11 @@ test.describe("checklist sem conexão", () => {
   }) => {
     await entrarComo(page, "Enfermeira");
     await page.goto(`/visita/${idVisita(4)}`);
-    await page.getByRole("button", { name: "Próxima etapa" }).click();
-    await page.getByRole("button", { name: "Próxima etapa" }).click();
-    await expect(page.getByText("Etapa 3 de 8")).toBeVisible();
+    // A ficha abre no bloco da puérpera, onde ficam os sinais vitais.
+    await expect(page.getByRole("tab", { name: /Puérpera/ })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
 
     await context.setOffline(true);
 
@@ -34,10 +36,13 @@ test.describe("checklist sem conexão", () => {
     );
     await expect(page.getByText("Salvo no aparelho").first()).toBeVisible();
 
-    // A navegação entre as etapas segue funcionando sem rede.
-    await page.getByRole("button", { name: "Próxima etapa" }).click();
-    await expect(page.getByText("Etapa 4 de 8")).toBeVisible();
-    await page.getByRole("button", { name: "Voltar", exact: true }).click();
+    // A navegação livre entre os blocos segue funcionando sem rede, sem
+    // perder o que foi preenchido.
+    await page.getByRole("tab", { name: /Amamentação/ }).click();
+    await expect(
+      page.getByRole("heading", { name: "Amamentação", level: 2 }),
+    ).toBeVisible();
+    await page.getByRole("tab", { name: /Puérpera/ }).click();
     await expect(page.getByLabel(/^Temperatura/).first()).toHaveValue("38,2");
   });
 });
