@@ -182,6 +182,29 @@ export const MENSAGENS_VENDA: {
       "Quem vai estar com você nesses dias pode assinar o contrato como testemunha. Se preferir, deixe em branco.",
   },
   {
+    chave: "formulario_ajuda_pacote",
+    canal: "site",
+    texto:
+      "O pacote que vocês escolheram com a equipe já vem marcado. Se quiser trocar, escolha outro; a equipe confere tudo antes do contrato.",
+  },
+  {
+    chave: "formulario_ajuda_pagamento",
+    canal: "site",
+    texto:
+      "O link de pagamento chega junto com o contrato. No Pix o valor já sai com o desconto; no cartão, as parcelas não têm juros.",
+  },
+  {
+    chave: "formulario_ajuda_dpp",
+    canal: "site",
+    texto:
+      "A data que o médico estimou. Ela serve para a equipe se organizar; o cuidado começa depois da alta, e não nessa data.",
+  },
+  {
+    chave: "formulario_ajuda_profissao",
+    canal: "site",
+    texto: "Vai na qualificação do contrato, junto com o estado civil.",
+  },
+  {
     chave: "formulario_consentimento",
     canal: "site",
     texto:

@@ -68,6 +68,7 @@ export default async function PaginaFormularioContrato({
       textos={abertura.textos}
       pedePagador={abertura.pedePagador}
       nomeTestemunha={abertura.nomeTestemunha}
+      ficha={abertura.ficha ?? null}
       siteKey={configuracaoTurnstile().siteKey}
       hoje={hojeBrasilia()}
     />

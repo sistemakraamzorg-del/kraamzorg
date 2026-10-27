@@ -3,7 +3,10 @@
 import * as React from "react";
 import { ArrowLeft, Check, CircleAlert, WifiOff } from "lucide-react";
 import { Botao } from "@/components/ui/botao";
-import type { TextosFormulario } from "@/lib/dados/tipos-venda";
+import type { AberturaFicha, TextosFormulario } from "@/lib/dados/tipos-venda";
+import { ROTULO_ESTADO_CIVIL } from "@/lib/dados/tipos-contrato";
+import { formatarMoeda } from "@/lib/formatacao";
+import { contaDoPedido } from "../../pedido/calculo";
 import { cn } from "@/lib/utils";
 import { enviarFormularioContrato } from "../acoes";
 import type { ResultadoEnvioTela } from "../estado-acoes";
@@ -15,9 +18,13 @@ import {
   EXEMPLOS,
   FORMULARIO_SEM_TEXTOS,
   ROTULOS,
+  detalhePacote,
+  rotuloCartao,
   rotuloEtapa,
+  rotuloPix,
 } from "../textos";
 import {
+  ESTADOS_CIVIS,
   etapasDoFormulario,
   formatarCep,
   formatarCpf,
@@ -55,6 +62,8 @@ interface Props {
   nomeTestemunha: string | null;
   siteKey: string | null;
   hoje: string;
+  /** Contrato da ficha de pedido (0051): pacotes vigentes, desconto do Pix e DPP. */
+  ficha?: AberturaFicha | null;
 }
 
 type Aviso =
@@ -109,15 +118,25 @@ export function FormularioContrato({
   nomeTestemunha,
   siteKey,
   hoje,
+  ficha = null,
 }: Props) {
   const chave = `kz-formulario-${chaveRascunho}`;
+  const temFicha = ficha !== null;
   const etapas = React.useMemo(
-    () => etapasDoFormulario(pedePagador),
-    [pedePagador],
+    () => etapasDoFormulario(pedePagador, temFicha),
+    [pedePagador, temFicha],
   );
   const [valores, definirValores] = React.useState<Valores>(() => {
     const iniciais: Valores = {};
     if (nomeTestemunha) iniciais["testemunha.nomeCompleto"] = nomeTestemunha;
+    if (ficha?.pacoteVersaoId)
+      iniciais["ficha.pacoteVersaoId"] = ficha.pacoteVersaoId;
+    if (ficha?.formaPagamento)
+      iniciais["ficha.formaPagamento"] = ficha.formaPagamento;
+    if (ficha?.dpp) {
+      const [ano, mes, dia] = ficha.dpp.split("-");
+      iniciais["ficha.dpp"] = `${dia}/${mes}/${ano}`;
+    }
     return iniciais;
   });
   const [indice, definirIndice] = React.useState(0);
@@ -160,7 +179,7 @@ export function FormularioContrato({
 
   const etapa = etapas[indice] ?? "voce";
   const ultima = indice === etapas.length - 1;
-  const contexto = { pedePagador, hoje };
+  const contexto = { pedePagador, hoje, temFicha };
 
   function mudar(campo: string, valor: string) {
     definirValores((atuais) => {
@@ -510,7 +529,53 @@ export function FormularioContrato({
               autoCapitalize: "none",
               spellCheck: false,
             })}
+            {temFicha ? (
+              <>
+                <EscolhaFamilia
+                  nome="ficha.estadoCivil"
+                  pergunta={ROTULOS.estadoCivil}
+                  valor={v("ficha.estadoCivil")}
+                  erro={erros["ficha.estadoCivil"]}
+                  vertical
+                  opcoes={ESTADOS_CIVIS.map((e) => ({
+                    valor: e,
+                    rotulo: ROTULO_ESTADO_CIVIL[e],
+                  }))}
+                  onMudar={(valor) => mudar("ficha.estadoCivil", valor)}
+                />
+                {campo("ficha.profissao", ROTULOS.profissao, {
+                  ajuda: textos.ajuda_profissao,
+                  autoComplete: "organization-title",
+                  placeholder: EXEMPLOS.profissao,
+                  maxLength: 120,
+                })}
+                {campo(
+                  "ficha.dpp",
+                  ROTULOS.dpp,
+                  {
+                    ajuda: textos.ajuda_dpp,
+                    inputMode: "numeric",
+                    autoComplete: "off",
+                    placeholder: EXEMPLOS.dataNascimento,
+                    maxLength: 10,
+                    larguraCaixa: "max-w-[14rem]",
+                  },
+                  formatarData,
+                )}
+              </>
+            ) : null}
           </div>
+        ) : null}
+
+        {etapa === "pacote" && ficha ? (
+          <EtapaPacote
+            ficha={ficha}
+            pacoteVersaoId={v("ficha.pacoteVersaoId")}
+            forma={v("ficha.formaPagamento")}
+            erros={erros}
+            textos={textos}
+            onMudar={mudar}
+          />
         ) : null}
 
         {etapa === "endereco" ? (
@@ -732,6 +797,85 @@ function AvisoFormulario({ aviso }: { aviso: Aviso }) {
   );
 }
 
+/**
+ * Pacote e forma de pagamento da ficha (0051). O total de cada forma é
+ * conta da tela (pedido/calculo.ts, espelho do banco); o que vale é o que o
+ * banco grava ao receber, e o comercial ainda revisa antes do contrato.
+ */
+function EtapaPacote({
+  ficha,
+  pacoteVersaoId,
+  forma,
+  erros,
+  textos,
+  onMudar,
+}: {
+  ficha: AberturaFicha;
+  pacoteVersaoId: string;
+  forma: string;
+  erros: Erros;
+  textos: TextosFormulario;
+  onMudar: (campo: string, valor: string) => void;
+}) {
+  const pacote = ficha.pacotes.find((p) => p.pacoteVersaoId === pacoteVersaoId);
+  const total = (f: "pix" | "cartao") =>
+    pacote
+      ? contaDoPedido(
+          pacote.valorCentavos,
+          pacote.taxaCentavos,
+          f,
+          ficha.pixDescontoPct,
+          pacote.parcelasMaxSemJuros,
+        )
+      : null;
+  const pix = total("pix");
+  const cartao = total("cartao");
+  return (
+    <div className="flex flex-col gap-8">
+      <EscolhaFamilia
+        nome="ficha.pacoteVersaoId"
+        pergunta={ROTULOS.pacote}
+        ajuda={textos.ajuda_pacote}
+        valor={pacoteVersaoId}
+        erro={erros["ficha.pacoteVersaoId"]}
+        vertical
+        opcoes={ficha.pacotes.map((p) => ({
+          valor: p.pacoteVersaoId,
+          rotulo: `${p.nome}: ${detalhePacote(p.dias, p.horasPorVisita)}, ${formatarMoeda(p.valorCentavos)}`,
+        }))}
+        onMudar={(valor) => onMudar("ficha.pacoteVersaoId", valor)}
+      />
+      {pix && cartao ? (
+        <EscolhaFamilia
+          nome="ficha.formaPagamento"
+          pergunta={ROTULOS.formaPagamento}
+          ajuda={textos.ajuda_pagamento}
+          valor={forma}
+          erro={erros["ficha.formaPagamento"]}
+          vertical
+          opcoes={[
+            {
+              valor: "pix",
+              rotulo: rotuloPix(
+                ficha.pixDescontoPct,
+                formatarMoeda(pix.totalCentavos),
+              ),
+            },
+            {
+              valor: "cartao",
+              rotulo: rotuloCartao(
+                cartao.parcelas,
+                formatarMoeda(cartao.totalCentavos),
+              ),
+            },
+          ]}
+          onMudar={(valor) => onMudar("ficha.formaPagamento", valor)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 function EscolhaFamilia({
   nome,
   pergunta,
@@ -740,6 +884,7 @@ function EscolhaFamilia({
   erro,
   opcoes,
   onMudar,
+  vertical = false,
 }: {
   nome: string;
   pergunta: React.ReactNode;
@@ -748,6 +893,8 @@ function EscolhaFamilia({
   erro?: string;
   opcoes: { valor: string; rotulo: string }[];
   onMudar: (valor: string) => void;
+  /** Muitas opções ou rótulos longos: uma por linha também no tablet. */
+  vertical?: boolean;
 }) {
   const id = idDoCampo(nome);
   return (
@@ -765,14 +912,17 @@ function EscolhaFamilia({
           {ajuda}
         </p>
       ) : null}
-      <div className="tablet:flex-row flex flex-col gap-2">
+      <div
+        className={cn("flex flex-col gap-2", !vertical && "tablet:flex-row")}
+      >
         {opcoes.map((opcao, i) => {
           const marcado = valor === opcao.valor;
           return (
             <label
               key={opcao.valor}
               className={cn(
-                "rounded-pilula text-corpo min-h-toque-campo flex cursor-pointer items-center gap-3 border-[1.5px] px-5 font-medium select-none",
+                "text-corpo min-h-toque-campo flex cursor-pointer items-center gap-3 border-[1.5px] px-5 font-medium select-none",
+                vertical ? "rounded-3 py-3" : "rounded-pilula",
                 "has-[:focus-visible]:outline-foco has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2",
                 marcado
                   ? "border-acao bg-acao text-acao-texto"
