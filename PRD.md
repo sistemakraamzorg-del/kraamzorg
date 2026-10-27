@@ -174,17 +174,19 @@ A Kraamzorg Brasil presta cuidado pós-parto domiciliar inspirado no modelo hola
 
 ### 3.2 Planos vigentes [v4.1]
 
-Fonte: Apresentação Institucional 2026 (páginas 11 e 12) e onboarding. Vigentes desde março de 2026. Todos incluem 1 pré-natal online e parcelamento em até 3x sem juros no cartão. Pode haver taxa de deslocamento.
+Fonte: Apresentação Institucional 2026 (páginas 11 e 12) e onboarding. Vigentes desde março de 2026. Todos incluem 1 pré-natal online e parcelamento em até 4x sem juros no cartão ([Revisão 1, 15/10] antes 3x; não há opção de juros por conta do cliente). Pode haver taxa de deslocamento, proporcional aos dias do pacote (3.3).
 
-| Pacote | Linha | Dias | Horas por visita | Horas totais | Valor | 3x sem juros | Destaque | Página do PDF |
+| Pacote | Linha | Dias | Horas por visita | Horas totais | Valor | 4x sem juros | Destaque | Página do PDF |
 | :-- | :-- | :-: | :-: | :-: | --: | --: | :-- | :-: |
-| Essencial | Acompanhamento diário | 6 | 3 | 18 | R$ 4.200 | R$ 1.400 | | 11 |
-| Imersão | Presença estendida | 6 | 6 | 36 | R$ 7.800 | R$ 2.600 | mais escolhido [v4.2] [confirmar visualmente] | 11 |
-| Continuado | Cuidado prolongado | 12 | 3 | 36 | R$ 8.100 | R$ 2.700 | | 11 |
-| Gemelar Essencial | Primeira semana | 6 | 4 | 24 | R$ 5.400 | R$ 1.800 | | 12 |
-| Gemelar Continuado | Duas semanas | 12 | 4 | 48 | R$ 10.300 | R$ 3.433 | recomendado [v4.2] [confirmar visualmente] | 12 |
+| Essencial | Acompanhamento diário | 6 | 3 | 18 | R$ 4.200 | R$ 1.050 | | 11 |
+| Imersão | Presença estendida | 6 | 6 | 36 | R$ 7.800 | R$ 1.950 | mais escolhido [v4.2] [confirmar visualmente] | 11 |
+| Continuado | Cuidado prolongado | 12 | 3 | 36 | R$ 8.100 | R$ 2.025 | | 11 |
+| Gemelar Essencial | Primeira semana | 6 | 4 | 24 | R$ 5.400 | R$ 1.350 | | 12 |
+| Gemelar Continuado | Duas semanas | 12 | 4 | 48 | R$ 10.300 | R$ 2.575 | recomendado [v4.2] [confirmar visualmente] | 12 |
 
 [v4.2] Selos da coluna Destaque: o texto extraído da página 12 põe "RECOMENDADO" junto do Gemelar Essencial, não do Gemelar Continuado, e a página 11 é ambígua. Alguém abre o PDF (não o texto extraído) e confirma qual cartão leva cada selo. Padrão até a confirmação: o seed deixa `pacote_versao.destaque` nulo nos cinco pacotes e o agente não cita selo [confirmar: Leonardo ou Drop, olhando o PDF].
+
+[Revisão 1, 15/10] Pacote sob medida: quando a família pede uma duração fora do padrão (ex.: 8 dias), a diretoria cadastra em Configurações um pacote com `sob_medida` e a primeira versão de preço. Ele entra na proposta e no contrato como qualquer pacote ativo, com a taxa proporcional aos dias, e fica fora da apresentação e dos planos da Isadora (`privado.agente_planos`). O preço nunca é calculado na proposta: vem de `pacote_versao`.
 
 Não existem serviços avulsos (onboarding 5.2). Não há atendimento noturno, pernoite, plantão, diária avulsa nem atendimento no hospital. Extensão do acompanhamento é possível conforme disponibilidade da enfermeira, cobrando a diferença entre pacotes [confirmar forma de contratação].
 
@@ -200,6 +202,8 @@ Não existem serviços avulsos (onboarding 5.2). Não há atendimento noturno, p
 | Londrina | Apucarana | R$ 1.000 | Cerca de 110 km ida e volta |
 | Londrina | Arapongas | R$ 600 | Cerca de 75 km |
 | Futuro | Campinas, Sorocaba | Não atendidas | No radar, sem data |
+
+[Revisão 1, 15/10] A taxa da tabela vale para `parametro.taxa_deslocamento_dias_base` dias (6). Na proposta ela é proporcional aos dias do pacote, arredondada ao centavo: 6 dias R$ 350, 12 dias R$ 700, 8 dias R$ 466,67 (`privado.taxa_deslocamento`). Cidade com taxa zero usa a da região, a mesma regra da cobertura da Isadora.
 
 Cidade fora da lista nunca é confirmada pelo agente. O DDD do telefone nunca serve como confirmação de cidade. Alphaville e Granja Viana entram como localidades próprias na tabela `cidade`, com aliases; o restante de Barueri, Santana de Parnaíba e Cotia fica com `requer_confirmacao` até o Leonardo dizer o contrário [confirmar]. Para o resto do país, a tabela `municipio` (IBGE) resolve: município na mesma região intermediária de uma praça atendida (por exemplo Osasco, Taboão da Serra ou Cambé, que aparecem na área da Inaiê e perto de Londrina) volta como "confirmar"; qualquer outro, como "não atendido".
 
@@ -288,7 +292,7 @@ Requisito de arquitetura: o adaptador de mensageria é uma interface com três i
 | Credenciais do meio de pagamento | Baixa automática | Leonardo | Checkout InfinitePay pelo InfiniteTag da conta |
 | Certificado A1 e homologação de NFS-e | Emissão fiscal | Leonardo e contadora | Integração por provedor com NFS-e Nacional |
 | [v4.3] Faixas de horário, bloco, antecedência e intervalo da agenda da reunião inicial; modelo do evento | Ferramentas de agenda da Isadora (P25b) | Edilaine | Parâmetros `agenda_*` do 6.8 sem faixa cadastrada (a Isadora não oferece horário até a Edilaine cadastrar), Google Meet no evento; C-20 e C-21 |
-| Tabela única de condições comerciais | Proposta | Leonardo | 3x sem juros no cartão; Pix 5% [confirmar] |
+| Tabela única de condições comerciais | Proposta | Leonardo | 4x sem juros no cartão; Pix 5% automático, sem aprovação [Revisão 1, 15/10] |
 | [v4.2] Família em `bloqueio_total` ou `encerrado_sensivel` que relata sintoma recebe texto de urgência próprio? (K-20) | Texto à família no fluxo 3, nó 20 | Edilaine | Texto `alerta_saude_sensivel` (23.1) atrás de `alerta_saude_sensivel_ativo`, desligado até a aprovação; desligado, só o aviso de prioridade máxima à coordenação, sem texto automático. Recomendação da Drop: aprovar antes da produção |
 | [v4.2] Perda de gestação anterior (K-21) | Freio e texto do caminho de perda | Edilaine e Leonardo | Caminho conservador do item L dos ajustes: mesmo caminho de perda (texto `perda`, freio e aviso máximo com a observação de gestação anterior), com o mecanismo corrigido para pegar a frase (11.11 itens 1 e 2) |
 
@@ -662,7 +666,8 @@ create table pacote (
   gemelar boolean not null default false,
   pagina_pdf integer,                          -- 11 ou 12
   ordem integer not null default 0,
-  ativo boolean not null default true
+  ativo boolean not null default true,
+  sob_medida boolean not null default false    -- [Revisão 1] fora do padrão: só proposta, nunca a Isadora
 );
 
 create table pacote_versao (
@@ -2224,7 +2229,7 @@ Ambiente de desenvolvimento usa exclusivamente dados sintéticos. Dado real nunc
 
 - As duas praças ativas e uma inativa (futuro), as localidades do capítulo 3.3 com as taxas, inclusive as que têm `requer_confirmacao`, e a lista de municípios do IBGE.
 - Os cinco pacotes reais com a versão vigente e uma versão anterior fictícia com vigência encerrada.
-- Condições comerciais: 3x sem juros; Pix 5% com `requer_aprovacao`.
+- Condições comerciais: 3x sem juros (sem efeito com os pacotes em 4x); Pix 5% sem `requer_aprovacao` [Revisão 1, 15/10].
 - Cinco profissionais fictícias com vínculos e regiões variados.
 - Doze famílias distribuídas por todos os estágios dos quatro pipelines, uma delas gemelar.
 - Uma família em `bloqueio_total` e uma em `atencao`, para testar o freio.
@@ -2721,8 +2726,8 @@ Cada item entra no sistema com o padrão indicado e parametrizado. A coluna "Que
 | C-01 | Taxa no ABC | v4.0 sem taxa; onboarding R$ 350; treinamento manda confirmar | R$ 350 com `requer_confirmacao` | Leonardo |
 | C-02 | Taxa na Granja Viana | v4.0 taxa sem valor; onboarding R$ 350 | R$ 350 | Leonardo |
 | C-03 | Capacidade | v4.0: 5 SP e 3 Londrina (limite interno); apresentação: 3 por semana por região (público) | Limites internos da v4.0; mensagem pública da apresentação | Leonardo |
-| C-04 | Desconto no Pix | Onboarding 5% automático; conversas com 5% e 10%; apresentação não cita | Condição cadastrada com aprovação; agente nunca menciona | Leonardo |
-| C-05 | Parcelamento | 3x (onboarding, apresentação); conversas até 7x | 3x sem juros; exceção só com aprovação registrada | Leonardo |
+| C-04 | Desconto no Pix | Onboarding 5% automático; conversas com 5% e 10%; apresentação não cita | [Revisão 1, 15/10] Resolvido: Pix 5% automático, condição sem `requer_aprovacao`; só desconto manual ou condição marcada com aprovação pedem a diretoria. O agente continua sem mencionar | Leonardo |
+| C-05 | Parcelamento | 3x (onboarding, apresentação); conversas até 7x | [Revisão 1, 15/10] Resolvido: até 4x sem juros em todos os pacotes (versão nova de cada um, mesmo preço); não há opção de juros por conta do cliente; acima de 4x, exceção com aprovação registrada | Leonardo |
 | C-06 | Reserva antes de 28 semanas | Contratação abre em 20 semanas (onboarding); janela ideal 28 a 36 | Abaixo de 28: nutrição com retorno combinado; contrato permitido a partir de 20 | Leonardo |
 | C-07 | Bebê já nascido | Limite de dias após o nascimento não definido | Sempre handoff com prioridade | Leonardo e Edilaine |
 | C-08 | Perda gestacional após pagamento | v4.0 aberta; onboarding: devolução integral ou manter o suporte, a família escolhe. [v4.2] O onboarding diverge dentro dele: o 9.4 (texto livre) diz que a família escolhe entre o suporte e a devolução; o 9.5 marcou só "Devolução integral", e a pergunta sobre manter o acompanhamento ficou sem resposta | Decisão manual registrada. [v4.2] Até a confirmação por escrito, o sistema registra a escolha da família entre as duas opções do 9.4, como decisão manual da diretoria com motivo; nada é automático [confirmar: Leonardo, por escrito, qual leitura vale] | Leonardo e Edilaine |
@@ -2747,13 +2752,14 @@ Cada item entra no sistema com o padrão indicado e parametrizado. A coluna "Que
 | C-27 [v4.3] | "Pedir para falar com alguém da equipe" e "quero contratar antes da reunião" | Prompt v6: 14.1 manda convidar para a reunião quem pede para conversar com alguém da equipe; 21 manda transferir quem pede para falar com alguém da equipe | Pedir a reunião ou a Edilaine segue a agenda; pedir uma pessoa, o Leonardo ou um atendente transfere (`pediu_humano`); quem quer contratar antes da reunião recebe o convite e a anotação, e insistindo vira `pediu_humano` [confirmar: Leonardo] | Leonardo |
 | C-28 [v4.3] | Ponto de contagem da cadência de 1, 3 e 14 dias | Treinamento v3, simulações 5 e 6: "dia +1", "dia +3", "dia +14" depois do PDF | Contados da última mensagem da família (da abertura, se nunca respondeu); primeiro valor de no mínimo 24 horas [confirmar: Leonardo] | Leonardo |
 | C-29 [v4.3] | Contrato: cláusulas, signatários e dados legais (P31) | O 14 lista gestante, Kraamzorg e parceiro como signatários; o modelo de contrato ainda é o provisório do C-11 | O pagador não assina no presente (C-10). Texto das cláusulas do C-11 e cláusulas 9 e 10 (cancelamento e foro), signatário e dados legais da Kraamzorg provisórios. O contrato só sai para a Autentique de produção com o modelo aprovado (`contrato_modelo.aprovado`); enquanto for provisório, só sandbox ou demonstração; cancelar contrato já enviado e distrato não estão no P31 [confirmar: Leonardo e jurídico, modelo e aprovação, cláusulas 9 e 10 e pagador como signatário] | Leonardo e jurídico |
-| C-30 [v4.3] | Cobrança: vencimento, parcelas e baixa (P32) | O 14 e o T-06 não fixam o vencimento; parcelas acima de 3x são exceção (C-05) | Uma cobrança por contrato, com o total; vencimento em 3 dias; as parcelas do link são as do cartão, até `parcelas_max_sem_juros`; acima disso a cobrança nasce sem link e o financeiro combina à mão; taxa da bandeira sem repasse (T-06). Pagamento que chega em cobrança `cancelada` ou `estornada`, ou abaixo do valor, não baixa: o financeiro é avisado e decide. Vale "mais de 34 semanas" lido como 34s0d ou mais na mensagem do pagamento confirmado (O-10) [confirmar: Leonardo, vencimento, parcelamento acima de 3x e taxa da bandeira] | Leonardo |
+| C-30 [v4.3] | Cobrança: vencimento, parcelas e baixa (P32) | O 14 e o T-06 não fixam o vencimento; parcelas acima de 4x são exceção (C-05) | Uma cobrança por contrato, com o total; vencimento em 3 dias; as parcelas do link são as do cartão, até `parcelas_max_sem_juros`; acima disso a cobrança nasce sem link e o financeiro combina à mão; taxa da bandeira sem repasse (T-06). Pagamento que chega em cobrança `cancelada` ou `estornada`, ou abaixo do valor, não baixa: o financeiro é avisado e decide. Vale "mais de 34 semanas" lido como 34s0d ou mais na mensagem do pagamento confirmado (O-10) [confirmar: Leonardo, vencimento, parcelamento acima de 3x e taxa da bandeira] | Leonardo |
 | C-31 [v4.3] | Nota fiscal: provedor e emissão automática (P43) | Padrão nacional a partir de 01/11/2026 (T-05); a Kraamzorg nunca emitiu certificado A1 | `parametro.nfse_emissao.automatica` falso (emissão manual pela contadora até homologar) `nfse_provedor` e `nfse_servico` (código e descrição do serviço); a nota aceita XML no bucket `documentos` [confirmar: contadora, provedor, certificado A1, código de serviço do padrão nacional e se `automatica` liga em homologação; Leonardo, quando trocar `automatica` para verdadeiro] | Contadora e Leonardo |
 | C-32 [v4.3] | Previsão de demanda e capacidade (P45) | Distribuição do nascimento em relação à DPP sem fonte citada; sobrevenda e backup sem regra do cliente | `capacidade_modelo` = `probabilistico`, com `distribuicao_nascimento` (versão de referência 2026-09, que troca sozinha pelo histórico próprio a partir de 30 nascimentos); `sobrevenda_prob_pct` = 10 (a semana é sobrevenda quando a chance de passar do limite da região passa de 10% e a diretoria é avisada); `backup_reserva_profissionais` = 1; `uniforme` volta à janela da Fase 1 [confirmar: Edilaine e Leonardo, pesos por faixa de idade gestacional; Leonardo, limite de 10% e reserva de backup] | Edilaine e Leonardo |
 | C-33 [v4.3] | Custo da equipe, DRE, metas e congelamento (P46, P52) | Valor real da hora da profissional e regime do DRE não definidos | `pagamento_equipe`: hora padrão de R$ 100 e `dias_por_ajuda` = 6 (bloco de dias do pacote que uma ajuda de deslocamento cobre), só para o cálculo aparecer no seed sintético; DRE gerencial em regime de caixa; `painel_executivo.nps_amostra_minima` = 5; `congelamento_desenvolvimento` = 13/11/2026 com a tag `v1.0.0-rc.1` [confirmar: Leonardo, valor da hora, `dias_por_ajuda`, amostra mínima do NPS, data e tag do congelamento; contadora, se o caixa basta ou se pede competência e como tratar a taxa da InfinitePay] | Leonardo e contadora |
 | C-34 [v4.3] | Pós-venda: ocorrências, pesquisa e depoimento (P42) | Prazos, corte do NPS e textos não definidos; o K-12 trata da pergunta de NPS | Prazos por prioridade em `ocorrencia_sla`, corte do NPS, prazos das tarefas de depoimento, indicação e escuta e validade do link em parâmetro; textos `pesquisa_*` em rascunho [confirmar: Edilaine e Leonardo, prazos, corte do NPS e validade do link; Edilaine, perguntas do formulário atual; Leonardo, textos `pesquisa_*`; jurídico, texto do consentimento de depoimento e de imagem] | Edilaine, Leonardo e jurídico |
 | C-35 [v4.3] | Marketing e captação (P47) | A matriz do 13 dá ao marketing só o agregado de leads | `parametro.marketing.ve_receita` = falso (o marketing não vê receita nem custo por origem); textos da página de captação em rascunho [confirmar: Leonardo, se o marketing enxerga receita e custo por origem, e os textos da página de captação] | Leonardo |
 | C-36 [v4.3] | Portal da família e convite (P49, P31 a P52) | Evoluções para a família dependem do K-10 | `portal_familia.evolucoes_ativo` = falso; endereço do portal fictício no seed; textos do portal e do convite, `portal_titulo` e `portal_contato_apoio` em rascunho [confirmar: Leonardo e Edilaine, contato de `contato_sensivel`, `portal_titulo` e `portal_contato_apoio`; Leonardo, endereço oficial do portal, template de e-mail do Supabase Auth e textos do portal e do convite] | Leonardo e Edilaine |
+| C-37 [Revisão 1] | Taxa de deslocamento em pacote de 12 dias ou sob medida | Reunião de 15/10: a taxa da tabela é para 6 dias | `parametro.taxa_deslocamento_dias_base` = 6; a proposta cobra taxa x dias / 6, ao centavo (3.3). A Isadora segue sem dizer valor de taxa (C-17); se `taxa_visivel_agente` ligar, a ficha do agente precisa dizer que a taxa é a cada 6 dias [confirmar: Leonardo, se a regra vale também para Apucarana e Arapongas] | Leonardo |
 
 ### 22.3 Clínico
 
@@ -2864,7 +2870,7 @@ Seed de `mensagem_modelo`. Tudo entra com status `rascunho` e só vai ao ar depo
 | `nao_compareceu` | Imagino que tenha surgido algum imprevisto, acontece. Quer que eu veja um novo horário com a Edilaine? | [v4.3] Isadora, depois do registro da falta no CRM |
 | `pos_sessao_48h` | Oi, {nome}! Que bom que vocês conversaram com a Edilaine. Ficou alguma dúvida? | Leonardo, depois da reunião realizada |
 | `formulario_contrato` | Oi, {nome}, aqui é o Leonardo. Que bom ter vocês com a gente! Para eu preparar o contrato, preenche os dados neste formulário seguro, leva uns 3 minutos: {link}. Depois disso o contrato chega por e-mail pela Autentique, a plataforma de assinatura, e pode abrir com tranquilidade. | Leonardo |
-| `link_pagamento` | Contrato assinado, obrigado! Aqui está o link de pagamento: {link}. Dá para pagar no cartão em até 3x sem juros ou no Pix. | Leonardo [confirmar condições] |
+| `link_pagamento` | Contrato assinado, obrigado! Aqui está o link de pagamento: {link}. Dá para pagar no cartão em até 4x sem juros ou no Pix. | Leonardo [confirmar texto, Revisão 1] |
 | `pagamento_confirmado` | [v4.2] Pagamento confirmado, {nome}. Obrigado pela confiança. Por volta das 34 semanas a Edilaine vai te chamar para o pré-natal online, e é nesse encontro que vocês montam juntos o plano de cuidado. | Leonardo |
 | `pagamento_confirmado_34s` | [v4.2] Pagamento confirmado, {nome}. Obrigado pela confiança. Como você já está com {semanas} semanas, a Edilaine vai te chamar nos próximos dias para marcar o pré-natal online. | Leonardo |
 | `regua_ate_20` | Oi, {nome}, aqui é da Kraamzorg Brasil 🤍 Como está a gestação? Quando quiser entender como funciona o cuidado nos primeiros dias em casa, é só me chamar por aqui. | Comercial |
