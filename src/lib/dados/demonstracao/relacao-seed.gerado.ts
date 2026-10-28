@@ -51,6 +51,7 @@ export const PARAMETROS_RELACAO: Record<string, Json> = {
   },
   portal_familia: {
     endereco: "https://app.exemplo.invalid/familia",
+    externo_ativo: false,
     evolucoes_ativo: false,
     link_janela_minutos: 60,
     link_max_por_origem: 10,

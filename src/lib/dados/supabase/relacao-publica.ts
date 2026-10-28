@@ -104,8 +104,11 @@ export function criarRelacaoPublicaSupabase(): RelacaoPublicaRepositorio {
     },
     async localizarAcessoPortal(email, origem) {
       const r = objeto(await chamar("portal_familia_localizar", { email, origem }));
+      // [Revisão 1] "fechado": o interruptor do acesso externo está desligado.
       const situacao: SituacaoPedidoLink =
-        r.situacao === "ok" || r.situacao === "limite" ? r.situacao : "nao_encontrado";
+        r.situacao === "ok" || r.situacao === "limite" || r.situacao === "fechado"
+          ? r.situacao
+          : "nao_encontrado";
       return { situacao, minutos: numeroOuNulo(r.minutos) };
     },
     async vincularContaPortal(email, usuarioId) {
