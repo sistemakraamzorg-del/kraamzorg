@@ -1,76 +1,80 @@
 # Ficha de pedido de venda (reunião de 15/10)
 
 Data: 27/10/2026
-Branch: `ficha-pedido-venda` (a partir de `drop/redesenho-camila-v2`, 2c509f9). Sem push, sem deploy.
-Estado: **WIP, nenhuma linha de código escrita.** A sessão foi encerrada a pedido do Gabriel logo depois da leitura e do desenho. Este documento guarda o desenho para a próxima sessão começar direto pela migration.
+Branch: `ficha-pedido-venda` (a partir de `drop/redesenho-camila-v2`, 2c509f9). Sem push, sem PR, sem deploy.
+Estado: **implementado, migration escrita e não aplicada em banco remoto.** Commits WIP por parte, de `b0ec025` em diante.
 
-## O que ficou pronto
+## O que foi feito
 
-1. Leitura: CLAUDE.md, PRD 6.0 a 6.3, 14, 16; PROMPTS P29 a P32; `docs/sessoes/P29-P30.md`, `P31-P32.md`, `P31-P32-P43-integracoes.md`; migrations 0006, 0018, 0019, 0021 (gatilho `ao_pagar_cobranca`), 0024 (`api.notas_fiscais`).
-2. Modelos de contrato lidos no Drive (pasta "Contratos", três `.docx`, não são Google Docs: o `/export?format=txt` não serve; o texto saiu pelo visualizador do Drive, endpoint `/viewer/presspage`). Nada do conteúdo real foi gravado no repositório (os três trazem nome, CPF e endereço de uma cliente real na qualificação e o CPF e o RG do Leonardo).
-3. Ambiente de teste do banco nesta máquina (macOS) funcionando, ver "Como retomar".
-4. Linha de base do banco: 4815 asserções ok; 7 falhas pré-existentes, todas em `016_seguranca.sql` (tempo de mascaramento acima de 2 s nesta máquina, nada de regra).
+### 1. Banco: `supabase/migrations/0051_ficha_pedido_venda.sql` (escrita, testada no Postgres local, não aplicada em remoto)
 
-## O que já existe e será reaproveitado (não duplicar)
+- **Colunas:** `contrato.modelo` (`padrao|gemelar|extensao`), `contrato.forma_pagamento` (`pix|cartao`), `contrato.condicoes_especiais` (até 2000), `contrato.ficha`, `contrato.aprovado_em`, `contrato.aprovado_por`; `pessoa_dados_contrato.estado_civil` e `.profissao`. Texto com check, não enum: são atributos, não estados de máquina, e o teste 004 trava os enums de `public` em 52. Estado civil, profissão e condições especiais entram em `privado.auditoria_coluna_sensivel` (fonte `prd_13`): o log guarda "[oculto]" e HMAC.
+- **Transições manuais (comercial):** `novo`, `em_conversa_ia`, `qualificado`, `sessao_venda_agendada`, `sessao_venda_realizada` e `nutricao` direto para o P2 `ganho`. Espelhadas em `transicoes.json` e `estagios.ts`.
+- **Rótulos (só tela, sem enum novo):** `ganho` = "Pedido de venda"; `pagamento_confirmado` = "Venda realizada".
+- **Parâmetros:** `ficha_pedido = {"pix_desconto_pct": 5}`; `contrato_modelo` com o modelo adaptado (upsert na migration; saiu do seed). Parcelas do cartão sempre de `pacote_versao.parcelas_max_sem_juros` (a 0050 do kz-ajustes muda para 4); nenhum número fixo no código.
+- **Taxa:** `privado.ficha_taxa(cidade, dias)` usa `privado.taxa_deslocamento` (proporcional, 0050) quando ela existe; sem ela, a taxa cheia da cidade. Não depende da ordem de merge.
+- **Formulário seguro:** `public.formulario_contrato_abrir` e `_enviar` foram para `privado` (`alter function ... set schema`, mesmo nome) e ganharam invólucros em `public` com a mesma assinatura. Com `contrato.ficha`: o abrir devolve `ficha` (pacotes vigentes com a taxa por pacote, desconto do Pix, escolha atual, DPP); o enviar valida antes `ficha.estado_civil`, `ficha.profissao`, `ficha.dpp` (hoje menos 60 a hoje mais 300), `ficha.pacote_versao_id` (vigente) e `ficha.forma_pagamento` sem consumir o token, chama a base e grava estado civil, profissão, `familia.dpp` e recalcula o contrato (`privado.ficha_aplicar`). Sem ficha, comportamento antigo (018 segue verde).
+- **api:** `gerar_link_ficha_pedido`, `pedido_venda` (CPF e e-mail mascarados, grava a leitura), `revisar_pedido_venda` (motivo obrigatório, sem travessão nas condições, só antes de gerar o contrato e a cobrança, apaga a aprovação), `aprovar_pedido_venda`, `pedido_cobranca`, `pedido_registrar_link`. Comercial e diretoria, AAL2, trava da `api` no fim da migration.
+- **Cobrança e venda:** `privado.cobranca_gerar` aceita pedido aprovado em `gerado|enviado`; `privado.cobranca_confirmar` grava a baixa e só realiza a venda (`privado.venda_realizada`: nota pendente, P2 `pagamento_confirmado`, tarefa à família) com o contrato assinado; pago antes de assinar, a venda se realiza quando a assinatura chega (`cobranca_gerar` chamado pela automação `pos_assinatura`).
+- **Contrato:** `contrato_etapa` ganhou `aguardando_aprovacao`; `api.dados_para_contrato` recusa `pedido_sem_aprovacao` e devolve modelo, forma, condições, estado civil e profissão.
+- **pgTAP:** `supabase/tests/051_ficha_pedido_venda.sql` (70 asserções); 006 e 007 atualizados (contagem de transições e lista de execute). ADR 0002 atualizado.
 
-- Formulário seguro `/formulario/[token]` (P30): token de 32 bytes, só o sha256 em `contrato.formulario_token_hash`, validade em `parametro.formulario_contrato`, Turnstile, limite por origem (HMAC do IP) e por contrato, grava `pessoa_dados_contrato`. Funções `public.formulario_contrato_abrir` e `public.formulario_contrato_enviar` (só `service_role`).
-- Proposta com pagador separado da gestante (`para_quem = presente`, pessoa `presenteador`), `api.gerar_link_formulario_contrato`.
-- Contrato em PDF a partir de `parametro.contrato_modelo` (`src/lib/pdf/contrato-conteudo.ts`), envio à Autentique em três passos (`src/modules/crm/contrato/servico.ts`), webhook com reconsulta.
-- Cobrança, link da InfinitePay (`src/lib/integracoes/links-pagamento.ts`), webhook com `payment_check`, baixa única em `privado.cobranca_confirmar`, nota fiscal pendente (fila de `api.notas_fiscais`).
+### 2. Modelo de contrato
 
-## Desenho decidido (a implementar, nesta ordem)
+Os três modelos da pasta "Contratos" do Drive (`1cKcSme85_8S4EFc0sujLGkAjO7Zq2txk`): **CONTRATO - 1 BEBÊ.docx** (padrão), **CONTRATO GEMELAR.docx** e **CONTRATO EXTENSÃO.docx**. O de bebê único **existe** na pasta (data 21/10); entrou como `padrao`, sem cláusula inventada. O gemelar só muda para o plural ("recém-nascidos", "bebês"), a extensão troca o objeto da cláusula quinta e não tem teleconsulta. Nada de nome, CPF, RG ou endereço real entrou no repositório.
 
-### 1. Migration `supabase/migrations/0051_ficha_pedido_venda.sql` (escrever, mostrar, não aplicar)
-
-- **Status do pipeline sem enum novo.** `estagio_p2 = ganho` passa a se chamar "Pedido de venda" e `pagamento_confirmado` passa a "Venda realizada" (só rótulo, em `src/modules/crm/pipeline/estagios.ts`). Motivo: `pagamento_confirmado` está em 0013, 0021 (três funções) e 0024; um valor novo de enum exigiria reescrever todas. No fluxo novo `pagamento_confirmado` só é alcançado com contrato assinado e pago (abaixo), então o nome é verdadeiro.
-- **Avanço manual:** linhas novas em `privado.transicao_permitida` (comercial, não automáticas): `novo`, `em_conversa_ia`, `qualificado`, `sessao_venda_agendada`, `sessao_venda_realizada`, `nutricao` e `proposta_enviada` para `ganho` (cartão-presente pula qualificação e sessão). Espelhar em `src/lib/dados/demonstracao/transicoes.json` e `estagios.ts`.
-- **Colunas:** `contrato.modelo` (`padrao|gemelar|extensao`, padrão pelo `pacote.gemelar`), `contrato.forma_pagamento` (`pix|cartao`), `contrato.condicoes_especiais` (texto até 2000, edição caso a caso), `contrato.ficha` (boolean: a ficha escolhe pacote e forma), `contrato.aprovado_em`, `contrato.aprovado_por`; `pessoa_dados_contrato.estado_civil` e `.profissao`, as duas em `privado.auditoria_coluna_sensivel` (fonte existente, ver check de 0021).
-- **Parâmetro novo** `ficha_pedido` = `{"pix_desconto_pct": 5}`; cartão em até `pacote_versao.parcelas_max_sem_juros` (o kz-ajustes muda para 4). Taxa: a da cidade da família (o kz-ajustes faz a proporcional; o Leonardo pode editar na revisão).
-- **`api.gerar_link_ficha_pedido(oportunidade_id, para_quem, pagador_pessoa_id, pagador_nome, gestante_nome)`:** aceita P1 aberto ou P2 `proposta_enviada|em_negociacao|ganho`; leva a `ganho`; cria o contrato (pacote provisório: o de interesse ou o primeiro ativo com o mesmo `gemelar`), `ficha = true`; cria a gestante se não houver (`gestante_nome`) e o presenteador; termina chamando `api.gerar_link_formulario_contrato` (token, tarefa, texto `formulario_contrato`).
-- **Formulário:** mover `public.formulario_contrato_abrir` e `_enviar` para `privado` com `alter function ... set schema privado` (não renomear: o plpgsql usa o nome da função para qualificar parâmetros) e criar wrappers `public.*` com a mesma assinatura. Com `contrato.ficha`, o abrir devolve pacotes vigentes, `pix_desconto_pct`, taxa e DPP atual; o enviar valida antes `ficha.estado_civil`, `ficha.profissao`, `ficha.dpp` (hoje menos 60 dias a hoje mais 300), `ficha.pacote_versao_id` (vigente) e `ficha.forma_pagamento`, chama a base e, recebido, grava estado civil e profissão, `familia.dpp`, e recalcula pacote, valor, desconto Pix, parcelas, modelo e forma no contrato (e `oportunidade.plano_interesse_pacote_id`, `pagamento_preferido`). Sem `ficha`, comportamento atual intacto (testes 018 seguem valendo).
-- **`api.pedido_venda(familia_id)`** (leitura da tela, volatile, `registrar_leitura` de `pessoa_dados_contrato`, CPF mascarado), **`api.revisar_pedido_venda(...)`** (pacote, forma, modelo, taxa, desconto, condições especiais, motivo; antes do envio; apaga a aprovação), **`api.aprovar_pedido_venda(contrato_id)`**, **`api.pedido_cobranca(contrato_id)`** e **`api.pedido_registrar_link(cobranca_id, url, slug)`** (comercial e diretoria, AAL2).
-- **Cobrança antes da assinatura:** `create or replace privado.cobranca_gerar` aceita contrato aprovado em `gerado|enviado`; com cobrança já existente, ainda anda o P2 `assinado -> cobranca_gerada` e, se já paga, chama o novo `privado.venda_realizada`.
-- **Venda realizada só com os dois fatos:** `create or replace privado.cobranca_confirmar` com o rabo (nota fiscal pendente, P2 até `pagamento_confirmado`, tarefa `pagamento_confirmado`/`_34s`) extraído para `privado.venda_realizada(cobranca_id, via, primeira)`, chamado só com contrato assinado. Pago antes de assinar: a baixa grava, a nota não entra na fila; ao assinar, `cobranca_gerar` completa. Atenção: o gatilho `ao_pagar_cobranca` (0021) abre acompanhamento e pré-natal já no pagamento, mesmo sem assinatura [confirmar: Leonardo, se aceita].
-- **`create or replace api.dados_para_contrato`** devolvendo estado civil, profissão, modelo, forma e condições especiais.
-- Grants, revokes e a trava de `api` (security definer, search_path vazio, só authenticated). pgTAP novo `supabase/tests/051_ficha_pedido_venda.sql`.
-
-### 2. Modelo de contrato (parâmetro `contrato_modelo`, upsert na 0051, tirar do seed e da demonstração)
-
-Os três `.docx` são o mesmo contrato com duas diferenças: o **gemelar** fala em "recém-nascidos" e "bebês" no parágrafo primeiro da cláusula primeira; a **extensão** troca a cláusula quinta por "extensão de mais N dias consecutivos, atendimento diário de 3h", sem teleconsulta. Estrutura: qualificação das partes (contratante com nacionalidade, estado civil, profissão, CPF, endereço; contratada Kraamzorg Brasil Ltda com CNPJ, endereço e representante), cláusulas primeira a sétima (objeto com três parágrafos; execução; obrigações da contratada I a VI; obrigações da contratante I a V e parágrafo; valor e pagamento com pagamento na assinatura por link e devolução de 50% antes do início; confidencialidade LGPD; responsabilidade, foro de São Paulo/SP) e o Anexo I com as quatro listas (mãe, bebê, amamentação, família).
-
-Formato a estender em `src/lib/pdf/contrato-conteudo.ts` e `mapeamento-contrato.ts`, compatível com o atual: cláusula com `paragrafos[]`, `itens[]`, `modelos[]` (filtro por modelo) e `condicoes_especiais: true`; valores com `forma_pix` e `forma_cartao`; linhas de estado civil e profissão na parte contratante. Títulos sem travessão ("Cláusula primeira. Objeto"). `aprovado: false` até o Leonardo ler um PDF gerado. CPF e RG do representante ficam fora do repositório: a diretoria preenche em `parametro.contrato_kraamzorg` na homologação.
+Formato (compatível com o antigo): cláusula com `paragrafos[]`, `itens[]`, `paragrafos_finais[]` e `grupos[]` (Anexo I); trecho com `modelos` e `condicoes_especiais`; valores com `forma_pix` e `forma_cartao`; `preambulo`. `src/lib/pdf/contrato-conteudo.ts`, `contrato-documento.tsx` e `src/lib/dados/mapeamento-contrato.ts` estendidos; parte contratante com estado civil e profissão; contratada com representante só quando `contrato_kraamzorg.representante_nome`/`representante_documento` estão cadastrados. `aprovado: false`. A fixture da demonstração é conferida contra a migration.
 
 ### 3. App
 
-1. Rótulos e transições do pipeline (acima).
-2. Formulário (`src/modules/crm/formulario`): etapa "Pacote e pagamento" com seleção (cartões dos pacotes, Pix com 5% ou cartão em até Nx sem juros), estado civil (seleção), profissão e DPP em "Sobre você"; validação espelhada em `validacao.ts`; textos novos de ajuda em `mensagem_modelo` (`formulario_ajuda_pacote`, `formulario_ajuda_pagamento`, `formulario_ajuda_dpp`, rascunho) com paridade no `venda-fixtures.ts`.
-3. Tela `/familias/[id]/pedido` (comercial): gerar o link da ficha (própria ou presente com o nome de quem presenteia), texto do WhatsApp pelo adaptador de mensageria; ficha recebida para revisão; edição das condições; "Aprovar e enviar", que encadeia `gerarContrato`, `enviarContratoParaAssinatura`, `api.pedido_cobranca`, InfinitePay e `api.pedido_registrar_link`, cada passo idempotente para repetir depois de uma falha; depois, situação de assinatura e pagamento.
-4. Repositórios Supabase e demonstração com os métodos novos.
-5. Vitest dos cálculos, validação, conteúdo do contrato (modelos padrão, gemelar, extensão, presente) e das ações; fetch interceptado, nada contra API real.
+- Formulário (`src/modules/crm/formulario`): etapa "Pacote e pagamento" (pacotes, Pix com o desconto e cartão em até N vezes, com o total de cada um), estado civil, profissão e DPP em "Sobre você"; validação espelhada; textos novos em rascunho no seed (`formulario_ajuda_pacote`, `_pagamento`, `_dpp`, `_profissao`) com paridade na demonstração.
+- Tela `/familias/[id]/pedido` (`src/modules/crm/pedido`): link da ficha (própria ou presente, nome da gestante quando falta), texto do WhatsApp pelo adaptador de mensageria e "Enviei"; ficha recebida para revisão (pacote, forma, modelo, taxa, desconto, condições, motivo) com resumo; "Aprovar e enviar" encadeia aprovar, gerar, enviar à Autentique, cobrança e link da InfinitePay, cada passo idempotente (tocar de novo continua de onde parou); depois, a situação de assinatura e pagamento. Atalho na ficha da família; aviso no painel do contrato quando a ficha espera aprovação.
+- Repositórios: `src/lib/dados/supabase/pedido.ts` e `src/lib/dados/demonstracao/pedido.ts` (demonstração com cobrança antes da assinatura e venda só com os dois fatos). `src/lib/db/types.ts` ganhou as seis funções à mão (regerar quando houver Docker).
+- Vitest: cálculo do pedido, validação da ficha, conteúdo do contrato (padrão, gemelar, extensão, Pix, cartão, condições, presente, representante), mapeamento, demonstração de ponta a ponta e as ações com Autentique e InfinitePay de mentira.
 
 ## Decisões tomadas
 
-- Reaproveitar formulário seguro, contrato, Autentique e cobrança em vez de uma tela nova paralela.
-- Status como rótulo de estágios existentes (motivo acima).
-- Estado civil, profissão, DPP, pacote e forma só são pedidos quando o contrato nasceu da ficha (`contrato.ficha`); o caminho da proposta antiga segue igual.
-- Link de pagamento com o valor da forma escolhida (Pix já com 5%; cartão sem desconto) [confirmar: Leonardo, a InfinitePay deixa pagar com cartão um link de Pix].
+- Reaproveitar formulário seguro, contrato, Autentique e cobrança; o pedido é uma tela nova por cima deles.
+- A ficha substitui a condição da proposta: ao gerar o link, a oportunidade perde condição e desconto, que passam a morar no contrato e são conferidos na revisão.
+- Taxa e desconto editáveis na revisão; desconto em branco = o do Pix pela regra.
+- A revisão só vale antes de gerar o contrato; depois, mudança passa pelo financeiro.
+- Mover o cartão para "Pedido de venda" pelo menu do pipeline continua possível (transição manual), mas não gera a ficha: a tela do pedido aceita P2 `ganho` para gerar o link.
 
-## Pendências que dependem do Gabriel ou da Kraamzorg
+## Pendências
 
-- Revisar e aplicar a 0051 (quando existir).
-- [confirmar: Leonardo] modelo adaptado (`aprovado`), pagamento antes da assinatura abrir o pré-natal, link único por forma.
-- Representante legal (CPF e RG) e dados da empresa em `parametro.contrato_kraamzorg` na homologação.
-- Combinar com o kz-ajustes: 4x (`parcelas_max_sem_juros`), Pix 5% (hoje duplicado entre `condicao_comercial` "Pix à vista" e o novo `ficha_pedido`) e a taxa proporcional.
+Do Gabriel:
+- Revisar o SQL da 0051 e aplicar (`supabase db push`) só depois da revisão. Ela não redefine `api.proposta` nem `api.salvar_proposta` (as da 0050 continuam valendo).
+- Regerar `src/lib/db/types.ts` com `supabase gen types` (as seis funções novas foram escritas à mão).
+- Rodar `pnpm e2e:offline` e um roteiro manual no celular (não rodei e2e, por causa da carga na máquina).
 
-## Como retomar
+[confirmar: Leonardo]:
+- Aprovação do modelo adaptado (`contrato_modelo.aprovado`) depois de ler um PDF gerado.
+- Valor por extenso: os modelos trazem "R$ 8.100,00 (oito mil e cem reais)"; o sistema imprime só o valor ("R$ 8.100").
+- "Assinam em 02 vias" foi trocado por assinatura eletrônica na Autentique; o gemelar fala em duas testemunhas, os outros não.
+- Qualificação: os modelos atuais trazem nacionalidade ("brasileira") e não trazem estado civil nem profissão; o sistema pede estado civil e profissão (desenho) e não imprime nacionalidade.
+- Parágrafo terceiro da cláusula quinta para as condições especiais ("Condições especiais desta contratação: ...").
+- Variante de presente: a cláusula de pagamento usa o texto do modelo provisório e a devolução de 50% a quem pagou.
+- Extensão: qual pacote representa a extensão (o modelo usa os dias do pacote escolhido).
+- Pagamento antes da assinatura: o gatilho `ao_pagar_cobranca` (0021) já abre acompanhamento e consulta pré-natal no pagamento, mesmo sem assinatura.
+- Link único por forma: o link sai com o valor da forma escolhida (Pix com desconto, cartão sem); confirmar se a InfinitePay deixa pagar com cartão um link de Pix.
 
-Postgres local (macOS, sem Docker): o Postgres 16 do Homebrew não tem pgvector, use o 17; não há `pg_prove`, então os testes rodam por psql.
+Da Kraamzorg (homologação, fora do repositório):
+- `parametro.contrato_kraamzorg`: razão social, CNPJ, endereço, `representante_nome` e `representante_documento` (CPF e RG do representante só no cofre e no banco).
+
+Com o kz-ajustes (`claude/local-ajustes-revisao1-0420c4`):
+- 4x em `pacote_versao` (0050); aqui nada fixa o número.
+- Pix 5% duplicado entre `condicao_comercial` "Pix à vista" e `parametro.ficha_pedido`: escolher uma fonte.
+- Taxa proporcional: `privado.ficha_taxa` usa `privado.taxa_deslocamento` assim que a 0050 estiver no banco.
+
+## Como testar
+
+Postgres local (macOS, sem Docker, Postgres 17 do Homebrew; sem `pg_prove`, os testes rodam por psql):
 
 ```bash
 export LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 PG_BIN=/opt/homebrew/opt/postgresql@17/bin PG_USER_OS=$(id -un) PGDATA=/tmp/kz-pg17-ficha PGPORT=54451
 supabase/sem-docker/scripts/iniciar.sh && supabase/sem-docker/scripts/resetar.sh
+for f in supabase/tests/*.sql; do $PG_BIN/psql -X -h 127.0.0.1 -p $PGPORT -U postgres -d kraamzorg -At -f $f | grep -c '^not ok'; done
+nice pnpm vitest run --maxWorkers=2 src/modules/crm/pedido src/lib/dados/demonstracao/pedido.test.ts src/lib/pdf/contrato.test.ts src/modules/crm/formulario
 ```
 
-Para os testes pgTAP sem `pg_prove`, rodar cada `supabase/tests/*.sql` com `$PG_BIN/psql -X -h 127.0.0.1 -p $PGPORT -U postgres -d kraamzorg -At -f <arquivo>` e contar as linhas `not ok`.
-
-Primeiro passo ao voltar: escrever a `0051_ficha_pedido_venda.sql` conforme a seção 1.
+Roteiro manual (demonstração): família em P1, `/familias/<id>/pedido`, gerar o link, abrir `/formulario/<token>`, preencher com escolha de pacote e Pix, voltar ao pedido, revisar, "Aprovar e enviar", simular pagamento e assinatura no contrato e ver "Venda realizada".
