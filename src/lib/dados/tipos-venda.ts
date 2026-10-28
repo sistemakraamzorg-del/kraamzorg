@@ -241,9 +241,8 @@ export interface Proposta {
       uf: string;
       atendida: boolean;
       requerConfirmacao: boolean;
-      /** Taxa da cidade para a base de dias (taxaDiasBase). */
+      /** Taxa base da cidade; a da proposta vem por pacote (taxaCentavos). */
       taxaCentavos: number;
-      taxaDiasBase: number;
     } | null;
   };
   pessoas: PessoaProposta[];

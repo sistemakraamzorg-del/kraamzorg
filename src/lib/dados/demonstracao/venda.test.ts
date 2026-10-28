@@ -390,10 +390,7 @@ describe("reunião marcada pela Isadora (P25b, D-19 e D-20)", () => {
 });
 
 describe("proposta e formulário seguro (P30)", () => {
-  async function propostaDaGruta(
-    condicaoId: string | null,
-    descontoPct = 0,
-  ) {
+  async function propostaDaGruta(condicaoId: string | null, descontoPct = 0) {
     const { venda } = repos("comercial", "aal2");
     const gruta = familiaPorNome("Gruta").id;
     const oportunidadeId = (await venda.oportunidadeDaFamilia(gruta))!;

@@ -79,7 +79,8 @@ export function QuadroPipeline({
 
   const efetivos = cartoes.map((c) =>
     otimista[c.oportunidadeId]
-      ? { ...c, [campo]: otimista[c.oportunidadeId] }
+      ? // Movido agora: sai da coluna de sessão não realizada na hora.
+        { ...c, [campo]: otimista[c.oportunidadeId], situacaoSessao: null }
       : c,
   ) as CartaoPipelineTela[];
 
@@ -210,6 +211,13 @@ export function QuadroPipeline({
               onDrop={(e) => {
                 e.preventDefault();
                 if (!virtual) aoSoltar(grupo.estagio as Estagio);
+                else if (arrastando) {
+                  definirArrastando(null);
+                  definirAlvo(null);
+                  definirAviso(
+                    "Sessão não realizada é só uma visão. Mova a família para um estágio.",
+                  );
+                }
               }}
               className={`${CLASSE_COLUNA} motion-safe:transition-[box-shadow,opacity] motion-safe:duration-140 ${
                 destacado ? "border-dourado bg-dourado-claro" : ""

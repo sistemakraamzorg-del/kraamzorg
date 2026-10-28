@@ -100,7 +100,6 @@ export function propostaDoBanco(valor: Json): Proposta {
             atendida: cidade.atendida !== false,
             requerConfirmacao: cidade.requer_confirmacao === true,
             taxaCentavos: numero(cidade.taxa_centavos),
-            taxaDiasBase: numero(cidade.taxa_dias_base) || 6,
           }
         : null,
     },

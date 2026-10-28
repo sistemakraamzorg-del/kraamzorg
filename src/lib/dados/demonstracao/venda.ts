@@ -1182,7 +1182,6 @@ export function criarVendaDemonstracao(
             atendida: taxa?.atendida ?? true,
             requerConfirmacao: taxa?.requerConfirmacao ?? false,
             taxaCentavos: taxa?.taxaCentavos ?? 0,
-            taxaDiasBase: numeroParametro("taxa_deslocamento_dias_base") ?? 6,
           },
         },
         pessoas: l.pessoas

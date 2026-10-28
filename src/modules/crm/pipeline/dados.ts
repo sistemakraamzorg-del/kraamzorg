@@ -82,7 +82,10 @@ export async function listarPipelineTela(
   const podeVerSessoes =
     filtro.pipeline === 1 &&
     (sessao?.papeis.some((p) => PAPEIS_VEEM_SESSOES.includes(p)) ?? false);
-  const sessoes = podeVerSessoes ? await venda.listarSessoes() : [];
+  // Falha da agenda deixa a coluna vazia; o pipeline continua de pé.
+  const sessoes = podeVerSessoes
+    ? await venda.listarSessoes().catch(() => [])
+    : [];
   const comSituacao = anexarSituacaoSessao(cartoes, sessoes);
 
   return comSituacao
