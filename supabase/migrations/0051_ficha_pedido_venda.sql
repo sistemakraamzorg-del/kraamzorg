@@ -436,6 +436,11 @@ begin
     return privado.formulario_contrato_enviar(formulario_contrato_enviar.token, formulario_contrato_enviar.dados,
                                               formulario_contrato_enviar.origem);
   end if;
+  -- freio: mesma resposta de link inválido da base, antes de validar a ficha
+  if exists (select 1 from public.familia f
+             where f.id = v_k.familia_id and f.estado_sensivel in ('bloqueio_total', 'encerrado_sensivel')) then
+    return pg_catalog.jsonb_build_object('situacao', 'invalido');
+  end if;
   v_origem := privado.formulario_origem(formulario_contrato_enviar.origem);
   if privado.formulario_limite(v_origem, v_k.id) then
     return privado.formulario_contrato_enviar(formulario_contrato_enviar.token, formulario_contrato_enviar.dados,
@@ -854,11 +859,11 @@ begin
    where o.id = (privado.venda_oportunidade(v_k.familia_id)).id;
 
   perform privado.venda_evento(v_k.familia_id, 'pedido', 'Pedido de venda revisado pelo comercial',
-    pg_catalog.jsonb_build_object('contrato_id', v_k.id));
+    pg_catalog.jsonb_build_object('contrato_id', v_k.id, 'motivo', v_motivo));
   perform privado.venda_log('pedido_revisado', 'contrato', v_k.id::text, v_antes,
     pg_catalog.jsonb_build_object('pacote_versao_id', v_pv.id, 'forma_pagamento', v_k.forma_pagamento,
       'modelo', v_k.modelo, 'taxa_centavos', v_k.taxa_deslocamento_centavos, 'desconto_centavos', v_k.desconto_centavos,
-      'condicoes_especiais', v_esp is not null, 'motivo', v_motivo));
+      'condicoes_especiais', v_esp is not null, 'com_motivo', true));
 
   return pg_catalog.jsonb_build_object('ok', true, 'contrato_id', v_k.id,
     'conta', privado.venda_conta(v_k.valor_centavos, v_k.taxa_deslocamento_centavos, v_k.desconto_centavos, v_k.parcelas));
@@ -931,6 +936,10 @@ begin
   end if;
   if v_k.aprovado_em is null then
     perform privado.venda_recusar('pedido_sem_aprovacao');
+  end if;
+  if exists (select 1 from public.familia f where f.id = v_k.familia_id
+             and (f.nao_contatar or f.estado_sensivel in ('bloqueio_total', 'encerrado_sensivel'))) then
+    perform privado.venda_recusar('familia_em_estado_sensivel');
   end if;
   v_id := privado.cobranca_gerar(v_k.id);
   return privado.cobranca_dados_link(v_id);
@@ -1111,7 +1120,9 @@ begin
   if not found then
     return pg_catalog.jsonb_build_object('mudou', false, 'motivo', 'cobranca_nao_encontrada');
   end if;
-  select k.* into v_k from public.contrato k where k.id = v_c.contrato_id;
+  -- travado: a assinatura e o pagamento chegando juntos não podem se perder
+  -- um do outro (cobranca_gerar também trava o contrato)
+  select k.* into v_k from public.contrato k where k.id = v_c.contrato_id for update;
   select f.* into v_f from public.familia f where f.id = v_k.familia_id;
 
   if v_c.status = 'paga' then

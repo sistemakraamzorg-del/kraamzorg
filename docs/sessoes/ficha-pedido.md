@@ -58,6 +58,15 @@ Do Gabriel:
 - Pagamento antes da assinatura: o gatilho `ao_pagar_cobranca` (0021) já abre acompanhamento e consulta pré-natal no pagamento, mesmo sem assinatura.
 - Link único por forma: o link sai com o valor da forma escolhida (Pix com desconto, cartão sem); confirmar se a InfinitePay deixa pagar com cartão um link de Pix.
 
+- Foro: os três modelos elegem a Comarca de São Paulo/SP com renúncia expressa; o revisor apontou risco de abusividade em contrato de consumo (CDC arts. 51 e 101). Texto mantido como está no Drive.
+- Desconto manual na revisão: o comercial pode dar desconto até o valor do pacote e aprovar o próprio pedido (a ficha tira a trava `desconto_sem_aprovacao` da proposta). Decidir se desconto acima do Pix exige a diretoria.
+
+Riscos que ficaram (revisão do fim da sessão):
+- Link da InfinitePay sem reserva no banco: dois cliques simultâneos, ou uma falha entre criar o link e registrar, podem deixar dois links vivos (o mesmo vale hoje na tela da cobrança do financeiro). Correção futura: reserva como a da Autentique.
+- Aprovação sem conferir versão: se outra pessoa revisar entre a leitura da tela e o "Aprovar e enviar", vale o que estiver gravado. A tela já trava o botão com a revisão local não salva.
+
+Corrigido depois da revisão: freio no invólucro do formulário (link de família em bloqueio responde inválido antes de validar a ficha), lock do contrato na baixa (assinatura e pagamento simultâneos), freio em `api.pedido_cobranca`, motivo da revisão fora do log (vai no evento), desconto manual pré-preenchido na revisão.
+
 Da Kraamzorg (homologação, fora do repositório):
 - `parametro.contrato_kraamzorg`: razão social, CNPJ, endereço, `representante_nome` e `representante_documento` (CPF e RG do representante só no cofre e no banco).
 

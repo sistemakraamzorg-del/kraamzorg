@@ -78,7 +78,19 @@ export function PainelPedido({ pedido }: { pedido: PedidoVenda }) {
         <BlocoLink pedido={pedido} />
       ) : null}
 
-      {emRevisao && k ? <BlocoRevisao pedido={pedido} /> : null}
+      {emRevisao && k ? (
+        <BlocoRevisao
+          key={[
+            k.pacoteVersaoId,
+            k.formaPagamento,
+            k.modelo,
+            k.condicoesEspeciais,
+            k.conta.totalCentavos,
+            k.conta.descontoCentavos,
+          ].join("|")}
+          pedido={pedido}
+        />
+      ) : null}
 
       {enviado && k ? <BlocoAndamento pedido={pedido} /> : null}
     </div>
@@ -248,7 +260,25 @@ function BlocoRevisao({ pedido }: { pedido: PedidoVenda }) {
   const [taxa, definirTaxa] = React.useState(
     centavosParaCampo(k.conta.taxaCentavos),
   );
-  const [desconto, definirDesconto] = React.useState("");
+  // Desconto manual salvo antes aparece no campo; vazio é o da regra.
+  const [desconto, definirDesconto] = React.useState(() => {
+    const salvo = pedido.pacotes.find(
+      (p) => p.pacoteVersaoId === k.pacoteVersaoId,
+    );
+    const regra = salvo
+      ? condicaoDaForma(
+          salvo.valorCentavos,
+          k.formaPagamento ?? "pix",
+          pedido.pixDescontoPct,
+          salvo.parcelasMaxSemJuros,
+        ).descontoCentavos
+      : null;
+    return regra !== null && regra !== k.conta.descontoCentavos
+      ? centavosParaCampo(k.conta.descontoCentavos)
+      : "";
+  });
+  // Revisão com mudança não salva: aprovar valeria o que está gravado.
+  const [editado, definirEditado] = React.useState(false);
 
   const pacote = pedido.pacotes.find((p) => p.pacoteVersaoId === pacoteId);
   const taxaCentavos = centavosDoCampo(taxa);
@@ -316,7 +346,11 @@ function BlocoRevisao({ pedido }: { pedido: PedidoVenda }) {
           ) : null}
         </dl>
 
-        <form action={revisar} className="flex flex-col gap-4">
+        <form
+          action={revisar}
+          onChange={() => definirEditado(true)}
+          className="flex flex-col gap-4"
+        >
           <input type="hidden" name="familiaId" value={pedido.familia.id} />
           <input type="hidden" name="contratoId" value={k.id} />
           <CampoSelecao
@@ -445,11 +479,17 @@ function BlocoRevisao({ pedido }: { pedido: PedidoVenda }) {
           largaTotal
           carregando={enviando}
           rotuloCarregando="Enviando"
-          disabled={pedido.sensivel}
+          disabled={pedido.sensivel || editado}
           onClick={aprovarEEnviar}
         >
           Aprovar e enviar
         </Botao>
+        {editado ? (
+          <p className="text-apoio text-texto-2">
+            Salve a revisão antes de aprovar: a aprovação vale o que está
+            gravado.
+          </p>
+        ) : null}
       </aside>
     </div>
   );
