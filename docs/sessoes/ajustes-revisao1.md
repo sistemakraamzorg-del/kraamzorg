@@ -13,19 +13,97 @@ Migration `supabase/migrations/0050_ajustes_revisao1.sql`, **escrita e testada n
 
 Seed atualizado (pacotes já com 4x, Pix sem aprovação, texto do link). Testes: novo `supabase/tests/050_ajustes_revisao1.sql` (19); `008`, `018`, `019` ajustados (o fluxo de aprovação do 018 usa agora uma condição de teste com `requer_aprovacao`). Rodados no Postgres local: 000, 008, 018, 019 e 050 verdes. A suíte inteira não rodou depois da mudança. Antes da mudança, só o `016_seguranca` falhava (tempo de máquina, não lógica).
 
+## Feito na retomada de 27/10 (app)
+
+Commits WIP em ordem: `2a3d229`, `b35f189`, `3ed3cf6` (PRD, separado), `d54a0ea`, e os três que aproveitaram as worktrees dos agentes. Último commit no fim deste arquivo.
+
+1. Proposta (itens 1 a 4, lado do app). `PacoteProposta` ganhou `sobMedida` e `taxaCentavos` (taxa proporcional que a 0050 devolve por pacote); a cidade ganhou `taxaDiasBase`. O formulário da proposta usa a taxa do pacote escolhido, não a da cidade, e marca "pacote sob medida" na descrição. Demonstração: pacotes vigentes em 4x, Pix sem aprovação, `taxa_deslocamento_dias_base` = 6 e `taxaProporcional` espelhando `privado.taxa_deslocamento`; o texto `link_pagamento` diz 4x. Testes: `calculo.test.ts` (Pix sem aprovação, condição marcada pede), `venda.test.ts` (Pix entra sem aprovação e gera o link; 12 dias pagam o dobro da taxa de 6; desconto manual barra o link), `acoes.test.ts` (idem pela ação). A paridade dos parâmetros procura também na 0050, porque o parâmetro novo nasce na migration e não no seed.
+2. Configurações: botão "Novo pacote" (nome, dias, horas, preço, parcelas, vigência, gemelar, sob medida marcado por padrão) com `criarPacoteAction`; `sob_medida` no `types.ts`, no repositório Supabase e na demonstração; "sob medida" aparece na linha do pacote. Teste em `configuracoes/dados/demonstracao.test.ts`. Na demonstração o pacote novo não aparece na proposta (a loja de Configurações é separada da loja de venda); no Supabase aparece, porque `api.proposta` lê `pacote`.
+3. PRD (commit separado `3ed3cf6`): 3.2 (4x, tabela de parcelas em 4x, pacote sob medida), 3.3 (taxa proporcional), condições comerciais, 6.3 (`pacote.sob_medida`), seed, C-04 e C-05 resolvidos, C-30 e `link_pagamento` em 4x, C-37 novo (parâmetro da base de dias, com [confirmar] para Apucarana e Arapongas).
+4. Item 5, Famílias: etiquetas de motivo no lugar do filtro "Com freio": "Aguardando resposta" (P2 proposta enviada, em negociação), "Aguardando contrato" (ganho, contrato gerado, aguardando assinatura) e "Aguardando pagamento" (assinado, cobrança gerada). Saem do estágio da oportunidade (`etiquetaDoEstagio`, sem campo novo), aparecem como selo na linha e como filtro em pílula; o número "Com freio" virou "Aguardando a família". O freio do capítulo 8 não mudou: botão no cabeçalho da família, selo de atenção na linha e o grupo "Com o freio puxado" no fim da lista continuam; família em freio fica sem etiqueta.
+5. Itens 6, 7 e 11, aproveitados das worktrees dos agentes (que partiam de `d8bdaa2`, anterior ao redesenho; os patches foram lidos e encaixados no código atual, as worktrees ficaram intactas):
+   - Item 6, pipeline: coluna "Sessão não realizada" logo depois de "Sessão agendada", com quem teve a última sessão cancelada, sem comparecimento ou remarcada (`sessao-nao-realizada.ts`, lido de `api.sessoes_venda`, sem migration), selo da situação no cartão e filtro "Sessão de venda" no computador e na folha do celular. A coluna não é estágio do banco: não recebe cartão arrastado; o cartão sai dela arrastando para um estágio de verdade. Na demonstração a coluna fica vazia (não há sessão nessa situação no seed); a regra tem teste próprio.
+   - Item 7, Tarefas por equipe: abas Kanban e Lista e filtro por pessoa, na URL (`?visao=lista&pessoa=`). A pessoa é da equipe (nome de quem é responsável), nunca de família. A lista é só leitura; as ações seguem no Kanban. e2e novo `tests/e2e/p18-tarefas/tarefas-equipe.spec.ts`; o axe achou a região rolável da lista sem foco por teclado, corrigido.
+   - Item 11, Painel: rótulos do eixo x do gráfico de colunas não se sobrepõem (passo mínimo pelo rótulo mais longo) e o número grande quebra em vez de estourar no celular.
+
+Verificado: `pnpm typecheck` e `pnpm lint` limpos (1 aviso que já existia). Vitest dos módulos mexidos verde. e2e só das telas mexidas, celular e computador: Configurações/pacotes, proposta e formulário (P29/P30), lista de Famílias, pipeline (P15 a P17) e Tarefas por equipe. Não rodei pgTAP nem `e2e:offline` nesta retomada: nada de banco mudou desde a 0050.
+
 ## Falta, em ordem
 
-1. Lado do app dos itens 1 a 4 (nada feito ainda):
-   - `src/lib/dados/tipos-venda.ts` (`PacoteProposta.taxaCentavos`, `sobMedida`), `src/lib/dados/supabase/venda.ts` (mapear os campos novos), dados de demonstração (`src/lib/dados/demonstracao/venda.ts`, `venda-fixtures.ts`: taxa por pacote, Pix sem aprovação, 4x).
-   - `src/modules/crm/proposta/componentes/formulario-proposta.tsx`: `taxaCentavos` vem do pacote escolhido, não da cidade; marcar pacote sob medida na lista.
-   - Configurações: formulário "Novo pacote" (nome, dias, horas, preço, parcelas, sob medida). O repositório já tem `criarPacote`; falta a ação, o campo `sobMedida` e a tela. `src/lib/db/types.ts` precisa da coluna nova.
-   - Testes Vitest de `calculo.test.ts`, `venda.test.ts`, demonstração.
-2. PRD num commit separado: C-04 (Pix 5% automático, sem aprovação), C-05 (4x sem juros), 3.2 (4x, taxa proporcional, pacote sob medida), 6.3 (`pacote.sob_medida`), parâmetro novo no capítulo 22.
-3. Item 5: etiquetas de motivo nas Famílias no lugar de "com freio" (`src/modules/crm/ficha/lista-familias.ts`), sem mexer no freio do capítulo 8.
-4. Itens 6, 7 e 11: três agentes começaram em worktrees próprias e foram parados no encerramento, sem commit. O trabalho parcial ficou nas worktrees: pipeline em `.claude/worktrees/agent-a5f1693fedf3f7854` (testes do módulo verdes, faltava typecheck), tarefas em `agent-a5e1f026148ea4c42`, painel em `agent-a83458cc1aea24591`. Conferir o `git status` de cada uma antes de refazer.
-5. Item 9 (vários papéis por usuário, enfermeira só vê família designada, designação por seleção): mexe em RLS de tabela assistencial; parar e pedir revisão antes.
-6. Item 10 (portal da família só para a equipe).
-7. Item 8 saiu desta sessão: foi para a kz-visita.
+1. Item 9 (vários papéis por usuário, enfermeira só vê família designada, Edilaine vê tudo, designação por seleção do cadastro de equipe): parado para revisão. Desenho e SQL na seção abaixo. Nada foi escrito em `supabase/migrations/`.
+2. Item 10 (portal da família só para a equipe): não comecei.
+3. Revisar e aplicar a 0050 (Gabriel).
+4. Item 8 está na kz-visita.
+
+## Item 9: desenho para revisão (não codado)
+
+### O que já existe
+
+- `usuario_papel` já guarda vários papéis por pessoa (0002) e o convite já deixa marcar mais de um (`(auth)/_componentes/formularios.tsx`). Falta editar os papéis de quem já entrou: não existe tela, e as políticas `incluir` e `excluir` de `usuario_papel` (0007) já deixam só a diretoria fazer.
+- A enfermeira já só vê família designada: `privado.familias_atribuidas()` (0007) devolve as famílias com designação aceita da profissional cujo `profissional.usuario_id = auth.uid()`. Como as políticas somam papéis com `or`, quem tem também coordenação ou diretoria vê tudo, que é o caso da Edilaine. Quem tem enfermeira e comercial vê a família inteira pelo lado comercial, mas o assistencial continua só o designado (as `assistencial.ler_*` não abrem por comercial).
+- A designação na tela do radar já é por seleção (`EscolhaUnica` com as candidatas da tabela `profissional`). O texto livre está um passo antes: o cadastro da profissional na Equipe tem o nome digitado e não liga o cadastro ao login. O formulário só repassa `usuarioId` escondido quando ele já existe; não há como escolher. Sem o vínculo, `familias_atribuidas()` não acha a profissional e a enfermeira não vê nenhuma família, nem a designada.
+
+### O que proponho
+
+1. Equipe, formulário da profissional: campo "Login da profissional" com seleção entre as pessoas com papel `enfermeira` (ou `coordenacao`, para a Edilaine fazer visita) ainda sem cadastro ligado. Ao escolher, o nome do cadastro pode vir do perfil. `api.salvar_profissional` já valida o perfil e recusa login ligado a duas profissionais.
+2. Para a coordenação montar essa lista ela precisa ler quem tem papel de enfermeira, e hoje não pode: a política `ler` de `usuario_papel` só mostra os próprios papéis, e todos só para a diretoria. Em vez de abrir a tabela, uma função de `api` devolve só id e nome, só de quem pode ser ligado.
+3. Trocar o login de uma profissional que já tem login muda quem lê o prontuário das famílias dela. Proponho que só a diretoria troque, que a coordenação só ligue quando o campo está vazio, e que o perfil ligado precise ter papel `enfermeira` ou `coordenacao`.
+4. Configurações ou Usuários: tela da diretoria para marcar e desmarcar papéis de quem já existe, usando as políticas atuais de `usuario_papel` (sem SQL novo). Tirar o último papel de alguém deixa a pessoa sem acesso a nada; a tela avisa antes.
+
+### SQL proposto (migration 0051, ainda não escrita em arquivo)
+
+```sql
+-- 1. Lista para o vínculo login x profissional (coordenação e diretoria, AAL2).
+create function api.usuarios_para_vincular_profissional()
+  returns table (usuario_id uuid, nome text)
+  language plpgsql
+  stable
+  security definer
+  set search_path = ''
+  as $$
+begin
+  perform privado.autorizar(array['coordenacao', 'diretoria']::public.papel_usuario[], true);
+  return query
+    select p.id, p.nome
+    from public.perfil p
+    where p.ativo
+      and exists (select 1 from public.usuario_papel up
+                  where up.usuario_id = p.id and up.papel in ('enfermeira', 'coordenacao'))
+      and not exists (select 1 from public.profissional pr where pr.usuario_id = p.id)
+    order by p.nome;
+end;
+$$;
+comment on function api.usuarios_para_vincular_profissional() is 'Revisão 1 item 9: pessoas ativas com papel enfermeira ou coordenacao ainda sem cadastro de profissional, para o campo de seleção da Equipe. Só id e nome. Coordenação e diretoria, AAL2.';
+revoke execute on function api.usuarios_para_vincular_profissional() from public, anon;
+grant execute on function api.usuarios_para_vincular_profissional() to authenticated;
+
+-- 2. Regra do vínculo, dentro de api.salvar_profissional (create or replace a
+--    partir da versão da 0022, acrescentando depois de 'usuario_ja_vinculado'):
+--
+--   if salvar_profissional.usuario_id is not null and not exists (
+--        select 1 from public.usuario_papel up
+--        where up.usuario_id = salvar_profissional.usuario_id
+--          and up.papel in ('enfermeira', 'coordenacao')) then
+--     perform privado.equipe_recusar('usuario_sem_papel_de_visita');
+--   end if;
+--   if not v_novo
+--      and v_antes.usuario_id is not null
+--      and v_antes.usuario_id is distinct from salvar_profissional.usuario_id
+--      and not privado.tem_papel('diretoria') then
+--     perform privado.equipe_recusar('troca_de_login_so_diretoria');
+--   end if;
+--
+--   (v_antes hoje é lido só no ramo de update: a leitura passa para antes
+--   dessas checagens.)
+
+-- 3. Auditoria: nada novo. profissional já tem o gatilho auditar (0005, toda
+--    tabela de public), e usuario_id não está na lista de colunas ocultas: a
+--    troca de login fica no log com antes e depois.
+```
+
+Testes pgTAP que acompanham: enfermeira sem vínculo não lê nada pelas `assistencial.ler_*`; com vínculo e designação aceita lê só a família dela; enfermeira com coordenação lê todas; coordenação não troca login já ligado; diretoria troca e o log grava; a função nova recusa comercial e AAL1.
+
+Perguntas para o Gabriel: (a) a coordenação pode ligar login vazio ou só a diretoria? (b) a Edilaine também tem cadastro de profissional (faz visita)? Se sim, ela entra na lista pelo papel `coordenacao`.
 
 ## Decisões
 
@@ -43,7 +121,7 @@ Seed atualizado (pacotes já com 4x, Pix sem aprovação, texto do link). Testes
 ## Como retomar
 
 ```bash
-cd ~/Desktop/kraamzorg/.claude/worktrees/local-ajustes-revisao1-0420c4
+cd ~/kraamzorg/.claude/worktrees/local-ajustes-revisao1-0420c4
 pnpm install --frozen-lockfile
 pnpm vitest run src/modules/crm/proposta src/lib/dados --maxWorkers=2
 ```
@@ -58,4 +136,6 @@ psql -h 127.0.0.1 -p 54351 -U postgres -d kraamzorg -f supabase/tests/000_harnes
 
 (`pg_prove` não instalou; `testar.sh` espera `/usr/bin/pg_prove`. Rodar cada arquivo com `psql` e procurar `not ok`.)
 
-Primeiro passo ao voltar: item 1 da lista "Falta" (lado do app da proposta).
+Primeiro passo ao voltar: a resposta do Gabriel sobre o item 9; depois o item 10.
+
+Último commit: ver `git log -1` (atualizado no commit deste arquivo).
