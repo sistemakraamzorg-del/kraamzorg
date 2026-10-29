@@ -66,6 +66,45 @@ export type Database = {
         Args: { oportunidade_id: string };
         Returns: Json;
       };
+      aprovar_pedido_venda: {
+        Args: { contrato_id: string };
+        Returns: Json;
+      };
+      gerar_link_ficha_pedido: {
+        Args: {
+          gestante_nome?: string;
+          oportunidade_id: string;
+          pagador_nome?: string;
+          pagador_pessoa_id?: string;
+          para_quem?: string;
+        };
+        Returns: Json;
+      };
+      pedido_cobranca: {
+        Args: { contrato_id: string };
+        Returns: Json;
+      };
+      pedido_registrar_link: {
+        Args: { cobranca_id: string; slug?: string; url: string };
+        Returns: Json;
+      };
+      pedido_venda: {
+        Args: { familia_id: string };
+        Returns: Json;
+      };
+      revisar_pedido_venda: {
+        Args: {
+          condicoes_especiais: string | null;
+          contrato_id: string;
+          desconto_centavos: number | null;
+          forma_pagamento: string;
+          modelo: string;
+          motivo: string;
+          pacote_versao_id: string;
+          taxa_deslocamento_centavos: number;
+        };
+        Returns: Json;
+      };
       aprovar_evolucao: {
         Args: { p_relatorio_id: string; p_versao_base?: number };
         Returns: Json;

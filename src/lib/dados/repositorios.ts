@@ -66,6 +66,7 @@ import type {
 import type {
   AberturaFormulario,
   Condutor,
+  ContaProposta,
   DadosFormularioContrato,
   DesfechoSessao,
   FiltroSessoes,
@@ -85,11 +86,15 @@ import type {
 } from "./tipos-venda";
 import type {
   CobrancaDetalhe,
+  CobrancaPedido,
   DadosLinkPagamento,
   DadosParaContrato,
   ListaCobrancas,
   PedidoBaixaManual,
+  PedidoLinkFicha,
+  PedidoVenda,
   ReservaEnvioContrato,
+  RevisaoPedido,
   SituacaoCobranca,
   SituacaoContrato,
 } from "./tipos-contrato";
@@ -386,6 +391,20 @@ export interface PortalRepositorio {
   ): Promise<void>;
 }
 
+/** Pedido de venda da ficha (0051): link, revisão, aprovação e cobrança antes da assinatura. */
+export interface PedidoRepositorio {
+  obter(familiaId: string): Promise<PedidoVenda>;
+  gerarLinkFicha(pedido: PedidoLinkFicha): Promise<LinkFormulario>;
+  revisar(revisao: RevisaoPedido): Promise<ContaProposta>;
+  aprovar(contratoId: string): Promise<{ jaAprovado: boolean }>;
+  cobranca(contratoId: string): Promise<CobrancaPedido>;
+  registrarLink(
+    cobrancaId: string,
+    url: string,
+    slug: string | null,
+  ): Promise<void>;
+}
+
 export interface Repositorios {
   familias: FamiliasRepositorio;
   ficha: FichaRepositorio;
@@ -396,6 +415,7 @@ export interface Repositorios {
   venda: VendaRepositorio;
   contratos: ContratoRepositorio;
   cobrancas: CobrancaRepositorio;
+  pedido: PedidoRepositorio;
   operacao: OperacaoRepositorio;
   equipe: EquipeRepositorio;
   portal: PortalRepositorio;

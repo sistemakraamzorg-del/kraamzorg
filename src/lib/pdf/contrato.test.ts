@@ -1,10 +1,11 @@
 // @vitest-environment node
 /**
- * P31 item 1: o modelo provisório do contrato (C-11) vira PDF com
- * contratante, pagador, pacote (dias vezes horas e total, enfermeira
- * obstétrica ou neonatal, as quatro frentes, pré-natal online), valor,
- * taxa, parcelas e a versão do modelo; a variante de presente sai sem
- * valores. Dado 100% sintético.
+ * P31 item 1 e ficha de pedido (0051): o modelo adaptado dos contratos da
+ * Kraamzorg vira PDF com contratante (estado civil e profissão), pagador,
+ * pacote (dias, horas, teleconsulta), valor, taxa, forma de pagamento,
+ * condições especiais, o Anexo I e a versão do modelo; gemelar no plural,
+ * extensão sem teleconsulta; a variante de presente sai sem valores. Dado
+ * 100% sintético.
  */
 import { describe, expect, it, vi } from "vitest";
 
@@ -70,6 +71,8 @@ function dados(
       cpf: "11144477735",
       endereco,
       dataNascimento: "1992-03-04",
+      estadoCivil: "casada",
+      profissao: "Engenheira de Teste",
     },
     pagador:
       variante === "presente"
@@ -96,31 +99,123 @@ describe("conteúdo do contrato", () => {
     );
   });
 
-  it("completa: partes, pacote (dias x horas = total), quatro frentes, pré-natal e valores", () => {
+  it("completa: partes, qualificação, objeto, valor no texto, forma e Anexo I", () => {
     const r = montarConteudoContrato(dados(), new Date("2026-09-29T15:00:00Z"));
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const texto = textosDoContrato(r.conteudo).join("\n");
+    expect(r.conteudo.modelo).toBe("padrao");
     expect(texto).toContain("Marina Teste Fluxo");
     expect(texto).toContain("111.444.777-35");
     expect(texto).toContain("04/03/1992");
+    expect(texto).toContain("Casada");
+    expect(texto).toContain("Engenheira de Teste");
     expect(texto).toContain("Rafael Teste Fluxo");
-    expect(texto).toContain("pacote Essencial");
-    expect(texto).toContain("enfermeira obstétrica ou neonatal");
-    expect(texto).toContain("São 6 dias de visita, com 3 horas por visita");
-    expect(texto).toContain("total de 18 horas");
-    expect(texto).toContain("A mãe:");
-    expect(texto).toContain("O bebê:");
-    expect(texto).toContain("A amamentação:");
-    expect(texto).toContain("A família:");
-    expect(texto).toContain("pré-natal online");
+    expect(texto).toContain("Cláusula primeira. Objeto");
+    expect(texto).toContain("enfermeira neonatal ou obstétrica");
+    expect(texto).toContain("à CONTRATANTE e ao recém-nascido");
+    expect(texto).toContain("valor total de R$ 4.550");
+    expect(texto).toContain("protocolo de 6 dias consecutivos");
+    expect(texto).toContain("atendimento diário de 3 horas");
+    expect(texto).toContain("1 teleconsulta de pré-natal");
+    expect(texto).toContain("Para a mãe");
+    expect(texto).toContain("laserterapia mamilar, se houver indicação;");
+    expect(texto).toContain("Foro da Comarca de São Paulo/SP");
     expect(texto).toContain("R$ 4.200");
     expect(texto).toContain("R$ 350");
-    expect(texto).toContain("R$ 4.550");
-    expect(texto).toContain("até 3 vezes sem juros");
-    expect(texto).toContain("C-11 provisório");
+    expect(texto).toContain("Em até 3 vezes sem juros");
+    expect(texto).toContain("Kraamzorg 2026-10 (adaptado)");
     expect(texto).toContain("29/09/2026");
-    expect(r.conteudo.aviso).toMatch(/provisório/);
+    expect(texto).not.toContain("Condições especiais desta contratação");
+    expect(r.conteudo.preambulo).toMatch(/Assistência Domiciliar Pós-Natal/);
+    expect(r.conteudo.aviso).toMatch(/leitura final/);
+  });
+
+  it("gemelar: recém-nascidos e bebês no plural", () => {
+    const r = montarConteudoContrato(
+      dados("completa", (d) => {
+        d.contrato.modelo = "gemelar";
+      }),
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const texto = textosDoContrato(r.conteudo).join("\n");
+    expect(texto).toContain("aos recém-nascidos");
+    expect(texto).toContain("a mãe e os bebês");
+    expect(texto).toContain("no dia do nascimento dos bebês");
+    expect(texto).not.toContain("e ao recém-nascido,");
+  });
+
+  it("sem modelo no contrato, pacote gemelar escolhe o gemelar", () => {
+    const r = montarConteudoContrato(
+      dados("completa", (d) => {
+        d.pacote.gemelar = true;
+      }),
+    );
+    expect(r.ok && r.conteudo.modelo).toBe("gemelar");
+  });
+
+  it("extensão: mais N dias, sem teleconsulta", () => {
+    const r = montarConteudoContrato(
+      dados("completa", (d) => {
+        d.contrato.modelo = "extensao";
+      }),
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const texto = textosDoContrato(r.conteudo).join("\n");
+    expect(texto).toContain("extensão de mais 6 dias consecutivos");
+    expect(texto).not.toContain("teleconsulta");
+  });
+
+  it("forma da ficha: Pix à vista ou cartão em até N vezes", () => {
+    const pix = montarConteudoContrato(
+      dados("completa", (d) => {
+        d.contrato.formaPagamento = "pix";
+        d.contrato.conta.parcelas = 1;
+      }),
+    );
+    expect(pix.ok && textosDoContrato(pix.conteudo).join("\n")).toContain(
+      "Pix à vista",
+    );
+    const cartao = montarConteudoContrato(
+      dados("completa", (d) => {
+        d.contrato.formaPagamento = "cartao";
+        d.contrato.conta.parcelas = 4;
+      }),
+    );
+    expect(cartao.ok && textosDoContrato(cartao.conteudo).join("\n")).toContain(
+      "Cartão de crédito em até 4 vezes sem juros",
+    );
+  });
+
+  it("condições especiais entram como parágrafo da cláusula quinta", () => {
+    const r = montarConteudoContrato(
+      dados("completa", (d) => {
+        d.contrato.condicoesEspeciais = "Taxa de deslocamento pela metade.";
+      }),
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const quinta = r.conteudo.clausulas.find((c) => c.valores.length > 0);
+    expect(quinta?.paragrafos).toContain(
+      "Parágrafo terceiro. Condições especiais desta contratação: Taxa de deslocamento pela metade.",
+    );
+  });
+
+  it("representante da contratada só aparece quando cadastrado", () => {
+    const sem = montarConteudoContrato(dados());
+    expect(sem.ok && textosDoContrato(sem.conteudo)).not.toContain(
+      "Representante",
+    );
+    const com = montarConteudoContrato(
+      dados("completa", (d) => {
+        d.kraamzorg.representanteNome = "Pessoa Teste Representante";
+      }),
+    );
+    expect(com.ok && textosDoContrato(com.conteudo)).toContain(
+      "Pessoa Teste Representante",
+    );
   });
 
   it("uma parcela só: a forma é à vista e não cita parcelamento", () => {
@@ -132,7 +227,7 @@ describe("conteúdo do contrato", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const texto = textosDoContrato(r.conteudo).join("\n");
-    expect(texto).toContain("à vista");
+    expect(texto).toContain("À vista");
     expect(texto).not.toContain("sem juros");
   });
 
@@ -239,7 +334,7 @@ describe("PDF do contrato", () => {
     expect(paginas.length).toBeGreaterThanOrEqual(1);
     const textos = textoDasPaginas(r.buffer);
     textos.forEach((pagina, i) => {
-      expect(pagina).toContain("Modelo C-11 provisório");
+      expect(pagina).toContain("Modelo Kraamzorg 2026-10 (adaptado)");
       expect(pagina).toContain(`Página ${i + 1} de ${textos.length}`);
     });
     const tudo = textos.join(" ");

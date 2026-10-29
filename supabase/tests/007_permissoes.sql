@@ -1008,6 +1008,8 @@ select set_eq(
             ('api.registrar_gravacao_sessao_venda'), ('api.salvar_resumo_sessao_venda'),
             ('api.proposta'), ('api.salvar_proposta'), ('api.aprovar_desconto'),
             ('api.gerar_link_formulario_contrato'),
+            ('api.gerar_link_ficha_pedido'), ('api.pedido_venda'), ('api.revisar_pedido_venda'),
+            ('api.aprovar_pedido_venda'), ('api.pedido_cobranca'), ('api.pedido_registrar_link'),
             ('api.contrato_situacao'), ('api.dados_para_contrato'), ('api.registrar_contrato_gerado'),
             ('api.reservar_envio_contrato'), ('api.concluir_envio_contrato'), ('api.liberar_envio_contrato'),
             ('api.gerar_cobranca'), ('api.cobrancas'), ('api.cobranca'), ('api.dados_link_pagamento'),

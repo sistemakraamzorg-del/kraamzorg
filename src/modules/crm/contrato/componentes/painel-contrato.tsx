@@ -233,6 +233,28 @@ export function PainelContrato({
             </>
           ) : null}
 
+          {etapa === "aguardando_aprovacao" ? (
+            <>
+              <h2 className="text-3 text-texto font-semibold">
+                A ficha de pedido chegou e espera a aprovação
+              </h2>
+              <p className="text-corpo text-texto-2">
+                O contrato deste pedido sai pela tela do pedido de venda, depois
+                da revisão e da aprovação do comercial.
+              </p>
+              <Botao
+                asChild
+                variante="secundario"
+                tamanho="compacto"
+                className="self-start"
+              >
+                <Link href={`/familias/${familia.id}/pedido`}>
+                  Ir para o pedido de venda
+                </Link>
+              </Botao>
+            </>
+          ) : null}
+
           {etapa === "pronto_para_gerar" ? (
             <>
               <h2 className="text-3 text-texto font-semibold">

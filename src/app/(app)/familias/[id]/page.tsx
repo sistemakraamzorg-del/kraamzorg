@@ -209,6 +209,17 @@ export default async function PaginaFicha({
                                 Abrir a proposta
                               </Link>
                             </Botao>
+                            <Botao
+                              asChild
+                              variante="secundario"
+                              tamanho="compacto"
+                            >
+                              <Link
+                                href={`/familias/${ficha.familiaId}/pedido`}
+                              >
+                                Abrir o pedido de venda
+                              </Link>
+                            </Botao>
                             {ficha.oportunidade?.estagioP2 &&
                             !["proposta_enviada", "em_negociacao"].includes(
                               ficha.oportunidade.estagioP2,

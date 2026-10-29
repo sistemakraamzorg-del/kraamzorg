@@ -1,3 +1,4 @@
+import { aplicarFicha, errosDaFicha, fichaDaAbertura } from "./pedido";
 import { createHash, randomBytes } from "node:crypto";
 import { exigeMfa, type Papel } from "@/lib/auth/papeis";
 import type { NivelAutenticacao } from "@/lib/auth/tipos";
@@ -107,6 +108,13 @@ export interface ContratoDemo {
   autentiqueDocId?: string | null;
   enviadoEm?: string | null;
   assinadoEm?: string | null;
+  /** Ficha de pedido (0051). */
+  ficha?: boolean;
+  modelo?: "padrao" | "gemelar" | "extensao" | null;
+  formaPagamento?: "pix" | "cartao" | null;
+  condicoesEspeciais?: string | null;
+  aprovadoEm?: string | null;
+  aprovadoPor?: string | null;
 }
 
 /** Cobrança da demonstração (P32): uma por contrato, como no banco. */
@@ -144,6 +152,8 @@ interface DadosContratoDemo {
   cpf: string;
   dataNascimento: string | null;
   endereco: EnderecoFormulario;
+  estadoCivil?: string | null;
+  profissao?: string | null;
 }
 
 export interface LojaVenda {
@@ -223,7 +233,7 @@ export function texto(chave: string): string | null {
   );
 }
 
-function numeroParametro(chave: string, campo?: string): number | null {
+export function numeroParametro(chave: string, campo?: string): number | null {
   const valor = PARAMETROS_VENDA[chave];
   const alvo =
     campo && valor && typeof valor === "object" && !Array.isArray(valor)
@@ -241,7 +251,7 @@ function taxaProporcional(taxaCentavos: number, dias: number | null): number {
   return Math.round((taxaCentavos * dias) / base);
 }
 
-function textoParametro(chave: string, campo?: string): string | null {
+export function textoParametro(chave: string, campo?: string): string | null {
   const valor = PARAMETROS_VENDA[chave];
   const alvo =
     campo && valor && typeof valor === "object" && !Array.isArray(valor)
@@ -325,7 +335,7 @@ function situacaoFormulario(
     : "vencido";
 }
 
-function vigenteHoje() {
+export function vigenteHoje() {
   const hoje = diaBrasilia(new Date());
   return VERSOES_PACOTE.filter(
     (v) =>
@@ -1670,6 +1680,7 @@ export function criarFormularioDemonstracao(): FormularioContratoRepositorio {
         nomePagador: pagador?.nome ?? null,
         nomeTestemunha: testemunha?.nome ?? null,
         termoVersao: textoParametro("termo_lgpd_contrato_versao"),
+        ficha: fichaDaAbertura(k),
         textos: textosFormulario(primeiroNome(mae?.nome), {
           quem_pediu: quem ?? "A equipe da Kraamzorg",
           minutos: numeroParametro("formulario_contrato", "duracao_minutos"),
@@ -1749,6 +1760,17 @@ export function criarFormularioDemonstracao(): FormularioContratoRepositorio {
       ) {
         erros.consentimento = "obrigatorio";
       }
+      if (k.ficha) {
+        const daFicha = errosDaFicha(dados.ficha);
+        if (Object.keys(daFicha).length > 0) {
+          lv.tentativas.push({
+            origem: chave,
+            contratoId: k.id,
+            em: Date.now(),
+          });
+          return { situacao: "corrigir", erros: daFicha };
+        }
+      }
       if (Object.keys(erros).length > 0) {
         lv.tentativas.push({ origem: chave, contratoId: k.id, em: Date.now() });
         return { situacao: "corrigir", erros };
@@ -1819,6 +1841,7 @@ export function criarFormularioDemonstracao(): FormularioContratoRepositorio {
         titulo: "Dados do contrato recebidos pelo formulário seguro",
         link: `/familias/${k.familiaId}/proposta`,
       });
+      if (k.ficha && dados.ficha) aplicarFicha(k, dados.ficha);
       evento(
         l,
         k.familiaId,

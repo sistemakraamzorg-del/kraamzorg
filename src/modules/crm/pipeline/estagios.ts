@@ -73,12 +73,14 @@ export const ROTULO_ESTAGIO_P1: Record<EstagioP1, string> = {
 export const ROTULO_ESTAGIO_P2: Record<EstagioP2, string> = {
   proposta_enviada: "Proposta enviada",
   em_negociacao: "Negociação",
-  ganho: "Ganho",
+  // ficha de pedido (0051): ganho é o pedido de venda; pagamento_confirmado
+  // só chega com contrato assinado e pago, a venda realizada
+  ganho: "Pedido de venda",
   contrato_gerado: "Contrato gerado",
   aguardando_assinatura: "Aguardando assinatura",
   assinado: "Assinado",
   cobranca_gerada: "Cobrança gerada",
-  pagamento_confirmado: "Pagamento confirmado",
+  pagamento_confirmado: "Venda realizada",
   nota_fiscal_emitida: "Nota fiscal emitida",
   consulta_prenatal_agendada: "Consulta pré-natal agendada",
   consulta_realizada: "Consulta realizada",
@@ -218,6 +220,14 @@ const TRANSICOES_P2: readonly Transicao[] = [
   },
   { de: "qualificado", para: "proposta_enviada", papelMinimo: "comercial" },
   { de: "nutricao", para: "proposta_enviada", papelMinimo: "comercial" },
+  // pedido de venda direto do P1 (0051: cartão-presente e família que decide
+  // sem sessão)
+  { de: "novo", para: "ganho", papelMinimo: "comercial" },
+  { de: "em_conversa_ia", para: "ganho", papelMinimo: "comercial" },
+  { de: "qualificado", para: "ganho", papelMinimo: "comercial" },
+  { de: "sessao_venda_agendada", para: "ganho", papelMinimo: "comercial" },
+  { de: "sessao_venda_realizada", para: "ganho", papelMinimo: "comercial" },
+  { de: "nutricao", para: "ganho", papelMinimo: "comercial" },
   // linha principal (0006: "automatica" só isenta o usuário quando a
   // chamada vem do sistema; com sessão, continua exigindo o papel_minimo,
   // então entra aqui também, ver docs/sessoes/p15-p17-pipeline.md item 1)

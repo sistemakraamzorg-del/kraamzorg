@@ -15,6 +15,7 @@
 export const ETAPAS = {
   voce: "Sobre você",
   endereco: "Onde vocês vão estar",
+  pacote: "Pacote e pagamento",
   pagador: "Quem vai pagar",
   final: "Para terminar",
 } as const;
@@ -42,11 +43,37 @@ export const ROTULOS = {
   sim: "Sim, o mesmo",
   nao: "Não, é outro endereço",
   consentimento: "Concordo",
+  estadoCivil: "Estado civil",
+  profissao: "Profissão",
+  dpp: "Data provável do parto",
+  pacote: "Qual pacote vocês escolheram?",
+  formaPagamento: "Como vocês preferem pagar?",
+  escolhaEstadoCivil: "Escolha",
 } as const;
+
+/** "Pix à vista, com 5% de desconto: R$ 3.705" */
+export function rotuloPix(pct: number, total: string) {
+  return pct > 0
+    ? `Pix à vista, com ${pct}% de desconto: ${total}`
+    : `Pix à vista: ${total}`;
+}
+
+/** "Cartão de crédito em até 4x sem juros: R$ 3.900" */
+export function rotuloCartao(parcelas: number, total: string) {
+  return parcelas > 1
+    ? `Cartão de crédito em até ${parcelas}x sem juros: ${total}`
+    : `Cartão de crédito: ${total}`;
+}
+
+/** "12 dias, 3 horas por visita" */
+export function detalhePacote(dias: number, horas: number) {
+  return `${dias} dias, ${horas} horas por visita`;
+}
 
 export const EXEMPLOS = {
   cpf: "000.000.000-00",
   dataNascimento: "dd/mm/aaaa",
+  profissao: "Arquiteta",
   cep: "00000-000",
   uf: "SP",
 } as const;
@@ -88,6 +115,12 @@ export const ERROS = {
     "A testemunha recebe o contrato para assinar por e-mail. Escreva o e-mail dela ou deixe os dois campos em branco.",
   verificacao:
     "Ainda estamos confirmando que o envio é seu. Espere uns segundos e toque em Enviar os dados de novo.",
+  estadoCivil: "Escolha o estado civil, do jeito que vai no contrato.",
+  profissao: "Escreva a sua profissão, como vai no contrato.",
+  dppFora:
+    "Confira a data provável do parto: ela fica entre dois meses atrás e dez meses à frente.",
+  pacote: "Escolha um dos pacotes para continuar.",
+  formaPagamento: "Escolha como vocês vão pagar para continuar.",
   verificacaoIndisponivel:
     "A verificação de segurança não carregou. Recarregue a página; o que você preencheu continua aqui.",
 } as const;
