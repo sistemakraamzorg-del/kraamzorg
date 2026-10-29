@@ -691,20 +691,27 @@ export function criarRepositoriosDemonstracao(
       const agora = new Date().toISOString();
       const ehLead = (c: (typeof l.conversas)[number]) =>
         ["lead", "cliente", "nao_classificado"].includes(c.classificacao);
+      // Pausa vencida segue valendo com transferência aberta (0053, A-01).
+      const pausada = (c: (typeof l.conversas)[number]) =>
+        Boolean(
+          c.agentePausadoAte &&
+            (c.agentePausadoAte > agora ||
+              l.transferencias.some(
+                (t) =>
+                  t.conversaId === c.id &&
+                  (t.status === "aberto" || t.status === "assumido"),
+              )),
+        );
       return l.conversas
         .filter((c) => !filtro.familiaId || c.familiaId === filtro.familiaId)
         .filter((c) => {
           switch (filtro.situacao) {
             case "isadora":
-              return (
-                ehLead(c) &&
-                !c.agenteEncerradoEm &&
-                (!c.agentePausadoAte || c.agentePausadoAte < agora)
-              );
+              return ehLead(c) && !c.agenteEncerradoEm && !pausada(c);
             case "equipe":
               return Boolean(c.agenteEncerradoEm);
             case "pausada":
-              return Boolean(c.agentePausadoAte && c.agentePausadoAte > agora);
+              return pausada(c);
             case "nao_lead":
               return !ehLead(c);
             default:

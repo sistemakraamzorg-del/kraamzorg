@@ -1028,7 +1028,7 @@ select set_eq(
             ('api.registrar_alerta_clinico'), ('api.alertas_clinicos'),
             ('api.registrar_acionamento_alerta'), ('api.fechar_alerta_clinico'),
             ('api.registrar_anexo_audio'), ('api.audio_da_visita_para_ouvir'),
-            ('api.contato_medico_situacao'), ('api.supervisao_medica_telefone'),
+            ('api.contato_medico_situacao'), ('api.supervisao_medica_telefone'), ('api.coordenacao_clinica_telefone'),
             ('api.consultas_equipe'), ('api.responder_consulta_equipe'),
             ('api.base_evolucao'), ('api.evolucoes'), ('api.evolucao'), ('api.salvar_evolucao'),
             ('api.enviar_evolucao_para_revisao'), ('api.devolver_evolucao'), ('api.aprovar_evolucao'),

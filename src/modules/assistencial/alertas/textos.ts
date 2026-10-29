@@ -19,6 +19,7 @@ export const textosAlertas = {
     subtitulo:
       "Acompanhe os alertas abertos e o que já foi registrado em cada um.",
   },
+  ligarCoordenacao: "Ligar para a coordenação clínica",
   abas: {
     rotulo: "Situação dos alertas",
     abertos: "Abertos",

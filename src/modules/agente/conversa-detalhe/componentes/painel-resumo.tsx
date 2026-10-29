@@ -24,7 +24,6 @@ import {
   acaoRetomarPausaManual,
 } from "../../acoes";
 import {
-  pausaVenceuComTransferenciaAberta,
   primeiroNome,
   textoVoltaDaPausa,
 } from "../../formatacao";
@@ -210,23 +209,12 @@ export function FaixaEstadoConversa({
     );
   } else if (conversa.situacao === "isadora") {
     bloco = (
-      <>
-        {comTransferencia &&
-        pausaVenceuComTransferenciaAberta(conversa, true) ? (
-          <FaixaAlerta
-            variante="erro"
-            titulo="A pausa venceu com a transferência aberta"
-          >
-            A Isadora voltou a responder, sem retomar o assunto transferido.
-            Assuma para responder a família.
-          </FaixaAlerta>
-        ) : null}
-        <BlocoIsadoraAtiva
-          conversaId={conversa.id}
-          horasPausa={horasPausaHumano}
-          comTransferencia={comTransferencia}
-        />
-      </>
+      <BlocoIsadoraAtiva
+        conversaId={conversa.id}
+        horasPausa={horasPausaHumano}
+        comTransferencia={comTransferencia}
+        cliente={conversa.classificacao === "cliente"}
+      />
     );
   }
 
@@ -389,10 +377,13 @@ function BlocoIsadoraAtiva({
   conversaId,
   horasPausa,
   comTransferencia,
+  cliente,
 }: {
   conversaId: string;
   horasPausa: number | null;
   comTransferencia: boolean;
+  /** Modo cliente (PRD 11.7): ela não vende nem responde a visita, só acolhe e passa à equipe (A-05). */
+  cliente: boolean;
 }) {
   const [estado, acao, enviando] = useActionState(
     acaoPausarConversa,
@@ -413,7 +404,11 @@ function BlocoIsadoraAtiva({
           <Bot />
         </span>
       }
-      titulo="A Isadora está conduzindo esta conversa."
+      titulo={
+        cliente
+          ? "Família cliente: a Isadora só acolhe e passa para a equipe."
+          : "A Isadora está conduzindo esta conversa."
+      }
       acao={
         comTransferencia ? undefined : (
           <form action={acao}>

@@ -338,6 +338,11 @@ export function criarAssistencialSupabase(
       return typeof resposta === "string" ? resposta : "";
     },
 
+    async telefoneCoordenacao() {
+      const resposta = await rpcPendente(cliente, "coordenacao_clinica_telefone", {});
+      return typeof resposta === "string" ? resposta : "";
+    },
+
     async situacaoContatoMedico(familiaId) {
       const r = objeto(
         await rpcPendente(cliente, "contato_medico_situacao", {

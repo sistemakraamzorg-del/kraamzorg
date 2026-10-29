@@ -486,21 +486,15 @@ export function AbaHandoffs({ fila }: { fila: TransferenciaTela[] | null }) {
                       <td className={tabelaMock.td}>
                         <Selo
                           variante={
-                            t.pausaVenceu
-                              ? "alerta"
-                              : t.status === "assumido"
-                                ? "sucesso"
-                                : sensivel
-                                  ? "sensivel"
-                                  : "aviso"
+                            t.status === "assumido"
+                              ? "sucesso"
+                              : sensivel
+                                ? "sensivel"
+                                : "aviso"
                           }
                           icone={<Ponto />}
                         >
-                          {t.pausaVenceu
-                            ? "Pausa venceu"
-                            : t.status === "assumido"
-                              ? "Assumida"
-                              : "Aguardando"}
+                          {t.status === "assumido" ? "Assumida" : "Aguardando"}
                         </Selo>
                       </td>
                     </tr>

@@ -252,6 +252,8 @@ export interface AssistencialRepositorio {
   ): Promise<{ id: string; criado: boolean }>;
   /** Telefone da supervisão médica em E.164 (parâmetro); vazio se não informado. */
   telefoneSupervisao(): Promise<string>;
+  /** Telefone da coordenação clínica em E.164 (parâmetro, 0053); vazio se não informado. */
+  telefoneCoordenacao(): Promise<string>;
   situacaoContatoMedico(familiaId: string): Promise<SituacaoContatoMedico>;
   registrarAudio(
     visitaId: string,

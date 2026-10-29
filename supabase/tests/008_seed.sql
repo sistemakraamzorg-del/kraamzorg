@@ -182,10 +182,10 @@ select is_empty(
   $$ select mensagem_chave from termo_alerta except select chave from mensagem_modelo $$,
   'aceite do P08: toda mensagem_chave de termo_alerta existe em mensagem_modelo');
 
-select is((select count(*)::integer from termo_alerta where ativo), 11,
-  'dez termos aprovados no onboarding mais "perdi um bebê" (v4.2, K-21), todos ativos');
-select is((select count(*)::integer from termo_alerta where not ativo), 9,
-  'nove sinônimos propostos, inativos até a Edilaine aprovar');
+select is((select count(*)::integer from termo_alerta where ativo), 20,
+  'dez termos aprovados no onboarding, "perdi um bebê" (v4.2, K-21) e os nove sinônimos da auditoria (A-03), todos ativos');
+select is((select count(*)::integer from termo_alerta where not ativo), 10,
+  'dez variações propostas, inativas até a Edilaine aprovar (A-06)');
 select is(
   (select array_agg(distinct acao order by acao) from termo_alerta where termo in ('perdi o bebê', 'perdi um bebê')),
   array['bloqueio_total']::acao_termo_alerta[],
