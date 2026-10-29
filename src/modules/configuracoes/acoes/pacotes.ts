@@ -80,6 +80,70 @@ export async function criarVersaoPacoteAction(
   };
 }
 
+const esquemaNovoPacote = z.object({
+  nome: z.string().trim().min(2, "Digite o nome do pacote.").max(80),
+  dias: z.coerce
+    .number()
+    .int("Dias em número inteiro.")
+    .min(1, "Digite quantos dias o pacote tem.")
+    .max(60),
+  horasPorVisita: z.coerce.number().positive("Digite as horas por visita."),
+  valorCentavos: esquemaMoeda,
+  parcelasMaxSemJuros: z.coerce.number().int().min(1).max(12),
+  gemelar: z.boolean(),
+  sobMedida: z.boolean(),
+  vigenciaInicio: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Data inválida."),
+});
+
+/**
+ * Pacote novo com a primeira versão de preço (Revisão 1, 15/10). O pacote
+ * sob medida (ex.: 8 dias) entra na proposta com a taxa proporcional aos
+ * dias e fica fora dos planos da Isadora (privado.agente_planos, 0050).
+ */
+export async function criarPacoteAction(
+  _anterior: EstadoFormulario,
+  formulario: FormData,
+): Promise<EstadoFormulario> {
+  await exigirSessao("/configuracoes");
+  const entrada = esquemaNovoPacote.safeParse({
+    nome: formulario.get("nome"),
+    dias: formulario.get("dias"),
+    horasPorVisita: formulario.get("horasPorVisita"),
+    valorCentavos: formulario.get("valor"),
+    parcelasMaxSemJuros: formulario.get("parcelasMaxSemJuros"),
+    gemelar: formulario.get("gemelar") === "sim",
+    sobMedida: formulario.get("sobMedida") === "sim",
+    vigenciaInicio: formulario.get("vigenciaInicio"),
+  });
+  if (!entrada.success) {
+    return {
+      erro:
+        entrada.error.issues[0]?.message ??
+        "Não deu para ler o formulário. Confira os campos.",
+    };
+  }
+
+  try {
+    const repositorio = await obterRepositorioModulo();
+    await repositorio.criarPacote({
+      ...entrada.data,
+      linha: null,
+      paginaPdf: null,
+      inclui: [],
+      naoInclui: [],
+    });
+  } catch (erro) {
+    return { erro: traduzirErroPadrao(erro) };
+  }
+
+  revalidatePath("/configuracoes");
+  return {
+    sucesso: entrada.data.sobMedida
+      ? "Pacote sob medida criado. Ele já aparece na proposta."
+      : "Pacote criado.",
+  };
+}
+
 const esquemaAtivar = z.object({
   pacoteId: z.string().min(1),
   ativo: z.enum(["true", "false"]),

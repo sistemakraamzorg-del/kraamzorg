@@ -51,6 +51,13 @@ export function FiltrosPipelineCelular({
         />
       ) : null}
       {valores.minhas ? <input type="hidden" name="minhas" value="1" /> : null}
+      {valores.situacaoSessao ? (
+        <input
+          type="hidden"
+          name="situacaoSessao"
+          value={valores.situacaoSessao}
+        />
+      ) : null}
       {valores.semanasMin ? (
         <input type="hidden" name="semanasMin" value={valores.semanasMin} />
       ) : null}
@@ -115,7 +122,11 @@ export function FiltrosPipelineCelular({
             {valores.busca ? (
               <input type="hidden" name="busca" value={valores.busca} />
             ) : null}
-            <CamposFiltroPipeline regioes={regioes} valores={valores} />
+            <CamposFiltroPipeline
+              pipeline={pipeline}
+              regioes={regioes}
+              valores={valores}
+            />
             <DialogoRodape>
               <Link
                 href={`/pipeline?pipeline=${pipeline}`}

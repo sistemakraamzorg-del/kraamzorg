@@ -3334,6 +3334,7 @@ export type Database = {
           nome: string;
           ordem: number;
           pagina_pdf: number | null;
+          sob_medida: boolean;
         };
         Insert: {
           ativo?: boolean;
@@ -3347,6 +3348,7 @@ export type Database = {
           nome: string;
           ordem?: number;
           pagina_pdf?: number | null;
+          sob_medida?: boolean;
         };
         Update: {
           ativo?: boolean;
@@ -3360,6 +3362,7 @@ export type Database = {
           nome?: string;
           ordem?: number;
           pagina_pdf?: number | null;
+          sob_medida?: boolean;
         };
         Relationships: [
           {

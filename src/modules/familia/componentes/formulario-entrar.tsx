@@ -96,6 +96,11 @@ export function FormularioEntrar({
           </p>
         ) : resultado?.situacao === "limite" ? (
           <p className="text-corpo text-texto">{textos.limite}</p>
+        ) : resultado?.situacao === "fechado" ? (
+          <p className="text-corpo text-texto" data-teste="portal-fechado">
+            O portal da família ainda não está aberto. Quando abrir, a equipe da
+            Kraamzorg avisa você por aqui.
+          </p>
         ) : resultado?.situacao === "verificacao" ? (
           <p className="text-corpo text-texto">
             Não deu para confirmar que você é uma pessoa. Recarregue a página e

@@ -18,6 +18,8 @@ const imersao: PacoteProposta = {
   horasPorVisita: 6,
   valorCentavos: 780_000,
   parcelasMaxSemJuros: 3,
+  sobMedida: false,
+  taxaCentavos: 35_000,
 };
 const essencial: PacoteProposta = {
   ...imersao,
@@ -32,7 +34,7 @@ const pix: CondicaoProposta = {
   nome: "Pix à vista",
   tipo: "desconto_pct",
   valor: 5,
-  requerAprovacao: true,
+  requerAprovacao: false,
 };
 const tresVezes: CondicaoProposta = {
   id: "c-3x",
@@ -113,8 +115,11 @@ describe("limites e aprovação (C-04, C-05)", () => {
     expect(parcelasMaximas({ ...base, condicao: seisVezes })).toBe(6);
   });
 
-  it("Pix e exceção de parcelamento pedem aprovação; 3x padrão não", () => {
-    expect(precisaAprovacao({ ...base, condicao: pix })).toBe(true);
+  it("exceção de parcelamento pede aprovação; Pix 5% (Revisão 1) e 3x padrão não", () => {
+    expect(precisaAprovacao({ ...base, condicao: pix })).toBe(false);
+    expect(
+      precisaAprovacao({ ...base, condicao: { ...pix, requerAprovacao: true } }),
+    ).toBe(true);
     expect(precisaAprovacao({ ...base, condicao: seisVezes })).toBe(true);
     expect(precisaAprovacao({ ...base, condicao: tresVezes })).toBe(false);
     expect(precisaAprovacao({ ...base, condicao: null })).toBe(false);

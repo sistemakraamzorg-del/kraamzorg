@@ -630,13 +630,20 @@ const CHAVE_GLOBAL = "__kraamzorgLojaRelacao";
 
 export function criarLojaRelacao(): LojaRelacao {
   const clonar = <T>(valor: T): T => structuredClone(valor);
+  const parametros = clonar(PARAMETROS_RELACAO);
+  // [Revisão 1] O acesso externo ao portal nasce fechado (0055). Só os testes de
+  // ponta a ponta da família sobem com ele aberto (KZ_PORTAL_EXTERNO_DEMO=1, em
+  // playwright.relacao.config.ts), porque a loja vive no processo do servidor.
+  if (process.env.KZ_PORTAL_EXTERNO_DEMO === "1") {
+    (parametros.portal_familia as Record<string, Json>).externo_ativo = true;
+  }
   return {
     canais: clonar(CANAIS),
     leads: clonar(LEADS),
     custos: clonar(CUSTOS),
     cobrancasAbertas: clonar(COBRANCAS_ABERTAS),
     perguntas: [],
-    parametros: clonar(PARAMETROS_RELACAO),
+    parametros,
     familiasPortal: clonar(FAMILIAS_PORTAL),
     pessoasPortal: clonar(PESSOAS_PORTAL),
     profissionaisPortal: clonar(PROFISSIONAIS_PORTAL),

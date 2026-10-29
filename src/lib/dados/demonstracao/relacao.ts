@@ -573,6 +573,16 @@ export function criarRelacaoDemonstracao(
     async liberar(pessoaId) {
       autorizar(["comercial", "coordenacao", "diretoria"]);
       const l = loja();
+      // [Revisão 1] Com o acesso externo fechado (ausente ou falso), nenhum convite sai.
+      const externoAtivo =
+        (l.parametros.portal_familia as Record<string, Json> | undefined)
+          ?.externo_ativo === true;
+      if (!externoAtivo) {
+        recusarRelacao(
+          "portal_fechado",
+          "o acesso externo ao portal está fechado (Revisão 1)",
+        );
+      }
       const pessoa = l.pessoasPortal.find((p) => p.pessoaId === pessoaId);
       if (!pessoa) recusarRelacao("pessoa_inexistente");
       const familia = l.familiasPortal.find(

@@ -166,6 +166,8 @@ export function criarRelacaoPublicaDemonstracao(): RelacaoPublicaRepositorio {
     async localizarAcessoPortal(email, origem) {
       const l = loja();
       const cfg = parametro(l, "portal_familia");
+      // [Revisão 1] Portal fechado: responde antes de qualquer limite, como a 0055.
+      if (cfg.externo_ativo !== true) return { situacao: "fechado" };
       const e = email.trim().toLowerCase();
       if (
         limitado(
@@ -315,6 +317,8 @@ export function criarPortalFamiliaDemonstracao(
   return {
     async obter(): Promise<PortalFamilia | null> {
       const l = obterLojaRelacao();
+      // [Revisão 1] Portal fechado: a família não entra (a 0055 responde 42501).
+      if (parametro(l, "portal_familia").externo_ativo !== true) return null;
       const pessoa = l.pessoasPortal.find((p) => p.pessoaId === pessoaId);
       if (!pessoa?.acesso?.ativo) return null;
       const f = l.familiasPortal.find((x) => x.familiaId === pessoa.familiaId);

@@ -232,6 +232,15 @@ function numeroParametro(chave: string, campo?: string): number | null {
   return typeof alvo === "number" ? alvo : null;
 }
 
+/** Espelho de privado.taxa_deslocamento (0050): taxa x dias / base, ao centavo. */
+function taxaProporcional(taxaCentavos: number, dias: number | null): number {
+  if (taxaCentavos === 0 || dias === null) return taxaCentavos;
+  const base = numeroParametro("taxa_deslocamento_dias_base");
+  if (!base || base <= 0)
+    recusar("parametro_ausente", "taxa_deslocamento_dias_base");
+  return Math.round((taxaCentavos * dias) / base);
+}
+
 function textoParametro(chave: string, campo?: string): string | null {
   const valor = PARAMETROS_VENDA[chave];
   const alvo =
@@ -338,6 +347,7 @@ function vigenteHoje() {
           horasPorVisita: detalhe?.horas ?? 0,
           valorCentavos: v.valorCentavos,
           parcelasMaxSemJuros: v.parcelasMaxSemJuros,
+          sobMedida: false,
           ordem: pacote.ordem,
         },
       ];
@@ -1152,7 +1162,9 @@ export function criarVendaDemonstracao(
           descontoPct: extra?.descontoPct ?? 0,
           planoInteressePacoteId: extra?.planoInteressePacoteId ?? null,
           precisaAprovacao:
-            (extra?.descontoPct ?? 0) > 0 || Boolean(condicao?.requerAprovacao),
+            (condicao?.tipo !== "desconto_pct" &&
+              (extra?.descontoPct ?? 0) > 0) ||
+            Boolean(condicao?.requerAprovacao),
           descontoAprovado: Boolean(extra?.descontoAprovadoPor),
           descontoAprovadoPorNome: aprovador,
         },
@@ -1183,7 +1195,10 @@ export function criarVendaDemonstracao(
             papel: p.papel,
             contatoPrincipal: p.contatoPrincipal,
           })),
-        pacotes: vigenteHoje().map(({ ordem: _ordem, ...p }) => p),
+        pacotes: vigenteHoje().map(({ ordem: _ordem, ...p }) => ({
+          ...p,
+          taxaCentavos: taxaProporcional(taxa?.taxaCentavos ?? 0, p.dias),
+        })),
         condicoes: CONDICOES.map((c) => ({ ...c })),
         contrato: k
           ? {
@@ -1303,13 +1318,18 @@ export function criarVendaDemonstracao(
         }
       }
 
-      const taxa = TAXAS_CIDADE[familia.cidade.id]?.taxaCentavos ?? 0;
+      const taxa = taxaProporcional(
+        TAXAS_CIDADE[familia.cidade.id]?.taxaCentavos ?? 0,
+        pacote.dias,
+      );
       const desconto = Math.round((pacote.valorCentavos * pct) / 100);
       const testemunha =
         l.pessoas.find(
           (p) => p.familiaId === familia.id && p.papel === "parceiro",
         )?.id ?? null;
-      const precisa = pct > 0 || Boolean(condicao?.requerAprovacao);
+      const precisa =
+        (condicao?.tipo !== "desconto_pct" && pct > 0) ||
+        Boolean(condicao?.requerAprovacao);
       const anterior = lv.propostas[o.id];
       let k = contratoAberto(lv, familia.id);
       const mudou =

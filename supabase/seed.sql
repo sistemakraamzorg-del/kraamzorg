@@ -173,13 +173,15 @@ from (values
 ) as v(chave, nome, linha, dias, gemelar, pagina_pdf, ordem)
 join seed_pacote p on p.chave = v.chave;
 
--- Versão vigente desde 01/03/2026 (PRD 3.2). destaque fica nulo nos cinco
+-- Versão vigente desde 01/03/2026 (PRD 3.2), com o cartão em até 4x sem juros
+-- da Revisão 1 (15/10; em produção a 0050 abre uma versão nova, aqui o seed
+-- já nasce com 4x). destaque fica nulo nos cinco
 -- pacotes: o texto extraído do PDF é ambíguo sobre qual cartão leva "mais
 -- escolhido" ou "recomendado" (PRD 3.2, [confirmar: Leonardo ou Drop]) e o
 -- padrão adotado até a confirmação é não citar selo nenhum.
 insert into pacote_versao (pacote_id, valor_centavos, horas_por_visita, parcelas_max_sem_juros,
                            destaque, vigencia_inicio, vigencia_fim)
-select p.id, v.valor, v.horas, 3, null, date '2026-03-01', null
+select p.id, v.valor, v.horas, 4, null, date '2026-03-01', null
 from (values
   ('essencial',          420000, 3.0),
   ('imersao',             780000, 6.0),
@@ -206,8 +208,8 @@ join seed_pacote p on p.chave = v.chave;
 insert into condicao_comercial (nome, tipo, valor, requer_aprovacao, ativa, observacao) values
   ('3x sem juros no cartão', 'parcelamento', 3.00, false, true,
    'Padrão de todos os pacotes (PRD 3.2). Exceção acima de 3x só com aprovação registrada (C-05).'),
-  ('Pix à vista', 'desconto_pct', 5.00, true, true,
-   'Onboarding cita 5% automático; adotado com aprovação obrigatória até confirmar (C-04, PRD 22.2).');
+  ('Pix à vista', 'desconto_pct', 5.00, false, true,
+   'Revisão 1 (15/10, decisão do Gabriel em 21/10): 5% automático no Pix, sem aprovação (C-04, PRD 22.2).');
 
 
 -- =============================================================================
@@ -548,7 +550,7 @@ insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, statu
    'Oi, {nome}, aqui é o Leonardo. Que bom ter vocês com a gente! Para eu preparar o contrato, preenche os dados neste formulário seguro, leva uns 3 minutos: {link}. Depois disso o contrato chega por e-mail pela Autentique, a plataforma de assinatura, e pode abrir com tranquilidade.',
    array['nome','link'], 'rascunho'),
   ('link_pagamento', 'whatsapp', 'familia',
-   'Contrato assinado, obrigado! Aqui está o link de pagamento: {link}. Dá para pagar no cartão em até 3x sem juros ou no Pix.',
+   'Contrato assinado, obrigado! Aqui está o link de pagamento: {link}. Dá para pagar no cartão em até 4x sem juros ou no Pix.',
    array['link'], 'rascunho'),
   ('pagamento_confirmado', 'whatsapp', 'familia',
    'Pagamento confirmado, {nome}. Obrigado pela confiança. Por volta das 34 semanas a Edilaine vai te chamar para o pré-natal online, e é nesse encontro que vocês montam juntos o plano de cuidado.',

@@ -1,4 +1,5 @@
 import "server-only";
+import type { Papel } from "@/lib/auth/papeis";
 import { obterSessao } from "@/lib/auth/sessao";
 import { criarClienteServidor } from "@/lib/db/cliente-servidor";
 import { ErroRepositorio, traduzirErroBanco } from "@/lib/dados/erros";
@@ -19,6 +20,7 @@ import { ROTULO_MOTIVO_PERDA } from "./estagios";
 import { cartaoDeAcompanhamento, cartaoDePosVenda } from "./somente-leitura";
 import type { CartaoSomenteLeitura } from "./somente-leitura";
 import type { ResumoPosVenda } from "@/lib/dados/tipos-ocorrencia";
+import { anexarSituacaoSessao } from "./sessao-nao-realizada";
 import type {
   CartaoPipelineTela,
   FiltroPipelineTela,
@@ -53,10 +55,17 @@ export function reiniciarDetalhesPerdaDemoParaTestes(): void {
   detalhesPerdaDemo.clear();
 }
 
+/** Quem lê a agenda de sessões de venda (`api.sessoes_venda`, 0028). */
+const PAPEIS_VEEM_SESSOES: readonly Papel[] = [
+  "comercial",
+  "coordenacao",
+  "diretoria",
+];
+
 export async function listarPipelineTela(
   filtro: FiltroPipelineTela,
 ): Promise<CartaoPipelineTela[]> {
-  const [{ familias }, sessao] = await Promise.all([
+  const [{ familias, venda }, sessao] = await Promise.all([
     obterRepositorios(),
     obterSessao(),
   ]);
@@ -68,8 +77,22 @@ export async function listarPipelineTela(
     busca: filtro.busca,
   });
   const hoje = hojeBrasilia();
+  // Sem papel de venda a agenda não existe para a sessão (a função recusa):
+  // a coluna simplesmente não recebe ninguém, sem erro para a tela.
+  const podeVerSessoes =
+    filtro.pipeline === 1 &&
+    (sessao?.papeis.some((p) => PAPEIS_VEEM_SESSOES.includes(p)) ?? false);
+  // Falha da agenda deixa a coluna vazia; o pipeline continua de pé.
+  const sessoes = podeVerSessoes
+    ? await venda.listarSessoes().catch(() => [])
+    : [];
+  const comSituacao = anexarSituacaoSessao(cartoes, sessoes);
 
-  return cartoes
+  return comSituacao
+    .filter(
+      (c) =>
+        !filtro.situacaoSessao || c.situacaoSessao === filtro.situacaoSessao,
+    )
     .filter((c) => !filtro.minhas || c.responsavelId === sessao?.usuarioId)
     .filter((c) => {
       if (filtro.semanasMin === undefined && filtro.semanasMax === undefined)
@@ -87,7 +110,9 @@ export async function listarPipelineTela(
 }
 
 function paraCartaoTela(
-  cartao: CartaoOportunidade,
+  cartao: CartaoOportunidade & {
+    situacaoSessao: CartaoPipelineTela["situacaoSessao"];
+  },
   hoje: string,
 ): CartaoPipelineTela {
   return {

@@ -31,6 +31,8 @@ const FRASES: Record<string, string> = {
   sem_email:
     "A pessoa não tem e-mail válido no cadastro. Peça o e-mail e tente de novo.",
   sem_contrato_assinado: "O portal abre depois da assinatura do contrato.",
+  portal_fechado:
+    "O portal da família ainda está fechado para as famílias. Por enquanto, só a equipe vê a prévia.",
   sem_acesso_ativo: "Esta pessoa não tem acesso ativo ao portal.",
   profissional_inexistente:
     "Esta profissional não está mais no cadastro. Atualize a tela.",

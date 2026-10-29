@@ -123,7 +123,7 @@ export const MENSAGENS_COBRANCA: { chave: string; texto: string }[] = [
   {
     chave: "link_pagamento",
     texto:
-      "Contrato assinado, obrigado! Aqui está o link de pagamento: {link}. Dá para pagar no cartão em até 3x sem juros ou no Pix.",
+      "Contrato assinado, obrigado! Aqui está o link de pagamento: {link}. Dá para pagar no cartão em até 4x sem juros ou no Pix.",
   },
   {
     chave: "pagamento_confirmado",

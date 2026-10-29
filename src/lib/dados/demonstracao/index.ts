@@ -212,33 +212,32 @@ export function criarRepositoriosDemonstracao(
         return [];
       const busca = filtro.busca?.trim().toLowerCase();
       const principal = loja();
-      return obterLojaOperacao()
-        .acompanhamentos.flatMap((a) => {
-          const f = obterLojaOperacao().familias.find(
-            (x) => x.id === a.familiaId,
-          );
-          if (!f) return [];
-          if (filtro.regiaoId && f.regiaoId !== filtro.regiaoId) return [];
-          if (busca && !f.nome.toLowerCase().includes(busca)) return [];
-          return [
-            {
-              acompanhamentoId: a.id,
-              familiaId: f.id,
-              nomeFamilia: f.nome,
-              estado: a.estado,
-              dpp: f.dpp,
-              dataNascimento: f.dataNascimento,
-              bairro: f.bairro,
-              cidade: f.cidade,
-              uf: f.uf,
-              regiaoId: f.regiaoId,
-              estadoSensivel: f.estadoSensivel,
-              inicioEfetivo: a.inicioEfetivo,
-              previsaoAlta: a.previsaoAlta,
-              atualizadoEm: new Date(principal.criadaEm).toISOString(),
-            },
-          ];
-        });
+      return obterLojaOperacao().acompanhamentos.flatMap((a) => {
+        const f = obterLojaOperacao().familias.find(
+          (x) => x.id === a.familiaId,
+        );
+        if (!f) return [];
+        if (filtro.regiaoId && f.regiaoId !== filtro.regiaoId) return [];
+        if (busca && !f.nome.toLowerCase().includes(busca)) return [];
+        return [
+          {
+            acompanhamentoId: a.id,
+            familiaId: f.id,
+            nomeFamilia: f.nome,
+            estado: a.estado,
+            dpp: f.dpp,
+            dataNascimento: f.dataNascimento,
+            bairro: f.bairro,
+            cidade: f.cidade,
+            uf: f.uf,
+            regiaoId: f.regiaoId,
+            estadoSensivel: f.estadoSensivel,
+            inicioEfetivo: a.inicioEfetivo,
+            previsaoAlta: a.previsaoAlta,
+            atualizadoEm: new Date(principal.criadaEm).toISOString(),
+          },
+        ];
+      });
     },
 
     async contarPorEstagio(pipeline) {

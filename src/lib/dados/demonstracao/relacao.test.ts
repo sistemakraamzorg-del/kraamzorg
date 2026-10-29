@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import type { Papel } from "@/lib/auth/papeis";
+import type { Json } from "@/lib/db/types";
 import { ErroRepositorio } from "../erros";
 import { criarRepositoriosDemonstracao } from "./index";
 import { USUARIOS } from "./fixtures";
@@ -58,6 +59,13 @@ async function recusaCom(promessa: Promise<unknown>, codigo?: string) {
 }
 
 const soma = (n: number[]) => n.reduce((a, b) => a + b, 0);
+
+/** Liga ou desliga o acesso externo ao portal (parametro.portal_familia.externo_ativo, 0055). */
+function acessoExternoPortal(ativo: boolean) {
+  (
+    obterLojaRelacao().parametros.portal_familia as Record<string, Json>
+  ).externo_ativo = ativo;
+}
 
 describe("marketing e atribuição (P47)", () => {
   it("receita e custo por origem batem com as fixtures", async () => {
@@ -223,6 +231,9 @@ describe("portal da família (P49)", () => {
   const AURORA = "00000000-0000-4000-9006-000000000001";
   const CAIS = "00000000-0000-4000-9006-000000000004";
   const BRISA = "00000000-0000-4000-9006-000000000003";
+
+  // [Revisão 1] Estes testes provam o portal aberto; o nascer fechado está abaixo.
+  beforeEach(() => acessoExternoPortal(true));
 
   it("a família vê os próprios passos e datas, e nada da outra", async () => {
     const portal = await criarPortalFamiliaDemonstracao(AURORA).obter();
@@ -681,5 +692,73 @@ describe("banco de talentos (P51)", () => {
       ),
     ).toEqual({ situacao: "recebido" });
     expect(l.candidatas.length).toBe(antes + 1);
+  });
+});
+
+describe("portal da família fechado (Revisão 1, item 10)", () => {
+  const AURORA = "00000000-0000-4000-9006-000000000001";
+  const BENTO = "00000000-0000-4000-9006-000000000002";
+
+  it("nasce fechado: a família não entra e o link não sai", async () => {
+    expect(await criarPortalFamiliaDemonstracao(AURORA).obter()).toBeNull();
+    const publico = criarRelacaoPublicaDemonstracao();
+    expect(
+      (
+        await publico.localizarAcessoPortal(
+          "aurora.teste@exemplo.invalid",
+          "f1",
+        )
+      ).situacao,
+    ).toBe("fechado");
+  });
+
+  it("fechado não conta no limite: doze pedidos da mesma origem seguem fechados, e aberto o link sai", async () => {
+    const publico = criarRelacaoPublicaDemonstracao();
+    for (let i = 0; i < 12; i++) {
+      expect(
+        (
+          await publico.localizarAcessoPortal(
+            "aurora.teste@exemplo.invalid",
+            "f2",
+          )
+        ).situacao,
+      ).toBe("fechado");
+    }
+    acessoExternoPortal(true);
+    expect(
+      (
+        await publico.localizarAcessoPortal(
+          "aurora.teste@exemplo.invalid",
+          "f2",
+        )
+      ).situacao,
+    ).toBe("ok");
+  });
+
+  it("liberar recusa portal_fechado e não cria acesso; a equipe segue vendo a lista", async () => {
+    const { acessoFamilia } = repos("comercial").relacao;
+    await recusaCom(acessoFamilia.liberar(BENTO), "portal_fechado");
+    const bento = obterLojaRelacao().pessoasPortal.find(
+      (p) => p.pessoaId === BENTO,
+    );
+    expect(bento?.acesso?.ativo ?? false).toBe(false);
+    expect((await acessoFamilia.listar()).length).toBeGreaterThan(0);
+  });
+
+  it("fechar não apaga: a família perde a entrada, o acesso fica guardado; abrir de novo devolve o portal", async () => {
+    acessoExternoPortal(true);
+    expect(
+      (await criarPortalFamiliaDemonstracao(AURORA).obter())?.situacao,
+    ).toBe("ok");
+    acessoExternoPortal(false);
+    expect(await criarPortalFamiliaDemonstracao(AURORA).obter()).toBeNull();
+    const aurora = obterLojaRelacao().pessoasPortal.find(
+      (p) => p.pessoaId === AURORA,
+    );
+    expect(aurora?.acesso?.ativo).toBe(true);
+    acessoExternoPortal(true);
+    expect(
+      (await criarPortalFamiliaDemonstracao(AURORA).obter())?.situacao,
+    ).toBe("ok");
   });
 });

@@ -10,6 +10,10 @@ import {
   type ValoresFiltro,
 } from "./campos-filtro";
 import { FiltrosPipelineCelular } from "./filtros-pipeline-celular";
+import {
+  ROTULO_SITUACAO_SESSAO,
+  SITUACOES_SESSAO_NAO_REALIZADA,
+} from "../sessao-nao-realizada";
 
 /**
  * Filtros do pipeline: barra compacta de uma linha (busca, região,
@@ -59,6 +63,18 @@ export function FiltrosPipeline({
           defaultValue={valores.classificacao}
           opcoes={OPCOES_CLASSIFICACAO}
         />
+        {pipeline === 1 ? (
+          <SelecaoCompacta
+            rotulo="Sessão de venda"
+            name="situacaoSessao"
+            opcaoVazia="Qualquer sessão"
+            defaultValue={valores.situacaoSessao}
+            opcoes={SITUACOES_SESSAO_NAO_REALIZADA.map((s) => ({
+              valor: s,
+              rotulo: ROTULO_SITUACAO_SESSAO[s],
+            }))}
+          />
+        ) : null}
         <details className="group relative">
           <summary className="border-borda-campo bg-superficie text-apoio text-texto rounded-pilula min-h-toque inline-flex cursor-pointer list-none items-center gap-2 border-[1.5px] px-3 font-medium whitespace-nowrap lg:min-h-8 [&::-webkit-details-marker]:hidden">
             <SlidersHorizontal aria-hidden="true" className="size-4" />

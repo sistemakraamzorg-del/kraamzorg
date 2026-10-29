@@ -290,7 +290,7 @@ export interface PortalFamiliaRepositorio {
 }
 
 export type SituacaoPedidoLink =
-  "ok" | "nao_encontrado" | "limite" | "indisponivel";
+  "ok" | "nao_encontrado" | "limite" | "indisponivel" | "fechado";
 
 /**
  * Passos abertos, sem usuário logado (só o servidor, depois do Turnstile):

@@ -1,6 +1,14 @@
 import { Search } from "lucide-react";
 import { CampoTexto } from "@/components/ui/campo-texto";
-import type { ClassificacaoLead, Regiao } from "@/lib/dados/tipos";
+import type {
+  ClassificacaoLead,
+  NumeroPipeline,
+  Regiao,
+} from "@/lib/dados/tipos";
+import {
+  ROTULO_SITUACAO_SESSAO,
+  SITUACOES_SESSAO_NAO_REALIZADA,
+} from "../sessao-nao-realizada";
 import { CampoSelecao } from "./campo-selecao";
 
 export interface ValoresFiltro {
@@ -10,6 +18,7 @@ export interface ValoresFiltro {
   minhas?: boolean;
   semanasMin?: string;
   semanasMax?: string;
+  situacaoSessao?: string;
 }
 
 export const OPCOES_CLASSIFICACAO: {
@@ -28,6 +37,7 @@ export function contarFiltrosLigados(valores: ValoresFiltro): number {
     valores.classificacao,
     valores.minhas ? "1" : undefined,
     valores.semanasMin || valores.semanasMax,
+    valores.situacaoSessao,
   ].filter(Boolean).length;
 }
 
@@ -36,9 +46,11 @@ export function contarFiltrosLigados(valores: ValoresFiltro): number {
  * e na folha do celular.
  */
 export function CamposFiltroPipeline({
+  pipeline,
   regioes,
   valores,
 }: {
+  pipeline: NumeroPipeline;
   regioes: Regiao[];
   valores: ValoresFiltro;
 }) {
@@ -63,6 +75,19 @@ export function CamposFiltroPipeline({
         }))}
         className="min-w-40"
       />
+      {pipeline === 1 ? (
+        <CampoSelecao
+          rotulo="Sessão de venda"
+          name="situacaoSessao"
+          opcaoVazia="Qualquer situação"
+          defaultValue={valores.situacaoSessao}
+          opcoes={SITUACOES_SESSAO_NAO_REALIZADA.map((s) => ({
+            valor: s,
+            rotulo: ROTULO_SITUACAO_SESSAO[s],
+          }))}
+          className="min-w-40"
+        />
+      ) : null}
       <div className="flex gap-3">
         <CampoTexto
           rotulo="Semanas de"

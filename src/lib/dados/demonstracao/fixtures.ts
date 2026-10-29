@@ -183,7 +183,8 @@ export const VERSOES_PACOTE = PACOTES.flatMap((pacote, i) => [
     versaoId: id(5, i * 2 + 2),
     pacoteId: pacote.pacoteId,
     valorCentavos: [420000, 780000, 810000, 540000, 1030000][i] ?? 0,
-    parcelasMaxSemJuros: 3,
+    // Revisão 1 (0050): cartão em até 4x sem juros.
+    parcelasMaxSemJuros: 4,
     vigenciaInicio: "2026-03-01",
     vigenciaFim: null as string | null,
   },

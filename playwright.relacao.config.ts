@@ -24,6 +24,8 @@ const portaComputador = porta + 1;
 const ambienteDemonstracao = {
   NEXT_PUBLIC_APP_ENV: "desenvolvimento",
   KZ_DADOS: "demonstracao",
+  // [Revisão 1] Os testes da família precisam do portal aberto; o padrão é fechado.
+  KZ_PORTAL_EXTERNO_DEMO: "1",
 };
 
 export default defineConfig({

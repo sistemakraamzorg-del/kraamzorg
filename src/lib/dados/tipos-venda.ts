@@ -162,6 +162,10 @@ export interface PacoteProposta {
   horasPorVisita: number;
   valorCentavos: number;
   parcelasMaxSemJuros: number;
+  /** Revisão 1: pacote fora do padrão, criado pela diretoria para uma proposta. */
+  sobMedida: boolean;
+  /** Revisão 1: taxa da cidade proporcional aos dias do pacote (0050). */
+  taxaCentavos: number;
 }
 
 export interface CondicaoProposta {
@@ -237,6 +241,7 @@ export interface Proposta {
       uf: string;
       atendida: boolean;
       requerConfirmacao: boolean;
+      /** Taxa base da cidade; a da proposta vem por pacote (taxaCentavos). */
       taxaCentavos: number;
     } | null;
   };

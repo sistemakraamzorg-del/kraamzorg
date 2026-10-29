@@ -114,13 +114,21 @@ describe("proposta (P30 item 1)", () => {
     expect(resultado.erro).not.toMatch(/venda:|[\u2014\u2013]/);
   });
 
-  it("condição com aprovação: o comercial não aprova; a diretoria aprova", async () => {
-    const { formulario, oportunidadeId, proposta } =
-      await formularioDaProposta();
+  it("Pix 5% entra sem aprovação (Revisão 1)", async () => {
+    const { formulario, proposta } = await formularioDaProposta();
     formulario.set(
       "condicaoId",
-      proposta.condicoes.find((c) => c.requerAprovacao)!.id,
+      proposta.condicoes.find((c) => c.nome === "Pix à vista")!.id,
     );
+    expect(
+      (await acaoSalvarProposta(estadoInicialProposta, formulario)).sucesso,
+    ).not.toMatch(/aprovação/);
+  });
+
+  it("desconto fora da tabela: o comercial não aprova; a diretoria aprova", async () => {
+    const { formulario, oportunidadeId } = await formularioDaProposta();
+    formulario.set("descontoPct", "10");
+    formulario.set("descontoMotivo", "Família indicada por parceira");
     expect(
       (await acaoSalvarProposta(estadoInicialProposta, formulario)).sucesso,
     ).toMatch(/espera a aprovação da diretoria/);
