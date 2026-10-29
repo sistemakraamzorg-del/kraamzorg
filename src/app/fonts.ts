@@ -6,7 +6,9 @@
  *
  * As variáveis geradas (--font-jost, --font-inter, --font-plex-mono) são
  * consumidas pelo @theme de globals.css. Nenhuma outra tela importa fonte
- * diretamente.
+ * diretamente. A exceção é a cursiva Allison (Fontsource, SIL OFL 1.1),
+ * `fonts/allison-latin-400-normal.woff2`, que só a arte de boas-vindas
+ * carrega (src/modules/crm/arte-boas-vindas).
  */
 import localFont from "next/font/local";
 

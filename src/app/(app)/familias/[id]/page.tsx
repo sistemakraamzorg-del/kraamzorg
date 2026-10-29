@@ -32,6 +32,8 @@ import {
   temJustificativaPendente,
 } from "@/modules/crm/ficha/dados";
 import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
+import { BotaoArteBoasVindas } from "@/modules/crm/arte-boas-vindas/botao-arte";
+import { obterTextosArte } from "@/modules/crm/arte-boas-vindas/dados";
 
 // Título sem nome de família (DESIGN.md, microcopy 11).
 export const metadata: Metadata = { title: "Ficha da família · Kraamzorg OS" };
@@ -100,6 +102,15 @@ export default async function PaginaFicha({
         ? temJustificativaPendente(id)
         : Promise.resolve({ pendente: false, venceEm: null }),
     ]);
+
+  // Arte de boas-vindas só depois do nascimento registrado e nunca com o
+  // freio puxado (perda ou intercorrência).
+  const textosArte =
+    ficha.datas[1]?.valor &&
+    (ficha.estadoSensivel === "normal" || ficha.estadoSensivel === "atencao")
+      ? await obterTextosArte()
+      : null;
+  const mae = ficha.pessoas.find((p) => p.papel === "mae");
 
   const abas: AbaFicha[] = [{ chave: "tempo", rotulo: "Linha do tempo" }];
   if (vePainelComercial) abas.push({ chave: "comercial", rotulo: "Comercial" });
@@ -259,6 +270,13 @@ export default async function PaginaFicha({
             aria-label="Datas, pessoas e estado sensível"
           >
             <PainelDatas ficha={ficha} />
+            {textosArte ? (
+              <BotaoArteBoasVindas
+                nomeMae={mae?.nome ?? ""}
+                gemeos={ficha.gemelar}
+                textos={textosArte}
+              />
+            ) : null}
             <PainelEquipe />
             <PainelPessoas pessoas={ficha.pessoas} semTom={semTom} />
             <PainelEstadoSensivel estado={ficha.estadoSensivel} />
