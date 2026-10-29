@@ -157,10 +157,11 @@ select ok((select valor from parametro where chave = 'deduplicacao') ?& array['l
 select ok((select count(*)::integer from mensagem_modelo) >= 80,
   'mensagem_modelo cobre o capítulo 23 inteiro e os textos padrão da evolução');
 select is(
-  (select count(*)::integer from mensagem_modelo where status = 'aprovado'), 3,
-  'só alerta_saude, perda e fallback_confirmar vêm aprovados no prompt v4.0 (PRD 6.8)');
+  (select count(*)::integer from mensagem_modelo
+     where status = 'aprovado' and chave not like 'arte\_boas\_vindas\_%'), 3,
+  'só alerta_saude, perda e fallback_confirmar vêm aprovados no prompt v4.0 (PRD 6.8); os textos da arte (0054, C-38) entram aprovados à parte');
 select is_empty(
-  $$ select chave from mensagem_modelo where status = 'aprovado'
+  $$ select chave from mensagem_modelo where status = 'aprovado' and chave not like 'arte\_boas\_vindas\_%'
        except select unnest(array['alerta_saude','perda','fallback_confirmar']) $$,
   'os três aprovados são exatamente os do prompt v4.0');
 select ok((select count(*)::integer from mensagem_modelo where chave like 'evo\_%') >= 25,
