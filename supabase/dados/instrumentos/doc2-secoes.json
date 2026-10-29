@@ -1,0 +1,12 @@
+{
+  "codigo": "DOC2_CHECKLIST",
+  "versao": "v1-2026-09",
+  "fonte": "Reunião de 15/10/2026, rascunho marcado na reunião. Aguarda validação da Edilaine (docs/aceite/mapeamento-ficha-visita.md).",
+  "secoes": [
+    { "id": "abertura", "titulo": "Abertura", "lugar": "abertura", "blocos": ["1"] },
+    { "id": "puerpera", "titulo": "Puérpera", "lugar": "bloco", "blocos": ["2", "2.1", "2.2", "2.3", "2.4", "2.5"] },
+    { "id": "recem_nascido", "titulo": "Recém-nascido", "lugar": "bloco", "blocos": ["3", "3.1", "3.2", "4", "5"] },
+    { "id": "amamentacao", "titulo": "Amamentação", "lugar": "bloco", "blocos": ["2.6", "2.7", "2.8", "2.9", "2.10", "2.11", "2.12", "2.13"] },
+    { "id": "encerramento", "titulo": "Encerramento", "lugar": "encerramento", "blocos": ["6", "7", "8", "9", "ultimo_dia", "resumo", "assinatura"] }
+  ]
+}

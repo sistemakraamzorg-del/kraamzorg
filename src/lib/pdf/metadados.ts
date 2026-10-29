@@ -30,8 +30,8 @@ export interface MetadadosDocumento {
 }
 
 const TITULO_POR_TIPO: Record<TipoRelatorio, string> = {
-  puerperal: "Evolução de Enfermagem Puerperal",
-  neonatal: "Evolução de Enfermagem Neonatal",
+  puerperal: "Evolução final da puérpera",
+  neonatal: "Evolução final do recém-nascido",
 };
 
 /**

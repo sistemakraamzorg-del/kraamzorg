@@ -1,4 +1,5 @@
 import doc2 from "../../../../supabase/dados/instrumentos/doc2.json";
+import doc2Secoes from "../../../../supabase/dados/instrumentos/doc2-secoes.json";
 import doc4 from "../../../../supabase/dados/instrumentos/doc4.json";
 import {
   lerDefinicao,
@@ -30,7 +31,11 @@ import type { EstadoSensivel } from "../tipos";
 
 export const VERSAO_INSTRUMENTO = "v1-2026-09";
 
-export const DEFINICAO_DOC2: DefinicaoInstrumento = lerDefinicao(doc2);
+// As seções da ficha entram pela migration 0052, como no banco.
+export const DEFINICAO_DOC2: DefinicaoInstrumento = lerDefinicao({
+  ...doc2,
+  secoes: doc2Secoes.secoes,
+});
 export const DEFINICAO_DOC4: DefinicaoInstrumento = lerDefinicao(doc4);
 
 const id = (grupo: number, n: number) =>

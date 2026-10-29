@@ -252,4 +252,29 @@ export interface EvolucaoRepositorio {
   registrarEnvio(pedido: PedidoRegistroEnvio): Promise<void>;
   /** Caminho do PDF no storage privado (evolucoes/<id>.pdf). */
   caminhoPdf(relatorioId: string): Promise<string>;
+  /**
+   * [15/10] Gera o link curto do relatório aprovado, já gravado em
+   * `pdfPath`, e devolve o texto de encaminhamento com @@LINK@@ no lugar
+   * do link. O token volta uma vez só.
+   */
+  compartilhar(
+    relatorioId: string,
+    pdfPath: string,
+  ): Promise<LinkCompartilhado>;
+}
+
+export interface LinkCompartilhado {
+  token: string;
+  expiraEm: string;
+  /** Texto de encaminhamento ao médico com @@LINK@@; nulo sem texto cadastrado. */
+  texto: string | null;
+}
+
+/** Abertura do link curto pelo médico, sem sessão (public.evolucao_por_link). */
+export type AberturaLinkEvolucao =
+  | { situacao: "valido"; pdfPath: string }
+  | { situacao: "invalido" | "limite" };
+
+export interface LinkEvolucaoRepositorio {
+  abrir(token: string, origem: string | null): Promise<AberturaLinkEvolucao>;
 }

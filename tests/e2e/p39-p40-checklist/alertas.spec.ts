@@ -138,8 +138,7 @@ test.describe("Janelas de apoio (DOC 4)", () => {
   }) => {
     await entrarComo(page, "Enfermeira");
     await page.goto(`/visita/${idVisita(4)}`);
-    await page.getByRole("button", { name: /Ver todas as etapas/ }).click();
-    await page.getByRole("button", { name: /Mamas e amamentação/ }).click();
+    await page.getByRole("tab", { name: /Amamentação/ }).click();
 
     await page.getByRole("button", { name: /Consultar: Escala LATCH/ }).click();
     const latch = page.getByRole("dialog");

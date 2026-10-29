@@ -2,21 +2,20 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { formatarData } from "@/lib/formatacao";
-import { camposVisiveis } from "../campos";
 import type { TelaDocumento } from "../dados";
 import { slugDoDocumento } from "../documento";
 import { montarRotina, separarCampos } from "../rotina";
 import { DiaADia } from "./dia-a-dia";
-import { EditorEvolucao } from "./editor-evolucao";
-import { MontarEvolucao } from "./montar-evolucao";
+import { painelDoPeriodo, textoLivreDe } from "../final";
+import { EvolucaoFinal } from "./evolucao-final";
 
 type TelaOk = Extract<TelaDocumento, { situacao: "ok" }>;
 
 /**
- * Um documento da evolução, para a coordenação (`/evolucoes/...`) e para a
- * enfermeira (`/minhas-evolucoes/...`). Sem rascunho, mostra o que o
- * checklist já trouxe, o que falta e o botão de montar; com rascunho, abre o
- * editor. O nome da família aparece só aqui, dentro da página.
+ * Um documento da evolução final, para a coordenação (`/evolucoes/...`) e
+ * para a enfermeira (`/minhas-evolucoes/...`): o texto livre, o painel do
+ * período para consulta e, depois da aprovação, o Compartilhar relatório
+ * (reunião de 15/10). O nome da família aparece só aqui, dentro da página.
  */
 export function TelaDocumentoEvolucao({
   tela,
@@ -27,7 +26,7 @@ export function TelaDocumentoEvolucao({
   base: "/evolucoes" | "/minhas-evolucoes";
   ehCoordenacao: boolean;
 }) {
-  const { detalhe, documento, dados, faltas, demonstracao } = tela;
+  const { detalhe, documento } = tela;
   const slug = slugDoDocumento({
     tipo: documento.tipo,
     bebeOrdem: documento.bebeOrdem,
@@ -79,9 +78,8 @@ export function TelaDocumentoEvolucao({
             variante="info"
             titulo="Os checklists dessa família ainda não foram registrados"
           >
-            A evolução é montada com o que a enfermeira registra no checklist de
-            cada visita. Sem isso, os campos clínicos abaixo ficam em branco
-            para digitar à mão.{" "}
+            O painel de consulta ao lado da evolução vem do checklist de cada
+            visita. Sem ele, o painel fica vazio; o texto continua livre.{" "}
             <a
               href="#checklist-dias-titulo"
               className="text-texto font-semibold underline decoration-1 underline-offset-4"
@@ -92,41 +90,20 @@ export function TelaDocumentoEvolucao({
           </FaixaAlerta>
         ) : null}
 
-        {detalhe ? (
-          <EditorEvolucao
-            detalhe={detalhe}
-            rotulo={documento.rotulo}
-            campos={camposVisiveis(documento.tipo, dados)}
-            dados={dados}
-            ehCoordenacao={ehCoordenacao}
-            caminhoPdf={`${base}/${acompanhamentoId}/${slug}/pdf${detalhe.temPdf ? "" : "?previa=1"}`}
-            demonstracao={demonstracao}
-            semChecklist={semChecklist}
-          />
-        ) : (
-          <div className="rounded-3 border-linha bg-superficie shadow-1 flex flex-col gap-5 border p-4">
-            <div className="flex items-start gap-3">
-              <p className="text-corpo text-texto max-w-[60ch]">
-                Este documento ainda não foi montado. O rascunho junta o que o
-                checklist registrou em cada visita e o que está no cadastro da
-                família, e deixa em branco o que só a enfermeira pode dizer.
-              </p>
-            </div>
-            {faltas.length > 0 ? (
-              <FaixaAlerta
-                variante="info"
-                titulo="Depois de montar, ainda vai faltar"
-              >
-                <ul className="list-disc pl-5">
-                  {faltas.map((falta) => (
-                    <li key={falta}>{falta}</li>
-                  ))}
-                </ul>
-              </FaixaAlerta>
-            ) : null}
-            <MontarEvolucao acompanhamentoId={acompanhamentoId} slug={slug} />
-          </div>
-        )}
+        <EvolucaoFinal
+          acompanhamentoId={acompanhamentoId}
+          documento={slug}
+          rotulo={documento.rotulo}
+          detalhe={detalhe}
+          texto={textoLivreDe(detalhe?.conteudo)}
+          painel={painelDoPeriodo(tela.base, documento.tipo, documento.bebeId)}
+          ehCoordenacao={ehCoordenacao}
+          caminhoPdf={
+            detalhe
+              ? `${base}/${acompanhamentoId}/${slug}/pdf${detalhe.temPdf ? "" : "?previa=1"}`
+              : null
+          }
+        />
 
         <DiaADia base={tela.base} />
       </div>

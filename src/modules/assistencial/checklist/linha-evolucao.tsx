@@ -25,6 +25,8 @@ export function LinhaEvolucao({
       <CardBody>
         <ol
           aria-label={textos.linhaEvolucao.titulo}
+          // Rola na horizontal no celular: o teclado precisa alcançar a rolagem.
+          tabIndex={0}
           className="flex gap-[5px] overflow-x-auto sm:flex-wrap"
         >
           {dias.map((d) => {

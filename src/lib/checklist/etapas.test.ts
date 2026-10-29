@@ -5,7 +5,10 @@ import {
   regrasDoDoc3,
 } from "@/lib/dados/demonstracao/assistencial-fixtures";
 import { comValor, respostasVazias } from "@/lib/instrumentos/respostas";
-import type { DefinicaoInstrumento } from "@/lib/instrumentos/schema";
+import {
+  lerDefinicao,
+  type DefinicaoInstrumento,
+} from "@/lib/instrumentos/schema";
 import {
   acionamentoCompleto,
   bebesDoFormulario,
@@ -30,24 +33,21 @@ import {
 
 const BEBE = "00000000-0000-4000-8000-0000000000b1";
 
-describe("as oito etapas do checklist (fluxo A)", () => {
-  it("são oito, na ordem da visita, com o resumo por último", () => {
+describe("as seções da ficha de visita (reunião de 15/10)", () => {
+  it("abertura, três blocos e encerramento, na ordem da definição", () => {
     const etapas = montarEtapas(DEFINICAO_DOC2, respostasVazias(), {
       ultimo_dia: false,
     });
-    expect(etapas.map((e) => e.id)).toEqual([
-      "chegada",
-      "puerpera",
-      "sinais_vitais",
-      "mamas",
-      "bebe",
-      "orientacoes",
-      "emocional",
-      "resumo",
+    expect(etapas.map((e) => [e.id, e.lugar])).toEqual([
+      ["abertura", "abertura"],
+      ["puerpera", "bloco"],
+      ["recem_nascido", "bloco"],
+      ["amamentacao", "bloco"],
+      ["encerramento", "encerramento"],
     ]);
   });
 
-  it("agrupam os blocos do DOC 2 sem perder nenhum", () => {
+  it("arranjam os blocos do DOC 2 sem perder nem repetir nenhum", () => {
     const etapas = montarEtapas(DEFINICAO_DOC2, respostasVazias(), {
       ultimo_dia: true,
     });
@@ -57,28 +57,44 @@ describe("as oito etapas do checklist (fluxo A)", () => {
     expect(nasEtapas).toEqual(DEFINICAO_DOC2.blocos.map((b) => b.id).sort());
   });
 
-  it("o bloco do último dia só aparece no último dia, dentro do resumo e assinatura", () => {
-    const comum = montarEtapas(DEFINICAO_DOC2, respostasVazias(), {
-      ultimo_dia: false,
-    });
-    const ultimo = montarEtapas(DEFINICAO_DOC2, respostasVazias(), {
-      ultimo_dia: true,
-    });
-    const blocos = (e: typeof comum) =>
-      e.find((x) => x.id === "resumo")!.blocosDaDefinicao.map((b) => b.id);
-    expect(blocos(comum)).toEqual(["resumo", "assinatura"]);
-    expect(blocos(ultimo)).toEqual(["ultimo_dia", "resumo", "assinatura"]);
+  it("o bloco do último dia só aparece no último dia, no encerramento", () => {
+    const blocos = (ultimo_dia: boolean) =>
+      montarEtapas(DEFINICAO_DOC2, respostasVazias(), { ultimo_dia })
+        .find((x) => x.id === "encerramento")!
+        .blocosDaDefinicao.map((b) => b.id);
+    expect(blocos(false)).not.toContain("ultimo_dia");
+    expect(blocos(true)).toContain("ultimo_dia");
   });
 
-  it("a etapa do bebê é por bebê", () => {
+  it("o recém-nascido é por bebê; a abertura não", () => {
     const etapas = montarEtapas(DEFINICAO_DOC2, respostasVazias(), {
       ultimo_dia: false,
     });
-    expect(etapas.find((e) => e.id === "bebe")?.porBebe).toBe(true);
-    expect(etapas.find((e) => e.id === "chegada")?.porBebe).toBeUndefined();
+    expect(etapas.find((e) => e.id === "recem_nascido")?.porBebe).toBe(true);
+    expect(etapas.find((e) => e.id === "abertura")?.porBebe).toBeUndefined();
   });
 
-  it("bloco de versão futura que o mapa não conhece ganha etapa própria antes do resumo", () => {
+  it("o arranjo vem da definição: mudar a seção muda a tela, sem código", () => {
+    const definicao: DefinicaoInstrumento = {
+      ...DEFINICAO_DOC2,
+      secoes: DEFINICAO_DOC2.secoes!.map((s) =>
+        s.id === "puerpera"
+          ? { ...s, blocos: s.blocos.filter((b) => b !== "2.5") }
+          : s.id === "amamentacao"
+            ? { ...s, blocos: ["2.5", ...s.blocos] }
+            : s,
+      ),
+    };
+    const etapas = montarEtapas(definicao, respostasVazias(), {
+      ultimo_dia: false,
+    });
+    expect(etapas.find((e) => e.id === "amamentacao")?.blocos[0]).toBe("2.5");
+    expect(etapas.find((e) => e.id === "puerpera")?.blocos).not.toContain(
+      "2.5",
+    );
+  });
+
+  it("bloco que nenhuma seção cita ganha aba própria antes do encerramento", () => {
     const definicao: DefinicaoInstrumento = {
       ...DEFINICAO_DOC2,
       blocos: [
@@ -93,11 +109,42 @@ describe("as oito etapas do checklist (fluxo A)", () => {
     const etapas = montarEtapas(definicao, respostasVazias(), {
       ultimo_dia: false,
     });
-    expect(etapas.at(-1)?.id).toBe("resumo");
+    expect(etapas.at(-1)?.id).toBe("encerramento");
     expect(etapas.at(-2)).toMatchObject({
       id: "bloco_10",
       rotulo: "Bloco novo",
+      lugar: "bloco",
     });
+  });
+
+  it("definição sem seções: cada bloco é uma aba e o fechamento vai para o encerramento", () => {
+    const { secoes: _fora, ...semSecoes } = DEFINICAO_DOC2;
+    const etapas = montarEtapas(semSecoes, respostasVazias(), {
+      ultimo_dia: false,
+    });
+    expect(etapas.at(-1)).toMatchObject({
+      id: "encerramento",
+      blocos: ["assinatura", "resumo"],
+    });
+    expect(etapas.filter((e) => e.lugar === "bloco")).toHaveLength(
+      DEFINICAO_DOC2.blocos.length - 3,
+    );
+  });
+
+  it("a definição recusa seção que cita bloco inexistente ou repetido", () => {
+    const repetido = {
+      ...DEFINICAO_DOC2,
+      secoes: [
+        ...DEFINICAO_DOC2.secoes!,
+        { id: "extra", titulo: "Extra", lugar: "bloco", blocos: ["2.1"] },
+      ],
+    };
+    expect(() => lerDefinicao(repetido)).toThrow(/2\.1/);
+    const inexistente = {
+      ...DEFINICAO_DOC2,
+      secoes: [{ id: "x", titulo: "X", lugar: "bloco", blocos: ["99"] }],
+    };
+    expect(() => lerDefinicao(inexistente)).toThrow(/99/);
   });
 
   it("estado da etapa: não iniciada, com pendência, completa e com alerta", () => {
@@ -114,7 +161,7 @@ describe("as oito etapas do checklist (fluxo A)", () => {
     const etapas = montarEtapas(DEFINICAO_DOC2, respostasVazias(), {
       ultimo_dia: false,
     });
-    const sinais = etapas.find((e) => e.id === "sinais_vitais")!;
+    const sinais = etapas.find((e) => e.id === "puerpera")!;
     const vazio = respostasVazias();
     const pend = (r: typeof vazio) =>
       pendenciasDoRegistro({

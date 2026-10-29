@@ -30,6 +30,11 @@ export interface AssinaturaConteudo {
 
 export interface ConteudoEvolucao {
   tipo: TipoRelatorio;
+  /**
+   * [15/10] Folha de rosto da Kraamzorg antes do texto: logo, título e a
+   * identificação com o período. Sem ela, o documento começa direto.
+   */
+  folhaDeRosto?: { linhas: { rotulo: string; valor: string }[] };
   secoes: SecaoConteudo[];
   assinatura: AssinaturaConteudo;
 }
@@ -49,6 +54,9 @@ export function lista(itens: string[]): Bloco {
 /** Todo texto que o documento vai imprimir, na ordem, para auditoria e teste. */
 export function textosDoConteudo(conteudo: ConteudoEvolucao): string[] {
   const textos: string[] = [];
+  for (const linha of conteudo.folhaDeRosto?.linhas ?? []) {
+    textos.push(linha.rotulo, linha.valor);
+  }
   for (const secao of conteudo.secoes) {
     textos.push(secao.titulo);
     for (const bloco of secao.blocos) {
