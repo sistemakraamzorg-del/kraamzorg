@@ -1,3 +1,4 @@
+import type { Papel } from "@/lib/auth/papeis";
 import type { Json } from "@/lib/db/types";
 import type {
   CartaoAcompanhamento,
@@ -48,6 +49,7 @@ import type {
   FiltroAgenda,
   FiltroEquipe,
   FiltroEscala,
+  LoginVinculavel,
   PedidoBloqueio,
   PedidoCascata,
   PedidoDocumento,
@@ -206,6 +208,11 @@ export interface UsuariosRepositorio {
   convidarUsuario(pedido: PedidoConvite): Promise<ResultadoConvite>;
   /** Encerra todas as sessões abertas de uma pessoa (PRD 13 e 21.2). */
   revogarSessoes(usuarioId: string): Promise<void>;
+  /**
+   * Troca o conjunto de papéis de quem já entrou (api.definir_papeis, 0057).
+   * Só a diretoria; ninguém tira de si o papel diretoria.
+   */
+  definirPapeis(usuarioId: string, papeis: Papel[]): Promise<void>;
 }
 
 /**
@@ -351,6 +358,13 @@ export interface EquipeRepositorio {
     pedido: PedidoProfissional,
   ): Promise<{ id: string; nova: boolean }>;
   salvarDocumento(pedido: PedidoDocumento): Promise<{ id: string }>;
+  /**
+   * Logins com papel enfermeira ou coordenação sem outro cadastro (o já
+   * ligado a `profissionalId` entra), para o campo de seleção (0057).
+   */
+  listarLoginsVinculaveis(
+    profissionalId?: string | null,
+  ): Promise<LoginVinculavel[]>;
   salvarBloqueio(pedido: PedidoBloqueio): Promise<ResultadoBloqueio>;
   removerBloqueio(bloqueioId: string): Promise<void>;
 }

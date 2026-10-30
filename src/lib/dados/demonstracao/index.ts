@@ -834,6 +834,31 @@ export function criarRepositoriosDemonstracao(
       }
       l.sessoesRevogadasEm[usuarioId] = Date.now();
     },
+
+    async definirPapeis(usuarioId, papeis) {
+      if (!tem("diretoria") || bloqueadoPorMfa()) {
+        throw new ErroRepositorio(
+          "sem_permissao",
+          "demonstração: só a diretoria define papéis",
+        );
+      }
+      const u = loja().usuarios.find((x) => x.id === usuarioId);
+      if (!u) {
+        throw new ErroRepositorio(
+          "recusado",
+          "demonstração: equipe:usuario_inexistente",
+        );
+      }
+      const novos = [...new Set(papeis)];
+      // Mesma regra de api.definir_papeis (0057)
+      if (usuarioId === contexto.usuarioId && !novos.includes("diretoria")) {
+        throw new ErroRepositorio(
+          "recusado",
+          "demonstração: equipe:papel_proprio_diretoria",
+        );
+      }
+      u.papeis = novos;
+    },
   };
 
   return {

@@ -362,6 +362,19 @@ export function criarEquipeSupabase(contexto: ContextoSupabase): EquipeRepositor
       return { id: String(r.id), nova: r.nova === true };
     },
 
+    async listarLoginsVinculaveis(profissionalId) {
+      const linhas = exigir(
+        await api().rpc("usuarios_para_vincular_profissional", {
+          profissional_id: profissionalId ?? undefined,
+        }),
+        "api.usuarios_para_vincular_profissional",
+      );
+      return (linhas ?? []).map((l) => ({
+        usuarioId: l.usuario_id,
+        nome: l.nome,
+      }));
+    },
+
     async salvarDocumento(pedido) {
       const r = objeto(
         exigir(

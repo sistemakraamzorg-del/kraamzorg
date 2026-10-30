@@ -177,6 +177,12 @@ const FRASES_RECUSA: Record<string, string> = {
   vinculo_obrigatorio: "Escolha o vínculo da profissional.",
   usuario_ja_vinculado: "Esta pessoa já está ligada a outra profissional.",
   usuario_inexistente: "Não achamos esta pessoa entre os acessos.",
+  usuario_sem_papel_de_visita:
+    "Esta pessoa não tem papel de enfermeira nem de coordenação. Peça à diretoria para incluir o papel em Sessões e acessos.",
+  troca_de_login_so_diretoria:
+    "Trocar ou tirar o login de uma profissional muda quem lê o prontuário das famílias dela. Só a diretoria faz essa troca.",
+  papel_proprio_diretoria:
+    "Você não pode tirar de si o papel de diretoria. Peça a outra pessoa da diretoria.",
   tipo_obrigatorio: "Escreva o tipo do documento.",
   profissional_inexistente: "Não achamos esta profissional.",
   documento_inexistente: "Não achamos este documento.",

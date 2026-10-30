@@ -20,6 +20,7 @@ import {
 import { SeloEstadoProfissional } from "@/modules/operacao/equipe/componentes/selo-estado";
 import {
   carregarProfissional,
+  listarLoginsParaCadastro,
   type DetalheProfissional,
 } from "@/modules/operacao/equipe/dados";
 import { ROTULO_FUNCAO } from "@/modules/operacao/equipe/textos";
@@ -97,6 +98,7 @@ export default async function PaginaProfissional({
   if (!detalhe) notFound();
 
   const { profissional: p, visao, linhaEscala, regioes } = detalhe;
+  const logins = await listarLoginsParaCadastro(p.id);
 
   return (
     <>
@@ -183,7 +185,11 @@ export default async function PaginaProfissional({
           />
         </Secao>
         <Secao id="cadastro" titulo="Cadastro">
-          <FormularioProfissional profissional={p} regioes={regioes} />
+          <FormularioProfissional
+            profissional={p}
+            regioes={regioes}
+            logins={logins}
+          />
         </Secao>
       </div>
     </>
