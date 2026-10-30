@@ -148,9 +148,13 @@ export async function acaoMarcarNaAgenda(
   if (!podeConduzirAgenda(sessao)) {
     return { erro: "Só o comercial e a diretoria marcam a reunião." };
   }
-  if (precisaMfa(sessao)) {
+  // A marcação manda convite pela conta da Edilaine: exige MFA de todo
+  // papel, inclusive o comercial, que no resto do app pode entrar só com senha.
+  if (sessao.aal !== "aal2") {
     return {
-      erro: "Confirme o código do aplicativo de verificação e tente de novo.",
+      erro: precisaMfa(sessao)
+        ? "Confirme o código do aplicativo de verificação e tente de novo."
+        : "Para marcar na agenda da Edilaine, ative a verificação em duas etapas no seu perfil.",
     };
   }
   const dados = esquemaMarcarNaAgenda.safeParse({
