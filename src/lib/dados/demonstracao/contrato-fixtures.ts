@@ -14,7 +14,7 @@ export const PARAMETROS_CONTRATO: Record<string, Json> = {
   // cópias da migration 0051 (o teste confere)
   ficha_pedido: { pix_desconto_pct: 5 },
   contrato_modelo: {
-    versao: "Kraamzorg 2026-10 (adaptado)",
+    versao: "Kraamzorg 2026-10-27",
     aprovado: false,
     titulo:
       "Contrato de prestação de serviços de assistência domiciliar pós-natal",
@@ -28,7 +28,7 @@ export const PARAMETROS_CONTRATO: Record<string, Json> = {
       testemunha: "TESTEMUNHA",
     },
     preambulo:
-      "Pelo presente instrumento particular, as partes acima qualificadas resolvem celebrar o presente Contrato de Prestação de Serviços de Assistência Domiciliar Pós-Natal, que se regerá pelas cláusulas e condições a seguir.",
+      "As partes resolvem celebrar o presente Contrato de Prestação de Serviços de Assistência Domiciliar Pós-Natal, que se regerá pelas cláusulas e condições a seguir.",
     frentes: [],
     valores: {
       pacote: "Valor do pacote",
@@ -125,12 +125,12 @@ export const PARAMETROS_CONTRATO: Record<string, Json> = {
         paragrafos: [
           {
             texto:
-              "Pelos serviços objeto deste contrato, a CONTRATANTE pagará à CONTRATADA o valor total de {total}, correspondente ao protocolo de {dias} dias consecutivos de atendimento, com atendimento diário de {horas_por_visita} horas, mais 1 teleconsulta de pré-natal, onde será realizado alinhamento de expectativas e elaboração de um plano de cuidados pós-parto para a família.",
+              "Pelos serviços objeto deste contrato, a CONTRATANTE pagará à CONTRATADA o valor total de {total_extenso}, correspondente ao protocolo de {dias_extenso} dias consecutivos de atendimento, com atendimento diário de {horas_por_visita_hm} + 1 teleconsulta de pré-natal, onde será realizado alinhamento de expectativas e elaboração de um plano de cuidados pós-parto para a família.",
             modelos: ["padrao", "gemelar"],
           },
           {
             texto:
-              "Pelos serviços objeto deste contrato, a CONTRATANTE pagará à CONTRATADA o valor total de {total}, correspondente à extensão de mais {dias} dias consecutivos de atendimento, com atendimento diário de {horas_por_visita} horas.",
+              "Pelos serviços objeto deste contrato, a CONTRATANTE pagará à CONTRATADA o valor total de {total_extenso}, correspondente à extensão de mais {dias_extenso} dias consecutivos de atendimento, com atendimento diário de {horas_por_visita_hm}.",
             modelos: ["extensao"],
           },
           "Parágrafo primeiro. O pagamento será efetuado pela CONTRATANTE na data de assinatura do presente contrato, através de link de pagamento, valendo o recibo de pagamento como comprovante.",
@@ -230,9 +230,10 @@ export const PARAMETROS_CONTRATO: Record<string, Json> = {
   contrato_kraamzorg: {
     signatario_nome: "Representante Kraamzorg de Teste",
     signatario_email: "assinatura.kraamzorg@exemplo.invalid",
-    razao_social: "Kraamzorg Brasil",
-    documento: "CNPJ a confirmar no cadastro da empresa",
-    endereco: "Endereço a confirmar no cadastro da empresa",
+    razao_social: "KRAAMZORG BRASIL LTDA",
+    documento: "CNPJ 65.294.246/0001-69",
+    endereco:
+      "Rua Doutor Fadlo Haidar, 75, Sala 66, Vila Olímpia, São Paulo/SP, CEP 04545-050",
   },
   cobranca: {
     vencimento_dias: 3,

@@ -114,9 +114,9 @@ describe("conteúdo do contrato", () => {
     expect(texto).toContain("Cláusula primeira. Objeto");
     expect(texto).toContain("enfermeira neonatal ou obstétrica");
     expect(texto).toContain("à CONTRATANTE e ao recém-nascido");
-    expect(texto).toContain("valor total de R$ 4.550");
-    expect(texto).toContain("protocolo de 6 dias consecutivos");
-    expect(texto).toContain("atendimento diário de 3 horas");
+    expect(texto).toContain("valor total de R$ 4.550,00 (quatro mil quinhentos e cinquenta reais)");
+    expect(texto).toContain("protocolo de 6 (seis) dias consecutivos");
+    expect(texto).toContain("atendimento diário de 03h00min + 1 teleconsulta");
     expect(texto).toContain("1 teleconsulta de pré-natal");
     expect(texto).toContain("Para a mãe");
     expect(texto).toContain("laserterapia mamilar, se houver indicação;");
@@ -124,7 +124,7 @@ describe("conteúdo do contrato", () => {
     expect(texto).toContain("R$ 4.200");
     expect(texto).toContain("R$ 350");
     expect(texto).toContain("Em até 3 vezes sem juros");
-    expect(texto).toContain("Kraamzorg 2026-10 (adaptado)");
+    expect(texto).toContain("Kraamzorg 2026-10-27");
     expect(texto).toContain("29/09/2026");
     expect(texto).not.toContain("Condições especiais desta contratação");
     expect(r.conteudo.preambulo).toMatch(/Assistência Domiciliar Pós-Natal/);
@@ -164,7 +164,7 @@ describe("conteúdo do contrato", () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const texto = textosDoContrato(r.conteudo).join("\n");
-    expect(texto).toContain("extensão de mais 6 dias consecutivos");
+    expect(texto).toContain("extensão de mais 6 (seis) dias consecutivos");
     expect(texto).not.toContain("teleconsulta");
   });
 
@@ -334,7 +334,7 @@ describe("PDF do contrato", () => {
     expect(paginas.length).toBeGreaterThanOrEqual(1);
     const textos = textoDasPaginas(r.buffer);
     textos.forEach((pagina, i) => {
-      expect(pagina).toContain("Modelo Kraamzorg 2026-10 (adaptado)");
+      expect(pagina).toContain("Modelo Kraamzorg 2026-10-27");
       expect(pagina).toContain(`Página ${i + 1} de ${textos.length}`);
     });
     const tudo = textos.join(" ");
