@@ -185,9 +185,9 @@ test("banco de talentos: entrevista com o roteiro de 26 perguntas e 10 critério
   await expect(page.getByText("Página de candidatura desligada")).toBeVisible();
   await semRolagemLateral(page);
 
+  // O funil de seleção virou colunas por etapa; cada candidata é um link.
   await page
-    .getByRole("table", { name: "Candidatas" })
-    .getByRole("link")
+    .getByRole("link", { name: /^Candidata Teste/ })
     .first()
     .click();
   await page.waitForURL(/\/talentos\/[0-9a-f-]+$/);
