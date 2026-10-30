@@ -46,12 +46,25 @@ const PROIBIDOS: [nome: string, padrao: RegExp][] = [
   ["palavra com sublinhado", /\b[\p{L}\d]+_[\p{L}\d_]+\b/u],
 ];
 
-function achados(texto: string): string[] {
+/**
+ * A tela de parâmetros (/configuracoes, aba padrão) é de uso técnico da
+ * diretoria e mostra a chave de cada parâmetro em fonte mono, como no HTML da
+ * cliente (v4.7). Ali a palavra com sublinhado é a própria chave, não vazamento.
+ */
+const TELA_COM_CHAVE_DE_PARAMETRO = "/configuracoes";
+
+function achados(texto: string, caminho = ""): string[] {
   // As variáveis das mensagens editáveis ({nome}, {quem_pediu}) ficam: quem
   // edita o texto precisa ver o nome da parte que é trocada no envio.
   const linhas = texto.replace(/\{[^{}\n]*\}/g, "{variável}").split("\n");
   const saida: string[] = [];
   for (const [nome, padrao] of PROIBIDOS) {
+    if (
+      caminho === TELA_COM_CHAVE_DE_PARAMETRO &&
+      nome === "palavra com sublinhado"
+    ) {
+      continue;
+    }
     for (const linha of linhas) {
       if (padrao.test(linha)) {
         saida.push(`${nome}: "${linha.trim().slice(0, 140)}"`);
@@ -78,7 +91,7 @@ test.describe("sem valor cru de banco nas telas principais", () => {
       });
       const texto = await page.evaluate(() => document.body.innerText);
       expect(texto.length, `a tela ${caminho} tem texto`).toBeGreaterThan(50);
-      expect(achados(texto), `texto cru em ${caminho}`).toEqual([]);
+      expect(achados(texto, caminho), `texto cru em ${caminho}`).toEqual([]);
     });
   }
 });

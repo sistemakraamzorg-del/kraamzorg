@@ -184,7 +184,7 @@ test("assinado: cobrança, link de pagamento e tarefa para o comercial; o comerc
       ),
     ),
   ).toBe(true);
-  expect(textos.some((t) => t.includes("em até 3x sem juros"))).toBe(true);
+  expect(textos.some((t) => t.includes("em até 4x sem juros"))).toBe(true);
 
   // E o comercial não chega às cobranças: a casca leva de volta ao início
   // (só o status dele fica dentro do contrato).

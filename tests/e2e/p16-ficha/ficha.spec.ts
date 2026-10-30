@@ -25,7 +25,7 @@ test("comercial abre a ficha pela lista de famílias e vê o resumo, a linha do 
 
   // As quatro datas, sempre visíveis, com "estimativa" ou "fato". Busca
   // pelo <dt> do cabeçalho: "Início" também é item da navegação.
-  for (const rotulo of ["DPP", "Nascimento", "Alta", "Início"]) {
+  for (const rotulo of ["DPP", "Nascimento", "Alta", "Início efetivo"]) {
     await expect(
       page.locator("dt", { hasText: new RegExp(`^${rotulo}$`) }),
     ).toBeVisible();

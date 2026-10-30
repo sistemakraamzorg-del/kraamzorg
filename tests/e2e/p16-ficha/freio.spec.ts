@@ -23,7 +23,7 @@ test("comercial aciona o freio em um toque no celular e no computador, e o cabe�
 
   // Confirmação imediata, sem pergunta nenhuma antes.
   await expect(page.getByText(/Nenhuma mensagem automática sai/)).toBeVisible();
-  await expect(page.getByText("Freio ativo")).toBeVisible();
+  await expect(page.getByText("Freio ativo", { exact: true })).toBeVisible();
   await expect(page.getByText(/Freio em bloqueio total/)).toBeVisible();
 
   // Tarefa de justificativa embutida na própria ficha, e continua lá depois
@@ -47,10 +47,10 @@ test("quem acionou pode desfazer dentro do prazo, e o estado volta ao normal", a
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
 
   await page.getByRole("button", { name: /^Freio: pausa na hora/ }).click();
-  await expect(page.getByText("Freio ativo")).toBeVisible();
+  await expect(page.getByText("Freio ativo", { exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: /^Desfazer \d+ s$/ }).click();
-  await expect(page.getByText("Freio ativo")).toBeHidden();
+  await expect(page.getByText("Freio ativo", { exact: true })).toBeHidden();
   await expect(
     page.getByRole("button", { name: /^Freio: pausa na hora/ }),
   ).toBeVisible();
@@ -66,7 +66,7 @@ test("comercial não vê a ação de reverter; coordenação reverte com justifi
   await page.getByRole("button", { name: /^Freio: pausa na hora/ }).click();
 
   // O selo "Freio ativo" do comercial é só informativo, sem clique.
-  const seloComercial = page.getByText("Freio ativo");
+  const seloComercial = page.getByText("Freio ativo", { exact: true });
   await expect(seloComercial).toBeVisible();
   await expect(page.getByRole("button", { name: "Freio ativo" })).toHaveCount(
     0,
