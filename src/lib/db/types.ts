@@ -70,6 +70,20 @@ export type Database = {
         Args: { contrato_id: string };
         Returns: Json;
       };
+      definir_papeis: {
+        Args: {
+          papeis: Database["public"]["Enums"]["papel_usuario"][];
+          usuario_id: string;
+        };
+        Returns: Json;
+      };
+      usuarios_para_vincular_profissional: {
+        Args: { profissional_id?: string };
+        Returns: {
+          nome: string;
+          usuario_id: string;
+        }[];
+      };
       gerar_link_ficha_pedido: {
         Args: {
           gestante_nome?: string;

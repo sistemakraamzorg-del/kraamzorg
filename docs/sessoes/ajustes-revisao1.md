@@ -34,81 +34,49 @@ Verificado: `pnpm typecheck` e `pnpm lint` limpos (1 aviso que já existia). Vit
 
 ## Falta, em ordem
 
-1. Item 9 (vários papéis por usuário, enfermeira só vê família designada, Edilaine vê tudo, designação por seleção do cadastro de equipe): parado para revisão. Desenho e SQL na seção abaixo. Nada foi escrito em `supabase/migrations/`.
+1. Item 9 (vários papéis por usuário, enfermeira só vê família designada, Edilaine vê tudo, designação por seleção do cadastro de equipe): codado no branch r3-papeis-rls em 30/10. Falta o Gabriel revisar e aplicar a 0057 (seção abaixo).
 2. Revisar e aplicar a 0050 e a 0055 (Gabriel). A 0055 depende da 0027; ela redefine três funções do portal, e quem mexer nelas parte desta versão.
 3. Leonardo: frase do portal fechado e quando abrir o portal (trocar `externo_ativo` para verdadeiro).
 4. Falhas antigas do e2e do portal da família (axe e rolagem lateral, ver acima): ninguém cuida delas ainda.
 5. Item 8 está na kz-visita.
 
-## Item 9: desenho para revisão (não codado)
+## Item 9: feito no branch r3-papeis-rls (30/10), migration 0057 escrita e NÃO aplicada
 
-### O que já existe
+### O que já funcionava (conferido, não refeito)
 
-- `usuario_papel` já guarda vários papéis por pessoa (0002) e o convite já deixa marcar mais de um (`(auth)/_componentes/formularios.tsx`). Falta editar os papéis de quem já entrou: não existe tela, e as políticas `incluir` e `excluir` de `usuario_papel` (0007) já deixam só a diretoria fazer.
-- A enfermeira já só vê família designada: `privado.familias_atribuidas()` (0007) devolve as famílias com designação aceita da profissional cujo `profissional.usuario_id = auth.uid()`. Como as políticas somam papéis com `or`, quem tem também coordenação ou diretoria vê tudo, que é o caso da Edilaine. Quem tem enfermeira e comercial vê a família inteira pelo lado comercial, mas o assistencial continua só o designado (as `assistencial.ler_*` não abrem por comercial).
-- A designação na tela do radar já é por seleção (`EscolhaUnica` com as candidatas da tabela `profissional`). O texto livre está um passo antes: o cadastro da profissional na Equipe tem o nome digitado e não liga o cadastro ao login. O formulário só repassa `usuarioId` escondido quando ele já existe; não há como escolher. Sem o vínculo, `familias_atribuidas()` não acha a profissional e a enfermeira não vê nenhuma família, nem a designada.
+- `usuario_papel` guarda vários papéis por pessoa (0002); políticas e `privado.autorizar` somam com "ou".
+- A enfermeira só vê família com designação aceita da profissional ligada ao login (`privado.familias_atribuidas`, 0007). Toda função `api` assistencial libera por "coordenação ou diretoria, ou família atribuída". O pgTAP 057 varre toda tabela de `public` com `familia_id`, `acompanhamento_id` ou `visita_id` e confirma zero linha da família não designada.
+- A designação no radar já é por seleção (`api.atribuir_designacao` e `api.oferecer_designacao`).
 
-### O que proponho
+### O que faltava e entrou
 
-1. Equipe, formulário da profissional: campo "Login da profissional" com seleção entre as pessoas com papel `enfermeira` (ou `coordenacao`, para a Edilaine fazer visita) ainda sem cadastro ligado. Ao escolher, o nome do cadastro pode vir do perfil. `api.salvar_profissional` já valida o perfil e recusa login ligado a duas profissionais.
-2. Para a coordenação montar essa lista ela precisa ler quem tem papel de enfermeira, e hoje não pode: a política `ler` de `usuario_papel` só mostra os próprios papéis, e todos só para a diretoria. Em vez de abrir a tabela, uma função de `api` devolve só id e nome, só de quem pode ser ligado.
-3. Trocar o login de uma profissional que já tem login muda quem lê o prontuário das famílias dela. Proponho que só a diretoria troque, que a coordenação só ligue quando o campo está vazio, e que o perfil ligado precise ter papel `enfermeira` ou `coordenacao`.
-4. Configurações ou Usuários: tela da diretoria para marcar e desmarcar papéis de quem já existe, usando as políticas atuais de `usuario_papel` (sem SQL novo). Tirar o último papel de alguém deixa a pessoa sem acesso a nada; a tela avisa antes.
+1. `supabase/migrations/0057_papeis_vinculo_profissional.sql`:
+   - `api.usuarios_para_vincular_profissional(profissional_id)`: coordenação e diretoria em AAL2 recebem só id e nome de quem tem papel enfermeira ou coordenacao, perfil ativo e nenhum outro cadastro (o login já ligado ao cadastro informado entra). A coordenação continua sem ler `usuario_papel`.
+   - `api.salvar_profissional` (mesma assinatura e grants): login precisa ter papel enfermeira ou coordenacao (`equipe:usuario_sem_papel_de_visita`); trocar ou tirar login já ligado é só da diretoria (`equipe:troca_de_login_so_diretoria`). Ligar login em cadastro vazio continua com a coordenação. O gatilho `auditar` de `profissional` grava antes e depois do `usuario_id`.
+   - `api.definir_papeis(usuario_id, papeis)`: diretoria em AAL2 troca o conjunto de papéis numa transação; ninguém tira de si a diretoria (`equipe:papel_proprio_diretoria`); o gatilho `auditar` de `usuario_papel` grava cada mudança.
+2. pgTAP `supabase/tests/057_papeis_vinculo_profissional.sql` (58 testes): enfermeira sem acesso à família não designada em tabela e em `api` (ficha, checklist, áudio, base da evolução, tarefa, portal, famílias do dia, alertas); coordenação e diretoria veem tudo; enfermeira + coordenação vê tudo; enfermeira + comercial vê a família pelo comercial mas não o assistencial; designação oferecida não abre, aceita abre, cancelada fecha; as três funções novas com papel, AAL e log. 007 ganhou as duas funções na lista do `authenticated`; 022 passou a tirar o login como diretoria. ADR 0002 atualizado.
+3. Tela: Equipe, cadastro da profissional, campo "Login da profissional" (seleção). Se a lista não carregar, o login atual só é preservado (nunca é apagado sem querer). Sessões e acessos: "Alterar papéis" por pessoa, com aviso quando fica sem papel. Modo demonstração espelha as regras (Vitest em `src/lib/dados/demonstracao/equipe.test.ts`).
 
-### SQL proposto (migration 0051, ainda não escrita em arquivo)
+### Decisões tomadas sem esperar resposta (dá para mudar)
 
-```sql
--- 1. Lista para o vínculo login x profissional (coordenação e diretoria, AAL2).
-create function api.usuarios_para_vincular_profissional()
-  returns table (usuario_id uuid, nome text)
-  language plpgsql
-  stable
-  security definer
-  set search_path = ''
-  as $$
-begin
-  perform privado.autorizar(array['coordenacao', 'diretoria']::public.papel_usuario[], true);
-  return query
-    select p.id, p.nome
-    from public.perfil p
-    where p.ativo
-      and exists (select 1 from public.usuario_papel up
-                  where up.usuario_id = p.id and up.papel in ('enfermeira', 'coordenacao'))
-      and not exists (select 1 from public.profissional pr where pr.usuario_id = p.id)
-    order by p.nome;
-end;
-$$;
-comment on function api.usuarios_para_vincular_profissional() is 'Revisão 1 item 9: pessoas ativas com papel enfermeira ou coordenacao ainda sem cadastro de profissional, para o campo de seleção da Equipe. Só id e nome. Coordenação e diretoria, AAL2.';
-revoke execute on function api.usuarios_para_vincular_profissional() from public, anon;
-grant execute on function api.usuarios_para_vincular_profissional() to authenticated;
+- (a) A coordenação liga login em cadastro vazio; só a diretoria troca ou tira login já ligado.
+- (b) A Edilaine entra na lista pelo papel `coordenacao`, se tiver cadastro de profissional para fazer visita. Ela vê tudo pelo papel, com ou sem cadastro.
+- Não existe "remover designação" sem substituta: a designação sai quando outra é atribuída no mesmo papel (`api.atribuir_designacao` cancela a anterior). Se a operação pedir para tirar uma enfermeira sem pôr outra, é uma função nova.
 
--- 2. Regra do vínculo, dentro de api.salvar_profissional (create or replace a
---    partir da versão da 0022, acrescentando depois de 'usuario_ja_vinculado'):
---
---   if salvar_profissional.usuario_id is not null and not exists (
---        select 1 from public.usuario_papel up
---        where up.usuario_id = salvar_profissional.usuario_id
---          and up.papel in ('enfermeira', 'coordenacao')) then
---     perform privado.equipe_recusar('usuario_sem_papel_de_visita');
---   end if;
---   if not v_novo
---      and v_antes.usuario_id is not null
---      and v_antes.usuario_id is distinct from salvar_profissional.usuario_id
---      and not privado.tem_papel('diretoria') then
---     perform privado.equipe_recusar('troca_de_login_so_diretoria');
---   end if;
---
---   (v_antes hoje é lido só no ramo de update: a leitura passa para antes
---   dessas checagens.)
+### Para aplicar em homologação (Gabriel)
 
--- 3. Auditoria: nada novo. profissional já tem o gatilho auditar (0005, toda
---    tabela de public), e usuario_id não está na lista de colunas ocultas: a
---    troca de login fica no log com antes e depois.
+Revisar `supabase/migrations/0057_papeis_vinculo_profissional.sql` e colar no SQL Editor o arquivo `~/Downloads/migrations-hml/0057_papeis_vinculo_profissional.sql` (já embrulhado em `begin; ... commit;`). Ensaiado no Postgres local numa base sem a 0057, com rollback. Depois de aplicar, na Equipe, ligar cada enfermeira ao login dela: sem o vínculo ela não vê família nenhuma.
+
+### Como testar
+
+```bash
+export LC_ALL=C PG_BIN=/opt/homebrew/opt/postgresql@17/bin PG_USER_OS=$(id -un) PGDATA=/tmp/kz-pg-papeis PGPORT=54481 PERL5LIB=/Users/gabrielaraujo/.cpan/build/TAP-Parser-SourceHandler-pgTAP-3.37-0/blib/lib PATH=/opt/homebrew/opt/postgresql@17/bin:$PATH
+supabase/sem-docker/scripts/iniciar.sh && supabase/sem-docker/scripts/resetar.sh
+perl /Users/gabrielaraujo/.cpan/build/TAP-Parser-SourceHandler-pgTAP-3.37-0/blib/script/pg_prove --host 127.0.0.1 --port 54481 --dbname kraamzorg --username postgres supabase/tests/*.sql
+pnpm vitest run src/lib/dados src/modules/operacao --maxWorkers=2
 ```
 
-Testes pgTAP que acompanham: enfermeira sem vínculo não lê nada pelas `assistencial.ler_*`; com vínculo e designação aceita lê só a família dela; enfermeira com coordenação lê todas; coordenação não troca login já ligado; diretoria troca e o log grava; a função nova recusa comercial e AAL1.
-
-Perguntas para o Gabriel: (a) a coordenação pode ligar login vazio ou só a diretoria? (b) a Edilaine também tem cadastro de profissional (faz visita)? Se sim, ela entra na lista pelo papel `coordenacao`.
+Roteiro na demonstração: entrar como diretoria, Sessões e acessos, "Alterar papéis" do perfil comercial, marcar Enfermeira; entrar como coordenação, Equipe, uma profissional sem login, escolher esse login e salvar; tentar trocar o login da profissional que já tem um: a tela recusa com a frase da diretoria.
 
 ## Decisões
 

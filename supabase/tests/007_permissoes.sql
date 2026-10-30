@@ -1021,6 +1021,7 @@ select set_eq(
             ('api.registrar_nascimento'), ('api.registrar_previsao_alta'), ('api.registrar_alta'),
             ('api.equipe'), ('api.escala_semanal'), ('api.agenda'), ('api.reagendar_visita'),
             ('api.reagendar_cascata'), ('api.salvar_profissional'), ('api.salvar_documento_profissional'),
+            ('api.usuarios_para_vincular_profissional'), ('api.definir_papeis'),
             ('api.salvar_bloqueio_agenda'), ('api.remover_bloqueio_agenda'), ('api.portal_hoje'),
             ('api.portal_familias'), ('api.portal_perfil'), ('api.registrar_chegada'), ('api.registrar_saida'),
             ('api.sincronizacao_item'), ('api.sincronizacao_registrar'),

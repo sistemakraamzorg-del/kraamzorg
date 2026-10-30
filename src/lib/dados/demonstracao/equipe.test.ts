@@ -795,3 +795,99 @@ describe("paridade com o seed", () => {
     expect(Number(gatilho![1])).toBe(DOCUMENTO_AVISO_DIAS);
   });
 });
+
+describe("papéis e login da profissional (Revisão 1, item 9; 0057)", () => {
+  const idDe = (papel: Papel) =>
+    USUARIOS.find((u) => u.papeis.includes(papel))!.id;
+  const sul1 = async () =>
+    (
+      await repos("coordenacao").equipe.obterEquipe({ incluirInativas: true })
+    ).profissionais.find((p) => p.id === ID_PROFISSIONAL_SUL_1)!;
+  const pedido = (
+    p: Awaited<ReturnType<typeof sul1>>,
+    usuarioId: string | null,
+  ) => ({
+    id: p.id,
+    nome: p.nome,
+    funcao: p.funcao,
+    conselhoUf: p.conselhoUf,
+    conselhoNumero: p.conselhoNumero,
+    telefoneE164: p.telefoneE164,
+    regioes: p.regioes,
+    vinculo: p.vinculo,
+    valorHoraCentavos: p.valorHoraCentavos,
+    adicionalDeslocamentoCentavos: p.adicionalDeslocamentoCentavos,
+    ativa: p.ativa,
+    usuarioId,
+  });
+
+  it("a lista de logins só traz quem tem papel de visita e ainda não tem cadastro", async () => {
+    const coord = repos("coordenacao").equipe;
+    expect(await coord.listarLoginsVinculaveis(null)).toEqual([]);
+    expect(
+      (await coord.listarLoginsVinculaveis(ID_PROFISSIONAL_SUL_2)).map(
+        (l) => l.usuarioId,
+      ),
+    ).toEqual([idDe("enfermeira")]);
+    expect(
+      await recusa(repos("comercial").equipe.listarLoginsVinculaveis(null)),
+    ).toBe("ErroRepositorio:sem_permissao");
+  });
+
+  it("a diretoria soma o papel e a coordenação liga o login ao cadastro vazio", async () => {
+    const comercial = idDe("comercial");
+    const coord = repos("coordenacao").equipe;
+    expect(
+      await recusa(coord.salvarProfissional(pedido(await sul1(), comercial))),
+    ).toBe("usuario_sem_papel_de_visita");
+
+    await repos("diretoria").usuarios.definirPapeis(comercial, [
+      "comercial",
+      "enfermeira",
+      "comercial",
+    ]);
+    const lista = await coord.listarLoginsVinculaveis(null);
+    expect(lista.map((l) => l.usuarioId)).toEqual([comercial]);
+
+    await coord.salvarProfissional(pedido(await sul1(), comercial));
+    expect((await sul1()).usuarioId).toBe(comercial);
+    expect(await coord.listarLoginsVinculaveis(null)).toEqual([]);
+  });
+
+  it("trocar ou tirar um login já ligado é só da diretoria", async () => {
+    const coord = repos("coordenacao").equipe;
+    const sul2 = (
+      await coord.obterEquipe({ incluirInativas: true })
+    ).profissionais.find((p) => p.id === ID_PROFISSIONAL_SUL_2)!;
+    expect(await recusa(coord.salvarProfissional(pedido(sul2, null)))).toBe(
+      "troca_de_login_so_diretoria",
+    );
+    expect(
+      await recusa(coord.salvarProfissional(pedido(sul2, idDe("enfermeira")))),
+    ).toBeNull();
+    await repos("diretoria").equipe.salvarProfissional(pedido(sul2, null));
+    expect(await recusa(repos("enfermeira").portal.obterHoje())).toBe(
+      "sem_profissional",
+    );
+  });
+
+  it("definir papéis: só a diretoria, e ninguém tira de si a diretoria", async () => {
+    expect(
+      await recusa(
+        repos("coordenacao").usuarios.definirPapeis(idDe("comercial"), [
+          "diretoria",
+        ]),
+      ),
+    ).toBe("ErroRepositorio:sem_permissao");
+    expect(
+      await recusa(
+        repos("diretoria").usuarios.definirPapeis(idDe("diretoria"), [
+          "comercial",
+        ]),
+      ),
+    ).toBe("papel_proprio_diretoria");
+    await repos("diretoria").usuarios.definirPapeis(idDe("marketing"), []);
+    const lista = await repos("diretoria").usuarios.listarUsuarios();
+    expect(lista.find((u) => u.id === idDe("marketing"))?.papeis).toEqual([]);
+  });
+});

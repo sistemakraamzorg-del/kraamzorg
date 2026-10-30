@@ -123,5 +123,14 @@ export function criarUsuariosSupabase(
     async revogarSessoes(usuarioId) {
       await rpcPendente(cliente, "revogar_sessoes", { usuario_id: usuarioId });
     },
+
+    async definirPapeis(usuarioId, papeis) {
+      exigir(
+        await cliente
+          .schema("api")
+          .rpc("definir_papeis", { usuario_id: usuarioId, papeis }),
+        "api.definir_papeis",
+      );
+    },
   };
 }

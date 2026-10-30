@@ -2,10 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { descreverPapeis, ehPapel } from "@/lib/auth/papeis";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { ErroRepositorio } from "@/lib/dados/erros";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import { formatarDataHora } from "@/lib/formatacao";
+import { fraseErroEquipe } from "@/modules/operacao/equipe/textos";
 
 export interface EstadoRevogacao {
   erro?: string;
@@ -54,5 +56,52 @@ export async function revogarSessoes(
   const hora = formatarDataHora(new Date())?.split(" ").at(-1) ?? "";
   return {
     sucesso: `Sessões encerradas${hora ? ` às ${hora}` : ""}. A pessoa precisa entrar de novo em todos os aparelhos.`,
+  };
+}
+
+export interface EstadoPapeis {
+  erro?: string;
+  sucesso?: string;
+}
+
+/**
+ * Troca os papéis de quem já entrou (Revisão 1, item 9). Uma pessoa pode ter
+ * mais de um papel e os acessos se somam. O banco confere de novo em
+ * api.definir_papeis (0057): só a diretoria, em AAL2, e ninguém tira de si o
+ * papel de diretoria. Sem nenhum papel, a pessoa entra e não vê nada.
+ */
+export async function definirPapeis(
+  _anterior: EstadoPapeis,
+  formulario: FormData,
+): Promise<EstadoPapeis> {
+  const sessao = await exigirSessao("/sessoes");
+  if (!sessao.papeis.includes("diretoria")) {
+    return { erro: "Só a diretoria altera os papéis das pessoas." };
+  }
+  const usuarioId = z.string().min(1).safeParse(formulario.get("usuarioId"));
+  if (!usuarioId.success)
+    return { erro: "Não deu para saber de quem são os papéis. Tente de novo." };
+  const papeis = formulario.getAll("papeis").filter(ehPapel);
+  if (usuarioId.data === sessao.usuarioId && !papeis.includes("diretoria")) {
+    return {
+      erro: fraseErroEquipe(
+        new Error("equipe:papel_proprio_diretoria"),
+        "salvar os papéis",
+      ),
+    };
+  }
+
+  try {
+    const { usuarios } = await obterRepositorios();
+    await usuarios.definirPapeis(usuarioId.data, papeis);
+  } catch (erro) {
+    return { erro: fraseErroEquipe(erro, "salvar os papéis") };
+  }
+
+  revalidatePath("/sessoes");
+  return {
+    sucesso: papeis.length
+      ? `Papéis salvos: ${descreverPapeis(papeis)}. Vale a partir do próximo acesso da pessoa.`
+      : "Papéis retirados. A pessoa continua entrando, mas não vê nada até ganhar um papel.",
   };
 }

@@ -7,7 +7,10 @@ import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { exigirSessao } from "@/lib/auth/sessao";
 import type { Regiao } from "@/lib/dados/tipos";
 import { FormularioProfissional } from "@/modules/operacao/equipe/componentes/formulario-profissional";
-import { listarRegioesParaCadastro } from "@/modules/operacao/equipe/dados";
+import {
+  listarLoginsParaCadastro,
+  listarRegioesParaCadastro,
+} from "@/modules/operacao/equipe/dados";
 
 export const metadata: Metadata = { title: "Nova profissional · Kraamzorg OS" };
 
@@ -20,6 +23,7 @@ export default async function PaginaNovaProfissional() {
   } catch {
     regioes = null;
   }
+  const logins = await listarLoginsParaCadastro(null);
 
   return (
     <>
@@ -40,7 +44,7 @@ export default async function PaginaNovaProfissional() {
                 Com o cadastro salvo, ela já aparece na equipe e na escala.
                 Documentos e bloqueios entram depois, no cadastro dela.
               </p>
-              <FormularioProfissional regioes={regioes} />
+              <FormularioProfissional regioes={regioes} logins={logins} />
             </CardBody>
           </Card>
         ) : (

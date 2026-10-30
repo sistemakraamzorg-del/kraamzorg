@@ -13,6 +13,7 @@ import { exigirSessao } from "@/lib/auth/sessao";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import type { UsuarioSistema } from "@/lib/dados/tipos";
 import { formatarDataHora } from "@/lib/formatacao";
+import { AlterarPapeis } from "./papeis";
 import { RevogarSessoes } from "./revogar";
 
 export const metadata: Metadata = { title: "Sessões e acessos · Kraamzorg OS" };
@@ -51,8 +52,9 @@ export default async function PaginaSessoes() {
         }
       />
       <p className="text-tinta-50 mt-3 max-w-[70ch] text-[12.5px]">
-        Quem tem acesso ao sistema, com os papéis e o último acesso. Encerrar as
-        sessões tira a pessoa de todos os aparelhos na hora.
+        Quem tem acesso ao sistema, com os papéis e o último acesso. Uma pessoa
+        pode ter mais de um papel, e os acessos se somam. Encerrar as sessões
+        tira a pessoa de todos os aparelhos na hora.
       </p>
 
       <div className="pt-3.5">
@@ -91,7 +93,7 @@ export default async function PaginaSessoes() {
                 { chave: "situacao", rotulo: "Situação", canto: true },
                 { chave: "papeis", rotulo: "Papéis" },
                 { chave: "acesso", rotulo: "Último acesso", numerica: true },
-                { chave: "acao", rotulo: "Sessões" },
+                { chave: "acao", rotulo: "Ações" },
               ]}
               linhas={usuarios.map((u) => ({
                 id: u.id,
@@ -119,7 +121,16 @@ export default async function PaginaSessoes() {
                   ) : (
                     "Nunca entrou"
                   ),
-                  acao: <RevogarSessoes usuarioId={u.id} nome={u.nome} />,
+                  acao: (
+                    <span className="flex flex-col items-start gap-2">
+                      <AlterarPapeis
+                        usuarioId={u.id}
+                        nome={u.nome}
+                        papeis={u.papeis}
+                      />
+                      <RevogarSessoes usuarioId={u.id} nome={u.nome} />
+                    </span>
+                  ),
                 },
               }))}
             />
