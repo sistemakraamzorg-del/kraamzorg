@@ -69,7 +69,19 @@ export default async function PaginaSessoesVenda() {
 
   return (
     <>
-      <CabecalhoTela titulo="Sessões de venda" />
+      <CabecalhoTela
+        titulo="Sessões de venda"
+        lateral={
+          podeMarcar ? (
+            <Botao asChild variante="secundario" tamanho="compacto">
+              <Link href="/sessoes-venda/agenda">
+                <CalendarDays aria-hidden="true" className="size-4" />
+                Agenda da Edilaine
+              </Link>
+            </Botao>
+          ) : null
+        }
+      />
       {/* A frase da agenda num bloco de tempo (DESIGN.md, 2.5: lavanda é a
           agenda), com o calendário num tile: é a primeira coisa que a
           pessoa lê ao abrir a tela. */}
@@ -201,11 +213,22 @@ export default async function PaginaSessoesVenda() {
                       {t.nomeFamilia ?? "Família sem nome no cadastro"}
                     </p>
                     <p className="text-corpo text-texto">{t.resumo}</p>
-                    <Botao asChild tamanho="compacto" className="self-start">
-                      <Link href={`/sessoes-venda/nova?transferencia=${t.id}`}>
-                        Marcar a conversa
-                      </Link>
-                    </Botao>
+                    <div className="flex flex-wrap gap-2">
+                      <Botao asChild tamanho="compacto">
+                        <Link
+                          href={`/sessoes-venda/agenda?transferencia=${t.id}${t.familiaId ? `&familia=${t.familiaId}` : ""}`}
+                        >
+                          Ver horários livres
+                        </Link>
+                      </Botao>
+                      <Botao asChild variante="secundario" tamanho="compacto">
+                        <Link
+                          href={`/sessoes-venda/nova?transferencia=${t.id}`}
+                        >
+                          Marcar a conversa
+                        </Link>
+                      </Botao>
+                    </div>
                   </li>
                 ))}
               </ul>
