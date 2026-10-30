@@ -445,7 +445,7 @@ export function QuadroEquipes({
 
   return (
     <section
-      aria-label="Tarefas por equipe"
+      aria-label="Tarefas da equipe"
       className="flex h-full min-h-0 flex-col gap-2.5"
     >
       <p className="text-tinta-50 max-w-[70ch] flex-none text-[12.5px]">

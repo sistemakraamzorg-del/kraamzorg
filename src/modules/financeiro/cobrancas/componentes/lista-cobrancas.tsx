@@ -293,7 +293,7 @@ export function ListaCobrancasTela({
                 familia: (
                   <Link
                     href={`/cobrancas/${c.id}`}
-                    className="text-texto font-semibold underline decoration-1 underline-offset-4"
+                    className="text-texto -my-3 inline-block py-3 font-semibold underline decoration-1 underline-offset-4"
                   >
                     {c.familiaNome}
                   </Link>

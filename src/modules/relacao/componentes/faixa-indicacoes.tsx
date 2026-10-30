@@ -53,7 +53,7 @@ export function FaixaIndicacoes({
         <b>Parceria não tem contrapartida financeira</b>
         {lista.aviso ? ` ${lista.aviso}` : null}
       </Nota>
-      <div className="tablet:grid-cols-2 grid grid-cols-1 gap-3.5 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
         <Kpi
           rotulo="Indicações recebidas"
           valor={total}

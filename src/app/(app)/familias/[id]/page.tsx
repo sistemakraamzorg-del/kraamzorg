@@ -126,7 +126,7 @@ export default async function PaginaFicha({
   // protótipo.
   const voltarParaPipeline = tem("comercial", "diretoria");
   const backHref = voltarParaPipeline ? "/pipeline" : "/familias";
-  const backRotulo = voltarParaPipeline ? "Pipeline" : "Famílias";
+  const backRotulo = voltarParaPipeline ? "Vendas" : "Famílias";
 
   return (
     <>

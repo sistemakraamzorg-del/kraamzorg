@@ -26,7 +26,7 @@ import {
   podeConduzirAgenda,
 } from "@/modules/crm/sessao-venda/dados";
 
-export const metadata: Metadata = { title: "Sessões de venda · Kraamzorg OS" };
+export const metadata: Metadata = { title: "Reuniões · Kraamzorg OS" };
 
 /**
  * Agenda das conversas de orientação (P29 item 4): comercial, coordenação
@@ -52,7 +52,7 @@ export default async function PaginaSessoesVenda() {
   if (!sessoes) {
     return (
       <>
-        <CabecalhoTela titulo="Sessões de venda" />
+        <CabecalhoTela titulo="Reuniões" />
         <div className="pt-6">
           <FaixaAlerta variante="erro" titulo="A agenda não abriu agora">
             Confira a conexão e recarregue a página. Nenhuma conversa foi
@@ -70,7 +70,7 @@ export default async function PaginaSessoesVenda() {
   return (
     <>
       <CabecalhoTela
-        titulo="Sessões de venda"
+        titulo="Reuniões"
         lateral={
           podeMarcar ? (
             <Botao asChild variante="secundario" tamanho="compacto">

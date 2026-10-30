@@ -135,7 +135,7 @@ export function PainelComercial({
           semTom={semTom}
           ilustracao={semTom ? undefined : <MantaDobrada tamanho={96} />}
           titulo="Sem oportunidade comercial"
-          texto="Esta família ainda não tem uma oportunidade aberta no pipeline."
+          texto="Esta família ainda não tem uma oportunidade aberta em Vendas."
         />
       )}
 

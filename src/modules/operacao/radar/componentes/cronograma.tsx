@@ -175,7 +175,7 @@ function LinhaFamilia({
         <Link
           href={`/radar/${f.familiaId}`}
           title={`Abrir alocação de ${f.nome}`}
-          className="block truncate text-[13px] font-semibold underline-offset-2 hover:underline"
+          className="-my-3 block truncate py-3 text-[13px] font-semibold underline-offset-2 hover:underline"
         >
           {f.nome}
         </Link>
@@ -231,7 +231,7 @@ function LinhaNasceu({
       <div className="min-w-0 pr-2">
         <Link
           href={`/radar/${n.familiaId}`}
-          className="block truncate text-[13px] font-semibold underline-offset-2 hover:underline"
+          className="-my-3 block truncate py-3 text-[13px] font-semibold underline-offset-2 hover:underline"
         >
           {n.nome}
         </Link>

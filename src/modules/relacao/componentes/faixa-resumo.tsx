@@ -28,7 +28,7 @@ export function FaixaResumo({
   return (
     <ul
       aria-label={rotulo}
-      className="tablet:grid-cols-2 grid grid-cols-1 gap-3.5 lg:grid-cols-4"
+      className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4"
     >
       {itens.map((i) => (
         <li key={i.rotulo} className="flex">

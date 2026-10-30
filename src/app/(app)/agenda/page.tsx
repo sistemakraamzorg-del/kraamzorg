@@ -27,7 +27,8 @@ import {
   type AgendaTela,
 } from "@/modules/operacao/equipe/dados";
 
-const CHIP_TOQUE = "min-h-toque justify-center lg:min-h-8 no-underline";
+const CHIP_TOQUE =
+  "min-h-toque min-w-toque justify-center lg:min-h-8 lg:min-w-8 no-underline";
 
 export const metadata: Metadata = { title: "Agenda · Kraamzorg OS" };
 

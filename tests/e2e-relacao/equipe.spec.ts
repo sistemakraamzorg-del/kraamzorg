@@ -89,7 +89,7 @@ test("tarefas por equipe: coordenação vê, comercial não", async ({ page }) =
   await entrarComo(page, "Coordenação");
   await page.goto("/tarefas-equipe");
   await expect(
-    page.getByRole("heading", { level: 1, name: "Tarefas por equipe" }),
+    page.getByRole("heading", { level: 1, name: "Tarefas da equipe" }),
   ).toBeVisible();
   // Revisão 2: Kanban por estado (A fazer, Em andamento, Concluída) com filtro
   // por equipe, e a visão em Lista.

@@ -247,16 +247,16 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   },
 
   "/pipeline": {
-    titulo: "Pipeline",
+    titulo: "Vendas",
     serve:
-      "O pipeline é o quadro com as etapas da venda, do primeiro contato até o contrato. Cada família é um cartão na coluna da etapa em que está.",
+      "Vendas é o quadro com as etapas da venda, do primeiro contato até o contrato. Cada família é um cartão na coluna da etapa em que está.",
     fazer: [
       "Escolha o quadro nas abas do alto, de 1 a 4",
       "Busque pelo nome ou filtre por região",
       "Abra um cartão para ver a ficha da família",
     ],
     ondeFica:
-      "As abas dos quatro quadros ficam no alto, a busca e os filtros logo abaixo e as colunas das etapas em seguida. No menu do computador, a tela se chama CRM · pipelines.",
+      "As abas dos quatro quadros ficam no alto, a busca e os filtros logo abaixo e as colunas das etapas em seguida. No menu, a tela se chama Vendas.",
     dica: "Quente, morno e frio dizem o quanto a família está perto de decidir.",
     detalhes: [
       {
@@ -279,7 +279,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
       },
       {
         nome: "cadastrar",
-        titulo: "Cadastrar lead",
+        titulo: "Cadastrar família",
         texto:
           "Cadastra à mão um contato novo, com a origem. Ele entra na etapa Novo do quadro de entrada.",
       },
@@ -402,7 +402,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
       "Abra a conversa para pausar ou assumir",
     ],
     ondeFica:
-      "As abas ficam no alto: Conversas, Handoffs (as passagens para a equipe), Solicitações, Métricas e Limites e FAQs (as perguntas frequentes). No menu do computador, a tela se chama Agente de IA.",
+      "As abas ficam no alto: Conversas, Transferências (as conversas passadas para a equipe), Solicitações, Números e O que ela responde (as perguntas frequentes e os limites). No menu, a tela se chama Isadora.",
     dica: "Pausar, assumir ou devolver uma conversa à Isadora se faz dentro da própria conversa, nos botões do alto.",
   },
 
@@ -427,10 +427,10 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
         dica: "Com texto sugerido, o WhatsApp abre com ele pronto e nada sai antes de você tocar em enviar.",
       },
       coordenacao: {
-        dica: "As tarefas de cada pessoa da equipe ficam em Tarefas por equipe.",
+        dica: "As tarefas de cada pessoa da equipe ficam em Tarefas da equipe.",
       },
       diretoria: {
-        dica: "As tarefas de cada pessoa da equipe ficam em Tarefas por equipe.",
+        dica: "As tarefas de cada pessoa da equipe ficam em Tarefas da equipe.",
       },
       financeiro: {
         serve:
@@ -515,9 +515,9 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   },
 
   "/sessoes-venda": {
-    titulo: "Sessões de venda",
+    titulo: "Reuniões",
     serve:
-      "A sessão de venda é a conversa online de orientação com a família, antes de ela contratar. Aqui fica a agenda dessas conversas.",
+      "A reunião é a conversa online de orientação com a família, antes de ela contratar. Aqui fica a agenda dessas conversas.",
     fazer: [
       "Registre como foi cada conversa que já passou",
       "Marque os pedidos de conversa que chegaram",
@@ -554,7 +554,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
     porPapel: {
       coordenacao: {
         serve:
-          "A sessão de venda é a conversa online de orientação com a família, antes de ela contratar. A coordenação conduz essas conversas.",
+          "A reunião é a conversa online de orientação com a família, antes de ela contratar. A coordenação conduz essas reuniões.",
         fazer: [
           "Confira as próximas conversas, por dia",
           "Depois de cada conversa, registre como foi",
@@ -774,7 +774,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
       "Siga a ação indicada para cada faixa de nota",
     ],
     ondeFica:
-      "Os números e os gráficos ficam no alto; as respostas recentes, no meio; as famílias, com Gerar o link da pesquisa, embaixo. No menu do computador, a tela se chama Pesquisa & NPS.",
+      "Os números e os gráficos ficam no alto; as respostas recentes, no meio; as famílias, com Gerar o link da pesquisa, embaixo. No menu, a tela se chama Pós-venda.",
     dica: "Nota de 0 a 6 vira uma ocorrência privada, com contato pessoal da coordenação.",
   },
 
@@ -826,16 +826,16 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   },
 
   "/painel": {
-    titulo: "Painel executivo",
+    titulo: "Resultados",
     serve:
-      "O painel executivo responde, sem pedir relatório a ninguém, as cinco perguntas da empresa: venda, marketing, operação, satisfação das famílias e dinheiro.",
+      "A tela de resultados responde, sem pedir relatório a ninguém, as cinco perguntas da empresa: venda, marketing, operação, satisfação das famílias e dinheiro.",
     fazer: [
       "Escolha o mês no alto",
       "Compare cada número com o mês anterior",
       "Desça pelos detalhes de cada área",
     ],
     ondeFica:
-      "O mês fica no alto; os números e o funil, logo abaixo; as metas e as cinco perguntas, no meio; os detalhes do mês, no fim. No menu do computador, a tela se chama Indicadores.",
+      "O mês fica no alto; os números e o funil, logo abaixo; as metas e as cinco perguntas, no meio; os detalhes do mês, no fim. No menu, a tela se chama Resultados.",
     detalhes: [
       {
         nome: "mes",
@@ -910,15 +910,15 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   "/copiloto": {
     titulo: "Copiloto",
     serve:
-      "O copiloto é um assistente de perguntas: você escreve em uma frase e ele responde com os números e a conta. Ele só mostra o que o seu papel pode ver.",
+      "O Copiloto é um assistente de perguntas: você escreve em uma frase e ele responde com os números e a conta. Ele só mostra o que o seu papel pode ver.",
     fazer: [
       "Escreva a pergunta e toque em Enviar",
       "Ou toque numa das perguntas frequentes",
       "Confira a conta que sustenta cada número",
     ],
     ondeFica:
-      "O campo da pergunta fica no centro; as perguntas frequentes, logo abaixo; o gasto do mês com o copiloto, ao lado. O botão Copiloto do alto da tela também abre aqui.",
-    dica: "O copiloto não consulta o registro de saúde das famílias.",
+      "O campo da pergunta fica no centro; as perguntas frequentes, logo abaixo; o gasto do mês com as perguntas, ao lado. O botão Copiloto do alto da tela também abre aqui.",
+    dica: "As respostas não consultam o registro de saúde das famílias.",
   },
 
   "/portal-familia": {
@@ -949,7 +949,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   },
 
   "/tarefas-equipe": {
-    titulo: "Tarefas por equipe",
+    titulo: "Tarefas da equipe",
     serve:
       "Todas as tarefas abertas da equipe num quadro, com uma coluna para cada momento: A fazer, Em andamento e Concluída.",
     fazer: [

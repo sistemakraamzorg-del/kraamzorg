@@ -37,7 +37,7 @@ import type {
   FiltroPipelineTela,
 } from "@/modules/crm/pipeline/tipos";
 
-export const metadata: Metadata = { title: "Pipeline · Kraamzorg OS" };
+export const metadata: Metadata = { title: "Vendas · Kraamzorg OS" };
 
 type Pesquisa = Record<string, string | string[] | undefined>;
 
@@ -136,7 +136,8 @@ export default async function PaginaPipeline({
   return (
     <>
       <CabecalhoTela
-        titulo="Pipeline"
+        titulo="Vendas"
+        subtitulo="Cada família que chegou, na etapa da venda em que está. Toque no cartão para abrir a ficha."
         lateral={
           <>
             <Botao
@@ -145,7 +146,7 @@ export default async function PaginaPipeline({
               tamanho="compacto"
               iconeEsquerda={<Users aria-hidden="true" className="size-4" />}
             >
-              <Link href="/pipeline/duplicatas">Duplicatas</Link>
+              <Link href="/pipeline/duplicatas">Cadastros repetidos</Link>
             </Botao>
             {podeCadastrar && aba === 1 ? (
               <div data-tour="/pipeline:cadastrar">
@@ -158,11 +159,12 @@ export default async function PaginaPipeline({
 
       {/* Abas em pílula (DESIGN.md, 2.9): as duas etapas do funil. */}
       <AbasPilula
-        rotulo="Pipelines"
+        rotulo="Etapas da venda"
         idTour="/pipeline:quadros"
         ativa={String(aba)}
         larga="celular"
-        className="mt-1"
+        // No celular, 2 por linha: as quatro etapas ficam à vista, sem rolar.
+        className="tablet:inline-flex mt-1 grid grid-cols-2"
         abas={[
           {
             valor: "1",
@@ -216,7 +218,7 @@ export default async function PaginaPipeline({
         {falhou ? (
           <FaixaAlerta
             variante="erro"
-            titulo="Não foi possível carregar o pipeline agora"
+            titulo="Não foi possível carregar as vendas agora"
           >
             Confira a conexão e recarregue a página. Se continuar, avise a
             equipe técnica.

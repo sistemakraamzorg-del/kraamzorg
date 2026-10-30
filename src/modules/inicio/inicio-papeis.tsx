@@ -208,8 +208,8 @@ export async function InicioComercial({
     pedidos.push({
       titulo: plural(
         agenda.pedemRegistro.length,
-        "conversa espera registro",
-        "conversas esperam registro",
+        "reunião espera registro",
+        "reuniões esperam registro",
       ),
       apoio: "O horário já passou e falta registrar como foi.",
       href: "/sessoes-venda",
@@ -240,7 +240,7 @@ export async function InicioComercial({
     });
   if (marcadas !== null && agenda)
     indicadores.push({
-      rotulo: marcadas === 1 ? "Conversa marcada" : "Conversas marcadas",
+      rotulo: marcadas === 1 ? "Reunião marcada" : "Reuniões marcadas",
       valor: marcadas,
       contexto: `${agenda.pedemRegistro.length} esperando registro`,
       href: "/sessoes-venda",
@@ -267,12 +267,7 @@ export async function InicioComercial({
         vazio="Quando uma família esperar atendimento ou uma tarefa vencer, ela aparece aqui, em ordem de urgência."
       />
       {indicadores.length > 0 ? <GradeIndicadores itens={indicadores} /> : null}
-      <GradeGraficos>
-        <GraficoFunilComercial cartoes={cartoes} />
-        <GraficoPontuacao cartoes={abertos} falhou={cartoes === null} />
-        <GraficoSessoes sessoes={sessoes} />
-      </GradeGraficos>
-      <div className="grid grid-cols-1 gap-[14px] lg:grid-cols-[62fr_38fr]">
+      <div className="mb-[14px] grid grid-cols-1 gap-[14px] lg:grid-cols-[62fr_38fr]">
         <section
           aria-labelledby="inicio-transferencias"
           className="scroll-mt-4"
@@ -335,6 +330,11 @@ export async function InicioComercial({
           )}
         </section>
       </div>
+      <GradeGraficos>
+        <GraficoFunilComercial cartoes={cartoes} />
+        <GraficoPontuacao cartoes={abertos} falhou={cartoes === null} />
+        <GraficoSessoes sessoes={sessoes} />
+      </GradeGraficos>
     </>
   );
 }
@@ -447,19 +447,19 @@ function GraficoSessoes({ sessoes }: { sessoes: SessaoVenda[] | null }) {
   const total = itens.reduce((s, i) => s + i.valor, 0);
   return (
     <PainelGrafico
-      titulo="Conversas de orientação"
-      nota="todas as sessões de venda, por situação"
+      titulo="Reuniões com as famílias"
+      nota="todas, por situação"
       leitura="Compare as que aconteceram com as que a família não veio."
       vazio={
         sessoes === null
-          ? VAZIO("A agenda das conversas")
+          ? VAZIO("A agenda das reuniões")
           : total === 0
-            ? "Ainda não há conversas de orientação. Elas aparecem aqui assim que a primeira for marcada."
+            ? "Ainda não há reuniões com famílias. Elas aparecem aqui assim que a primeira for marcada."
             : undefined
       }
     >
       <BarrasHorizontais
-        rotulo="Conversas por situação"
+        rotulo="Reuniões por situação"
         larguraRotulo="6.5rem"
         itens={itens}
       />

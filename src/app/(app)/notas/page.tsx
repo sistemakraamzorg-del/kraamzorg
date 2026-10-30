@@ -12,7 +12,7 @@ import {
 } from "@/modules/financeiro/notas/dados";
 import { estadoDaBusca } from "@/modules/financeiro/notas/rotulos";
 
-export const metadata: Metadata = { title: "Notas · Kraamzorg OS" };
+export const metadata: Metadata = { title: "Notas fiscais · Kraamzorg OS" };
 
 /**
  * Notas fiscais de serviço (P43, PRD 14): as que esperam emissão, as que
@@ -41,7 +41,10 @@ export default async function PaginaNotas({
 
   return (
     <>
-      <CabecalhoTela titulo="Notas" />
+      <CabecalhoTela
+        titulo="Notas fiscais"
+        subtitulo="Uma nota para cada pagamento confirmado. Comece pelas que voltaram com erro."
+      />
       <div className="flex flex-col gap-3.5 pt-3.5">
         {!tela ? (
           <FaixaAlerta variante="erro" titulo="As notas não abriram agora">

@@ -117,7 +117,7 @@ test("pipeline no celular: página sem rolagem lateral, busca à vista e filtros
   await expect(page.getByRole("searchbox", { name: "Buscar" })).toBeVisible();
   await expect(page.getByLabel("Região")).toBeHidden();
   await page.getByRole("button", { name: /^Filtros/ }).click();
-  const folha = page.getByRole("dialog", { name: "Filtrar o pipeline" });
+  const folha = page.getByRole("dialog", { name: "Filtrar as vendas" });
   await expect(folha.getByLabel("Região")).toBeVisible();
   await expect(
     folha.getByRole("button", { name: "Mostrar famílias" }),

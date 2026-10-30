@@ -19,10 +19,10 @@ const rotulos = (itens: { rotulo: string }[]) => itens.map((i) => i.rotulo);
 describe("abas inferiores por papel (PRD 20.4)", () => {
   it.each<[Papel, string[]]>([
     ["enfermeira", ["Hoje", "Famílias", "Alertas", "Perfil"]],
-    ["comercial", ["Início", "Pipeline", "Conversas", "Famílias", "Mais"]],
+    ["comercial", ["Início", "Vendas", "Conversas", "Famílias", "Mais"]],
     ["coordenacao", ["Início", "Radar", "Agenda", "Famílias", "Mais"]],
-    ["financeiro", ["Início", "Cobranças", "Notas", "Mais"]],
-    ["diretoria", ["Início", "Pipeline", "Radar", "Financeiro", "Mais"]],
+    ["financeiro", ["Início", "Cobranças", "Notas fiscais", "Mais"]],
+    ["diretoria", ["Início", "Vendas", "Radar", "Financeiro", "Mais"]],
   ])("%s tem as abas do PRD, na ordem", (papel, esperado) => {
     expect(rotulos(abasDe([papel]))).toEqual(esperado);
   });
@@ -38,7 +38,7 @@ describe("abas inferiores por papel (PRD 20.4)", () => {
   it("com vários papéis, as abas são as do papel de maior precedência", () => {
     expect(rotulos(abasDe(["comercial", "financeiro", "diretoria"]))).toEqual([
       "Início",
-      "Pipeline",
+      "Vendas",
       "Radar",
       "Financeiro",
       "Mais",
@@ -61,12 +61,12 @@ describe("barra lateral agrupada (PRD 20.4)", () => {
     expect(grupos.map((g) => g.titulo)).toEqual(["Comercial", "Sistema"]);
     expect(rotulos(grupos[0]!.itens)).toEqual([
       "Início",
-      "Pipeline",
+      "Vendas",
       // 30/09: as transferências moram dentro das conversas (filtro
       // "Esperando alguém"), com o contador no item Conversas.
       "Conversas",
       // P29: a agenda das conversas de orientação, logo depois dos pedidos.
-      "Sessões de venda",
+      "Reuniões",
       "Famílias",
       "Tarefas",
       // P48 a P50: copiloto, parceiros médicos e acesso da família ao portal.
@@ -96,7 +96,7 @@ describe("barra lateral agrupada (PRD 20.4)", () => {
     expect(rotulos(sistema!.itens)).toEqual([
       "Isadora",
       "Configurações",
-      "Sessões e acessos",
+      "Acessos ao sistema",
       "Manuais",
     ]);
     for (const papel of PAPEIS.filter((p) => p !== "diretoria")) {
@@ -248,7 +248,7 @@ describe("pré-natal e ofertas (P35 e P36)", () => {
   it("o painel executivo é só da diretoria (P52)", () => {
     expect(podeAbrir(["diretoria"], "/painel")).toBe(true);
     const gestao = gruposDe(["diretoria"]).find((g) => g.titulo === "Gestão");
-    expect(rotulos(gestao!.itens)).toContain("Painel executivo");
+    expect(rotulos(gestao!.itens)).toContain("Resultados");
     for (const papel of [
       "comercial",
       "coordenacao",

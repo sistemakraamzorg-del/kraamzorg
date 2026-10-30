@@ -25,7 +25,7 @@ const FRASES: Record<string, string> = {
   sessao_ja_agendada:
     "Esta família já tem uma conversa marcada. Abra a conversa marcada para remarcar.",
   estagio_nao_permite_sessao:
-    "A oportunidade desta família está num estágio que não recebe conversa de orientação. Confira no pipeline.",
+    "A oportunidade desta família está num estágio que não recebe conversa de orientação. Confira em Vendas.",
   transferencia_invalida:
     "Essa transferência não é um pedido de conversa desta família. Abra a partir da fila de transferências.",
   sessao_inexistente:
@@ -80,7 +80,7 @@ export function fraseErroSessao(erro: unknown, acao: string): string {
  */
 export const FEITO_SESSAO: Record<string, string> = {
   marcada:
-    "Conversa marcada. A família passou para Sessão agendada no pipeline e o lembrete da véspera já está nas tarefas.",
+    "Conversa marcada. A família passou para Sessão agendada em Vendas e o lembrete da véspera já está nas tarefas.",
   remarcada:
     "Conversa remarcada. O lembrete antigo saiu das tarefas e o novo entrou com a data certa.",
   desfecho_cancelada:

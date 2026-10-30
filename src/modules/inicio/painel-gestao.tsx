@@ -115,7 +115,7 @@ export function GradeIndicadores({ itens }: { itens: Indicador[] }) {
   return (
     <ul
       data-tour="/inicio:numeros"
-      className="tablet:grid-cols-2 mb-[14px] grid grid-cols-1 gap-[14px] lg:grid-cols-4"
+      className="mb-[14px] grid grid-cols-2 gap-2.5 sm:gap-[14px] lg:grid-cols-4"
     >
       {itens.map((i) => (
         <li key={i.rotulo}>

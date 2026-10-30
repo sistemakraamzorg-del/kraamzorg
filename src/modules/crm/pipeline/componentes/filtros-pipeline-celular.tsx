@@ -112,7 +112,7 @@ export function FiltrosPipelineCelular({
             ) : null}
           </Botao>
         </DialogoGatilho>
-        <DialogoConteudo titulo="Filtrar o pipeline" rotuloFechar="Fechar">
+        <DialogoConteudo titulo="Filtrar as vendas" rotuloFechar="Fechar">
           <form
             method="get"
             action="/pipeline"

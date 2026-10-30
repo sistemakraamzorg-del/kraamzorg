@@ -88,7 +88,7 @@ export const ROTAS = {
   },
   pipeline: {
     caminho: "/pipeline",
-    rotulo: "Pipeline",
+    rotulo: "Vendas",
     icone: "pipeline",
     dono: "P15",
     casca: "app",
@@ -144,14 +144,14 @@ export const ROTAS = {
   },
   sessoes: {
     caminho: "/sessoes",
-    rotulo: "Sessões e acessos",
+    rotulo: "Acessos ao sistema",
     icone: "sessoes",
     dono: "P07",
     casca: "app",
   },
   sessoesVenda: {
     caminho: "/sessoes-venda",
-    rotulo: "Sessões de venda",
+    rotulo: "Reuniões",
     icone: "sessoesVenda",
     dono: "P29",
     casca: "app",
@@ -186,7 +186,7 @@ export const ROTAS = {
   },
   notas: {
     caminho: "/notas",
-    rotulo: "Notas",
+    rotulo: "Notas fiscais",
     icone: "notas",
     dono: "P43",
     casca: "app",
@@ -228,7 +228,7 @@ export const ROTAS = {
   },
   painel: {
     caminho: "/painel",
-    rotulo: "Painel executivo",
+    rotulo: "Resultados",
     icone: "painel",
     dono: "P52",
     casca: "app",
@@ -263,7 +263,7 @@ export const ROTAS = {
   },
   tarefasEquipe: {
     caminho: "/tarefas-equipe",
-    rotulo: "Tarefas por equipe",
+    rotulo: "Tarefas da equipe",
     icone: "tarefasEquipe",
     dono: "P51",
     casca: "app",
@@ -650,26 +650,6 @@ export function podeAbrir(
 /** Item da navegação ativo para o caminho atual. */
 export function ativo(item: ItemNavegacao, caminho: string): boolean {
   return rotaDoCaminho(caminho) === item.id;
-}
-
-/**
- * Rótulos da barra lateral no HTML da cliente, para as telas que são as
- * mesmas do mockup. Só a barra lateral usa: as abas do celular e o resto do
- * app seguem com `ROTAS[id].rotulo`, que é curto. A rota não muda.
- */
-const ROTULO_LATERAL: Partial<Record<IdRota, string>> = {
-  pipeline: "CRM · pipelines",
-  radar: "Radar & capacidade",
-  painel: "Indicadores",
-  manuais: "Manuais & treinamentos",
-  agente: "Agente de IA",
-  copiloto: "Copiloto interno",
-  portalFamilia: "Portal da família",
-  posVenda: "Pesquisa & NPS",
-};
-
-export function rotuloLateral(item: ItemNavegacao): string {
-  return ROTULO_LATERAL[item.id] ?? item.rotulo;
 }
 
 /**

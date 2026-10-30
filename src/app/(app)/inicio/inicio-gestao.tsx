@@ -156,14 +156,6 @@ export async function InicioCoordenacao({ sessao }: { sessao: SessaoUsuario }) {
           mostrarOfertas: true,
         })}
       />
-      <GradeGraficos>
-        <GraficoVisitasEnfermeira
-          porEnfermeira={dia.semana ? porEnfermeira : null}
-          limite={dia.semana?.limiteVisitasDia ?? null}
-        />
-        <GraficoCapacidade visao={visao} />
-        <GraficoFamilias radar={radar} />
-      </GradeGraficos>
       <CorpoDoDia
         dia={dia}
         radar={radar}
@@ -173,9 +165,17 @@ export async function InicioCoordenacao({ sessao }: { sessao: SessaoUsuario }) {
           { rotulo: "Alertas clínicos", href: "/alertas-clinicos" },
           { rotulo: "Radar", href: "/radar" },
           { rotulo: "Capacidade", href: "/capacidade" },
-          { rotulo: "Sessões de venda", href: "/sessoes-venda" },
+          { rotulo: "Reuniões", href: "/sessoes-venda" },
         ]}
       />
+      <GradeGraficos>
+        <GraficoVisitasEnfermeira
+          porEnfermeira={dia.semana ? porEnfermeira : null}
+          limite={dia.semana?.limiteVisitasDia ?? null}
+        />
+        <GraficoCapacidade visao={visao} />
+        <GraficoFamilias radar={radar} />
+      </GradeGraficos>
       <GradeGraficos colunas={2}>
         <GraficoRegioes visao={visao} />
         <GraficoVisitasDia semana={dia.semana} hoje={dia.hoje} />
@@ -230,11 +230,6 @@ export async function InicioDiretoria({ sessao }: { sessao: SessaoUsuario }) {
               })
         }
       />
-      <GradeGraficos>
-        <GraficoFunil dados={dadosPainel} />
-        <GraficoCapacidade visao={visao} />
-        <GraficoFamilias radar={radar} />
-      </GradeGraficos>
       <CorpoDoDia
         dia={dia}
         radar={radar}
@@ -244,9 +239,14 @@ export async function InicioDiretoria({ sessao }: { sessao: SessaoUsuario }) {
           { rotulo: "Alertas clínicos", href: "/alertas-clinicos" },
           { rotulo: "Radar", href: "/radar" },
           { rotulo: "Capacidade", href: "/capacidade" },
-          { rotulo: "Painel executivo", href: "/painel" },
+          { rotulo: "Resultados", href: "/painel" },
         ]}
       />
+      <GradeGraficos>
+        <GraficoFunil dados={dadosPainel} />
+        <GraficoCapacidade visao={visao} />
+        <GraficoFamilias radar={radar} />
+      </GradeGraficos>
       <GradeGraficos colunas={2}>
         <GraficoRegioes visao={visao} />
         <GraficoMeta dados={dadosPainel} />

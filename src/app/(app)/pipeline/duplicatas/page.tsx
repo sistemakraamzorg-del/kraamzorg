@@ -6,7 +6,9 @@ import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { ListaDuplicatas } from "@/modules/crm/deduplicacao/componentes/lista-duplicatas";
 import { listarDuplicatas } from "@/modules/crm/deduplicacao/deteccao";
 
-export const metadata: Metadata = { title: "Duplicatas · Kraamzorg OS" };
+export const metadata: Metadata = {
+  title: "Cadastros repetidos · Kraamzorg OS",
+};
 
 /**
  * Duplicatas e vínculo de nova gestação (P17 item 1). Subrota de
@@ -29,7 +31,7 @@ export default async function PaginaDuplicatas({
   return (
     <>
       <CabecalhoTela
-        titulo="Duplicatas"
+        titulo="Cadastros repetidos"
         lateral={
           <Link
             href="/pipeline"

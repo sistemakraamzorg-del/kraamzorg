@@ -69,7 +69,7 @@ export default async function PaginaFamilias({
             tamanho="compacto"
             iconeEsquerda={<Kanban aria-hidden="true" className="size-4" />}
           >
-            <Link href="/pipeline">Ver pelo pipeline</Link>
+            <Link href="/pipeline">Ver por etapa da venda</Link>
           </Botao>
         }
       />
@@ -88,7 +88,7 @@ export default async function PaginaFamilias({
             nivelTitulo="h2"
             ilustracao={<ChaveDeCasa tamanho={104} />}
             titulo="Nenhuma família cadastrada ainda"
-            texto="Quando a primeira família chegar pela Isadora ou for cadastrada no pipeline, ela entra nesta lista, com a ficha a um toque."
+            texto="Quando a primeira família chegar pela Isadora ou for cadastrada em Vendas, ela entra nesta lista, com a ficha a um toque."
           />
         ) : (
           <ListaFamilias

@@ -141,13 +141,13 @@ describe("catálogo do tour", () => {
 
   it("termo do ofício no título vem explicado no começo de serve", () => {
     const termos: Record<string, RegExp> = {
-      "/pipeline": /^O pipeline é/,
+      "/pipeline": /^Vendas é/,
       "/radar": /^O radar/,
       "/prenatal": /^A consulta pré-natal é/,
-      "/sessoes-venda": /^A sessão de venda é/,
+      "/sessoes-venda": /^A reunião é/,
       "/pos-venda": /O NPS é/,
       "/capacidade": /^A capacidade mostra/,
-      "/copiloto": /^O copiloto é/,
+      "/copiloto": /^O Copiloto é/,
       "/evolucoes": /^A evolução é/,
       "/minhas-evolucoes": /^A evolução é/,
       "/ocorrencias": /^A ocorrência é/,
