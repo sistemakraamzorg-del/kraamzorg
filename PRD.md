@@ -2609,12 +2609,14 @@ Calmo, claro, seguro e acolhedor, como a marca. Frases completas, sem jargão t�
 | Papel | Abas inferiores no celular |
 | :-- | :-- |
 | Enfermeira | Hoje, Famílias, Alertas, Perfil |
-| Comercial | Início (tarefas e handoffs), Pipeline, Conversas, Famílias, Mais |
+| Comercial | Início (tarefas e transferências), Vendas, Conversas, Famílias, Mais |
 | Coordenação | Início (alertas, fichas pendentes, decisões), Radar, Agenda, Famílias, Mais |
-| Financeiro | Início, Cobranças, Notas, Mais |
-| Diretoria | Início (cinco perguntas), Pipeline, Radar, Financeiro, Mais |
+| Financeiro | Início, Cobranças, Notas fiscais, Mais |
+| Diretoria | Início (cinco perguntas), Vendas, Radar, Financeiro, Mais |
 
 No computador, barra lateral agrupada como no mockup: Comercial, Operação, Experiência, Gestão, Sistema.
+
+[v4.9] Cada tela tem um nome só, igual no celular, no computador, no título e no tour, em linguagem do dia a dia (pedido do dono, 30/10): Vendas (o pipeline), Reuniões (sessões de venda), Consultar números (copiloto), Resultados (painel executivo), Notas fiscais, Tarefas da equipe e Acessos ao sistema. A rota e o código não mudam. Detalhe em `docs/sessoes/ux-clareza.md`. [confirmar: Leonardo, nomes do menu]
 
 Princípios:
 - Botão de freio em um toque no cabeçalho da família, em todas as telas da família.
@@ -2767,6 +2769,7 @@ Cada item entra no sistema com o padrão indicado e parametrizado. A coluna "Que
 | C-36 [v4.3] | Portal da família e convite (P49, P31 a P52) | Evoluções para a família dependem do K-10 | `portal_familia.evolucoes_ativo` = falso; endereço do portal fictício no seed; textos do portal e do convite, `portal_titulo` e `portal_contato_apoio` em rascunho [confirmar: Leonardo e Edilaine, contato de `contato_sensivel`, `portal_titulo` e `portal_contato_apoio`; Leonardo, endereço oficial do portal, template de e-mail do Supabase Auth e textos do portal e do convite] | Leonardo e Edilaine |
 | C-37 [Revisão 1] | Taxa de deslocamento em pacote de 12 dias ou sob medida | Reunião de 15/10: a taxa da tabela é para 6 dias | `parametro.taxa_deslocamento_dias_base` = 6; a proposta cobra taxa x dias / 6, ao centavo (3.3). A Isadora segue sem dizer valor de taxa (C-17); se `taxa_visivel_agente` ligar, a ficha do agente precisa dizer que a taxa é a cada 6 dias [confirmar: Leonardo, se a regra vale também para Apucarana e Arapongas] | Leonardo |
 | C-38 | Arte de boas-vindas do nascimento (pedido do Leonardo, 15/10): texto de gêmeos e foto do modelo | O modelo do Canva "BOAS-VINDAS KRAAMZORG BRASIL" só tem a versão de um bebê; a foto do polaroide é elemento pago do Canva, com marca d'água fora dele | Arte montada no aparelho (ficha da família e alocação, depois do nascimento registrado e nunca com o freio puxado), textos em `mensagem_modelo` `arte_boas_vindas_*` (migration 0054). Texto de gêmeos ("dos seus bebês") em rascunho; sem foto escolhida, o polaroide leva o logo. Cursiva Allison (SIL OFL) no lugar da letra do Canva [confirmar: Camila, texto de gêmeos e foto padrão] | Camila e Leonardo |
+| C-39 [Revisão 3] | Nomes do menu em linguagem do dia a dia (20.4) | Pedido do dono em 30/10; "Radar", "Não lead" e "Perdido" continuam como estão | Vendas, Reuniões, Consultar números, Resultados, Notas fiscais, Tarefas da equipe, Acessos ao sistema; um nome por tela | Leonardo (nomes e "Não lead"/"Perdido"), Edilaine ("Radar") |
 
 ### 22.3 Clínico
 
