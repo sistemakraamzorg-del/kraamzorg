@@ -430,14 +430,16 @@ function Completo({
                 <dt className="flex-1 text-[12.5px] font-semibold">
                   {x.rotulo}
                 </dt>
-                <dd className="font-mono text-[12.5px]">
-                  {formatarData(x.valor)}
+                <dd className="flex items-center gap-[11px]">
+                  <span className="font-mono text-[12.5px]">
+                    {formatarData(x.valor)}
+                  </span>
+                  <Selo
+                    variante={x.marca === "estimativa" ? "neutro" : "sucesso"}
+                  >
+                    {x.marca === "estimativa" ? "Estimativa" : "Confirmado"}
+                  </Selo>
                 </dd>
-                <Selo
-                  variante={x.marca === "estimativa" ? "neutro" : "sucesso"}
-                >
-                  {x.marca === "estimativa" ? "Estimativa" : "Confirmado"}
-                </Selo>
               </div>
             ))}
           </dl>
