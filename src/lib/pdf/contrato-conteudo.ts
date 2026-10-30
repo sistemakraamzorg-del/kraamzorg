@@ -19,6 +19,7 @@ import type {
 import { ROTULO_ESTADO_CIVIL } from "@/lib/dados/tipos-contrato";
 import type { EnderecoFormulario } from "@/lib/dados/tipos-venda";
 import { formatarData, formatarMoeda } from "@/lib/formatacao";
+import { numeroComExtenso, valorPorExtenso } from "./extenso";
 import { semTravessaoOuMeiaRisca } from "./textos";
 
 export interface ParteContrato {
@@ -87,6 +88,13 @@ function numeroBr(valor: number): string {
   return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(
     valor,
   );
+}
+
+/** 3 → "03h00min", 3,5 → "03h30min": a carga diária como os modelos escrevem. */
+function horasEmHm(horas: number): string {
+  const minutos = Math.round(horas * 60);
+  const dois = (n: number) => String(n).padStart(2, "0");
+  return `${dois(Math.floor(minutos / 60))}h${dois(minutos % 60)}min`;
 }
 
 function preencher(
@@ -166,11 +174,14 @@ export function montarConteudoContrato(
     pacote: dados.pacote.nome,
     profissional: modelo.profissional,
     dias: String(dados.pacote.dias),
+    dias_extenso: numeroComExtenso(dados.pacote.dias),
     horas_por_visita: numeroBr(dados.pacote.horasPorVisita),
+    horas_por_visita_hm: horasEmHm(dados.pacote.horasPorVisita),
     horas_totais: numeroBr(horasTotais),
     parcelas: String(conta.parcelas),
     pagador: dados.pagador?.nome ?? "",
     total: formatarMoeda(conta.totalCentavos),
+    total_extenso: valorPorExtenso(conta.totalCentavos),
     condicoes_especiais: condicoes ?? "",
   };
   const contratante = dados.contratante;

@@ -21,7 +21,7 @@
 
 begin;
 
-select plan(71);
+select plan(72);
 
 -- -----------------------------------------------------------------------------
 -- 0. Preparação
@@ -104,6 +104,8 @@ select ok((select valor::text !~ '[—–]' from parametro where chave = 'contra
   'modelo de contrato sem travessão nem meia-risca');
 select ok((select valor::text !~ '[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}' from parametro where chave = 'contrato_modelo'),
   'modelo de contrato sem CPF');
+select ok((select valor::text like '%{total_extenso}%{dias_extenso}%{horas_por_visita_hm}%' from parametro where chave = 'contrato_modelo'),
+  '0058: valor e dias por extenso e carga em horas e minutos, como nos modelos da Kraamzorg');
 
 
 -- -----------------------------------------------------------------------------

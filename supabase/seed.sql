@@ -371,10 +371,11 @@ on conflict (chave) do update set valor = excluded.valor, descricao = excluded.d
 
 -- --- P31 e P32 (0019_contrato_cobranca): contrato e cobrança ---
 insert into parametro (chave, valor, descricao) values
-  ('contrato_kraamzorg', '{"signatario_nome": "Representante Kraamzorg de Teste", "signatario_email": "assinatura.kraamzorg@exemplo.invalid", "razao_social": "Kraamzorg Brasil", "documento": "CNPJ a confirmar no cadastro da empresa", "endereco": "Endereço a confirmar no cadastro da empresa"}',
-   'P31 item 2: quem assina pela Kraamzorg na Autentique e os dados da contratada que o contrato imprime. Fictício no seed; a diretoria preenche com os dados reais [confirmar: Leonardo].'),
+  ('contrato_kraamzorg', '{"signatario_nome": "Representante Kraamzorg de Teste", "signatario_email": "assinatura.kraamzorg@exemplo.invalid", "razao_social": "KRAAMZORG BRASIL LTDA", "documento": "CNPJ 65.294.246/0001-69", "endereco": "Rua Doutor Fadlo Haidar, 75, Sala 66, Vila Olímpia, São Paulo/SP, CEP 04545-050"}',
+   'P31 item 2: quem assina pela Kraamzorg na Autentique e os dados da contratada que o contrato imprime. Razão social, CNPJ e endereço reais (públicos, 0058); signatário fictício no seed, a diretoria preenche o real [confirmar: Leonardo].'),
   ('cobranca', '{"vencimento_dias": 3, "descricao_item": "Cuidado domiciliar pós-parto", "prenatal_urgente_semanas": 34, "comprovante_max_bytes": 3145728}',
-   'P32: dias até o vencimento da cobrança depois da assinatura, descrição do item enviada à InfinitePay (C-16: cuidado domiciliar pós-parto), semanas da simulação de pagamento da demonstração (o banco usa parametro.prenatal_semanas_alerta para o pré-natal urgente) e tamanho máximo do comprovante da baixa manual, em bytes [confirmar: Leonardo, vencimento].');
+   'P32: dias até o vencimento da cobrança depois da assinatura, descrição do item enviada à InfinitePay (C-16: cuidado domiciliar pós-parto), semanas da simulação de pagamento da demonstração (o banco usa parametro.prenatal_semanas_alerta para o pré-natal urgente) e tamanho máximo do comprovante da baixa manual, em bytes [confirmar: Leonardo, vencimento].')
+on conflict (chave) do update set valor = public.parametro.valor || excluded.valor, descricao = excluded.descricao;
 
 
 -- --- P37 e P38 (0022_agenda_portal): agenda, equipe e portal da enfermeira ---

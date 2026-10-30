@@ -32,6 +32,27 @@ Formato (compatível com o antigo): cláusula com `paragrafos[]`, `itens[]`, `pa
 - Repositórios: `src/lib/dados/supabase/pedido.ts` e `src/lib/dados/demonstracao/pedido.ts` (demonstração com cobrança antes da assinatura e venda só com os dois fatos). `src/lib/db/types.ts` ganhou as seis funções à mão (regerar quando houver Docker).
 - Vitest: cálculo do pedido, validação da ficha, conteúdo do contrato (padrão, gemelar, extensão, Pix, cartão, condições, presente, representante), mapeamento, demonstração de ponta a ponta e as ações com Autentique e InfinitePay de mentira.
 
+### 2b. Modelos oficiais e dados da empresa (30/10, migration 0058, escrita e não aplicada)
+
+Os três docx da pasta Contratos (atualizada em 27/10: bebê único, gemelar, extensão) foram lidos linha a linha contra `parametro.contrato_modelo`. O texto das cláusulas, o Anexo I, o foro e as partes já batiam com o Drive; as cláusulas não foram reescritas. O que mudou (`supabase/migrations/0058_contrato_modelos_oficiais.sql`, `$modelo$` conferido pelo teste `contrato.test.ts`):
+
+- Valor e dias por extenso, como nos modelos: "R$ 8.100,00 (oito mil e cem reais)", "12 (doze) dias" (`src/lib/pdf/extenso.ts`; variáveis `{total_extenso}`, `{dias_extenso}`).
+- Carga diária "03h00min" (`{horas_por_visita_hm}`) e "+ 1 teleconsulta de pré-natal" (antes "3 horas, mais 1").
+- Preâmbulo na redação do Drive ("As partes resolvem celebrar...").
+- Versão do modelo "Kraamzorg 2026-10-27"; `aprovado` segue `false`.
+- `parametro.contrato_kraamzorg`: razão social KRAAMZORG BRASIL LTDA, CNPJ 65.294.246/0001-69 e endereço (Rua Doutor Fadlo Haidar, 75, Sala 66, Vila Olímpia, São Paulo/SP, CEP 04545-050), por mescla (`||`): `signatario_*` e `representante_*` preenchidos à mão no banco ficam. Seed e fixture da demonstração atualizados (o seed ganhou `on conflict` nessa linha).
+
+Diferenças que ficam de propósito (decisão da Kraamzorg pendente):
+- Travessão trocado: "CLÁUSULA PRIMEIRA – OBJETO" virou "Cláusula primeira. Objeto"; "CLÁUSULA TERCEIRA – OBRIGAÇÕES DA CONTRATADA – PRESTADORA" virou "..., prestadora de serviços"; "PROTOCOLO – ANEXO I" virou "protocolo do Anexo I"; "ANEXO I – PROTOCOLO" virou "Anexo I. Protocolo".
+- Erros do docx corrigidos: "novencetos", "R$6.700,00 reais", "a contratada o valor de" (gemelar), "correspondente a extensão" (extensão), "6(seis)", vírgula depois de "CONTRATANTE" no parágrafo segundo da cláusula quinta (padrão).
+- Qualificação das partes: o docx escreve em prosa ("brasileira e inscrita no CPF/MF..."); o sistema imprime blocos Nome, CPF, Endereço, com estado civil e profissão. Nacionalidade não é gravada, então não sai.
+- Representante da contratada (nome, RG, CPF): o docx traz; o sistema só imprime se `representante_nome` e `representante_documento` forem cadastrados no banco (dado pessoal, fora do repositório).
+- Assinatura: o docx diz "02 vias" (e "duas testemunhas" no gemelar); o sistema assina pela Autentique, com a testemunha só quando a contratante indicar.
+- Data "São Paulo, DD de MÊS de AAAA" do docx: o PDF traz a data de emissão no rodapé.
+- Valor extenso e prosa saem do modelo; valores da tabela (pacote, desconto, taxa, total, forma) continuam como bloco sob a cláusula quinta.
+
+PDFs de exemplo com dados fictícios (um por modelo): `~/Downloads/contratos-exemplo/`. SQL para o SQL Editor da homologação: `~/Downloads/migrations-hml/0058_contrato_modelos_oficiais.sql`.
+
 ## Decisões tomadas
 
 - Reaproveitar formulário seguro, contrato, Autentique e cobrança; o pedido é uma tela nova por cima deles.
