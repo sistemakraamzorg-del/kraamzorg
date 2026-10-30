@@ -41,19 +41,17 @@ describe("conexão com o n8n", () => {
   it("chama o webhook só com o segredo no cabeçalho e lê os horários", async () => {
     process.env.AGENDA_EDILAINE_URL = "https://n8n.exemplo.invalid/webhook/x";
     process.env.AGENDA_EDILAINE_SEGREDO = "segredo-de-teste";
-    const chamada = vi
-      .fn()
-      .mockResolvedValue(
-        new Response(JSON.stringify({ ok: true, horarios: [] }), {
-          status: 200,
-        }),
-      );
+    const chamada = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true, horarios: [] }), {
+        status: 200,
+      }),
+    );
     vi.stubGlobal("fetch", chamada);
     expect(await horariosLivres("2026-11-02", "2026-11-08")).toEqual({
       ok: true,
       horarios: [],
     });
-    const [url, init] = chamada.mock.calls[0];
+    const [url, init] = chamada.mock.calls[0]!;
     expect(url).toBe("https://n8n.exemplo.invalid/webhook/x");
     expect(init.headers["X-Kraamzorg-Agenda"]).toBe("segredo-de-teste");
     expect(JSON.parse(init.body)).toEqual({
@@ -68,18 +66,16 @@ describe("conexão com o n8n", () => {
     process.env.AGENDA_EDILAINE_SEGREDO = "segredo-de-teste";
     vi.stubGlobal(
       "fetch",
-      vi
-        .fn()
-        .mockResolvedValue(
-          new Response(
-            JSON.stringify({
-              ok: true,
-              evento_id: "equipe1",
-              link: "",
-              inicio: "x",
-            }),
-          ),
+      vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            evento_id: "equipe1",
+            link: "",
+            inicio: "x",
+          }),
         ),
+      ),
     );
     expect(
       await marcarNoCalendario({
@@ -112,9 +108,9 @@ describe("demonstração", () => {
       lista.every((h) => Date.parse(h.inicio) >= agora.getTime() + 86_400_000),
     ).toBe(true);
     const dias = agruparPorDia(lista);
-    expect(dias[0].titulo).toBe("Segunda, 02/11");
+    expect(dias[0]!.titulo).toBe("Segunda, 02/11");
     expect(dias.map((d) => d.chave)).not.toContain("31/10");
-    expect(dias[0].horarios[0].texto).toBe("segunda, 02/11, às 9h");
+    expect(dias[0]!.horarios[0]!.texto).toBe("segunda, 02/11, às 9h");
     expect(lista.some((h) => h.hora === "12h")).toBe(false);
   });
 });
