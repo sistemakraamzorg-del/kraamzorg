@@ -539,6 +539,21 @@ export function criarPedidoDemonstracao(
         recusar("pedido_fora_de_revisao", k.status);
       if (!k.formaPagamento) recusar("pedido_sem_forma");
       semFreio(l, k.familiaId);
+      // Espelho da 0056: fora da regra (desconto acima do da forma ou taxa
+      // abaixo da tabela) só a diretoria aprova.
+      const p = vigenteHoje().find(
+        (x) => x.pacoteVersaoId === k.pacoteVersaoId,
+      );
+      const regra = condicaoDaForma(
+        k.valorCentavos,
+        k.formaPagamento,
+        pixDescontoPct(),
+        p?.parcelasMaxSemJuros ?? 1,
+      );
+      const fora =
+        (k.descontoCentavos ?? 0) > regra.descontoCentavos ||
+        (k.taxaCentavos ?? 0) < taxaDaFamilia(l, k.familiaId);
+      if (fora && !tem("diretoria")) recusar("pedido_precisa_diretoria");
       k.aprovadoEm = new Date().toISOString();
       k.aprovadoPor = uid;
       evento(l, k.familiaId, "pedido", "Pedido de venda aprovado", {

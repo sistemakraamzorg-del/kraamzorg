@@ -21,7 +21,7 @@
 
 begin;
 
-select plan(70);
+select plan(71);
 
 -- -----------------------------------------------------------------------------
 -- 0. Preparação
@@ -29,13 +29,16 @@ select plan(70);
 
 insert into auth.users (id, email) values
   ('a5100000-0000-4000-8000-000000000001', 'comercial.ficha@exemplo.invalid'),
-  ('a5100000-0000-4000-8000-000000000002', 'enfermeira.ficha@exemplo.invalid');
+  ('a5100000-0000-4000-8000-000000000002', 'enfermeira.ficha@exemplo.invalid'),
+  ('a5100000-0000-4000-8000-000000000003', 'diretoria.ficha@exemplo.invalid');
 insert into perfil (id, nome, email, ativo) values
   ('a5100000-0000-4000-8000-000000000001', 'Perfil Teste Comercial Ficha', 'comercial.ficha@exemplo.invalid', true),
-  ('a5100000-0000-4000-8000-000000000002', 'Perfil Teste Enfermeira Ficha', 'enfermeira.ficha@exemplo.invalid', true);
+  ('a5100000-0000-4000-8000-000000000002', 'Perfil Teste Enfermeira Ficha', 'enfermeira.ficha@exemplo.invalid', true),
+  ('a5100000-0000-4000-8000-000000000003', 'Perfil Teste Diretoria Ficha', 'diretoria.ficha@exemplo.invalid', true);
 insert into usuario_papel (usuario_id, papel) values
   ('a5100000-0000-4000-8000-000000000001', 'comercial'),
-  ('a5100000-0000-4000-8000-000000000002', 'enfermeira');
+  ('a5100000-0000-4000-8000-000000000002', 'enfermeira'),
+  ('a5100000-0000-4000-8000-000000000003', 'diretoria');
 
 insert into parametro (chave, valor) values
   ('formulario_contrato', '{"validade_horas":72,"duracao_minutos":3,"tentativas_max":10,"tentativas_janela_minutos":15}'),
@@ -246,8 +249,14 @@ select ok(not exists (select 1 from log_auditoria where coalesce(valor_depois::t
   'revisão: condição especial nunca em claro no log');
 select testes.autenticar_authenticated('a5100000-0000-4000-8000-000000000001', 'aal2');
 
+select throws_like($s$ select api.aprovar_pedido_venda((select id from contrato where familia_id = 'c5100000-0000-4000-8000-000000000001')) $s$,
+  'venda:pedido_precisa_diretoria%', 'aprovação: desconto e taxa fora da tabela, o comercial não aprova sozinho (0056)');
+select testes.encerrar();
+select testes.autenticar_authenticated('a5100000-0000-4000-8000-000000000003', 'aal2');
 select is(api.aprovar_pedido_venda((select id from contrato where familia_id = 'c5100000-0000-4000-8000-000000000001')) ->> 'ja_aprovado',
-  'false', 'aprovação: de novo depois da revisão');
+  'false', 'aprovação: fora da tabela, a diretoria aprova depois da revisão');
+select testes.encerrar();
+select testes.autenticar_authenticated('a5100000-0000-4000-8000-000000000001', 'aal2');
 select is(api.aprovar_pedido_venda((select id from contrato where familia_id = 'c5100000-0000-4000-8000-000000000001')) ->> 'ja_aprovado',
   'true', 'aprovação: idempotente');
 insert into t_r values ('dados', api.dados_para_contrato((select id from contrato where familia_id = 'c5100000-0000-4000-8000-000000000001')));

@@ -213,6 +213,21 @@ describe("pedido de venda na demonstração", () => {
     expect(conta.descontoCentavos).toBe(0);
     expect(conta.totalCentavos).toBe(pacote.valorCentavos + 10000);
 
+    // desconto manual fora da tabela: o comercial não aprova sozinho (0056)
+    const revisao = {
+      contratoId,
+      pacoteVersaoId: pacote.pacoteVersaoId,
+      formaPagamento: "cartao" as const,
+      modelo: "padrao" as const,
+      taxaCentavos: 10000,
+      condicoesEspeciais: "Taxa combinada com a família.",
+      motivo: "Família pediu cartão",
+    };
+    await pedido.revisar({ ...revisao, descontoCentavos: 5000 });
+    await expect(pedido.aprovar(contratoId)).rejects.toThrow(
+      /pedido_precisa_diretoria/,
+    );
+    await pedido.revisar({ ...revisao, descontoCentavos: null });
     expect(await pedido.aprovar(contratoId)).toEqual({ jaAprovado: false });
     expect(await pedido.aprovar(contratoId)).toEqual({ jaAprovado: true });
     const dados = await contratos.dadosParaContrato(contratoId);

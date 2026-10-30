@@ -59,7 +59,7 @@ Do Gabriel:
 - Link único por forma: o link sai com o valor da forma escolhida (Pix com desconto, cartão sem); confirmar se a InfinitePay deixa pagar com cartão um link de Pix.
 
 - Foro: os três modelos elegem a Comarca de São Paulo/SP com renúncia expressa; o revisor apontou risco de abusividade em contrato de consumo (CDC arts. 51 e 101). Texto mantido como está no Drive.
-- Desconto manual na revisão: o comercial pode dar desconto até o valor do pacote e aprovar o próprio pedido (a ficha tira a trava `desconto_sem_aprovacao` da proposta). Decidir se desconto acima do Pix exige a diretoria.
+- Desconto manual na revisão: resolvido pela 0056 (30/10, pela regra da Revisão 1, PRD C-04 e 11.12). Desconto acima do da forma ou taxa abaixo da tabela: só a diretoria aprova (`venda:pedido_precisa_diretoria`). Dentro da regra, o comercial aprova sozinho.
 
 Riscos que ficaram (revisão do fim da sessão):
 - Link da InfinitePay sem reserva no banco: dois cliques simultâneos, ou uma falha entre criar o link e registrar, podem deixar dois links vivos (o mesmo vale hoje na tela da cobrança do financeiro). Correção futura: reserva como a da Autentique.
