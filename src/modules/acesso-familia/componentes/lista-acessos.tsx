@@ -242,7 +242,7 @@ export function ListaAcessos({
                         </span>
                       </span>
                       <SeloAcesso p={p} />
-                      <span className="text-apoio text-texto-2 min-w-0 flex-1">
+                      <span className="text-apoio text-texto-2 min-w-0 flex-1 basis-40">
                         {p.situacao === "liberado"
                           ? p.entrou && p.ultimoAcessoEm
                             ? `Último acesso em ${formatarDataHora(p.ultimoAcessoEm)}`
@@ -256,7 +256,7 @@ export function ListaAcessos({
                           ? " Sem e-mail no cadastro."
                           : ""}
                       </span>
-                      <span className="ml-auto flex gap-2">
+                      <span className="ml-auto flex flex-wrap gap-2">
                         {p.situacao === "liberado" ? (
                           <Botao
                             type="button"

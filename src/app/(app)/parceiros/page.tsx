@@ -114,7 +114,12 @@ export default async function PaginaParceiros() {
                   </p>
                 </CardBody>
               ) : (
-                <div className="overflow-x-auto">
+                <div
+                  className="overflow-x-auto"
+                  role="region"
+                  aria-label="Médicos parceiros, role para os lados no celular"
+                  tabIndex={0}
+                >
                   <table className={tabelaMock.tabela}>
                     <caption className="sr-only">
                       Médicos parceiros, com indicações e contratos
@@ -192,7 +197,12 @@ export default async function PaginaParceiros() {
                   titulo="Por família que indicou"
                   direita="as mesmas indicações entram na origem do marketing"
                 />
-                <div className="overflow-x-auto">
+                <div
+                  className="overflow-x-auto"
+                  role="region"
+                  aria-label="Famílias que indicaram, role para os lados no celular"
+                  tabIndex={0}
+                >
                   <TabelaLista
                     rotulo="Indicações por família promotora"
                     colunas={[

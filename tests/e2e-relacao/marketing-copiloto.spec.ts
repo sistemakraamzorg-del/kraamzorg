@@ -25,6 +25,9 @@ test("diretoria vê receita e custo por origem e o gerador de links do canal", a
     page.getByRole("table", { name: "Leads e receita por origem" }),
   ).toBeVisible();
 
+  // Os canais e o gerador de links ficam na aba "Canais e custos".
+  await page.getByRole("tab", { name: "Canais e custos" }).click();
+  await expect(page).toHaveURL(/aba=canais/);
   const canal = page.locator('[data-canal="IGBIO"]');
   await expect(canal).toBeVisible();
   await expect(canal).toContainText("KZ-IGBIO");
@@ -39,7 +42,7 @@ test("canal novo entra na lista e código repetido é recusado com uma frase cla
   page,
 }) => {
   await entrarComo(page, "Diretoria");
-  await page.goto("/marketing");
+  await page.goto("/marketing?aba=canais");
   await page.getByLabel("Código").fill("FEIRA1");
   await page.getByLabel("Nome do canal").fill("Feira de teste");
   await page.getByRole("button", { name: /Criar canal|Salvar canal/ }).click();
@@ -97,7 +100,7 @@ test("copiloto responde uma pergunta de pipeline com os números e o registro da
   await page
     .getByLabel("O que você quer saber?")
     .fill("Quantos leads entraram?");
-  await page.getByRole("button", { name: "Perguntar" }).click();
+  await page.getByRole("button", { name: "Enviar" }).click();
   const resposta = page.locator('[data-teste="resposta-copiloto"]');
   await expect(resposta).toContainText(/\d+ leads entraram em todo o período/);
   await expect(page.locator('[data-teste="custo-mes"]')).toBeVisible();
@@ -113,7 +116,7 @@ test("copiloto recusa pergunta assistencial ao comercial e receita por falta de 
   await page
     .getByLabel("O que você quer saber?")
     .fill("Qual o peso do bebê no checklist de ontem?");
-  await page.getByRole("button", { name: "Perguntar" }).click();
+  await page.getByRole("button", { name: "Enviar" }).click();
   await expect(
     page.getByText(/não responde sobre registro assistencial/),
   ).toBeVisible();
@@ -121,7 +124,7 @@ test("copiloto recusa pergunta assistencial ao comercial e receita por falta de 
   await page
     .getByLabel("O que você quer saber?")
     .fill("Qual foi a receita de setembro?");
-  await page.getByRole("button", { name: "Perguntar" }).click();
+  await page.getByRole("button", { name: "Enviar" }).click();
   await expect(
     page.getByText(/Seu perfil não vê essa informação/),
   ).toBeVisible();

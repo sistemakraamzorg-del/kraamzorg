@@ -59,7 +59,7 @@ export function PainelCopiloto({
             {sessao}
           </p>
           <div className="bg-superficie border-linha max-w-[76%] self-start rounded-[12px] rounded-bl-[3px] border px-3 py-[9px] text-[12.5px] leading-[1.55]">
-            <div className="mb-[3px] text-[9.5px] font-semibold tracking-[0.1em] uppercase opacity-60">
+            <div className="mb-[3px] text-[9.5px] font-semibold tracking-[0.1em] uppercase opacity-75">
               Copiloto
             </div>
             Pergunte sobre pipeline, conversão, receita, ocupação ou origem dos
@@ -68,7 +68,7 @@ export function PainelCopiloto({
 
           {estado.pergunta ? (
             <div className="bg-marinho text-texto-inverso max-w-[76%] self-end rounded-[12px] rounded-br-[3px] px-3 py-[9px] text-[12.5px] leading-[1.55]">
-              <div className="mb-[3px] text-[9.5px] font-semibold tracking-[0.1em] uppercase opacity-60">
+              <div className="mb-[3px] text-[9.5px] font-semibold tracking-[0.1em] uppercase opacity-75">
                 Você
               </div>
               {estado.pergunta}
@@ -84,7 +84,7 @@ export function PainelCopiloto({
               data-teste="resposta-copiloto"
               className="bg-superficie border-linha max-w-[76%] self-start rounded-[12px] rounded-bl-[3px] border px-3 py-[9px] text-[12.5px] leading-[1.55]"
             >
-              <div className="mb-[3px] text-[9.5px] font-semibold tracking-[0.1em] uppercase opacity-60">
+              <div className="mb-[3px] text-[9.5px] font-semibold tracking-[0.1em] uppercase opacity-75">
                 Copiloto
               </div>
               <p className="whitespace-pre-wrap">{resposta.resposta}</p>
