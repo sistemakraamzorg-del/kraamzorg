@@ -8,7 +8,7 @@ Resumo da ordem: banco pronto, credenciais criadas (com a do Google), config do 
 
 **n8n.** Versão 2.40.6 em homologação, a mesma da validação local (`n8n/referencia/README.md`, "Validação local"), com Node.js 24 ou mais novo. Anote a versão exata no relatório do P25: a resolução de `$('Registrar Msg Família')` dentro das ferramentas do agente precisa ser reconfirmada a cada troca de versão (PRD 19.1).
 
-**Banco.** Os fluxos chamam só funções do schema `agente` pelo papel `n8n_agente`. Hoje as migrations do repositório criam as tabelas (`agente.base_conhecimento`, `agente_n8n.documentos`, `agente_n8n.chat_memoria`, `mensagem_modelo`, `termo_alerta`, `parametro`), mas ainda não criam as funções nem o papel. Veja a seção 9: sem o P21 e o P22 aplicados em homologação, os fluxos importam, mas não rodam.
+**Banco.** Os fluxos chamam só funções do schema `agente` pelo papel `n8n_agente`. As migrations 0013, 0014, 0016 e 0028 criam o papel (sem senha), as 40 funções e os grants. Homologação não tem histórico de migrations (tudo foi aplicado à mão): confira os objetos com `docs/homologacao/isadora/diagnostico-hml.sql`, só leitura, no SQL Editor. A seção 9 lista o que o banco precisa ter.
 
 **Serviços.** Redis acessível pelo n8n, conta da OpenAI em nome da Kraamzorg (contrato 2.6.1) com `gpt-5.1`, `gpt-4.1-mini` e `text-embedding-3-small` liberados, e uma instância **de teste** da UAZAPI (nunca o número real enquanto a conta estiver restrita, T-01).
 
@@ -103,7 +103,7 @@ Depois de importar os quatro, **apague os JSON gerados** da máquina: eles carre
 
 ## 9. O que ainda depende do banco estar no ar
 
-Os JSON dos fluxos 1 a 3 importam (validado num n8n 2.40.6 local; o fluxo 4 e o nó do Google Calendar foram conferidos pelo código do n8n-nodes-base 2.15.1 em `n8n/referencia/versoes-nos.json`, sem instância: a importação real do fluxo 4 é o primeiro passo da seção 4 e precisa de Node.js 24), mas nenhum fluxo roda de ponta a ponta sem o que segue, que é do P21 e do P22:
+Os JSON dos fluxos 1 a 3 importam (validado num n8n 2.40.6 local; o fluxo 4 e o nó do Google Calendar foram conferidos pelo código do n8n-nodes-base 2.15.1 em `n8n/referencia/versoes-nos.json`, sem instância: a importação real do fluxo 4 é o primeiro passo da seção 4 e precisa de Node.js 24), mas nenhum fluxo roda de ponta a ponta sem o que segue. Desde o P21 e o P22 as migrations criam tudo isso; a consulta `docs/homologacao/isadora/diagnostico-hml.sql` confere item por item no banco de homologação, sem alterar nada:
 
 - O papel `n8n_agente` com senha (definida à mão a partir do cofre), `search_path` `agente_n8n, extensions`, os grants e as políticas RLS das duas tabelas de `agente_n8n` (PRD 11.10).
 - Todas as funções do Apêndice A no schema `agente`, com os contratos que os nós Code esperam (descritos no topo de `n8n/src/code/estado-handoff.js`, `entrada-mensagem.js`, `modo-agente.js`, `contexto-agente.js` e `followup.js`). Os pontos que vão além do texto do Apêndice A e o P21 e o P22 precisam cobrir:
