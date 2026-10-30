@@ -147,7 +147,7 @@ export default async function PaginaTarefas() {
                         href="/tarefas-equipe"
                         className="text-dourado-texto font-medium underline underline-offset-2"
                       >
-                        Tarefas por equipe
+                        Tarefas da equipe
                       </Link>
                       .
                     </p>

@@ -18,19 +18,19 @@ test("duplicata certa por telefone: compara lado a lado e mescla, sem desfazer",
   await entrarComo(page, "Comercial");
   await page.goto("/pipeline?pipeline=1");
 
-  await page.getByRole("button", { name: "Cadastrar lead" }).click();
+  await page.getByRole("button", { name: "Cadastrar família" }).click();
   await page.getByLabel("Nome da família").fill("Família Teste E2E Duplicata");
   await page.getByLabel("Nome do contato").fill("Marina Duplicada");
   // Mesmo telefone da Família Teste Bruma do seed (+5511900000302).
   await page.getByLabel("Telefone do contato").fill("11900000302");
   await page.getByRole("button", { name: "Cadastrar", exact: true }).click();
   await expect(
-    page.getByRole("heading", { name: "Cadastrar lead" }),
+    page.getByRole("heading", { name: "Cadastrar família" }),
   ).toBeHidden();
 
-  await page.getByRole("link", { name: "Duplicatas" }).click();
+  await page.getByRole("link", { name: "Cadastros repetidos" }).click();
   await expect(
-    page.getByRole("heading", { level: 1, name: "Duplicatas" }),
+    page.getByRole("heading", { level: 1, name: "Cadastros repetidos" }),
   ).toBeVisible();
   await semViolacaoGrave(page);
 

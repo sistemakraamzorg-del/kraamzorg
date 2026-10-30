@@ -66,7 +66,7 @@ export default async function PaginaNovaSessao({
       className="text-apoio text-texto-2 hover:text-texto min-h-toque -ml-1 inline-flex items-center gap-1.5 pt-2 font-medium no-underline"
     >
       <ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.75} />
-      Sessões de venda
+      Reuniões
     </Link>
   );
 

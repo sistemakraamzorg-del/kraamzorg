@@ -92,7 +92,7 @@ test("copiloto responde uma pergunta de pipeline com os números e o registro da
   await entrarComo(page, "Diretoria");
   await page.goto("/copiloto");
   await expect(
-    page.getByRole("heading", { level: 1, name: "Copiloto" }),
+    page.getByRole("heading", { level: 1, name: "Consultar números" }),
   ).toBeVisible();
   await page
     .getByLabel("O que você quer saber?")

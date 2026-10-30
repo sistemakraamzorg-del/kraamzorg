@@ -4,12 +4,7 @@ import { usePathname } from "next/navigation";
 import { LogOut } from "lucide-react";
 import { AbasInferiores } from "@/components/ui/abas-inferiores";
 import { BarraLateral } from "@/components/ui/barra-lateral";
-import {
-  ativo,
-  rotuloLateral,
-  type GrupoLateral,
-  type ItemNavegacao,
-} from "@/lib/navegacao";
+import { ativo, type GrupoLateral, type ItemNavegacao } from "@/lib/navegacao";
 import { BotaoFazerTour } from "@/modules/tour/botao-fazer-tour";
 import { IconeNavegacao } from "./icones-navegacao";
 
@@ -65,7 +60,7 @@ export function NavegacaoLateral({
       grupos={grupos.map((grupo) => ({
         titulo: grupo.titulo,
         itens: grupo.itens.map((item) => ({
-          rotulo: rotuloLateral(item),
+          rotulo: item.rotulo,
           href: item.caminho,
           icone: <IconeNavegacao nome={item.icone} />,
           ativo: ativo(item, caminho),

@@ -570,7 +570,7 @@ export function AbaSolicitacoes() {
                   Os pedidos da Isadora ainda não aparecem nesta lista. Quando
                   aparecerem, cada pedido vem com a hora e a situação. Por
                   enquanto, as passagens de conversa para a equipe estão na aba
-                  Handoffs.
+                  Transferências.
                 </td>
               </tr>
             </tbody>
@@ -625,7 +625,7 @@ export function AbaMetricas({
   ];
   return (
     <div className="flex flex-col gap-3.5">
-      <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
         {itens.map((i) => (
           <Link
             key={i.filtro}

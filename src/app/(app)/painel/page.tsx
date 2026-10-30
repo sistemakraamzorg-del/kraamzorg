@@ -11,7 +11,7 @@ import { PainelTela } from "@/modules/painel/componentes/painel-tela";
 import { obterTelaPainel } from "@/modules/painel/dados";
 import { fraseDoPainel } from "@/modules/painel/textos";
 
-export const metadata: Metadata = { title: "Painel executivo · Kraamzorg OS" };
+export const metadata: Metadata = { title: "Resultados · Kraamzorg OS" };
 
 /**
  * Painel da diretoria (P52, PRD 16.2): as cinco perguntas executivas
@@ -42,7 +42,7 @@ export default async function PaginaPainel({
   return (
     <>
       <CabecalhoTela
-        titulo="Painel executivo"
+        titulo="Resultados"
         subtitulo={
           tela?.situacao === "ok"
             ? fraseDoPainel(tela.dados.atual)

@@ -89,7 +89,7 @@ test("tarefas por equipe: coordenação vê, comercial não", async ({ page }) =
   await entrarComo(page, "Coordenação");
   await page.goto("/tarefas-equipe");
   await expect(
-    page.getByRole("heading", { level: 1, name: "Tarefas por equipe" }),
+    page.getByRole("heading", { level: 1, name: "Tarefas da equipe" }),
   ).toBeVisible();
   // Quadro com uma coluna por equipe e, dentro, um bloco por pessoa
   // (refeito em 30/09; antes, tabelas de números).

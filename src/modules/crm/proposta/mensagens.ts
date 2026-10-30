@@ -10,7 +10,7 @@ const FRASES: Record<string, string> = {
   proposta_fechada:
     "O contrato desta família já seguiu adiante. A proposta não muda mais por aqui.",
   estagio_nao_permite_proposta:
-    "A proposta começa depois da qualificação ou da conversa de orientação. Confira o estágio no pipeline.",
+    "A proposta começa depois da qualificação ou da conversa de orientação. Confira a etapa em Vendas.",
   familia_em_estado_sensivel:
     "Esta família está em estado sensível ou pediu para não ser contatada. Nada comercial segue por agora.",
   sem_gestante:
@@ -40,7 +40,7 @@ const FRASES: Record<string, string> = {
   formulario_ja_recebido:
     "A família já mandou os dados. O próximo passo é o contrato.",
   estagio_nao_permite_formulario:
-    "O formulário sai depois da proposta salva. Confira o estágio no pipeline.",
+    "O formulário sai depois da proposta salva. Confira a etapa em Vendas.",
   desconto_sem_aprovacao:
     "Esta proposta tem desconto ou condição que pede a aprovação da diretoria antes do link.",
   validade_sem_parametro:

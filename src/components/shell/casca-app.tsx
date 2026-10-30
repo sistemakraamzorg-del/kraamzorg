@@ -105,7 +105,7 @@ function AcoesTopo({ papeis }: { papeis: SessaoUsuario["papeis"] }) {
         </span>
         {rotas.has("copiloto") ? (
           <Link href="/copiloto" className={classesChip(true)}>
-            Copiloto
+            Consultar números
           </Link>
         ) : null}
       </div>

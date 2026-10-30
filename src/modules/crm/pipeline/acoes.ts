@@ -18,7 +18,7 @@ function mensagemErro(erro: unknown, contexto: string): string {
       return `Esse passo não existe a partir do estágio atual. Atualize a tela e tente de novo.`;
     }
     if (erro.codigo === "nao_encontrado") {
-      return "Essa família não está mais no pipeline. Atualize a tela.";
+      return "Essa família não está mais em Vendas. Atualize a tela.";
     }
     if (erro.codigo === "funcao_pendente") {
       return "Esta ação ainda não está disponível no sistema. Nada foi alterado; avise a equipe técnica.";
@@ -106,7 +106,10 @@ export async function acaoMarcarPerdido(
   }
 
   revalidatePath("/pipeline");
-  return { sucesso: "A família saiu do pipeline e para de receber follow-up." };
+  return {
+    sucesso:
+      "A família saiu de Vendas e para de receber as mensagens de acompanhamento.",
+  };
 }
 
 /** Cadastro manual de lead pelo comercial (P15 item 4). */
@@ -168,5 +171,5 @@ export async function acaoCriarLead(
   }
 
   revalidatePath("/pipeline");
-  return { sucesso: "Família cadastrada em Novo, no pipeline de entrada." };
+  return { sucesso: "Família cadastrada em Novo, na etapa de entrada." };
 }

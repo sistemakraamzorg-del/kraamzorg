@@ -22,7 +22,7 @@ import {
 } from "@/modules/relacao/quadro-equipes";
 
 export const metadata: Metadata = {
-  title: "Tarefas por equipe · Kraamzorg OS",
+  title: "Tarefas da equipe · Kraamzorg OS",
 };
 
 type Pesquisa = Record<string, string | string[] | undefined>;
@@ -87,7 +87,7 @@ export default async function PaginaTarefasEquipe({
   return (
     <>
       <CabecalhoTela
-        titulo="Tarefas por equipe"
+        titulo="Tarefas da equipe"
         subtitulo="Cada tarefa aberta numa coluna pelo estado em que está. Toque numa tarefa para ver os detalhes e passar para outra pessoa. Arraste entre as colunas, ou use os botões Começar e Concluir."
       />
       {/* A página cabe na janela: só as colunas rolam, por dentro. */}

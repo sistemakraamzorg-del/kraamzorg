@@ -20,7 +20,7 @@ test.describe.serial("Pipeline 1: mudança de estágio", () => {
     // Família Teste Aurora nasce em "novo".
     await page.goto("/pipeline?pipeline=1&busca=Aurora");
     await expect(
-      page.getByRole("heading", { level: 1, name: "Pipeline" }),
+      page.getByRole("heading", { level: 1, name: "Vendas" }),
     ).toBeVisible();
     await semViolacaoGrave(page);
 

@@ -210,7 +210,7 @@ export default async function PaginaAgente({
             },
             {
               valor: "handoffs",
-              rotulo: "Handoffs",
+              rotulo: "Transferências",
               href: "/agente?aba=handoffs",
               contador: fila ? fila.length : undefined,
             },
@@ -221,12 +221,12 @@ export default async function PaginaAgente({
             },
             {
               valor: "metricas",
-              rotulo: "Métricas",
+              rotulo: "Números",
               href: "/agente?aba=metricas",
             },
             {
               valor: "limites",
-              rotulo: "Limites e FAQs",
+              rotulo: "O que ela responde",
               href: "/agente?aba=limites",
             },
           ]}

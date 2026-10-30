@@ -74,8 +74,8 @@ function ind(
   };
 }
 
-const PIPELINE = { rotulo: "Pipeline", href: "/pipeline" };
-const SESSOES = { rotulo: "Sessões de venda", href: "/sessoes-venda" };
+const PIPELINE = { rotulo: "Vendas", href: "/pipeline" };
+const SESSOES = { rotulo: "Reuniões", href: "/sessoes-venda" };
 const FINANCEIRO = { rotulo: "Financeiro", href: "/financeiro" };
 const CAPACIDADE = { rotulo: "Capacidade", href: "/capacidade" };
 const AGENDA = { rotulo: "Agenda", href: "/agenda" };

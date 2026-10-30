@@ -16,7 +16,7 @@ import type {
 import { formatarDataHora, formatarMoeda } from "@/lib/formatacao";
 import { PainelCopiloto } from "@/modules/copiloto/componentes/painel-copiloto";
 
-export const metadata: Metadata = { title: "Copiloto · Kraamzorg OS" };
+export const metadata: Metadata = { title: "Consultar números · Kraamzorg OS" };
 
 const EXEMPLOS = [
   "Quantas oportunidades há em cada estágio do pipeline 1?",
@@ -59,7 +59,7 @@ export default async function PaginaCopiloto() {
   return (
     <>
       <CabecalhoTela
-        titulo="Copiloto"
+        titulo="Consultar números"
         subtitulo="Pergunte em uma frase e veja os números com a conta que os sustenta."
       />
       <div className="flex flex-col gap-3.5 pt-5">

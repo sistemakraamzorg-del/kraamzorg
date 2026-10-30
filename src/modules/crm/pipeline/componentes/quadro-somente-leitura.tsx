@@ -46,7 +46,7 @@ export function QuadroSomenteLeitura({
         nivelTitulo="h2"
         ilustracao={<FolhaLupa tamanho={112} />}
         titulo="Nenhuma família com esses filtros"
-        texto="Troque a busca ou a região. Se a lista inteira está vazia, ainda não há família neste pipeline."
+        texto="Troque a busca ou a região. Se a lista inteira está vazia, ainda não há família nesta etapa."
       />
     );
   }

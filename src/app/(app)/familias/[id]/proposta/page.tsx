@@ -100,7 +100,7 @@ export default async function PaginaProposta({
               nivelTitulo="h2"
               ilustracao={<MantaDobrada tamanho={104} />}
               titulo="Esta família não tem oportunidade aberta"
-              texto="A proposta parte da oportunidade no pipeline. Quando houver uma aberta, ela aparece aqui."
+              texto="A proposta parte da oportunidade em Vendas. Quando houver uma aberta, ela aparece aqui."
             />
           ) : (
             <FaixaAlerta

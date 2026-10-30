@@ -160,7 +160,7 @@ export function QuadroPipeline({
         nivelTitulo="h2"
         ilustracao={<FolhaLupa tamanho={112} />}
         titulo="Nenhuma família com esses filtros"
-        texto="Troque os filtros ou a busca. Se a lista inteira está vazia, o pipeline ainda não tem nenhuma família neste estágio."
+        texto="Troque os filtros ou a busca. Se a lista inteira está vazia, ainda não há nenhuma família nesta etapa."
       />
     );
   }
@@ -175,7 +175,7 @@ export function QuadroPipeline({
       <div
         className={CLASSE_QUADRO}
         role="region"
-        aria-label={`Estágios do pipeline ${pipeline === 1 ? "de entrada" : "de venda"}. Arraste um cartão para outra coluna ou use o botão Mover para.`}
+        aria-label={`Etapas ${pipeline === 1 ? "de entrada" : "da venda"}. Arraste um cartão para outra coluna ou use o botão Mover para.`}
         tabIndex={0}
       >
         {grupos.map((grupo) => {

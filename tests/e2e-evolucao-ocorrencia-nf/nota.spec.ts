@@ -37,7 +37,7 @@ test.describe("notas fiscais", () => {
     await entrarComo(page, "Financeiro");
     await page.goto("/notas");
     await expect(
-      page.getByRole("heading", { level: 1, name: "Notas" }),
+      page.getByRole("heading", { level: 1, name: "Notas fiscais" }),
     ).toBeVisible();
     await expect(page.getByText("Notas para emitir").first()).toBeVisible();
     await expect(page.getByText(/A emissão é manual/)).toBeVisible();
