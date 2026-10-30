@@ -300,7 +300,7 @@ function ItemVisita({ visita: v }: { visita: VisitaAgenda; limite: number }) {
           <p className="min-w-0 text-[13px]">
             <Link
               href={`/familias/${v.familiaId}`}
-              className="font-semibold underline-offset-4 hover:underline"
+              className="-my-3 inline-block py-3 font-semibold underline-offset-4 hover:underline"
             >
               {v.nomeExibicao}
             </Link>

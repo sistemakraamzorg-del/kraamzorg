@@ -51,22 +51,25 @@ export default async function PaginaHoje() {
       <div className="pt-4">
         <div
           data-tour="/hoje:numeros"
-          className="grid grid-cols-1 gap-3.5 sm:grid-cols-3"
+          className="grid grid-cols-3 gap-2 sm:gap-3.5"
         >
           <Link href="#visitas-de-hoje" className={LINK_KPI}>
             <Kpi
+              className="h-full px-3 sm:px-4"
               rotulo={resumo.visitas.rotulo}
               valor={hoje.visitas.length}
               delta={resumo.visitas.contexto}
             />
           </Link>
           <Kpi
+            className="h-full px-3 sm:px-4"
             rotulo={resumo.fichas.rotulo}
             valor={hoje.fichasPendentes.length}
             delta={resumo.fichas.contexto}
           />
           <Link href="/perfil" className={LINK_KPI}>
             <Kpi
+              className="h-full px-3 sm:px-4"
               rotulo={resumo.amanha.rotulo}
               valor={amanha.length}
               delta={resumo.amanha.contexto}
