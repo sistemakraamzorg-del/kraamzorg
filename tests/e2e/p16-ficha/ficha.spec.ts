@@ -41,7 +41,7 @@ test("comercial abre a ficha pela lista de famílias e vê o resumo, a linha do 
 
   // Pessoas, na lateral.
   await expect(page.getByRole("heading", { name: "Pessoas" })).toBeVisible();
-  await expect(page.getByText("Fernanda Teste Dália")).toBeVisible();
+  await expect(page.getByText("Fernanda Teste Dália", { exact: true })).toBeVisible();
 
   await semViolacaoGrave(page);
   await semRolagemLateral(page);

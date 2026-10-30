@@ -131,7 +131,9 @@ export default async function PaginaAgenda({
       <div className="flex flex-col gap-4 pt-4">
         {feito ? <FaixaAlerta variante="sucesso" titulo={feito} /> : null}
 
-        <nav
+        {/* div e não nav: o tour trata todo <nav> como menu fixo da casca. */}
+        <div
+          role="group"
           aria-label="Período e enfermeira"
           data-tour="/agenda:filtros"
           className="flex flex-wrap items-center gap-[9px]"
@@ -199,7 +201,7 @@ export default async function PaginaAgenda({
               </Link>
             ) : null}
           </span>
-        </nav>
+        </div>
 
         {!tela ? (
           <FaixaAlerta variante="erro" titulo="A agenda não abriu agora">

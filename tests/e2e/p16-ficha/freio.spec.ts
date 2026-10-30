@@ -24,7 +24,7 @@ test("comercial aciona o freio em um toque no celular e no computador, e o cabe�
   // Confirmação imediata, sem pergunta nenhuma antes.
   await expect(page.getByText(/Nenhuma mensagem automática sai/)).toBeVisible();
   await expect(page.getByText("Freio ativo", { exact: true })).toBeVisible();
-  await expect(page.getByText(/Freio em bloqueio total/)).toBeVisible();
+  await expect(page.getByText(/Freio em bloqueio total desde/)).toBeVisible();
 
   // Tarefa de justificativa embutida na própria ficha, e continua lá depois
   // de recarregar (vem da tarefa aberta, não só do estado da tela).

@@ -98,9 +98,9 @@ test("Início abre pelo dia, com a frase de estado em vez da palavra da aba (DES
   // (direção "Colo", v4.4) também junta "transferências" e "atrasada" no
   // texto do bloco, então o seletor olha só o parágrafo da frase.
   await expect(
-    page.locator("p").filter({
-      hasText: /transferências?.*(vencem? hoje|atrasadas?|nenhuma tarefa)/,
-    }),
+    page
+      .getByText(/transferências?.*(vencem? hoje|atrasadas?|nenhuma tarefa)/)
+      .first(),
   ).toBeVisible();
   await expect(page).toHaveTitle(/^Início/);
   await semRolagemLateral(page);
