@@ -83,8 +83,27 @@ export default async function PaginaConfiguracoes({
     ? abaPedida!
     : abas[0]!.chave;
 
+  // Item 7: a proposta manda para cá e o link leva de volta. Só caminho interno de proposta.
+  const voltarPedido = (await searchParams).voltar;
+  const voltarPara = Array.isArray(voltarPedido)
+    ? voltarPedido[0]
+    : voltarPedido;
+  const voltarProposta =
+    voltarPara &&
+    /^\/familias\/[0-9a-f-]{36}\/proposta$/.test(voltarPara)
+      ? voltarPara
+      : null;
+
   return (
     <>
+      {voltarProposta && vePreco ? (
+        <Link
+          href={voltarProposta}
+          className="text-apoio text-texto-2 hover:text-texto min-h-toque -ml-1 inline-flex items-center gap-1.5 pt-2 font-medium no-underline"
+        >
+          Voltar para a proposta
+        </Link>
+      ) : null}
       <CabecalhoTela
         titulo="Configurações"
         subtitulo={
