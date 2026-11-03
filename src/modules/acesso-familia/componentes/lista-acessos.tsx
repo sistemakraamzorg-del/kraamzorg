@@ -58,8 +58,11 @@ function SeloAcesso({ p }: { p: PessoaAcessoPortal }) {
 
 export function ListaAcessos({
   familias,
+  portalAberto = false,
 }: {
   familias: FamiliaAcessoPortal[];
+  /** Interruptor portal_familia.externo_ativo; fechado esconde os botões. */
+  portalAberto?: boolean;
 }) {
   const [aviso, definirAviso] = React.useState<{
     erro?: string;
@@ -106,6 +109,11 @@ export function ListaAcessos({
 
   return (
     <div className="flex flex-col gap-5">
+      {!portalAberto ? (
+        <p className="rounded-2 bg-areia-clara text-corpo text-texto px-4 py-3">
+          O portal está fechado para as famílias. Só a equipe vê esta tela.
+        </p>
+      ) : null}
       <div className="tablet:grid-cols-3 grid grid-cols-1 gap-3.5">
         <Kpi
           rotulo="Famílias com acesso liberado"
@@ -251,7 +259,9 @@ export function ListaAcessos({
                             ? "Não entra até você liberar de novo."
                             : !p.temEmail
                               ? "Sem e-mail no cadastro: complete a ficha para poder liberar."
-                              : "Liberar envia o convite por e-mail."}
+                              : portalAberto
+                                ? "Liberar envia o convite por e-mail."
+                                : "Sem convite por enquanto."}
                         {p.situacao !== "sem_acesso" && !p.temEmail
                           ? " Sem e-mail no cadastro."
                           : ""}
@@ -270,7 +280,7 @@ export function ListaAcessos({
                           >
                             Suspender
                           </Botao>
-                        ) : (
+                        ) : !portalAberto ? null : (
                           <Botao
                             type="button"
                             variante="primario"

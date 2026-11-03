@@ -147,8 +147,20 @@ export default async function PaginaProposta({
         ? "O link sai depois da aprovação da diretoria."
         : null;
 
+  const ehDiretoria = usuario.papeis.includes("diretoria");
   const paineis = (
     <>
+      {ehDiretoria && propostaAberta ? (
+        <p className="text-apoio text-texto-2">
+          Precisa de uma duração fora do padrão?{" "}
+          <Link
+            href={`/configuracoes?aba=pacotes&voltar=${encodeURIComponent(`/familias/${id}/proposta`)}`}
+            className="text-texto min-h-toque inline-flex items-center font-semibold underline underline-offset-4"
+          >
+            Criar pacote sob medida
+          </Link>
+        </p>
+      ) : null}
       {oportunidade.precisaAprovacao ? (
         <PainelAprovacao
           familiaId={familia.id}

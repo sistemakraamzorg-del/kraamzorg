@@ -95,7 +95,8 @@ export function GraficosPipeline({
 
   const perdas = new Map<string, number>();
   for (const c of cartoes) {
-    if (c.motivoPerda)
+    // Perda gestacional não é perda comercial (auditoria 2, K-08).
+    if (c.motivoPerda && c.motivoPerda !== "perda_gestacional")
       perdas.set(c.motivoPerda, (perdas.get(c.motivoPerda) ?? 0) + 1);
   }
   let n = 0;
@@ -106,10 +107,7 @@ export function GraficosPipeline({
         ROTULO_MOTIVO_PERDA[motivo as keyof typeof ROTULO_MOTIVO_PERDA] ??
         motivo,
       valor,
-      cor:
-        motivo === "perda_gestacional"
-          ? "var(--sensivel)"
-          : (CORES_MOTIVO[n++ % CORES_MOTIVO.length] ?? "var(--dourado-2)"),
+      cor: CORES_MOTIVO[n++ % CORES_MOTIVO.length] ?? "var(--dourado-2)",
     }));
 
   return (

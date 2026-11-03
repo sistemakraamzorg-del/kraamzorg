@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import Link from "next/link";
 import { FolhaLupa } from "@/components/ilustracoes";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
@@ -68,6 +69,8 @@ export function QuadroPipeline({
     cartao: CartaoPipelineTela;
     para: Estagio;
   } | null>(null);
+  // K-01: última coluna do P2 acumula famílias que já seguem no Atendimento.
+  const [liberadosAbertos, definirLiberadosAbertos] = React.useState(false);
   const [, iniciarTransicao] = React.useTransition();
 
   // Chegou dado novo do servidor: o otimista cumpriu o papel.
@@ -96,7 +99,11 @@ export function QuadroPipeline({
       estagio,
       rotulo: rotuloEstagio(pipeline, estagio),
       cartoes: efetivos.filter(
-        (c) => c.situacaoSessao === null && c[campo] === estagio,
+        (c) =>
+          c.situacaoSessao === null &&
+          c[campo] === estagio &&
+          // K-08: perda gestacional não é perda comercial; fica na ficha, sem cartão em Perdido.
+          !(estagio === "perdido" && c.motivoPerda === "perda_gestacional"),
       ),
     });
     if (pipeline === 1 && estagio === "sessao_venda_agendada") {
@@ -187,6 +194,10 @@ export function QuadroPipeline({
               .tipo !== "recusado" &&
             arrastando.origem !== grupo.estagio;
           const n = grupo.cartoes.length;
+          const recolhida =
+            pipeline === 2 &&
+            grupo.estagio === "atendimento_liberado" &&
+            !liberadosAbertos;
           const por = (k: string) =>
             grupo.cartoes.filter((c) => c.classificacao === k).length;
           const dica =
@@ -230,6 +241,28 @@ export function QuadroPipeline({
                 contagem={n}
                 dica={dica}
               />
+              {recolhida && n > 0 ? (
+                <div className="flex flex-col gap-1.5 px-1 pb-2 text-[11.5px]">
+                  <p className="text-tinta-50">
+                    {n === 1
+                      ? "1 família já segue no Atendimento."
+                      : `${n} famílias já seguem no Atendimento.`}
+                  </p>
+                  <Link
+                    href="/familias"
+                    className="min-h-toque lg:min-h-6 font-semibold underline underline-offset-4"
+                  >
+                    Ver no Atendimento
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => definirLiberadosAbertos(true)}
+                    className="min-h-toque lg:min-h-6 text-left underline underline-offset-4"
+                  >
+                    Mostrar os cartões aqui
+                  </button>
+                </div>
+              ) : null}
               {grupo.cartoes.length === 0 ? (
                 <p className="text-tinta-50 px-1 pb-2 text-[11.5px]">
                   {destacado
@@ -238,7 +271,7 @@ export function QuadroPipeline({
                 </p>
               ) : null}
               <div className="flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain lg:max-h-[calc(100dvh-22rem)]">
-                {grupo.cartoes.map((cartao) => (
+                {(recolhida ? [] : grupo.cartoes).map((cartao) => (
                   <div
                     key={cartao.oportunidadeId}
                     draggable

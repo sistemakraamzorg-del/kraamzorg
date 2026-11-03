@@ -83,7 +83,7 @@ const CLASSE_EVENTO: Record<Tom, string> = {
  * Calendário da semana (mockup `v-agenda`, `.cal`): horas nas linhas, dias
  * nas colunas, cada visita como evento com a borda na cor do estado (verde
  * concluída, vermelho conflito ou ficha pendente, dourado o resto). Mostra
- * segunda a sexta; se houver visita no fim de semana, mostra os sete dias.
+ * sempre os sete dias.
  * No celular rola para os lados. Os detalhes e o "Reagendar" ficam na lista
  * por dia logo abaixo, que traz o mesmo conteúdo em texto.
  */
@@ -98,13 +98,8 @@ export function GradeSemana({
   sessoes: SessaoVenda[];
   hoje: string;
 }) {
-  const comFimDeSemana = visitas.some(
-    (v) => diaDaSemanaDesdeSegunda(v.data) >= 5,
-  );
-  const colunas =
-    dias.length === 1
-      ? dias
-      : dias.filter((d) => comFimDeSemana || diaDaSemanaDesdeSegunda(d) < 5);
+  // Sempre os sete dias: sábado e domingo também recebem visita (auditoria 2, O-04).
+  const colunas = dias;
   const porHora = new Map<string, Map<string, Evento[]>>();
   const poe = (hora: string, dia: string, e: Evento) => {
     const linha = porHora.get(hora) ?? new Map<string, Evento[]>();
