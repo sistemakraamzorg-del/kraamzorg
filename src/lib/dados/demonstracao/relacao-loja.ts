@@ -684,9 +684,10 @@ export function reiniciarLojaRelacao(): LojaRelacao {
 /** Id novo e fictício (contador da loja). */
 /** Limites do modo demonstração (no banco vêm de parametro.anexos_pessoas). */
 export const LIMITE_ANEXO_DEMO = {
-  maxBytes: 2_621_440,
+  maxBytes: 3_145_728,
   candidataMaxArquivos: 10,
-  candidaturaMaxArquivos: 3,
+  candidaturaMaxBytes: 1_572_864,
+  candidaturaMaxArquivos: 2,
 } as const;
 
 export function novoId(loja: LojaRelacao, grupo = 99): string {

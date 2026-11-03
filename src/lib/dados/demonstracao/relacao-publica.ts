@@ -298,7 +298,7 @@ export function criarRelacaoPublicaDemonstracao(): RelacaoPublicaRepositorio {
 
     async limitesCandidatura() {
       return {
-        maxBytes: LIMITE_ANEXO_DEMO.maxBytes,
+        maxBytes: LIMITE_ANEXO_DEMO.candidaturaMaxBytes,
         maxArquivos: LIMITE_ANEXO_DEMO.candidaturaMaxArquivos,
       };
     },
@@ -313,7 +313,7 @@ export function criarRelacaoPublicaDemonstracao(): RelacaoPublicaRepositorio {
       if (
         !c ||
         p.tamanhoBytes < 1 ||
-        p.tamanhoBytes > LIMITE_ANEXO_DEMO.maxBytes ||
+        p.tamanhoBytes > LIMITE_ANEXO_DEMO.candidaturaMaxBytes ||
         !p.caminho.startsWith(`candidatas/${c.id}/`)
       )
         return "recusado";

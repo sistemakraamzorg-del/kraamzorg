@@ -39,8 +39,8 @@ end $$;
 -- 2. Parâmetros: tamanho e quantidade; tipos de documento da equipe.
 insert into public.parametro (chave, valor, descricao) values
   ('anexos_pessoas',
-   '{"max_bytes": 2621440, "candidata_max_arquivos": 10, "candidatura_max_arquivos": 3}',
-   'Auditoria 2, itens 33 e 34: tamanho máximo de cada anexo (2,5 MB), quantos anexos a coordenação guarda por candidata e quantos a página pública aceita por envio. O bucket documentos limita em 4 MB.')
+   '{"max_bytes": 3145728, "candidata_max_arquivos": 10, "candidatura_max_bytes": 1572864, "candidatura_max_arquivos": 2}',
+   'Auditoria 2, itens 33 e 34: tamanho máximo de cada anexo da equipe (3 MB), quantos anexos a coordenação guarda por candidata, e na página pública o tamanho de cada arquivo (1,5 MB) e quantos por envio (2: currículo e diploma). O corpo de uma requisição passa de 4 MB e a Vercel corta em 4,5 MB; o bucket documentos limita cada arquivo em 4 MB.')
 on conflict (chave) do nothing;
 
 update public.parametro
@@ -256,10 +256,10 @@ create function public.candidatura_limites() returns jsonb
   set search_path = ''
   as $$
   select pg_catalog.jsonb_build_object(
-    'max_bytes', privado.venda_numero('anexos_pessoas', 'max_bytes'),
+    'max_bytes', privado.venda_numero('anexos_pessoas', 'candidatura_max_bytes'),
     'max_arquivos', privado.venda_numero('anexos_pessoas', 'candidatura_max_arquivos'))
 $$;
-comment on function public.candidatura_limites() is '[0063] Tamanho máximo e quantidade de anexos da página pública de candidatura (parametro.anexos_pessoas). Só o servidor do app (service_role).';
+comment on function public.candidatura_limites() is '[0063] Tamanho máximo de cada arquivo e quantidade de anexos da página pública de candidatura (parametro.anexos_pessoas). Só o servidor do app (service_role).';
 
 create or replace function public.candidatura_enviar(dados jsonb, origem text default null) returns jsonb
   language plpgsql
@@ -343,7 +343,7 @@ create function public.candidatura_anexar(candidata_id uuid, tipo text, caminho 
   as $$
 #variable_conflict use_column
 declare
-  v_max numeric := privado.venda_numero('anexos_pessoas', 'max_bytes');
+  v_max numeric := privado.venda_numero('anexos_pessoas', 'candidatura_max_bytes');
   v_qtd numeric := privado.venda_numero('anexos_pessoas', 'candidatura_max_arquivos');
   v_id  uuid;
 begin

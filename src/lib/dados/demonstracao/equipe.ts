@@ -113,7 +113,7 @@ export interface LojaEquipe {
 
 const CHAVE_GLOBAL = "__kraamzorgLojaEquipe";
 
-const TAMANHO_MAXIMO_ANEXO_DEMO = 2_621_440;
+const TAMANHO_MAXIMO_ANEXO_DEMO = 3_145_728;
 
 export function criarLojaEquipe(agora = Date.now()): LojaEquipe {
   const hoje = hojeEmBrasilia(new Date(agora));

@@ -1,6 +1,6 @@
 -- 0063: anexos dos documentos da equipe e da candidatura. Quem envia, quem lê, formato do caminho, limites.
 begin;
-select plan(37);
+select plan(38);
 
 insert into auth.users (id, email) values
   ('a6300000-0000-4000-8000-000000000001', 'coord.063@exemplo.invalid'),
@@ -28,7 +28,7 @@ insert into privado.candidata (id, nome, email) values
   ('f6300000-0000-4000-8000-000000000001', 'Candidata Teste 063', 'candidata.063@exemplo.invalid');
 
 -- parâmetros e tipos
-select is((select valor ->> 'max_bytes' from parametro where chave = 'anexos_pessoas'), '2621440', 'a migration traz o parâmetro de tamanho');
+select is((select valor ->> 'max_bytes' from parametro where chave = 'anexos_pessoas'), '3145728', 'a migration traz o parâmetro de tamanho');
 select ok((select valor ? 'MEI' and valor ? 'Currículo' and valor ? 'Diploma de enfermagem' from parametro where chave = 'documento_profissional_tipos'), 'os tipos de documento da equipe estão completos');
 
 -- caminho errado é recusado pela restrição da tabela
@@ -101,8 +101,9 @@ select is(public.candidatura_enviar('{"nome":"Nova Teste 063","email":"nova.063@
 select is(public.candidatura_anexar('f6300000-0000-4000-8000-000000000001', 'curriculo', 'candidatas/f6300000-0000-4000-8000-000000000001/abcdefgh12345670.pdf', 100) ->> 'situacao', 'recusado', 'a candidata antiga (coordenação) não recebe anexo pela página pública');
 select is(public.candidatura_anexar((select id from t_n), 'curriculo', 'candidatas/' || (select id from t_n) || '/abcdefgh12345671.pdf', 100) ->> 'situacao', 'ok', 'a candidata nova recebe o currículo');
 select is(public.candidatura_anexar((select id from t_n), 'diploma', 'candidatas/' || (select id from t_n) || '/abcdefgh12345672.png', 100) ->> 'situacao', 'ok', 'e o diploma');
-select is(public.candidatura_anexar((select id from t_n), 'diploma', 'candidatas/' || (select id from t_n) || '/abcdefgh12345673.png', 100) ->> 'situacao', 'ok', 'e o terceiro');
-select is(public.candidatura_anexar((select id from t_n), 'diploma', 'candidatas/' || (select id from t_n) || '/abcdefgh12345674.png', 100) ->> 'situacao', 'limite', 'o quarto passa do limite por envio');
+select is(public.candidatura_anexar((select id from t_n), 'diploma', 'candidatas/' || (select id from t_n) || '/abcdefgh12345673.png', 100) ->> 'situacao', 'limite', 'o terceiro passa do limite por envio');
+select is(public.candidatura_anexar((select id from t_n), 'outro', 'candidatas/' || (select id from t_n) || '/abcdefgh12345674.png', 2000000) ->> 'situacao', 'recusado', 'arquivo maior que o limite da página pública é recusado');
+select is(public.candidatura_limites() ->> 'max_bytes', '1572864', 'a página pública tem o limite de tamanho próprio');
 select testes.encerrar();
 
 select * from finish();
