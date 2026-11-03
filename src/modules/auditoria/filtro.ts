@@ -73,6 +73,42 @@ export function buscaDaPagina(tela: FiltroLogTela, pagina: number): string {
 }
 
 /** Rótulo das ações mais comuns; as demais aparecem como estão no log. */
+// Nome de tabela e de campo em texto de gente (linguagem.spec: nada de
+// sublinhado na tela). ponytail: só os mais comuns; o resto cai no
+// legivel(), que troca o sublinhado por espaço.
+const ROTULO_DADO: Record<string, string> = {
+  familia: "Família",
+  pessoa: "Pessoa",
+  pessoa_dados_contrato: "Dados de contrato da pessoa",
+  contrato: "Contrato",
+  cobranca: "Cobrança",
+  nota_fiscal: "Nota fiscal",
+  log_auditoria: "Registro de auditoria",
+  parametro: "Configuração",
+  visita: "Visita",
+  evento_familia: "Linha do tempo da família",
+  cpf: "CPF",
+  estado_sensivel: "estado sensível",
+  cobranca_id: "cobrança",
+  status: "situação",
+  acao: "ação",
+  ate: "até",
+  funcao: "função",
+  pagina: "página",
+  entidade: "dado",
+  usuario_id: "pessoa",
+};
+
+export function legivel(nome: string): string {
+  return (
+    ROTULO_DADO[nome] ??
+    nome
+      .replace(/_id$/, "")
+      .replaceAll("_", " ")
+      .replace(/^./, (c) => c.toLocaleUpperCase("pt-BR"))
+  );
+}
+
 export const ROTULO_ACAO: Record<string, string> = {
   insert: "Criou",
   update: "Alterou",

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buscaDaPagina, filtroLogDaBusca } from "./filtro";
+import { buscaDaPagina, filtroLogDaBusca, legivel } from "./filtro";
 
 describe("filtro da tela do log de auditoria (S-06)", () => {
   it("sem nada na busca: os últimos 7 dias, até o fim de hoje em Brasília", () => {
@@ -49,5 +49,14 @@ describe("filtro da tela do log de auditoria (S-06)", () => {
     expect(buscaDaPagina(t, 2)).toBe(
       "?de=2026-11-01&ate=2026-11-03&pessoa=a7000000-0000-4000-8000-000000000006&acao=leitura&pagina=2",
     );
+  });
+});
+
+describe("legivel", () => {
+  it("troca nome de tabela e de campo por texto de gente, sem sublinhado", () => {
+    expect(legivel("nota_fiscal")).toBe("Nota fiscal");
+    expect(legivel("cpf")).toBe("CPF");
+    expect(legivel("valor_parcela")).toBe("Valor parcela");
+    expect(legivel("visita_id")).toBe("Visita");
   });
 });

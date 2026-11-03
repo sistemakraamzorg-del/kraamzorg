@@ -18,6 +18,7 @@ import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import {
   buscaDaPagina,
   filtroLogDaBusca,
+  legivel,
   ROTULO_ACAO,
   type BuscaLog,
 } from "@/modules/auditoria/filtro";
@@ -155,7 +156,7 @@ export default async function PaginaAuditoria({
                 defaultValue={tela.filtro.entidade ?? ""}
                 opcoes={pagina.opcoes.entidades.map((e) => ({
                   valor: e,
-                  rotulo: e,
+                  rotulo: legivel(e),
                 }))}
               />
               <Botao type="submit" variante="primario" tamanho="compacto">
@@ -199,7 +200,7 @@ export default async function PaginaAuditoria({
                         (l.origem ? `Sistema (${l.origem})` : "Sistema"),
                       entidade: (
                         <span className="flex flex-col">
-                          <span className="font-mono">{l.entidade}</span>
+                          <span>{legivel(l.entidade)}</span>
                           {l.entidadeId ? (
                             <span className="text-apoio text-texto-2 font-mono [overflow-wrap:anywhere]">
                               {l.entidadeId}
@@ -208,8 +209,8 @@ export default async function PaginaAuditoria({
                         </span>
                       ),
                       campos: l.campos.length ? (
-                        <span className="font-mono [overflow-wrap:anywhere]">
-                          {l.campos.join(", ")}
+                        <span className="[overflow-wrap:anywhere]">
+                          {l.campos.map(legivel).join(", ")}
                         </span>
                       ) : (
                         "Sem campos"
