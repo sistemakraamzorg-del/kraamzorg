@@ -2,11 +2,18 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import {
+  caminhoAnexoCandidata,
+  codigoAleatorio,
+  lerAnexoEnviado,
+  obterArmazenamento,
+} from "@/lib/armazenamento";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import {
   ESTADOS_CANDIDATA,
   type EstadoCandidata,
+  type TipoAnexoCandidata,
 } from "@/lib/dados/tipos-relacao";
 import {
   fraseErroRelacao,
@@ -25,6 +32,46 @@ const esquemaCandidata = z.object({
   apresentacao: texto(1500),
   observacoes: texto(1000),
 });
+
+function arquivoDe(dados: FormData, campo: string): File | null {
+  const v = dados.get(campo);
+  return v instanceof File && v.size > 0 ? v : null;
+}
+
+/**
+ * Guarda um anexo da candidata (0063): tamanho pelo parâmetro, tipo pelo
+ * conteúdo, caminho só com ids no storage privado, registro no banco.
+ * Devolve a frase de erro, se o arquivo foi recusado.
+ */
+async function guardarAnexo(
+  candidataId: string,
+  tipo: TipoAnexoCandidata,
+  arquivo: File,
+): Promise<string | null> {
+  const { relacao } = await obterRepositorios();
+  const { maxBytes } = await relacao.talentos.anexos(candidataId);
+  const lido = await lerAnexoEnviado(arquivo, maxBytes);
+  if (!lido.ok) return lido.erro;
+  const caminho = caminhoAnexoCandidata(
+    candidataId,
+    lido.extensao,
+    codigoAleatorio(),
+  );
+  const armazenamento = obterArmazenamento();
+  await armazenamento.salvar(caminho, lido.bytes, lido.contentType, false);
+  try {
+    await relacao.talentos.anexar({
+      candidataId,
+      tipo,
+      caminho,
+      tamanhoBytes: lido.bytes.length,
+    });
+  } catch (erro) {
+    await armazenamento.remover(caminho).catch(() => {});
+    throw erro;
+  }
+  return null;
+}
 
 /** Cadastra ou edita uma candidata no banco de talentos (P51 item 3). */
 export async function acaoSalvarCandidata(
@@ -49,9 +96,52 @@ export async function acaoSalvarCandidata(
     });
     revalidatePath("/talentos");
     revalidatePath(`/talentos/${id}`);
+    for (const [campo, tipo] of [
+      ["curriculo", "curriculo"],
+      ["diploma", "diploma"],
+    ] as const) {
+      const arquivo = arquivoDe(dados, campo);
+      if (!arquivo) continue;
+      try {
+        const erro = await guardarAnexo(id, tipo, arquivo);
+        if (erro) return { erro: `Candidata salva, mas o arquivo não subiu. ${erro}` };
+      } catch {
+        return {
+          erro: "Candidata salva, mas o arquivo não subiu. Anexe de novo na ficha dela.",
+        };
+      }
+    }
     return { sucesso: "Candidata salva." };
   } catch (erro) {
     return { erro: fraseErroRelacao(erro, "salvar a candidata") };
+  }
+}
+
+/** Anexa currículo, diploma ou outro arquivo à candidata (0063). */
+export async function acaoAnexarCandidata(
+  _anterior: EstadoAcaoRelacao,
+  dados: FormData,
+): Promise<EstadoAcaoRelacao> {
+  await exigirSessao("/talentos");
+  const lido = z
+    .object({
+      candidataId: z.uuid(),
+      tipo: z.enum(["curriculo", "diploma", "outro"]),
+    })
+    .safeParse({
+      candidataId: dados.get("candidataId"),
+      tipo: dados.get("tipo"),
+    });
+  const arquivo = arquivoDe(dados, "arquivo");
+  if (!lido.success || !arquivo)
+    return { erro: "Escolha o tipo e o arquivo. Nada foi guardado." };
+  try {
+    const erro = await guardarAnexo(lido.data.candidataId, lido.data.tipo, arquivo);
+    if (erro) return { erro };
+    revalidatePath(`/talentos/${lido.data.candidataId}`);
+    return { sucesso: "Arquivo guardado." };
+  } catch (erro) {
+    return { erro: fraseErroRelacao(erro, "guardar o arquivo") };
   }
 }
 

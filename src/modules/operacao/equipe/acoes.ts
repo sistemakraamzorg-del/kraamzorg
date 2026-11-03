@@ -4,6 +4,12 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { eDataValida, horaCurta } from "@/lib/agenda/datas";
+import {
+  caminhoDocumentoProfissional,
+  codigoAleatorio,
+  lerAnexoEnviado,
+  obterArmazenamento,
+} from "@/lib/armazenamento";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import type { VinculoProfissional } from "@/lib/dados/tipos-equipe";
@@ -170,22 +176,119 @@ export async function acaoSalvarDocumento(
       campos: { validade: "Escolha uma data válida." },
     };
   }
+  const arquivo = arquivoDoFormulario(formulario);
+  let documentoId: string;
   try {
     const { equipe } = await obterRepositorios();
-    await equipe.salvarDocumento({
-      id: dados.data.id,
-      profissionalId: dados.data.profissionalId,
-      tipo: dados.data.tipo,
-      numero: dados.data.numero,
-      validade: dados.data.validade,
-    });
+    if (arquivo) {
+      // Confere o arquivo antes de salvar o documento, para não deixar
+      // documento sem arquivo quando o arquivo é recusado.
+      const { maxBytes } = await equipe.arquivosDocumentos(
+        dados.data.profissionalId,
+      );
+      const lido = await lerAnexoEnviado(arquivo, maxBytes);
+      if (!lido.ok) return { erro: lido.erro, campos: { arquivo: lido.erro } };
+    }
+    documentoId = (
+      await equipe.salvarDocumento({
+        id: dados.data.id,
+        profissionalId: dados.data.profissionalId,
+        tipo: dados.data.tipo,
+        numero: dados.data.numero,
+        validade: dados.data.validade,
+      })
+    ).id;
   } catch (erro) {
     return { erro: fraseErroEquipe(erro, "salvar o documento") };
   }
   revalidarEquipe(dados.data.profissionalId);
+  if (arquivo) {
+    try {
+      const erro = await guardarArquivoDocumento(
+        dados.data.profissionalId,
+        documentoId,
+        arquivo,
+      );
+      if (erro) return { erro, campos: { arquivo: erro } };
+    } catch (erro) {
+      return {
+        erro: "O documento foi salvo, mas o arquivo não subiu. Escolha o arquivo de novo.",
+      };
+    }
+  }
   return {
     sucesso: "Documento salvo. A coordenação é avisada antes de ele vencer.",
   };
+}
+
+/**
+ * Guarda o arquivo de um documento (0063): confere tamanho (parâmetro) e tipo
+ * (pelo conteúdo), grava no storage privado com o caminho só de ids, liga ao
+ * documento e apaga o arquivo anterior. Devolve a frase de erro, se houver.
+ */
+async function guardarArquivoDocumento(
+  profissionalId: string,
+  documentoId: string,
+  arquivo: File,
+): Promise<string | null> {
+  const { equipe } = await obterRepositorios();
+  const { maxBytes } = await equipe.arquivosDocumentos(profissionalId);
+  const lido = await lerAnexoEnviado(arquivo, maxBytes);
+  if (!lido.ok) return lido.erro;
+  const caminho = caminhoDocumentoProfissional(
+    profissionalId,
+    documentoId,
+    lido.extensao,
+    codigoAleatorio(),
+  );
+  const armazenamento = obterArmazenamento();
+  await armazenamento.salvar(caminho, lido.bytes, lido.contentType, false);
+  try {
+    const { caminhoAnterior } = await equipe.anexarDocumento(documentoId, caminho);
+    if (caminhoAnterior) await armazenamento.remover(caminhoAnterior).catch(() => {});
+  } catch (erro) {
+    await armazenamento.remover(caminho).catch(() => {});
+    throw erro;
+  }
+  return null;
+}
+
+function arquivoDoFormulario(formulario: FormData): File | null {
+  const arquivo = formulario.get("arquivo");
+  return arquivo instanceof File && arquivo.size > 0 ? arquivo : null;
+}
+
+/** Anexa ou troca o arquivo de um documento que já existe (0063). */
+export async function acaoAnexarDocumento(
+  _anterior: EstadoAcaoEquipe,
+  formulario: FormData,
+): Promise<EstadoAcaoEquipe> {
+  await exigirSessao("/equipe");
+  const ids = z
+    .object({ profissionalId: z.uuid(), documentoId: z.uuid() })
+    .safeParse({
+      profissionalId: texto(formulario, "profissionalId"),
+      documentoId: texto(formulario, "documentoId"),
+    });
+  const arquivo = arquivoDoFormulario(formulario);
+  if (!ids.success || !arquivo) {
+    return {
+      erro: "Escolha o arquivo do documento.",
+      campos: { arquivo: "Escolha um PDF, PNG ou JPG." },
+    };
+  }
+  try {
+    const erro = await guardarArquivoDocumento(
+      ids.data.profissionalId,
+      ids.data.documentoId,
+      arquivo,
+    );
+    if (erro) return { erro, campos: { arquivo: erro } };
+  } catch (erro) {
+    return { erro: fraseErroEquipe(erro, "guardar o arquivo") };
+  }
+  revalidarEquipe(ids.data.profissionalId);
+  return { sucesso: "Arquivo guardado." };
 }
 
 // --- Bloqueios de agenda ------------------------------------------------------------

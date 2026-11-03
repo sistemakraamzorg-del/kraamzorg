@@ -215,6 +215,8 @@ export interface DocumentoDemo {
   tipo: string;
   numero: string | null;
   validade: string | null;
+  /** Caminho do arquivo no armazenamento em memória (0063). */
+  arquivoPath?: string | null;
 }
 
 export interface BloqueioDemo {

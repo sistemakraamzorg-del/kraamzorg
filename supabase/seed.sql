@@ -388,7 +388,7 @@ insert into parametro (chave, valor, descricao) values
   ('visita_registro_horario', '{"tolerancia_futuro_minutos":5,"max_atraso_horas":48}',
    'P38, PRD 15: a hora de chegada e de saída vem do aparelho quando não há sinal. Aceita até tantos minutos à frente do relógio do servidor (diferença entre relógios) e até tantas horas de atraso do envio [confirmar: Edilaine, prazo].'),
   ('documento_profissional_tipos',
-   '["Carteira do conselho","Contrato de prestação de serviço","Comprovante de vacinação"]',
+   '["Carteira do COREN","Diploma de enfermagem","Pós-graduação","Currículo","CPF","Foto","Contrato de prestação de serviço","Comprovante de vacinação","MEI"]',
    'P37, PRD 6.5 O-02: sugestões de tipo no cadastro de documentos com validade da profissional. Lista provisória, o campo aceita outro tipo [confirmar: Edilaine, lista].')
 on conflict (chave) do update set valor = excluded.valor, descricao = excluded.descricao;
 

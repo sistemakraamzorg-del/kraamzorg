@@ -479,6 +479,15 @@ export interface TrilhaDemo {
   manualIds: string[];
 }
 
+export interface AnexoCandidataDemo {
+  id: string;
+  tipo: "curriculo" | "diploma" | "outro";
+  caminho: string;
+  tamanhoBytes: number;
+  origem: "coordenacao" | "pagina_publica";
+  criadoEm: string;
+}
+
 export interface CandidataDemo {
   id: string;
   nome: string;
@@ -492,6 +501,7 @@ export interface CandidataDemo {
   observacoes: string | null;
   criadoEm: string;
   avaliacoes: (AvaliacaoCandidata & { candidataId: string })[];
+  anexos?: AnexoCandidataDemo[];
 }
 
 const MANUAIS: ManualDemo[] = [
@@ -672,6 +682,14 @@ export function reiniciarLojaRelacao(): LojaRelacao {
 }
 
 /** Id novo e fictício (contador da loja). */
+/** Limites do modo demonstração (no banco vêm de parametro.anexos_pessoas). */
+export const LIMITE_ANEXO_DEMO = {
+  maxBytes: 3_145_728,
+  candidataMaxArquivos: 10,
+  candidaturaMaxBytes: 1_572_864,
+  candidaturaMaxArquivos: 2,
+} as const;
+
 export function novoId(loja: LojaRelacao, grupo = 99): string {
   loja.proximoId += 1;
   return id(grupo, loja.proximoId);

@@ -326,8 +326,33 @@ export interface DadosCandidatura {
   consentimentoVersao: string;
 }
 
+export type TipoAnexoCandidata = "curriculo" | "diploma" | "outro";
+
+export interface AnexoCandidata {
+  id: string;
+  tipo: TipoAnexoCandidata;
+  tamanhoBytes: number;
+  origem: "coordenacao" | "pagina_publica";
+  criadoEm: string;
+}
+
+/** Anexos de uma candidata e os limites do parâmetro (0063). O caminho nunca sai do servidor. */
+export interface AnexosCandidata {
+  maxBytes: number | null;
+  maxArquivos: number | null;
+  itens: AnexoCandidata[];
+}
+
+export interface PedidoAnexo {
+  candidataId: string;
+  tipo: TipoAnexoCandidata;
+  caminho: string;
+  tamanhoBytes: number;
+}
+
 export type ResultadoCandidatura =
-  | { situacao: "recebido" }
+  /** `candidataId` só existe para candidata nova: o servidor grava os anexos nela. */
+  | { situacao: "recebido"; candidataId?: string }
   | { situacao: "desligada" }
   | { situacao: "limite"; minutos: number | null }
   | { situacao: "corrigir"; erros: Record<string, string> };
@@ -356,6 +381,13 @@ export interface RelacaoPublicaRepositorio {
     dados: DadosCandidatura,
     origem: string | null,
   ): Promise<ResultadoCandidatura>;
+  /** Tamanho máximo e quantidade de anexos por envio (parametro.anexos_pessoas). */
+  limitesCandidatura(): Promise<{
+    maxBytes: number | null;
+    maxArquivos: number | null;
+  }>;
+  /** Anexo da candidata que acabou de entrar pela página pública. */
+  anexarCandidatura(pedido: PedidoAnexo): Promise<"ok" | "limite" | "recusado">;
 }
 
 // --- P50 · Parceiros médicos e indicações ---------------------------------------
@@ -729,6 +761,10 @@ export interface TalentosRepositorio {
   salvar(pedido: PedidoCandidata): Promise<string>;
   mudarEstado(candidataId: string, estado: EstadoCandidata): Promise<void>;
   avaliar(pedido: PedidoAvaliacao): Promise<ResultadoAvaliacao>;
+  anexos(candidataId: string): Promise<AnexosCandidata>;
+  anexar(pedido: PedidoAnexo): Promise<string>;
+  /** Caminho do anexo no storage, para assinar a URL curta (grava a abertura no log). */
+  caminhoAnexo(anexoId: string): Promise<string>;
 }
 
 /** Tudo do relacionamento da fase 3, com as permissões de quem está logado. */

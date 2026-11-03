@@ -391,6 +391,46 @@ export function criarEquipeSupabase(contexto: ContextoSupabase): EquipeRepositor
       return { id: String(r.id) };
     },
 
+    async arquivosDocumentos(profissionalId) {
+      const r = objeto(
+        exigir(
+          await api().rpc("documentos_profissional_arquivos", {
+            profissional_id: profissionalId,
+          }),
+          "api.documentos_profissional_arquivos",
+        ),
+      );
+      return {
+        maxBytes: numeroOuNulo(r.max_bytes),
+        documentos: lista(r.documentos).map(String),
+      };
+    },
+
+    async anexarDocumento(documentoId, caminho) {
+      const r = objeto(
+        exigir(
+          await api().rpc("anexar_documento_profissional", {
+            documento_id: documentoId,
+            caminho,
+          }),
+          "api.anexar_documento_profissional",
+        ),
+      );
+      return { caminhoAnterior: texto(r.caminho_anterior) };
+    },
+
+    async caminhoDocumento(documentoId) {
+      const r = objeto(
+        exigir(
+          await api().rpc("documento_profissional_caminho", {
+            documento_id: documentoId,
+          }),
+          "api.documento_profissional_caminho",
+        ),
+      );
+      return String(r.caminho);
+    },
+
     async salvarBloqueio(pedido) {
       const r = objeto(
         exigir(

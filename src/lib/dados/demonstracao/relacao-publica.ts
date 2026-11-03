@@ -10,6 +10,7 @@ import type {
 } from "../tipos-relacao";
 import {
   hojeDemonstracao,
+  LIMITE_ANEXO_DEMO,
   novoId,
   obterLojaRelacao,
   type LojaRelacao,
@@ -274,9 +275,11 @@ export function criarRelacaoPublicaDemonstracao(): RelacaoPublicaRepositorio {
           (telefoneE164 && c.telefoneE164 === telefoneE164) ||
           (email && c.email?.toLowerCase() === email.toLowerCase()),
       );
+      let candidataId: string | undefined;
       if (!repetida) {
+        candidataId = novoId(l, 12);
         l.candidatas.push({
-          id: novoId(l, 12),
+          id: candidataId,
           nome,
           telefoneE164,
           email: email || null,
@@ -290,7 +293,42 @@ export function criarRelacaoPublicaDemonstracao(): RelacaoPublicaRepositorio {
           avaliacoes: [],
         });
       }
-      return { situacao: "recebido" };
+      return { situacao: "recebido", ...(candidataId ? { candidataId } : {}) };
+    },
+
+    async limitesCandidatura() {
+      return {
+        maxBytes: LIMITE_ANEXO_DEMO.candidaturaMaxBytes,
+        maxArquivos: LIMITE_ANEXO_DEMO.candidaturaMaxArquivos,
+      };
+    },
+
+    async anexarCandidatura(p) {
+      const c = loja().candidatas.find(
+        (x) =>
+          x.id === p.candidataId &&
+          x.origem === "pagina_publica" &&
+          Date.now() - Date.parse(x.criadoEm) < 10 * 60_000,
+      );
+      if (
+        !c ||
+        p.tamanhoBytes < 1 ||
+        p.tamanhoBytes > LIMITE_ANEXO_DEMO.candidaturaMaxBytes ||
+        !p.caminho.startsWith(`candidatas/${c.id}/`)
+      )
+        return "recusado";
+      c.anexos ??= [];
+      if (c.anexos.length >= LIMITE_ANEXO_DEMO.candidaturaMaxArquivos)
+        return "limite";
+      c.anexos.push({
+        id: novoId(loja(), 14),
+        tipo: p.tipo,
+        caminho: p.caminho,
+        tamanhoBytes: p.tamanhoBytes,
+        origem: "pagina_publica",
+        criadoEm: new Date().toISOString(),
+      });
+      return "ok";
     },
   };
 }

@@ -285,7 +285,7 @@ Todas as tabelas novas ficam em `privado`, com RLS ligada, sem política e sem `
 | `privado.acesso_familia`, `privado.profissional_portal` (P49) | comercial, coordenação e diretoria (acesso); a enfermeira, a coordenação ou a diretoria (autorização de nome e foto) | A conta da família é um usuário do Supabase Auth sem perfil e sem papel; o vínculo com a pessoa é `usuario_id` |
 | `privado.parceiro_medico`, `privado.indicacao` (P50) | comercial e diretoria | Nenhuma coluna de valor: contrapartida financeira por indicação esbarra em vedação ética (PRD 12) |
 | `privado.manual`, `manual_versao`, `manual_leitura`, `trilha`, `trilha_item` (P51) | coordenação e diretoria (manual e trilha); cada pessoa (confirmação de leitura) | Versão publicada não se altera |
-| `privado.candidata`, `privado.candidata_avaliacao` (P51) | coordenação e diretoria, AAL2; a página pública (só com a chave ligada) | Candidaturas: total para coordenação e diretoria (PRD 13) |
+| `privado.candidata`, `privado.candidata_avaliacao`, `privado.candidata_anexo` (P51, 0063) | coordenação e diretoria, AAL2; a página pública (só com a chave ligada) | Candidaturas: total para coordenação e diretoria (PRD 13) |
 
 | Função | Quem chama | AAL2 | Leitura registrada | O que faz |
 | :-- | :-- | :-- | :-- | :-- |

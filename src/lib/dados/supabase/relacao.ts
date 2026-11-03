@@ -16,6 +16,7 @@ import type {
   EquipeTarefas,
   EspecialidadeMedico,
   EstadoCandidata,
+  TipoAnexoCandidata,
   EstadoParceiro,
   ExportacaoMarketing,
   FamiliaAcessoPortal,
@@ -889,6 +890,38 @@ export function criarRelacaoSupabase({ cliente }: ContextoSupabase): RelacaoRepo
       },
       async mudarEstado(candidataId, estado) {
         await rpc("talento_estado", { candidata_id: candidataId, estado });
+      },
+      async anexos(candidataId) {
+        const r = objeto(await rpc("talento_anexos", { candidata_id: candidataId }));
+        return {
+          maxBytes: typeof r.max_bytes === "number" ? r.max_bytes : null,
+          maxArquivos: typeof r.max_arquivos === "number" ? r.max_arquivos : null,
+          itens: lista(r.itens).map((x) => {
+            const a = objeto(x);
+            return {
+              id: String(a.id),
+              tipo: String(a.tipo) as TipoAnexoCandidata,
+              tamanhoBytes: numero(a.tamanho_bytes),
+              origem: a.origem === "pagina_publica" ? "pagina_publica" : "coordenacao",
+              criadoEm: String(a.criado_em),
+            };
+          }),
+        };
+      },
+      async anexar(p) {
+        const r = objeto(
+          await rpc("talento_anexar", {
+            candidata_id: p.candidataId,
+            tipo: p.tipo,
+            caminho: p.caminho,
+            tamanho_bytes: p.tamanhoBytes,
+          }),
+        );
+        return String(r.id);
+      },
+      async caminhoAnexo(anexoId) {
+        const r = objeto(await rpc("talento_anexo_caminho", { anexo_id: anexoId }));
+        return String(r.caminho);
       },
       async avaliar(p) {
         return avaliacaoDoBanco(
