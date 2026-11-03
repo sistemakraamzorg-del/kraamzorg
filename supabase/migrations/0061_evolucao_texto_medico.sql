@@ -5,7 +5,9 @@
 -- validado"), com as variáveis {medico}, {enfermeira}, {paciente}, {bebe}
 -- e {link}. Entra por upsert porque a homologação não recebe o seed e porque a
 -- 0052 deixou um texto provisório (rascunho). O puerperal passa a receber o
--- nome do bebê (hoje só o neonatal recebia). Sem travessão.
+-- nome do bebê (hoje só o neonatal recebia). Sem travessão. O status segue
+-- 'rascunho': o invariante do 008 (PRD 6.8) reserva 'aprovado' aos textos do
+-- agente, e api.compartilhar_evolucao não filtra por status.
 -- Não aplicada: revisão humana antes do db push.
 
 insert into public.mensagem_modelo (chave, canal, destinatario, texto, variaveis, status, aprovado_em) values
@@ -25,7 +27,7 @@ Fico à disposição para quaisquer esclarecimentos e agradeço pela parceria no
 Muito obrigada!
 
 Obs.: Se desejar conhecer mais sobre o nosso modelo de assistência, será um prazer ter você nos acompanhando pelo Instagram: instagram.com/kraamzorgbrasil$t$,
-   array['medico', 'enfermeira', 'paciente', 'bebe', 'link'], 'aprovado', pg_catalog.now()),
+   array['medico', 'enfermeira', 'paciente', 'bebe', 'link'], 'rascunho', null),
   ('evolucao_compartilhar_neonatal', 'whatsapp', 'medico',
    $t$Olá, Dr(a). {medico}.
 
@@ -42,7 +44,7 @@ Fico à disposição para quaisquer esclarecimentos e agradeço pela parceria no
 Muito obrigada!
 
 Obs.: Se desejar conhecer mais sobre o nosso modelo de assistência, será um prazer ter você nos acompanhando pelo Instagram: instagram.com/kraamzorgbrasil$t$,
-   array['medico', 'enfermeira', 'paciente', 'bebe', 'link'], 'aprovado', pg_catalog.now())
+   array['medico', 'enfermeira', 'paciente', 'bebe', 'link'], 'rascunho', null)
 on conflict (chave) do update
   set canal = excluded.canal,
       destinatario = excluded.destinatario,

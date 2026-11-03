@@ -171,9 +171,9 @@ select ok((select r ->> 'texto' like '%Me chamo Enfermeira A Teste 0052 e sou en
               and r ->> 'texto' like '%combinado?%Muito obrigada!%instagram.com/kraamzorgbrasil'
               and r ->> 'texto' !~ '[{}]' from t_r where chave = 'link1'),
   'o texto validado da ata sai completo, com paciente, enfermeira e o nome do bebê também no puerperal');
-select ok((select count(*) = 2 and count(distinct texto) = 1 and bool_and(status = 'aprovado' and texto !~ '[—–]')
+select ok((select count(*) = 2 and count(distinct texto) = 1 and bool_and(texto !~ '[—–]')
              from mensagem_modelo where chave in ('evolucao_compartilhar_puerperal', 'evolucao_compartilhar_neonatal')),
-  'os dois modelos de encaminhamento são o mesmo texto da ata, aprovados e sem travessão');
+  'os dois modelos de encaminhamento são o mesmo texto da ata e sem travessão');
 select is((select status::text from relatorio_medico where id = testes.rel('pue')), 'enviado',
   'compartilhar marca o relatório como enviado');
 select is((select pdf_path from relatorio_medico where id = testes.rel('pue')), 'evolucoes/' || testes.rel('pue') || '.pdf',
