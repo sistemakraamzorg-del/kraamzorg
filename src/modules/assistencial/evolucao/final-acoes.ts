@@ -158,7 +158,12 @@ export async function acaoCompartilharEvolucao(
       };
     }
     const caminho = caminhoEvolucao(id.data);
-    if (!detalhe.temPdf) {
+    // O banco diz que existe PDF, mas o arquivo pode nunca ter sido gravado
+    // (relatório de exemplo, falha antiga): confere no storage antes de pular.
+    const armazenamento = obterArmazenamento();
+    const arquivado =
+      detalhe.temPdf && (await armazenamento.ler(caminho)) !== null;
+    if (!arquivado) {
       const conteudo = detalhe.conteudo.conteudo as ConteudoEvolucao | null;
       if (!conteudo) {
         return {
@@ -167,7 +172,7 @@ export async function acaoCompartilharEvolucao(
       }
       const pdf = await renderizarEvolucao(id.data, conteudo);
       if (!pdf.ok) return { erro: "O PDF não pôde ser gerado com este texto." };
-      await obterArmazenamento().salvar(
+      await armazenamento.salvar(
         caminho,
         new Uint8Array(pdf.buffer),
         "application/pdf",

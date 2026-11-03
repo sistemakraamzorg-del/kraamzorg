@@ -15,7 +15,7 @@
 
 begin;
 
-select plan(33);
+select plan(35);
 
 -- -----------------------------------------------------------------------------
 -- 0. Preparação
@@ -165,6 +165,15 @@ select ok((select length(r ->> 'token') between 20 and 30 from t_r where chave =
   'o token tem 18 bytes em base64url');
 select ok((select r ->> 'texto' like '%@@LINK@@%' and r ->> 'texto' like '%Dra. Teste Obstetra 0052%' from t_r where chave = 'link1'),
   'o texto de encaminhamento traz o médico e o marcador do link');
+select ok((select r ->> 'texto' like '%Me chamo Enfermeira A Teste 0052 e sou enfermeira da Kraamzorg Brasil.%'
+              and r ->> 'texto' like '%acompanhamento domiciliar especializado%'
+              and r ->> 'texto' like '%da paciente Marina Teste 0052 e do recém-nascido Bebê Teste 0052,%'
+              and r ->> 'texto' like '%combinado?%Muito obrigada!%instagram.com/kraamzorgbrasil'
+              and r ->> 'texto' !~ '[{}]' from t_r where chave = 'link1'),
+  'o texto validado da ata sai completo, com paciente, enfermeira e o nome do bebê também no puerperal');
+select ok((select count(*) = 2 and count(distinct texto) = 1 and bool_and(texto !~ '[—–]')
+             from mensagem_modelo where chave in ('evolucao_compartilhar_puerperal', 'evolucao_compartilhar_neonatal')),
+  'os dois modelos de encaminhamento são o mesmo texto da ata e sem travessão');
 select is((select status::text from relatorio_medico where id = testes.rel('pue')), 'enviado',
   'compartilhar marca o relatório como enviado');
 select is((select pdf_path from relatorio_medico where id = testes.rel('pue')), 'evolucoes/' || testes.rel('pue') || '.pdf',

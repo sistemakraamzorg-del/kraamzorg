@@ -32,12 +32,15 @@ export function FaixaHorario({
   usuarioId,
   somenteLeitura = false,
   parte,
+  aoSaberChegada,
 }: {
   visita: VisitaChecklist;
   banco: BancoOffline | null;
   usuarioId: string;
   somenteLeitura?: boolean;
   parte?: "chegada" | "saida";
+  /** Avisa a hora da chegada (HH:MM, Brasília) assim que ela existe. */
+  aoSaberChegada?: (hora: string) => void;
 }) {
   const [marcas, definirMarcas] = React.useState<{
     chegada: string | null;
@@ -88,6 +91,13 @@ export function FaixaHorario({
   const mostraSaida = parte !== "chegada";
   const podeRegistrar = !somenteLeitura && passo && (!parte || parte === passo);
   const mostrar = (i: string | null) => (i ? horaEmBrasilia(i) : null);
+
+  // A chegada registrada aqui é o único horário de chegada da visita: a ficha
+  // copia esta hora para o campo "Horário" do checklist (que fica escondido).
+  const horaChegada = mostrar(chegada);
+  React.useEffect(() => {
+    if (horaChegada) aoSaberChegada?.(horaChegada);
+  }, [horaChegada, aoSaberChegada]);
 
   async function registrar() {
     if (!banco || !passo) return;
