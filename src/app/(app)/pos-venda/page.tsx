@@ -83,18 +83,32 @@ export default async function PaginaPosVenda({
         )}
         {avaliacoes?.situacao === "ok" ? (
           <section aria-labelledby="avaliacoes" className="flex flex-col gap-3">
-            <h2 id="avaliacoes" className="font-titulo text-1 text-texto font-normal">
-              {resumoAlvo ? `Avaliações de ${resumoAlvo.nome}` : "Avaliações por enfermeira"}
+            <h2
+              id="avaliacoes"
+              className="font-titulo text-1 text-texto font-normal"
+            >
+              {resumoAlvo
+                ? `Avaliações de ${resumoAlvo.nome}`
+                : "Avaliações por enfermeira"}
             </h2>
             {resumoAlvo ? (
               <>
-                <Link href="/pos-venda" className="text-apoio text-texto-2 underline">
+                <Link
+                  href="/pos-venda"
+                  className="text-apoio text-texto-2 underline"
+                >
                   Voltar para todas as enfermeiras
                 </Link>
-                <BlocoAvaliacoesDe resumo={resumoAlvo} itens={avaliacoes.avaliacoes.itens} />
+                <BlocoAvaliacoesDe
+                  resumo={resumoAlvo}
+                  itens={avaliacoes.avaliacoes.itens}
+                />
               </>
             ) : (
-              <ListaAvaliacoesEquipe resumo={avaliacoes.avaliacoes.resumo} base="/pos-venda" />
+              <ListaAvaliacoesEquipe
+                resumo={avaliacoes.avaliacoes.resumo}
+                base="/pos-venda"
+              />
             )}
           </section>
         ) : null}

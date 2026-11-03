@@ -362,8 +362,16 @@ function criarLoja(): LojaOcorrencias {
     acoes: [],
     tentativas: [],
     vinculos: [
-      { posVendaId: id(13), profissionalId: ID_PROFISSIONAL_SUL_2, papel: "titular" },
-      { posVendaId: id(13), profissionalId: ID_PROFISSIONAL_SUL_1, papel: "backup" },
+      {
+        posVendaId: id(13),
+        profissionalId: ID_PROFISSIONAL_SUL_2,
+        papel: "titular",
+      },
+      {
+        posVendaId: id(13),
+        profissionalId: ID_PROFISSIONAL_SUL_1,
+        papel: "backup",
+      },
     ],
     notificacoes: [],
   };
@@ -746,7 +754,10 @@ export function criarPosVendaDemonstracao(
       }
       const gestao = tem("coordenacao", "diretoria");
       if (!gestao && !tem("enfermeira")) {
-        throw new ErroRepositorio("sem_permissao", "demonstração: papel sem acesso");
+        throw new ErroRepositorio(
+          "sem_permissao",
+          "demonstração: papel sem acesso",
+        );
       }
       if (exigeMfa(contexto.papeis) && contexto.aal !== "aal2") {
         throw new ErroRepositorio("sem_permissao", "demonstração: exige MFA");
@@ -757,7 +768,10 @@ export function criarPosVendaDemonstracao(
           (x) => x.usuarioId === contexto.usuarioId,
         );
         if (!propria || (alvo && alvo !== propria.id)) {
-          throw new ErroRepositorio("sem_permissao", "demonstração: só as próprias");
+          throw new ErroRepositorio(
+            "sem_permissao",
+            "demonstração: só as próprias",
+          );
         }
         alvo = propria.id;
       }
@@ -780,16 +794,22 @@ export function criarPosVendaDemonstracao(
             nome: x.nome,
             respostas: notas.length,
             media: notas.length
-              ? Math.round((notas.reduce((a, b) => a + b, 0) / notas.length) * 10) / 10
+              ? Math.round(
+                  (notas.reduce((a, b) => a + b, 0) / notas.length) * 10,
+                ) / 10
               : null,
-            promotores: linhas.filter((y) => y.pv.classificacao === "promotor").length,
-            detratores: linhas.filter((y) => y.pv.classificacao === "detrator").length,
+            promotores: linhas.filter((y) => y.pv.classificacao === "promotor")
+              .length,
+            detratores: linhas.filter((y) => y.pv.classificacao === "detrator")
+              .length,
           };
         })
         .filter((x) => alvo || x.respostas > 0);
       const itens = alvo
         ? dela(alvo)
-            .sort((a, b) => (b.pv.respondidaEm ?? "").localeCompare(a.pv.respondidaEm ?? ""))
+            .sort((a, b) =>
+              (b.pv.respondidaEm ?? "").localeCompare(a.pv.respondidaEm ?? ""),
+            )
             .map(({ v, pv }) => ({
               mes: (pv.respondidaEm ?? "").slice(0, 7),
               nota: pv.nps as number,
@@ -922,7 +942,9 @@ function enfermeirasDe(p: PosVendaDemo): EnfermeiraPesquisa[] {
     [ID_PROFISSIONAL_SUL_1, "backup"],
   ].flatMap(([profId, papel]) => {
     const pr = PROFISSIONAIS.find((x) => x.id === profId);
-    return pr ? [{ id: pr.id, nome: pr.nome, papel: papel as "titular" | "backup" }] : [];
+    return pr
+      ? [{ id: pr.id, nome: pr.nome, papel: papel as "titular" | "backup" }]
+      : [];
   });
 }
 

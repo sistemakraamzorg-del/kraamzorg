@@ -376,7 +376,9 @@ export function FormularioPesquisa({
                 rotulo: e.nome,
               }))}
               valores={(valores.enfermeiras ?? "").split(",").filter(Boolean)}
-              onMudar={(escolhidas) => mudar("enfermeiras", escolhidas.join(","))}
+              onMudar={(escolhidas) =>
+                mudar("enfermeiras", escolhidas.join(","))
+              }
             />
           </div>
         ) : null}

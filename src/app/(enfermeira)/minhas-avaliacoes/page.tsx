@@ -2,7 +2,10 @@ import type { Metadata } from "next";
 import { CabecalhoTela } from "@/components/shell/cabecalho-tela";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { exigirSessao } from "@/lib/auth/sessao";
-import { obterTelaAvaliacoes, type TelaAvaliacoes } from "@/modules/operacao/avaliacoes/dados";
+import {
+  obterTelaAvaliacoes,
+  type TelaAvaliacoes,
+} from "@/modules/operacao/avaliacoes/dados";
 import { BlocoAvaliacoesDe } from "@/modules/operacao/avaliacoes/componentes/avaliacoes-enfermeira";
 
 export const metadata: Metadata = { title: "Minhas avaliações · Kraamzorg OS" };
@@ -31,7 +34,10 @@ export default async function PaginaMinhasAvaliacoes() {
             Confira a conexão e recarregue a página. Nada foi alterado.
           </FaixaAlerta>
         ) : tela.situacao === "sem_permissao" ? (
-          <FaixaAlerta variante="info" titulo="Não achamos o seu cadastro de enfermeira">
+          <FaixaAlerta
+            variante="info"
+            titulo="Não achamos o seu cadastro de enfermeira"
+          >
             Fale com a coordenação para ligar o seu login ao cadastro da equipe.
           </FaixaAlerta>
         ) : (

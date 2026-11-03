@@ -65,7 +65,6 @@ export type NomeIcone =
   | "manuais"
   | "talentos"
   | "treinamentos"
-  | "minhasAvaliacoes"
   | "mais";
 
 export interface Rota {
@@ -343,7 +342,7 @@ export const ROTAS = {
     caminho: "/minhas-avaliacoes",
     rotulo: "Minhas avaliações",
     icone: "posVenda",
-    dono: "R5",
+    dono: "P42",
     casca: "enfermeira",
   },
   ofertas: {

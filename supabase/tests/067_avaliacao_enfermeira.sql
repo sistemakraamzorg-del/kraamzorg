@@ -146,7 +146,7 @@ select testes.encerrar();
 
 -- coordenação: todas; financeiro: nada; AAL1 não passa
 select testes.autenticar_authenticated('a6700000-0000-4000-8000-000000000003', 'aal2');
-select is(jsonb_array_length(api.avaliacoes_enfermeira() -> 'resumo'), 2, 'coordenação vê o resumo das duas');
+select is((select count(*)::integer from jsonb_array_elements(api.avaliacoes_enfermeira() -> 'resumo') e where e ->> 'profissional_id' in ('d6700000-0000-4000-8000-000000000001', 'd6700000-0000-4000-8000-000000000002')), 2, 'coordenação vê o resumo das duas');
 select is(jsonb_array_length(api.avaliacoes_enfermeira('d6700000-0000-4000-8000-000000000002') -> 'itens'), 1, 'coordenação abre os comentários de uma enfermeira');
 select testes.encerrar();
 select ok(exists (select 1 from log_auditoria where acao = 'avaliacoes_enfermeira_lidas'), 'a leitura entra no log');

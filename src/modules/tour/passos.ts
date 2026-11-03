@@ -1225,6 +1225,19 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
     dica: "Recusar não tem penalidade: a coordenação chama outra pessoa.",
   },
 
+  "/minhas-avaliacoes": {
+    titulo: "Minhas avaliações",
+    serve:
+      "O que as famílias contaram na pesquisa sobre o seu cuidado: a média das notas e os comentários.",
+    fazer: [
+      "Veja a média e quantas famílias responderam",
+      "Leia o que as famílias escreveram, mês a mês",
+    ],
+    ondeFica:
+      "Você chega aqui pelo Perfil, em Ver as minhas avaliações. O nome da família nunca aparece, só o mês.",
+    dica: "Só entram as respostas em que a família marcou o seu nome.",
+  },
+
   "/treinamentos": {
     titulo: "Treinamentos",
     serve:

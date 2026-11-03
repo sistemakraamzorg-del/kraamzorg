@@ -53,10 +53,15 @@ export function BlocoAvaliacoesDe({
       </div>
 
       <section aria-labelledby="comentarios" className="flex flex-col gap-3">
-        <h2 id="comentarios" className="font-titulo text-1 text-texto font-normal">
+        <h2
+          id="comentarios"
+          className="font-titulo text-1 text-texto font-normal"
+        >
           O que as famílias escreveram
         </h2>
-        <p className="text-apoio text-texto-2">{TEXTOS_AVALIACOES.privacidade}</p>
+        <p className="text-apoio text-texto-2">
+          {TEXTOS_AVALIACOES.privacidade}
+        </p>
         <ul className="flex flex-col gap-3">
           {itens.map((item, i) => (
             <li
@@ -76,9 +81,7 @@ export function BlocoAvaliacoesDe({
                 <p className="text-3 text-texto">{item.destaque}</p>
               ) : null}
               {item.sugestao ? (
-                <p className="text-3 text-texto-2">
-                  Sugestão: {item.sugestao}
-                </p>
+                <p className="text-3 text-texto-2">Sugestão: {item.sugestao}</p>
               ) : null}
               {!item.destaque && !item.sugestao ? (
                 <p className="text-apoio text-texto-2">
