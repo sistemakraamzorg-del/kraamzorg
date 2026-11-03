@@ -467,6 +467,18 @@ export type Database = {
         };
         Returns: Database["public"]["Tables"]["log_auditoria"]["Row"][];
       };
+      log_auditoria_consulta: {
+        Args: {
+          acao?: string;
+          ate: string;
+          desde: string;
+          entidade?: string;
+          pagina?: number;
+          por_pagina?: number;
+          usuario_id?: string;
+        };
+        Returns: Json;
+      };
       manuais_listar: {
         Args: never;
         Returns: Json;
@@ -4929,7 +4941,8 @@ export type Database = {
         | "financeiro"
         | "marketing"
         | "coordenacao"
-        | "diretoria";
+        | "diretoria"
+        | "contadora";
       periodo_visita: "manha" | "tarde" | "noite_avaliar";
       prioridade: "normal" | "alta" | "maxima";
       severidade: "imediato" | "prioritario" | "atencao" | "informativo";
@@ -5314,6 +5327,7 @@ export const Constants = {
         "marketing",
         "coordenacao",
         "diretoria",
+        "contadora",
       ],
       periodo_visita: ["manha", "tarde", "noite_avaliar"],
       prioridade: ["normal", "alta", "maxima"],

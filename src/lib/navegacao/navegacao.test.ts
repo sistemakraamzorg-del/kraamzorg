@@ -99,10 +99,31 @@ describe("barra lateral agrupada (PRD 20.4)", () => {
       "Isadora",
       "Configurações",
       "Acessos ao sistema",
+      "Registro de auditoria",
       "Manuais",
     ]);
     for (const papel of PAPEIS.filter((p) => p !== "diretoria")) {
       expect(podeAbrir([papel], "/sessoes")).toBe(false);
+      expect(podeAbrir([papel], "/auditoria")).toBe(false);
+    }
+  });
+
+  it("contadora (Auditoria 2 item 51): só Início, notas e o guia de emissão", () => {
+    expect(rotulos(abasDe(["contadora"]))).toEqual(["Início", "Notas fiscais"]);
+    expect(caminhoInicial(["contadora"])).toBe("/inicio");
+    expect(podeAbrir(["contadora"], "/notas")).toBe(true);
+    expect(podeAbrir(["contadora"], "/notas/guia")).toBe(true);
+    for (const caminho of [
+      "/familias",
+      "/cobrancas",
+      "/financeiro",
+      "/conversas",
+      "/pipeline",
+      "/tarefas",
+      "/manuais",
+      "/auditoria",
+    ]) {
+      expect(podeAbrir(["contadora"], caminho)).toBe(false);
     }
   });
 

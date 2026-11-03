@@ -141,7 +141,8 @@ export function ListaNotasTela({
                     href={`/notas/${n.id}`}
                     className="text-texto font-semibold underline-offset-4 hover:underline"
                   >
-                    {n.familiaNome}
+                    {/* A contadora recebe a nota sem o nome da família (0066). */}
+                    {n.familiaNome ?? n.tomadorNome ?? "Nota sem pagador"}
                   </Link>
                 ),
                 estado: (

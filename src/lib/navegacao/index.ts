@@ -66,6 +66,7 @@ export type NomeIcone =
   | "manuais"
   | "talentos"
   | "treinamentos"
+  | "auditoria"
   | "mais";
 
 export interface Rota {
@@ -297,6 +298,13 @@ export const ROTAS = {
     dono: "P51",
     casca: "enfermeira",
   },
+  auditoria: {
+    caminho: "/auditoria",
+    rotulo: "Registro de auditoria",
+    icone: "auditoria",
+    dono: "P07 e Auditoria 2 S-06",
+    casca: "app",
+  },
   mais: {
     caminho: "/mais",
     rotulo: "Mais",
@@ -510,10 +518,17 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
       },
       {
         titulo: "Sistema",
-        itens: ["agente", "configuracoes", "sessoes", "manuais"],
+        itens: ["agente", "configuracoes", "sessoes", "auditoria", "manuais"],
       },
     ],
     ocultas: TRANSFERENCIAS_DENTRO_DAS_CONVERSAS,
+    inicio: "inicio",
+  },
+  // Auditoria 2 item 51: só a fila de notas e o guia de emissão (/notas/guia,
+  // dentro de "notas"). Nada de família, conversa ou financeiro geral.
+  contadora: {
+    abas: ["inicio", "notas"],
+    grupos: [{ titulo: "Gestão", itens: ["inicio", "notas"] }],
     inicio: "inicio",
   },
   enfermeira: {
@@ -536,6 +551,7 @@ const PRECEDENCIA: readonly Papel[] = [
   "comercial",
   "financeiro",
   "marketing",
+  "contadora",
   "enfermeira",
 ];
 

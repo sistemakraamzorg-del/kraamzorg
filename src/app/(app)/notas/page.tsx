@@ -17,7 +17,7 @@ export const metadata: Metadata = { title: "Notas fiscais · Kraamzorg OS" };
 /**
  * Notas fiscais de serviço (P43, PRD 14): as que esperam emissão, as que
  * voltaram com erro (com o motivo), as em processamento e as emitidas, com o
- * número e os arquivos. Financeiro e diretoria, em AAL2 (PRD 13).
+ * número e os arquivos. Financeiro, contadora e diretoria, em AAL2 (PRD 13).
  */
 export default async function PaginaNotas({
   searchParams,
@@ -44,6 +44,11 @@ export default async function PaginaNotas({
       <CabecalhoTela
         titulo="Notas fiscais"
         subtitulo="Uma nota para cada pagamento confirmado. Comece pelas que voltaram com erro."
+        lateral={
+          <Botao asChild variante="secundario" tamanho="compacto">
+            <Link href="/notas/guia">Guia de emissão</Link>
+          </Botao>
+        }
       />
       <div className="flex flex-col gap-3.5 pt-3.5">
         {!tela ? (
@@ -79,8 +84,8 @@ export default async function PaginaNotas({
             variante="info"
             titulo="As notas não fazem parte da sua função"
           >
-            As notas fiscais são do financeiro e da diretoria. O comercial vê a
-            situação da nota no contrato da família.
+            As notas fiscais são do financeiro, da contadora e da diretoria. O
+            comercial vê a situação da nota no contrato da família.
           </FaixaAlerta>
         ) : (
           <ListaNotasTela lista={tela.lista} estado={estado} />

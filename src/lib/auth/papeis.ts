@@ -14,8 +14,9 @@ export function ehPapel(valor: unknown): valor is Papel {
 
 /**
  * Papéis que só trabalham com sessão AAL2 (MFA). Espelha
- * `privado.perfil_exige_mfa()` da migration 0007 (PRD 13: perfis com acesso a
- * dado assistencial ou financeiro). O banco é a defesa: as políticas
+ * `privado.perfil_exige_mfa()` na versão mais nova das migrations (0007, com a
+ * contadora na 0066; PRD 13: perfis com acesso a dado assistencial ou
+ * financeiro). O banco é a defesa: as políticas
  * `exige_mfa_do_perfil` recusam a sessão AAL1 desses perfis. Aqui a lista só
  * serve para o proxy levar a pessoa ao desafio do MFA antes de a tela
  * aparecer vazia. O teste `papeis.test.ts` lê a migration e falha se as duas
@@ -26,6 +27,7 @@ export const PAPEIS_COM_MFA: readonly Papel[] = [
   "financeiro",
   "coordenacao",
   "diretoria",
+  "contadora",
 ];
 
 export function exigeMfa(papeis: readonly Papel[]): boolean {
@@ -40,6 +42,7 @@ export const ROTULO_PAPEL: Record<Papel, string> = {
   marketing: "Marketing",
   coordenacao: "Coordenação",
   diretoria: "Diretoria",
+  contadora: "Contadora",
 };
 
 /** "Comercial e diretoria", "Coordenação", sem travessão. */

@@ -34,9 +34,10 @@ function resumoDoBanco(x: Registro): NotaResumo {
   return {
     id: String(x.id),
     cobrancaId: String(x.cobranca_id),
-    contratoId: String(x.contrato_id),
-    familiaId: String(x.familia_id),
-    familiaNome: String(x.familia_nome ?? ""),
+    // nulos para quem só tem o papel contadora (0066)
+    contratoId: texto(x.contrato_id),
+    familiaId: texto(x.familia_id),
+    familiaNome: texto(x.familia_nome),
     tomadorNome: texto(x.tomador_nome),
     parcela: numero(x.parcela) || 1,
     valorCentavos: numero(x.valor_centavos),
@@ -93,7 +94,7 @@ export function dadosEmissaoDoBanco(valor: Json): DadosEmissaoNota {
   return {
     notaId: String(x.nota_id),
     cobrancaId: String(x.cobranca_id),
-    familiaId: String(x.familia_id),
+    familiaId: texto(x.familia_id),
     status: (texto(x.status) ?? "pendente") as EstadoNota,
     valorCentavos: numero(x.valor_centavos),
     codigoServico: String(x.codigo_servico ?? ""),

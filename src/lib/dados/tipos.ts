@@ -289,6 +289,47 @@ export interface UsuarioSistema {
   ultimoAcessoEm: string | null;
 }
 
+/**
+ * Consulta do log de auditoria pela diretoria (api.log_auditoria_consulta,
+ * 0066, Auditoria 2 S-06). Período obrigatório (início incluído, fim de
+ * fora), em ISO; a página começa em 1.
+ */
+export interface FiltroLog {
+  desde: string;
+  ate: string;
+  usuarioId?: string | null;
+  acao?: string | null;
+  entidade?: string | null;
+  pagina: number;
+}
+
+/** Um registro do log: quem fez o quê, em qual dado. Nunca os valores, só o nome dos campos. */
+export interface LinhaLog {
+  id: number;
+  quando: string;
+  usuarioId: string | null;
+  /** Nome de quem fez; null quando foi o sistema (automação, webhook). */
+  quem: string | null;
+  acao: string;
+  entidade: string;
+  entidadeId: string | null;
+  origem: string | null;
+  campos: string[];
+}
+
+export interface PaginaLog {
+  itens: LinhaLog[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+  /** O que aparece no período, para os filtros. */
+  opcoes: {
+    pessoas: { id: string; nome: string }[];
+    acoes: string[];
+    entidades: string[];
+  };
+}
+
 export interface PedidoConvite {
   nome: string;
   email: string;

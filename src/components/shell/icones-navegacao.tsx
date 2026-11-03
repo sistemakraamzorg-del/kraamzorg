@@ -18,6 +18,7 @@ import {
   Inbox,
   Kanban,
   ListChecks,
+  ScrollText,
   ListTodo,
   Megaphone,
   MessageCircle,
@@ -75,6 +76,7 @@ export const ICONES_NAVEGACAO: Record<NomeIcone, LucideIcon> = {
   manuais: BookOpen,
   talentos: UserSearch,
   treinamentos: GraduationCap,
+  auditoria: ScrollText,
   mais: Ellipsis,
 };
 

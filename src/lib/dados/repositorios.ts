@@ -10,6 +10,7 @@ import type {
   Ficha,
   FiltroConversas,
   FiltroFamilias,
+  FiltroLog,
   FiltroPipeline,
   FiltroTarefas,
   FiltroTransferencias,
@@ -17,6 +18,7 @@ import type {
   MensagemModelo,
   NumeroPipeline,
   PacoteVigente,
+  PaginaLog,
   Parametro,
   PedidoConvite,
   PedidoTransicao,
@@ -215,6 +217,11 @@ export interface UsuariosRepositorio {
    * Só a diretoria; ninguém tira de si o papel diretoria.
    */
   definirPapeis(usuarioId: string, papeis: Papel[]): Promise<void>;
+  /**
+   * Log de auditoria (api.log_auditoria_consulta, 0066): diretoria em AAL2,
+   * paginado; a consulta também fica no log.
+   */
+  consultarLog(filtro: FiltroLog): Promise<PaginaLog>;
 }
 
 /**
