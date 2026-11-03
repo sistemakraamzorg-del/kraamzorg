@@ -84,8 +84,9 @@ export function DiaADia({
         dataNoCabecalho={false}
       />
       <p className="text-mini text-texto-2 -mt-2 max-w-[64ch]">
-        A entrada e a saída vêm dos botões “Cheguei” e “Saí da casa”, que a
-        enfermeira toca durante a visita. Dia sem toque fica em branco.
+        A entrada e a saída são as que a enfermeira registra na ficha da
+        visita (chegada no alto, saída no encerramento). Dia sem registro
+        fica em branco.
       </p>
 
       <CoberturaChecklist

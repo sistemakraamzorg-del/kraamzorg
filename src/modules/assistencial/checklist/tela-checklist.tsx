@@ -593,6 +593,18 @@ function Edicao({
     );
   }
 
+  /** Copia a hora da chegada para o campo "Horário" (escondido), sem digitar. */
+  const copiarChegada = React.useCallback(
+    (hora: string) => {
+      const alvo = { bloco: "1", campo: "horario" };
+      if (lerValor(rascunho.respostas, alvo) !== hora) {
+        c.aoMudarCampo(alvo, hora, true);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rascunho.respostas, c.aoMudarCampo],
+  );
+
   function renderCampo(bloco: Bloco, campo: Campo, bebe?: string) {
     const endereco: EnderecoCampo = { bloco: bloco.id, campo: campo.id, bebe };
     const ambiente = {
@@ -602,6 +614,8 @@ function Edicao({
       bebe,
     };
     if (!campoVisivel(campo, ambiente)) return null;
+    // O horário de chegada é um só: o da faixa "Chegada" (visita.checkin_em).
+    if (bloco.id === "1" && campo.id === "horario") return null;
     const caminho = `${bloco.id}.${campo.id}`;
     const doCampo = semRegistro.filter(
       (a) => a.campo === caminho && (a.bebeId ?? undefined) === bebe,
@@ -879,6 +893,7 @@ function Edicao({
         banco={c.aparelho?.banco ?? null}
         usuarioId={usuarioId}
         parte="chegada"
+        aoSaberChegada={copiarChegada}
       />
       <AvisoSemSinal c={c} />
       <div className="mt-3">
