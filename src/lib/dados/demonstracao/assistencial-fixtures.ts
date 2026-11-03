@@ -505,7 +505,7 @@ export function parametrosDemo(): ParametrosChecklist {
     // A demonstração liga o seletor para mostrar o fluxo; em produção ele
     // nasce desligado até a validação clínica da lista (K-07).
     seletorSinaisAtivo: true,
-    supervisaoTelefone: "+5511900000099",
+    coordenacaoTelefone: "+5511900000098",
     audioUrlAssinadaSegundos: 60,
     audio: {
       duracaoMaxSeg: 1800,

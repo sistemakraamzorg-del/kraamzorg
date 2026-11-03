@@ -8,7 +8,7 @@ import { exigirSessao } from "@/lib/auth/sessao";
 import { ErroRepositorio } from "@/lib/dados/erros";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import {
-  estadoAgentePorConversa,
+  assumirConversa,
   marcarNaoLead,
   pausarConversa,
   reenviarNotificacaoHandoff,
@@ -59,10 +59,10 @@ const campoConversaId = z.string().min(1, "Falta saber qual conversa é essa.");
 
 /**
  * "Assumir conversa" na fila de transferências (fluxos.md, fluxo E, item
- * 3): grava quem assumiu e a hora, mantém a Isadora pausada nessa conversa
- * e abre a conversa. Em `humano_comercial` a Isadora já não responde, então
- * não há pausa a gravar. Com `abrirConversa=1` (vindo da fila), leva direto
- * para a conversa.
+ * 3): grava quem assumiu e a hora e abre a conversa. Assumiu, a Isadora sai
+ * de vez (Auditoria 2, item 40): o gatilho do banco põe a conversa em
+ * `humano_comercial` na mesma escrita, e só "Devolver à Isadora" a traz de
+ * volta. Com `abrirConversa=1` (vindo da fila), leva direto para a conversa.
  */
 export async function acaoAssumirTransferencia(
   _anterior: EstadoAcaoAgente,
@@ -80,31 +80,15 @@ export async function acaoAssumirTransferencia(
     return { erro: mensagemErro(erro, "assumir a conversa") };
   }
 
-  let humanoComercial = false;
-  if (conversaId) {
-    try {
-      const estado = (await estadoAgentePorConversa([conversaId]))[conversaId];
-      humanoComercial = Boolean(estado?.agenteEncerradoEm);
-      if (estado && !humanoComercial)
-        await pausarConversa(conversaId, "assumir");
-    } catch {
-      revalidarTelas(conversaId);
-      return {
-        erro: "Você assumiu a transferência, mas a pausa da Isadora não foi gravada. Abra a conversa e toque em Assumir conversa de novo; se continuar, avise a equipe técnica.",
-      };
-    }
-  }
-
   revalidarTelas(conversaId);
   if (conversaId && formulario.get("abrirConversa") === "1") {
     redirect(`/conversas/${conversaId}`);
   }
-  return {
-    sucesso: humanoComercial
-      ? "Você assumiu a conversa. A Isadora não volta a responder aqui."
-      : "Você assumiu a conversa. A Isadora fica pausada aqui.",
-  };
+  return { sucesso: TEXTO_ASSUMIU };
 }
+
+const TEXTO_ASSUMIU =
+  "Você assumiu a conversa. A Isadora não volta a responder aqui, a não ser que você toque em Devolver à Isadora.";
 
 const esquemaPausar = z.object({
   conversaId: campoConversaId,
@@ -113,7 +97,8 @@ const esquemaPausar = z.object({
 
 /**
  * "Assumir conversa" (sem handoff aberto) e "Pausar a Isadora" (C5):
- * mesma escrita no banco, texto e prazo diferentes conforme a origem.
+ * assumir tira a Isadora de vez (`api.assumir_conversa`); pausar é com
+ * prazo (`api.pausar_conversa`).
  */
 export async function acaoPausarConversa(
   _anterior: EstadoAcaoAgente,
@@ -125,26 +110,23 @@ export async function acaoPausarConversa(
     origem: formulario.get("origem"),
   });
   if (!dados.success) return { erro: dados.error.issues[0]?.message };
+  const assumir = dados.data.origem === "assumir";
 
   try {
-    await pausarConversa(dados.data.conversaId, dados.data.origem);
+    if (assumir) await assumirConversa(dados.data.conversaId);
+    else await pausarConversa(dados.data.conversaId);
   } catch (erro) {
     return {
       erro: mensagemErro(
         erro,
-        dados.data.origem === "assumir"
-          ? "assumir a conversa"
-          : "pausar a Isadora",
+        assumir ? "assumir a conversa" : "pausar a Isadora",
       ),
     };
   }
 
   revalidarTelas(dados.data.conversaId);
   return {
-    sucesso:
-      dados.data.origem === "assumir"
-        ? "Você assumiu a conversa."
-        : "Isadora pausada nesta conversa.",
+    sucesso: assumir ? TEXTO_ASSUMIU : "Isadora pausada nesta conversa.",
   };
 }
 

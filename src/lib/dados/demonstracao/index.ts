@@ -780,6 +780,13 @@ export function criarRepositoriosDemonstracao(
       t.status = "assumido";
       t.assumidoPor = usuarioId;
       t.assumidoEm = new Date().toISOString();
+      // Assumiu, a Isadora sai de vez (0060, gatilho em `handoff`): só
+      // "Devolver à Isadora" a traz de volta.
+      const c = loja().conversas.find((x) => x.id === t.conversaId);
+      if (c && !c.agenteEncerradoEm) {
+        c.agenteEncerradoEm = t.assumidoEm;
+        c.agenteEncerradoMotivo = "assumida_pela_equipe";
+      }
     },
   };
 

@@ -81,3 +81,40 @@ PERL5LIB=~/.cpan/build/TAP-Parser-SourceHandler-pgTAP-3.37-0/blib/lib \
 ```
 
 Sem `LC_ALL=C` o Postgres do Homebrew não sobe ("postmaster became multithreaded during startup").
+
+## Auditoria 2 (Camila, 02/11): Isadora e alertas
+
+Branch `r4-isadora-alertas`, de `revisao2-homologacao` (95b22cb). Migration `supabase/migrations/0060_isadora_alertas.sql` (escrita, **não aplicada**) e teste `supabase/tests/060_isadora_alertas.sql` (24 testes). Para a homologação: `~/Downloads/migrations-hml/0060_isadora_alertas.sql`, já com `begin; ... commit;`.
+
+### O que foi feito
+
+- **Item 40 / A-01 (crítico): assumiu, a Isadora não volta.** Decisão de 15/10. Assumir a transferência (gatilho novo em `handoff`) ou tocar em "Assumir conversa" (`api.assumir_conversa`, nova) põe a conversa em `humano_comercial` com `agente_encerrado_motivo = assumida_pela_equipe`: sem prazo, resolver a transferência não devolve, só "Devolver à Isadora". Cadência e retomadas de agenda da Isadora são canceladas. As conversas com transferência assumida hoje (Pimentel e Urquiza na auditoria) entram na regra pela própria 0060, menos as que alguém já devolveu à Isadora depois de assumir. `agente.registrar_handoff`: mensagem nova numa conversa assumida, sem transferência aberta, abre um `outro`, e não mais um `reuniao_realizada` (o grupo receberia "reunião realizada, agora é do Leonardo"). Tela: "Se você assumir, a Isadora sai desta conversa e só volta se alguém da equipe tocar em Devolver à Isadora"; conversa assumida mostra "Alguém da equipe assumiu esta conversa". Base: saiu "a não ser que a equipe devolva". "Pausar a Isadora" segue sendo pausa com prazo. PRD 11.3 e 11.7 atualizados (commit separado).
+- **O-02: alerta acionado e sem conduta.** `privado.escalonar_pendencias` sobe também o alerta imediato com acionamento registrado e sem conduta adotada depois de `alerta_clinico_conduta_escalonar_horas` (4 h, `[confirmar: Edilaine]`, PRD K-31), para coordenação e diretoria, máxima, app, push e WhatsApp interno, uma vez por alerta, sem nome de família.
+- **Item 32: botão de ligar.** Saiu "Ligar para a supervisão" da lista de alertas e da ficha de visita. Fica um botão só, "Ligar para a coordenação clínica", que liga para `coordenacao_clinica_telefone` e aparece para todo mundo que vê o alerta (enfermeira, coordenação e diretoria; antes sumia para quem tinha papel de coordenação, inclusive diretoria com os dois papéis). A ficha de visita lê o telefone da coordenação no `api.checklist_visita`. Textos do tour e da folha de sinais acompanham. As condutas clínicas das regras ("Acionar supervisão médica") não mudaram: são texto clínico da Edilaine.
+- **Item 21: base da Isadora.** "Posso parcelar": 4x sem juros no cartão ou à vista no Pix, taxa de deslocamento cobrada a cada 6 dias. "Atendem a minha região?": taxa proporcional aos dias, a tabela cobre 6 dias, 12 dias conta duas vezes, valor com a equipe (C-17). "Como funciona a reserva": tirado o "até 3"; número limitado de famílias por região, sem número (C-03). Itens voltam a rascunho na 0060 (o Leonardo aprova).
+- **Item 36: 34 semanas por WhatsApp interno.** O aviso "Uma família chegou às 34 semanas" sai com os canais app, push e `whatsapp_interno`, e o texto deixou de levar o nome da família ("Gestação com 34s2d. A consulta pré-natal ainda não foi feita."); o link abre a ficha.
+
+### O que ficou de fora
+
+- **O despacho do canal `whatsapp_interno` não existe ainda.** Os avisos internos (este, o escalonamento, o resumo das 7h15, os alertas clínicos) gravam a notificação com o canal, mas nenhum gatilho chama `/api/interno/notificar` (a rota existe e espera o telefone do grupo já resolvido). Sem isso nenhum aviso interno chega ao WhatsApp; é uma frente própria (pg_net ou job, segredo no Vault, telefone do grupo da coordenação).
+- **Pix 5% fora do texto da Isadora.** O pedido era "Pix 5%", mas o PRD C-04 diz que o agente não menciona o desconto e o validador (11.11 item 5) barra percentual perto de "Pix": com o número, toda resposta sobre pagamento cairia na reescrita. Registrado como C-40 para o Leonardo.
+- O resto do item 36 (urgência do pré-natal com regra errada: 28s5d urgente, 36s4d não) não era deste pedido.
+- `api.supervisao_medica_telefone` e o parâmetro `supervisao_medica_telefone` ficam no banco, sem uso pelo app.
+- O prompt da Isadora (`n8n/prompts/isadora-system.md`) segue com "a não ser que a equipe devolva o atendimento para você", sobre a fase do Leonardo: mudança de prompt passa pelo Leonardo, e o botão de devolver continua existindo.
+- Transferências que já foram assumidas e depois resolvidas antes da 0060 (a Isadora voltou pela regra antiga) não foram reencerradas.
+
+### Decisões
+
+- "Assumida pela equipe" reaproveita `humano_comercial` (mesmo comportamento que a reunião realizada: nada automático, filtro de saúde com texto, só "Devolver à Isadora" desfaz), com motivo próprio para a tela e para o `registrar_handoff`.
+- Resolver uma transferência sem ter assumido não tira a Isadora: só assumir conta.
+- Prazo da conduta: 4 horas, padrão seguro até a Edilaine dizer outro.
+
+### Como testar
+
+```bash
+supabase db reset && supabase test db      # inclui 060_isadora_alertas.sql e 007 com api.assumir_conversa
+pnpm vitest run src/modules/agente src/modules/assistencial src/lib/dados --maxWorkers=2
+pnpm typecheck && pnpm lint
+```
+
+No app: abrir uma transferência, tocar em "Assumir conversa": a conversa mostra "A Isadora saiu desta conversa. Alguém da equipe assumiu" e só "Devolver à Isadora" a traz de volta; resolver a transferência não muda nada. Na lista de alertas, enfermeira e diretoria veem "Ligar para a coordenação clínica" e nenhum botão de supervisão.

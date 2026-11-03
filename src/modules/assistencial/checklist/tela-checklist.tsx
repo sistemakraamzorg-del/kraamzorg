@@ -646,7 +646,7 @@ function Edicao({
           <FaixaDoAlerta
             key={a.chave}
             alerta={a}
-            telefone={checklist.parametros.supervisaoTelefone}
+            telefone={checklist.parametros.coordenacaoTelefone}
             semSinal={!c.online}
             aoRegistrar={definirAlertaAberto}
             anunciar={i === 0}
@@ -1247,7 +1247,7 @@ function Edicao({
         aberto={sinaisAberto}
         aoFechar={() => definirSinaisAberto(false)}
         ativo={checklist.parametros.seletorSinaisAtivo}
-        telefone={checklist.parametros.supervisaoTelefone}
+        telefone={checklist.parametros.coordenacaoTelefone}
         sinais={seletorSinais}
         bebes={c.bebes}
         familiaSensivel={sensivel}

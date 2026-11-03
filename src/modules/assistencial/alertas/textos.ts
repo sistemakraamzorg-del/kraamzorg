@@ -7,7 +7,7 @@ export const textosAlertas = {
   enfermeira: {
     titulo: "Alertas",
     subtitulo:
-      "Os alertas das famílias que você acompanha. Registre o acionamento assim que falar com a supervisão médica.",
+      "Os alertas das famílias que você acompanha. Registre o acionamento assim que falar com a coordenação clínica.",
   },
   coordenacao: {
     titulo: "Alertas clínicos",
@@ -19,7 +19,6 @@ export const textosAlertas = {
     subtitulo:
       "Acompanhe os alertas abertos e o que já foi registrado em cada um.",
   },
-  ligarCoordenacao: "Ligar para a coordenação clínica",
   abas: {
     rotulo: "Situação dos alertas",
     abertos: "Abertos",

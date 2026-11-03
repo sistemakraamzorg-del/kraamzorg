@@ -151,8 +151,8 @@ export const textos = {
   },
 
   alerta: {
-    ligar: "Ligar para a supervisão",
-    ligarSemNumero: "Ligue para a supervisão médica",
+    ligar: "Ligar para a coordenação clínica",
+    ligarSemNumero: "Ligue para a coordenação clínica",
     registrar: "Registrar acionamento",
     registrarCurto: "Registrar",
     antesDeFechar:
@@ -200,7 +200,7 @@ export const textos = {
       "Sinais do protocolo que não têm campo no checklist. Escolha o que você observou; a conduta aprovada aparece em seguida.",
     desligadoTitulo: "A lista de sinais ainda espera a validação clínica",
     desligadoTexto:
-      "A coordenação clínica precisa validar a lista antes de ela aparecer aqui. Se houver qualquer sinal de alerta agora, ligue para a supervisão médica.",
+      "A coordenação clínica precisa validar a lista antes de ela aparecer aqui. Se houver qualquer sinal de alerta agora, ligue para a coordenação clínica.",
     grupos: {
       puerpera: "Puérpera",
       saude_mental: "Saúde mental",

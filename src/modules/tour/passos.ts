@@ -1121,7 +1121,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
     serve:
       "Os alertas de saúde das famílias que você acompanha. O alerta aparece quando um valor do checklist passa do limite combinado.",
     fazer: [
-      "Ligue para a supervisão médica pelo botão do alerta",
+      "Ligue para a coordenação clínica pelo botão do alerta",
       "Depois, toque em Registrar acionamento",
       "Preencha o horário, a orientação e a conduta",
     ],
@@ -1145,7 +1145,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
         nome: "lista",
         titulo: "Cada alerta",
         texto:
-          "O sinal, o valor registrado e a conduta aprovada, com os botões Ligar para a supervisão e Registrar acionamento.",
+          "O sinal, o valor registrado e a conduta aprovada, com os botões Ligar para a coordenação clínica e Registrar acionamento.",
       },
     ],
   },
@@ -1153,14 +1153,14 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   "/alertas-clinicos": {
     titulo: "Alertas clínicos",
     serve:
-      "Os alertas de saúde de todas as famílias em atendimento. Um alerta imediato pede ligação para a supervisão médica na hora.",
+      "Os alertas de saúde de todas as famílias em atendimento. Um alerta imediato pede ligação para a coordenação clínica na hora.",
     fazer: [
       "Comece pelos alertas imediatos",
       "Veja o que falta para fechar cada alerta",
       "Abra a visita para ver o registro do dia",
     ],
     ondeFica:
-      "As abas Abertos e Fechados e os números ficam no alto; cada alerta é um cartão com o sinal, a conduta e o botão Ligar para a supervisão.",
+      "As abas Abertos e Fechados e os números ficam no alto; cada alerta é um cartão com o sinal, a conduta e o botão Ligar para a coordenação clínica.",
     dica: "O alerta só fecha com quatro respostas: o sinal, o horário da ligação, a orientação médica e a conduta.",
   },
 

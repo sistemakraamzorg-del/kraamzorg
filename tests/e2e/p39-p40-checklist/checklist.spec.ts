@@ -68,7 +68,7 @@ test.describe("Checklist da enfermeira", () => {
     );
     await expect(faixa).toContainText("Antes de fechar");
     await expect(
-      faixa.getByRole("link", { name: "Ligar para a supervisão" }),
+      faixa.getByRole("link", { name: "Ligar para a coordenação clínica" }),
     ).toHaveAttribute("href", TELEFONE_SUPERVISAO_DEMO);
 
     await semViolacaoGrave(page);

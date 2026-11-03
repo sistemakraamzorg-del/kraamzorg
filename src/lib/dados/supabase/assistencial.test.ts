@@ -90,7 +90,7 @@ describe("mapeamento do checklist", () => {
       audios: [],
       parametros: {
         seletor_sinais_doc3_ativo: false,
-        supervisao_medica_telefone: "+5511900000099",
+        coordenacao_clinica_telefone: "+5511900000098",
         audio_visita: { duracao_max_seg: 1800, tipos: ["audio/webm", 3] },
       },
     });
@@ -117,7 +117,7 @@ describe("mapeamento do checklist", () => {
     expect(c.parametros).toMatchObject({
       seletorSinaisAtivo: false,
       transcricaoAudioAtiva: false,
-      supervisaoTelefone: "+5511900000099",
+      coordenacaoTelefone: "+5511900000098",
       audioUrlAssinadaSegundos: 60,
     });
     expect(c.parametros.audio.tipos).toEqual(["audio/webm"]);
@@ -311,14 +311,14 @@ describe("chamadas ao schema api", () => {
     });
   });
 
-  it("telefone da supervisão: texto do parâmetro, vazio quando não há", async () => {
+  it("telefone da coordenação: texto do parâmetro, vazio quando não há", async () => {
     expect(
       await criarAssistencialSupabase(
-        contexto(resposta("+5511900000099")),
-      ).telefoneSupervisao(),
-    ).toBe("+5511900000099");
+        contexto(resposta("+5511900000098")),
+      ).telefoneCoordenacao(),
+    ).toBe("+5511900000098");
     expect(
-      await criarAssistencialSupabase(contexto(resposta(null))).telefoneSupervisao(),
+      await criarAssistencialSupabase(contexto(resposta(null))).telefoneCoordenacao(),
     ).toBe("");
   });
 });

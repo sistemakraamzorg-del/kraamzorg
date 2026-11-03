@@ -141,8 +141,8 @@ export interface ParametrosChecklist {
   transcricaoAudioAtiva: boolean;
   /** Seletor dos sinais do DOC 3 sem campo: desligado até a validação clínica (K-07). */
   seletorSinaisAtivo: boolean;
-  /** Telefone da supervisão médica em E.164; vazio até a Kraamzorg informar. */
-  supervisaoTelefone: string;
+  /** Telefone da coordenação clínica em E.164 (`coordenacao_clinica_telefone`, 0060); vazio até a Kraamzorg informar. */
+  coordenacaoTelefone: string;
   audioUrlAssinadaSegundos: number;
   audio: LimitesAudio;
 }
@@ -250,8 +250,6 @@ export interface AssistencialRepositorio {
   registrarAlerta(
     pedido: PedidoNovoAlerta,
   ): Promise<{ id: string; criado: boolean }>;
-  /** Telefone da supervisão médica em E.164 (parâmetro); vazio se não informado. */
-  telefoneSupervisao(): Promise<string>;
   /** Telefone da coordenação clínica em E.164 (parâmetro, 0053); vazio se não informado. */
   telefoneCoordenacao(): Promise<string>;
   situacaoContatoMedico(familiaId: string): Promise<SituacaoContatoMedico>;

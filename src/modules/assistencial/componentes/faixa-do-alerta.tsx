@@ -25,13 +25,13 @@ import type { AlertaNaTela } from "../tipos";
  * Faixa de alerta clínico da enfermeira (DESIGN.md, seção 6; fluxos.md,
  * fluxo A passo 5). Código da regra, achado com o valor, conduta aprovada
  * sem paráfrase, o que falta registrar e as duas ações: ligar para a
- * supervisão (link de telefone, funciona sem dados) e registrar o
+ * coordenação clínica (link de telefone, funciona sem dados) e registrar o
  * acionamento. Família em luto ou intercorrência usa a variante ameixa,
  * nunca o vermelho (DESIGN.md 11.3).
  */
 export interface FaixaDoAlertaProps {
   alerta: AlertaNaTela;
-  /** Telefone da supervisão médica em E.164 (parâmetro); vazio se não informado. */
+  /** Telefone da coordenação clínica em E.164 (parâmetro); vazio se não informado. */
   telefone: string;
   semSinal: boolean;
   aoRegistrar: (alerta: AlertaNaTela) => void;

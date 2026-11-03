@@ -37,8 +37,6 @@ export interface FaixaEstadoConversaProps {
   conversa: ConversaComPausa;
   /** A conversa tem transferência aberta ou assumida. */
   comTransferencia: boolean;
-  /** `agente_pausa_humano_horas`; null quando o papel não lê `parametro`. */
-  horasPausaHumano: number | null;
   /** Texto de encaminhamento (`mensagem_modelo.nao_lead_*`) de uma conversa de não lead. */
   textoNaoLead: string | null;
   /** A família da conversa, para o freio e as quatro datas. */
@@ -126,7 +124,6 @@ function BlocoConducao({
 export function FaixaEstadoConversa({
   conversa,
   comTransferencia,
-  horasPausaHumano,
   textoNaoLead,
   ficha,
 }: FaixaEstadoConversaProps) {
@@ -211,7 +208,6 @@ export function FaixaEstadoConversa({
     bloco = (
       <BlocoIsadoraAtiva
         conversaId={conversa.id}
-        horasPausa={horasPausaHumano}
         comTransferencia={comTransferencia}
         cliente={conversa.classificacao === "cliente"}
       />
@@ -375,12 +371,10 @@ export function ResumoIsadora({ ficha }: { ficha: FichaTela }) {
 
 function BlocoIsadoraAtiva({
   conversaId,
-  horasPausa,
   comTransferencia,
   cliente,
 }: {
   conversaId: string;
-  horasPausa: number | null;
   comTransferencia: boolean;
   /** Modo cliente (PRD 11.7): ela não vende nem responde a visita, só acolhe e passa à equipe (A-05). */
   cliente: boolean;
@@ -390,7 +384,7 @@ function BlocoIsadoraAtiva({
     estadoInicialAgente,
   );
   // Com transferência aberta, quem assume é a faixa da transferência (que
-  // também pausa a Isadora): aqui fica só a frase, sem um segundo
+  // também tira a Isadora da conversa): aqui fica só a frase, sem um segundo
   // "Assumir conversa".
   return (
     <BlocoConducao
@@ -434,9 +428,8 @@ function BlocoIsadoraAtiva({
         )
       }
     >
-      {horasPausa
-        ? `Se você assumir, ela fica pausada aqui por ${horasPausa} h ou até você devolver.`
-        : "Se você assumir, ela fica pausada aqui até a pausa vencer ou até você devolver."}
+      Se você assumir, a Isadora sai desta conversa e só volta se alguém da
+      equipe tocar em &ldquo;Devolver à Isadora&rdquo;.
       {estado.erro ? (
         <span role="alert" className="text-alerta mt-1 block">
           {estado.erro}
@@ -513,6 +506,7 @@ function BlocoEncerrada({
     estadoInicialAgente,
   );
   const doLeonardo = motivo === "reuniao_realizada";
+  const assumida = motivo === "assumida_pela_equipe";
 
   return (
     <BlocoConducao
@@ -560,8 +554,10 @@ function BlocoEncerrada({
     >
       {doLeonardo
         ? "A reunião com a Edilaine aconteceu e a conversa é do Leonardo. "
-        : "Esta conversa está com o comercial. "}
-      {motivo && !doLeonardo
+        : assumida
+          ? "Alguém da equipe assumiu esta conversa. "
+          : "Esta conversa está com o comercial. "}
+      {motivo && !doLeonardo && !assumida
         ? `Motivo: ${
             motivo in ROTULO_MOTIVO_HANDOFF
               ? ROTULO_MOTIVO_HANDOFF[motivo as MotivoHandoff].toLowerCase()

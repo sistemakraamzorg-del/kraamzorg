@@ -31,7 +31,7 @@ test.describe("Alertas clínicos", () => {
       "Acionar supervisão médica imediatamente e orientar a família a procurar emergência pediátrica.",
     );
     await expect(
-      alerta.getByRole("link", { name: "Ligar para a supervisão" }),
+      alerta.getByRole("link", { name: "Ligar para a coordenação clínica" }),
     ).toBeVisible();
     await expect(
       alerta.getByRole("button", { name: "Registrar acionamento" }),
