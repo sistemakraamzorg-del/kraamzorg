@@ -77,6 +77,7 @@ const MORA_EM: Partial<Record<IdRota, IdRota>> = {
   transferencias: "conversas",
   minhasEvolucoes: "hoje",
   ofertas: "perfil",
+  minhasAvaliacoes: "perfil",
   treinamentos: "perfil",
   manuais: "perfil",
 };

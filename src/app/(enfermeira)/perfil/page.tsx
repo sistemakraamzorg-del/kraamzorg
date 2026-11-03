@@ -321,6 +321,13 @@ export default async function PaginaPerfil() {
               apoio="Convites da coordenação para acompanhar uma família, para aceitar ou recusar."
             />
             <ItemBloco
+              href="/minhas-avaliacoes"
+              icone={<UserRound />}
+              tom="areia"
+              titulo="Ver as minhas avaliações"
+              apoio="A média e o que as famílias escreveram na pesquisa, sem o nome delas."
+            />
+            <ItemBloco
               href="/treinamentos"
               icone={<GraduationCap />}
               tom="areia"

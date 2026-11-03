@@ -65,6 +65,7 @@ export type NomeIcone =
   | "manuais"
   | "talentos"
   | "treinamentos"
+  | "minhasAvaliacoes"
   | "mais";
 
 export interface Rota {
@@ -338,6 +339,13 @@ export const ROTAS = {
     dono: "P41",
     casca: "enfermeira",
   },
+  minhasAvaliacoes: {
+    caminho: "/minhas-avaliacoes",
+    rotulo: "Minhas avaliações",
+    icone: "posVenda",
+    dono: "R5",
+    casca: "enfermeira",
+  },
   ofertas: {
     caminho: "/ofertas",
     rotulo: "Ofertas",
@@ -508,7 +516,13 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
   enfermeira: {
     abas: ["hoje", "minhasFamilias", "alertas", "perfil"],
     grupos: [],
-    ocultas: ["ofertas", "minhasEvolucoes", "treinamentos", "manuais"],
+    ocultas: [
+      "ofertas",
+      "minhasEvolucoes",
+      "minhasAvaliacoes",
+      "treinamentos",
+      "manuais",
+    ],
     inicio: "hoje",
   },
 };
