@@ -5,6 +5,10 @@ import type { EstadoSensivel, NumeroPipeline } from "@/lib/dados/tipos";
 import { ROTULO_SITUACAO_SESSAO } from "../sessao-nao-realizada";
 import type { CartaoPipelineTela } from "../tipos";
 import { ROTULO_ORIGEM_LEAD } from "../estagios";
+import {
+  ROTULO_ETIQUETA,
+  etiquetaDoEstagio,
+} from "../../ficha/lista-familias";
 import { EXPLICA_CLASSIFICACAO } from "./detalhe-oportunidade";
 import { MenuMover } from "./menu-mover";
 import {
@@ -14,11 +18,15 @@ import {
   PontuacaoCartao,
 } from "./visual-quadro";
 
+// Selo discreto: o freio não é etiqueta comercial (auditoria 2, item 16).
 const ROTULO_FREIO: Record<Exclude<EstadoSensivel, "normal">, string> = {
-  atencao: "Freio em atenção",
-  bloqueio_total: "Freio em bloqueio total",
-  encerrado_sensivel: "Encerrado em estado sensível",
+  atencao: "Em atenção",
+  bloqueio_total: "Em atenção",
+  encerrado_sensivel: "Encerrado",
 };
+
+/** "Apresentação enviada" só vale enquanto a família ainda está na entrada. */
+const ESTAGIOS_ENTRADA = ["novo", "em_conversa_ia", "qualificado"];
 
 /** "Neste estágio desde hoje" / "Neste estágio há 3 dias" (voz.md, seção 5). */
 function fraseNoEstagio(tempo: string): string {
@@ -64,9 +72,19 @@ export function CartaoOportunidadePipeline({
         } as const)
       : cartao.transferenciaAberta
         ? ({ texto: "Transferência aberta", variante: "aviso" } as const)
-        : cartao.pdfEnviadoEm
-          ? ({ texto: "Apresentação enviada", variante: "neutro" } as const)
-          : null;
+        : pipeline === 2 && etiquetaDoEstagio(cartao.estagioP2, "atendimento")
+          ? ({
+              texto:
+                ROTULO_ETIQUETA[
+                  etiquetaDoEstagio(cartao.estagioP2, "atendimento")!
+                ],
+              variante: "neutro",
+            } as const)
+          : pipeline === 1 &&
+              cartao.pdfEnviadoEm &&
+              ESTAGIOS_ENTRADA.includes(cartao.estagioP1 ?? "")
+            ? ({ texto: "Apresentação enviada", variante: "neutro" } as const)
+            : null;
 
   const origemTexto =
     cartao.origem && cartao.origem !== "desconhecida"
