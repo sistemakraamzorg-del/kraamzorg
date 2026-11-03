@@ -115,7 +115,7 @@ export default async function PaginaPedido({
             </div>
           ) : null}
         </header>
-        <PainelPedido pedido={pedido} />
+        <PainelPedido pedido={pedido} clausulas={tela.clausulas} />
       </div>
     </>
   );

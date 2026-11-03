@@ -32,7 +32,13 @@ const FRASES: Record<string, string> = {
   pedido_sem_forma:
     "A ficha ainda não tem forma de pagamento. Escolha Pix ou cartão na revisão.",
   pedido_precisa_diretoria:
-    "O pedido tem desconto ou taxa fora da tabela. Só a diretoria aprova; peça a ela para abrir o pedido e aprovar.",
+    "O pedido tem desconto, taxa ou cláusula fora do modelo. Só a diretoria aprova; peça a ela para abrir o pedido e aprovar.",
+  clausula_inexistente:
+    "Esta cláusula não está mais no modelo do contrato. Atualize a tela e escolha de novo.",
+  clausula_longa:
+    "O texto da cláusula passou do limite de caracteres. Resuma e salve de novo.",
+  clausula_com_travessao:
+    "O texto da cláusula tem travessão, que não pode ir no contrato. Troque por vírgula ou ponto.",
   pedido_sem_aprovacao:
     "Aprove o pedido antes de gerar o contrato e o link de pagamento.",
 };

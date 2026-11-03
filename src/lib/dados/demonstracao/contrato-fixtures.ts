@@ -13,6 +13,8 @@ import type { CobrancaDemo, ContratoDemo } from "./venda";
 export const PARAMETROS_CONTRATO: Record<string, Json> = {
   // cópias da migration 0051 (o teste confere)
   ficha_pedido: { pix_desconto_pct: 5 },
+  // cópia da migration 0065 (o teste confere)
+  contrato_clausulas: { max_caracteres: 6000 },
   contrato_modelo: {
     versao: "Kraamzorg 2026-10-27",
     aprovado: false,

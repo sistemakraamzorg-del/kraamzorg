@@ -7,7 +7,10 @@ import { Botao } from "@/components/ui/botao";
 import { CampoSelecao } from "@/components/ui/campo-selecao";
 import { CampoTexto } from "@/components/ui/campo-texto";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
-import type { PedidoVenda } from "@/lib/dados/tipos-contrato";
+import type {
+  ClausulasDoPedido,
+  PedidoVenda,
+} from "@/lib/dados/tipos-contrato";
 import { ROTULO_ESTADO_CIVIL } from "@/lib/dados/tipos-contrato";
 import { formatarDataHora, formatarMoeda } from "@/lib/formatacao";
 import { centavosParaCampo } from "@/modules/financeiro/cobrancas/valor";
@@ -21,6 +24,7 @@ import {
 import { condicaoDaForma } from "../calculo";
 import type { EstadoAcaoPedido, ResultadoLinkFicha } from "../estado-acoes";
 import { centavosDoCampo } from "../valor";
+import { BlocoClausulas } from "./clausulas-contrato";
 
 /**
  * Pedido de venda (ficha, 0051), do lado do comercial: o link da ficha (a
@@ -47,7 +51,13 @@ const SITUACAO_FICHA: Record<string, string> = {
   vencido: "O link da ficha venceu sem resposta. Gere outro.",
 };
 
-export function PainelPedido({ pedido }: { pedido: PedidoVenda }) {
+export function PainelPedido({
+  pedido,
+  clausulas = null,
+}: {
+  pedido: PedidoVenda;
+  clausulas?: ClausulasDoPedido | null;
+}) {
   const k = pedido.contrato;
   const fichaRecebida = Boolean(pedido.ficha && k?.ficha);
   const emRevisao =
@@ -90,6 +100,10 @@ export function PainelPedido({ pedido }: { pedido: PedidoVenda }) {
           ].join("|")}
           pedido={pedido}
         />
+      ) : null}
+
+      {emRevisao && clausulas ? (
+        <BlocoClausulas familiaId={pedido.familia.id} clausulas={clausulas} />
       ) : null}
 
       {enviado && k ? <BlocoAndamento pedido={pedido} /> : null}

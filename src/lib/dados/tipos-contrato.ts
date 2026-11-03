@@ -186,6 +186,8 @@ export interface DadosParaContrato {
     modelo?: TipoModeloContrato;
     formaPagamento?: FormaPagamento | null;
     condicoesEspeciais?: string | null;
+    /** [0065] Texto que substitui o corpo de uma cláusula, pelo título, só neste contrato. */
+    clausulasAlteradas?: Record<string, string>;
   };
   pacote: {
     nome: string;
@@ -396,6 +398,36 @@ export interface RevisaoPedido {
   /** Nulo: o desconto da regra (Pix). */
   descontoCentavos: number | null;
   condicoesEspeciais: string | null;
+  motivo: string;
+}
+
+/** Uma cláusula do modelo na tela do pedido (0065): o texto do modelo e o trocado, se houver. */
+export interface ClausulaDoPedido {
+  titulo: string;
+  /** Corpo da cláusula no modelo, com as variáveis ({total}...) e parágrafos separados por linha em branco. */
+  textoModelo: string;
+  textoAlterado: string | null;
+  /** Bloco de valores (pacote, taxa, total): calculado, fica fora do texto editável. */
+  comValores: boolean;
+}
+
+/** api.clausulas_do_pedido: cláusulas do contrato e se a diretoria pode trocar o texto agora. */
+export interface ClausulasDoPedido {
+  contratoId: string;
+  versaoModelo: string;
+  /** Ficha recebida, antes do contrato e da cobrança. */
+  editavel: boolean;
+  /** Só a diretoria troca texto de cláusula. */
+  podeAlterar: boolean;
+  maxCaracteres: number;
+  clausulas: ClausulaDoPedido[];
+}
+
+export interface AlteracaoClausula {
+  contratoId: string;
+  titulo: string;
+  /** Nulo ou vazio: volta ao texto do modelo. */
+  texto: string | null;
   motivo: string;
 }
 

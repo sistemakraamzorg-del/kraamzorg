@@ -547,7 +547,12 @@ describe("paridade com o seed", () => {
 
   it("os parâmetros de contrato e cobrança são os mesmos do seed", () => {
     for (const [chave, valor] of Object.entries(PARAMETROS_CONTRATO)) {
-      if (chave === "contrato_modelo" || chave === "ficha_pedido") continue;
+      if (
+        chave === "contrato_modelo" ||
+        chave === "ficha_pedido" ||
+        chave === "contrato_clausulas"
+      )
+        continue;
       const achado = new RegExp(`\\('${chave}', '([^']+)'`).exec(seed);
       expect(achado, chave).not.toBeNull();
       expect(JSON.parse(achado![1]!), chave).toEqual(valor);
@@ -581,6 +586,24 @@ describe("paridade com o seed", () => {
       ),
     );
     expect(JSON.parse(ficha![1]!)).toEqual(PARAMETROS_CONTRATO.ficha_pedido);
+  });
+
+  it("o limite da cláusula trocada é o mesmo da migration 0065", () => {
+    const achado = /\('contrato_clausulas', '([^']+)'/.exec(
+      readFileSync(
+        path.join(
+          process.cwd(),
+          "supabase",
+          "migrations",
+          "0065_contrato_clausulas_caso_a_caso.sql",
+        ),
+        "utf8",
+      ),
+    );
+    expect(achado).not.toBeNull();
+    expect(JSON.parse(achado![1]!)).toEqual(
+      PARAMETROS_CONTRATO.contrato_clausulas,
+    );
   });
 
   it("os dados da contratada são os mesmos da migration 0058", () => {

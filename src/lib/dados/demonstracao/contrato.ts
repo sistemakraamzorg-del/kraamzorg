@@ -663,6 +663,7 @@ export function criarContratoDemonstracao(
           modelo: k.modelo ?? (pacote?.gemelar ? "gemelar" : "padrao"),
           formaPagamento: k.formaPagamento ?? null,
           condicoesEspeciais: k.condicoesEspeciais ?? null,
+          clausulasAlteradas: { ...(k.clausulasAlteradas ?? {}) },
         },
         pacote: {
           nome: pacote?.nome ?? "",

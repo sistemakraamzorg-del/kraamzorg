@@ -1,5 +1,10 @@
 import type { Json } from "@/lib/db/types";
+import {
+  clausulasDaVariante,
+  textoDaClausula,
+} from "@/lib/pdf/contrato-conteudo";
 import type {
+  ClausulasDoPedido,
   DadosKraamzorgContrato,
   ModeloContrato,
   TipoModeloContrato,
@@ -130,5 +135,51 @@ export function kraamzorgDoBanco(
     endereco: texto(k.endereco) ?? "",
     representanteNome: texto(k.representante_nome) ?? "",
     representanteDocumento: texto(k.representante_documento) ?? "",
+  };
+}
+
+/** {título: texto} de contrato.clausulas_alteradas (0065); ignora o que não for texto. */
+export function clausulasAlteradasDoBanco(
+  valor: Json | undefined,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(objeto(valor)).filter(
+      (e): e is [string, string] => typeof e[1] === "string",
+    ),
+  );
+}
+
+/**
+ * api.clausulas_do_pedido para a tela: as cláusulas que a variante imprime,
+ * com o corpo do modelo em texto corrido e o trocado neste contrato.
+ */
+export function clausulasDoPedidoDoBanco(valor: Json): ClausulasDoPedido {
+  const r = objeto(valor);
+  const modelo = modeloDoBanco({ clausulas: r.clausulas ?? [] });
+  const tipo: TipoModeloContrato = MODELOS.includes(
+    r.modelo as TipoModeloContrato,
+  )
+    ? (r.modelo as TipoModeloContrato)
+    : "padrao";
+  const alteradas = clausulasAlteradasDoBanco(r.alteradas);
+  return {
+    contratoId: String(r.contrato_id ?? ""),
+    versaoModelo: texto(r.versao) ?? "",
+    editavel: r.editavel === true,
+    podeAlterar: r.pode_alterar === true,
+    maxCaracteres: typeof r.max_caracteres === "number" ? r.max_caracteres : 0,
+    clausulas: clausulasDaVariante(modelo, r.variante === "presente").map(
+      (c) => ({
+        titulo: c.titulo,
+        textoModelo: textoDaClausula(
+          c,
+          modelo,
+          tipo,
+          r.condicoes_especiais === true,
+        ),
+        textoAlterado: alteradas[c.titulo] ?? null,
+        comValores: c.valores === true,
+      }),
+    ),
   };
 }

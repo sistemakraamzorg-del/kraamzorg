@@ -88,6 +88,8 @@ import type {
 } from "./tipos-venda";
 import type {
   CobrancaDetalhe,
+  AlteracaoClausula,
+  ClausulasDoPedido,
   CobrancaPedido,
   DadosLinkPagamento,
   DadosParaContrato,
@@ -425,6 +427,10 @@ export interface PedidoRepositorio {
   gerarLinkFicha(pedido: PedidoLinkFicha): Promise<LinkFormulario>;
   revisar(revisao: RevisaoPedido): Promise<ContaProposta>;
   aprovar(contratoId: string): Promise<{ jaAprovado: boolean }>;
+  /** [0065] Cláusulas do contrato e as trocadas caso a caso. */
+  clausulas(contratoId: string): Promise<ClausulasDoPedido>;
+  /** [0065] Troca (ou devolve ao modelo) o texto de uma cláusula. Só a diretoria. */
+  alterarClausula(alteracao: AlteracaoClausula): Promise<void>;
   cobranca(contratoId: string): Promise<CobrancaPedido>;
   registrarLink(
     cobrancaId: string,
