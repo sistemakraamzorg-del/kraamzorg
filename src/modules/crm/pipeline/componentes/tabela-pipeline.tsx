@@ -109,14 +109,14 @@ export function TabelaPipeline({
                 ) : null}
               </td>
               <td className="px-3 py-2">
-                {l.etiqueta ? <Selo>{l.etiqueta}</Selo> : "—"}
+                {l.etiqueta ? <Selo>{l.etiqueta}</Selo> : "-"}
               </td>
-              <td className="px-3 py-2">{l.responsavel || "—"}</td>
+              <td className="px-3 py-2">{l.responsavel || "-"}</td>
               <td className="px-3 py-2 font-mono">
-                {formatarData(l.ultimaInteracao) ?? "—"}
+                {formatarData(l.ultimaInteracao) ?? "-"}
               </td>
               <td className="px-3 py-2 font-mono">
-                {l.proximaAcao ? (formatarData(l.proximaAcao) ?? "—") : "—"}
+                {l.proximaAcao ? (formatarData(l.proximaAcao) ?? "-") : "-"}
               </td>
             </tr>
           ))}

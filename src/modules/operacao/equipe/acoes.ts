@@ -152,7 +152,27 @@ const esquemaDocumento = z.object({
   validade: z.string().nullable(),
 });
 
+/**
+ * Com erro, devolve o que foi digitado: o formulário do React volta ao
+ * valor inicial depois da ação, e o que foi digitado não pode sumir.
+ */
 export async function acaoSalvarDocumento(
+  anterior: EstadoAcaoEquipe,
+  formulario: FormData,
+): Promise<EstadoAcaoEquipe> {
+  const r = await salvarDocumento(anterior, formulario);
+  if (!r.erro) return r;
+  return {
+    ...r,
+    valores: {
+      tipo: texto(formulario, "tipo"),
+      numero: texto(formulario, "numero"),
+      validade: texto(formulario, "validade"),
+    },
+  };
+}
+
+async function salvarDocumento(
   _anterior: EstadoAcaoEquipe,
   formulario: FormData,
 ): Promise<EstadoAcaoEquipe> {

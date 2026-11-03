@@ -115,6 +115,7 @@ export function SecaoDocumentos({
             rotulo="Tipo"
             name="tipo"
             list={listaId}
+            defaultValue={estado.valores?.tipo}
             autoComplete="off"
             required
             erro={campos.tipo}
@@ -122,6 +123,7 @@ export function SecaoDocumentos({
           <CampoTexto
             rotulo="Número"
             name="numero"
+            defaultValue={estado.valores?.numero}
             autoComplete="off"
             opcional
           />
@@ -129,6 +131,7 @@ export function SecaoDocumentos({
             rotulo="Validade"
             name="validade"
             type="date"
+            defaultValue={estado.valores?.validade}
             opcional
             erro={campos.validade}
           />

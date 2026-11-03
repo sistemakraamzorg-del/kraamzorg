@@ -80,7 +80,7 @@ test("diretoria: registro de auditoria com filtros; o financeiro não abre", asy
   await semRolagemLateral(page);
   await semViolacaoGrave(page);
 
-  await page.getByLabel("Ação").selectOption("leitura");
+  await page.getByLabel("Ação", { exact: true }).selectOption("leitura");
   await page.getByRole("button", { name: "Filtrar" }).click();
   await expect(page).toHaveURL(/acao=leitura/);
   await expect(page.getByRole("cell", { name: "Alterou" })).toHaveCount(0);

@@ -53,14 +53,14 @@ test.describe("Vendas: Kanban, Lista e Tabela", () => {
         tabela.getByRole("columnheader", { name: nome }),
       ).toBeVisible();
     }
-    await tabela.getByRole("link", { name: "Família" }).click();
+    await tabela.getByRole("link", { name: "Família", exact: true }).click();
     await expect(page).toHaveURL(/ordem=familia&dir=asc/);
     await expect(
       tabela.getByRole("columnheader", { name: "Família" }),
     ).toHaveAttribute("aria-sort", "ascending");
     await page
       .getByRole("table")
-      .getByRole("link", { name: "Família" })
+      .getByRole("link", { name: "Família", exact: true })
       .click();
     await expect(page).toHaveURL(/dir=desc/);
     await semViolacaoGrave(page);

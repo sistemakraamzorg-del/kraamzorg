@@ -22,7 +22,7 @@ test("a coordenação anexa e abre o arquivo de um documento da equipe", async (
     .getByRole("link", { name: /Profissional Teste Sul 1/ })
     .first()
     .click();
-  const secao = page.locator("#documentos");
+  const secao = page.getByRole("region", { name: "Documentos", exact: true });
   await expect(secao).toBeVisible();
 
   const form = secao.getByRole("form", { name: "Cadastrar documento" });
@@ -64,7 +64,7 @@ test("a ficha da candidata aceita currículo e abre só para a equipe", async ({
   await entrarComo(page, "Coordenação");
   await page.goto("/talentos");
   await page.getByRole("link", { name: /Teste/ }).first().click();
-  const bloco = page.locator("#anexos");
+  const bloco = page.getByRole("region", { name: "Currículo e diplomas" });
   await expect(bloco).toBeVisible();
   await bloco.locator('input[type="file"]').setInputFiles({
     name: "curriculo.pdf",

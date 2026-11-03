@@ -45,7 +45,7 @@ test("o comercial gera o link da ficha e a família preenche", async ({
   await familia.getByLabel("CPF").fill("111.444.777-35");
   await familia.getByLabel("Data de nascimento").fill("12/08/1993");
   await familia.getByLabel("E-mail").fill("estela.teste@exemplo.invalid");
-  await familia.getByLabel("Estado civil").selectOption({ label: "Casada" });
+  await familia.getByText("Casada", { exact: true }).click();
   await familia.getByLabel("Profissão").fill("Professora de Teste");
   const dpp = new Date(Date.now() + 45 * 86_400_000);
   await familia
@@ -91,32 +91,27 @@ test("a diretoria troca a cláusula só neste contrato e aprova", async ({
   ).toBeVisible();
 
   await page.getByText(QUINTA, { exact: true }).click();
-  const texto = page.getByLabel("Texto da cláusula neste contrato").first();
+  const quinta = page.locator("details").filter({ hasText: QUINTA });
+  const texto = quinta.getByLabel("Texto da cláusula neste contrato");
   await expect(texto).toHaveValue(/\{total_extenso\}/);
   await texto.fill(
     "Pelo serviço, a CONTRATANTE pagará {total_extenso}, em 2 parcelas: metade na assinatura e metade no 3º dia de atendimento.",
   );
-  await page
-    .getByLabel("Motivo da mudança")
-    .first()
-    .fill("Pagamento em duas vezes");
+  await quinta.getByLabel("Motivo da mudança").fill("Pagamento em duas vezes");
   await semRolagemLateral(page);
   await semViolacaoGrave(page);
-  await page
-    .getByRole("button", { name: "Salvar só neste contrato" })
-    .first()
-    .click();
+  await quinta.getByRole("button", { name: "Salvar só neste contrato" }).click();
   await expect(
     page.getByText(/Cláusula trocada só neste contrato\. O modelo continua/),
   ).toBeVisible();
-  await expect(page.getByText("Trocada neste contrato")).toBeVisible();
+  await expect(page.getByText("Trocada neste contrato", { exact: true })).toBeVisible();
 });
 
 test("o comercial vê a troca e não aprova sozinho", async ({ page }) => {
   expect(familiaId).not.toBe("");
   await entrarEmAal2(page, "Comercial");
   await page.goto(`/familias/${familiaId}/pedido`);
-  await expect(page.getByText("Trocada neste contrato")).toBeVisible();
+  await expect(page.getByText("Trocada neste contrato", { exact: true })).toBeVisible();
   await expect(
     page.getByText(/Só a diretoria troca o texto de uma cláusula/),
   ).toBeVisible();
