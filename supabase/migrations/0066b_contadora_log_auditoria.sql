@@ -51,6 +51,35 @@ create or replace function privado.perfil_exige_mfa() returns boolean
 $$;
 comment on function privado.perfil_exige_mfa() is 'Verdadeiro se auth.uid() tem papel enfermeira, financeiro, coordenacao, diretoria ou contadora (perfis com MFA obrigatório, PRD 13; contadora na 0066). Sem grant: usada pelos wrappers de api.';
 
+-- As políticas restritivas exige_mfa_do_perfil (0007) trazem a lista dos
+-- papéis escrita por extenso, não chamam a função acima. Das tabelas com
+-- select direto, a contadora só alcança linhas em tarefa e notificacao (as
+-- próprias, como todo papel; perfil e usuario_papel ficam abertos na
+-- própria linha em AAL1 por desenho). Nessas duas a política passa a
+-- contar a contadora: sem AAL2, nem as próprias. As demais tabelas não têm
+-- política que a deixe ver nada (matriz do pgTAP 007).
+drop policy exige_mfa_do_perfil on public.tarefa;
+create policy exige_mfa_do_perfil on public.tarefa as restrictive for all to authenticated
+  using ((select privado.aal2())
+         or not ((select privado.tem_papel('enfermeira')) or (select privado.tem_papel('financeiro'))
+                 or (select privado.tem_papel('coordenacao')) or (select privado.tem_papel('diretoria'))
+                 or (select privado.tem_papel('contadora'))))
+  with check ((select privado.aal2())
+              or not ((select privado.tem_papel('enfermeira')) or (select privado.tem_papel('financeiro'))
+                      or (select privado.tem_papel('coordenacao')) or (select privado.tem_papel('diretoria'))
+                      or (select privado.tem_papel('contadora'))));
+
+drop policy exige_mfa_do_perfil on public.notificacao;
+create policy exige_mfa_do_perfil on public.notificacao as restrictive for all to authenticated
+  using ((select privado.aal2())
+         or not ((select privado.tem_papel('enfermeira')) or (select privado.tem_papel('financeiro'))
+                 or (select privado.tem_papel('coordenacao')) or (select privado.tem_papel('diretoria'))
+                 or (select privado.tem_papel('contadora'))))
+  with check ((select privado.aal2())
+              or not ((select privado.tem_papel('enfermeira')) or (select privado.tem_papel('financeiro'))
+                      or (select privado.tem_papel('coordenacao')) or (select privado.tem_papel('diretoria'))
+                      or (select privado.tem_papel('contadora'))));
+
 
 -- =============================================================================
 -- 2. Notas fiscais: a contadora entra, sem dado de família

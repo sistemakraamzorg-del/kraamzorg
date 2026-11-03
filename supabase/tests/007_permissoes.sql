@@ -39,6 +39,7 @@ begin;
 --   ...0007 enfermeira 2 (outra profissional)
 --   ...0008 comercial + diretoria + financeiro (perfil do Leonardo)
 --   ...0009 sem papel
+--   ...000a contadora (0066)
 -- -----------------------------------------------------------------------------
 
 create temp table u (papel text primary key, id uuid not null) on commit drop;
@@ -51,12 +52,13 @@ insert into u values
   ('diretoria',   'a7000000-0000-4000-8000-000000000006'),
   ('enfermeira2', 'a7000000-0000-4000-8000-000000000007'),
   ('leonardo',    'a7000000-0000-4000-8000-000000000008'),
-  ('sem_papel',   'a7000000-0000-4000-8000-000000000009');
+  ('sem_papel',   'a7000000-0000-4000-8000-000000000009'),
+  ('contadora',   'a7000000-0000-4000-8000-00000000000a');
 
 insert into auth.users (id, email) select id, papel || '.p07@exemplo.invalid' from u;
 insert into perfil (id, nome, email) select id, 'Perfil Teste P07 ' || papel, papel || '.p07@exemplo.invalid' from u;
 insert into usuario_papel (usuario_id, papel)
-  select id, papel::papel_usuario from u where papel in ('comercial','enfermeira','financeiro','marketing','coordenacao','diretoria');
+  select id, papel::papel_usuario from u where papel in ('comercial','enfermeira','financeiro','marketing','coordenacao','diretoria','contadora');
 insert into usuario_papel (usuario_id, papel) values
   ('a7000000-0000-4000-8000-000000000007', 'enfermeira'),
   ('a7000000-0000-4000-8000-000000000008', 'comercial'),
@@ -225,7 +227,8 @@ create function testes.uid(p_papel text) returns uuid
   as $$ select ('a7000000-0000-4000-8000-00000000000' || case p_papel
                   when 'comercial' then '1' when 'enfermeira' then '2' when 'financeiro' then '3'
                   when 'marketing' then '4' when 'coordenacao' then '5' when 'diretoria' then '6'
-                  when 'enfermeira2' then '7' when 'leonardo' then '8' when 'sem_papel' then '9' end)::uuid $$;
+                  when 'enfermeira2' then '7' when 'leonardo' then '8' when 'sem_papel' then '9'
+                  when 'contadora' then 'a' end)::uuid $$;
 
 -- Linhas afetadas por um comando, rodado com o papel corrente.
 create function testes.afetadas(p_sql text) returns integer
@@ -296,8 +299,8 @@ insert into matriz values
   ('public.conversa',                '{comercial,coordenacao,diretoria}', 'perfil'),
   ('public.mensagem',                '{comercial,coordenacao,diretoria}', 'perfil'),
   ('public.handoff',                 '{comercial,coordenacao,diretoria}', 'perfil'),
-  ('public.tarefa',                  '{comercial,enfermeira,financeiro,marketing,coordenacao,diretoria}', 'perfil'),
-  ('public.notificacao',             '{comercial,enfermeira,financeiro,marketing,coordenacao,diretoria}', 'perfil'),
+  ('public.tarefa',                  '{comercial,enfermeira,financeiro,marketing,coordenacao,diretoria,contadora}', 'perfil'),
+  ('public.notificacao',             '{comercial,enfermeira,financeiro,marketing,coordenacao,diretoria,contadora}', 'perfil'),
   ('public.evento_familia',          '{comercial,financeiro,coordenacao,diretoria}', 'perfil'),
   -- operação e assistencial
   ('public.profissional',            '{enfermeira,financeiro,coordenacao,diretoria}', 'perfil'),
@@ -380,7 +383,10 @@ create temp table esperado on commit drop as
            else 'zero'
          end as resultado
   from matriz m
-  cross join (values ('comercial'), ('enfermeira'), ('financeiro'), ('marketing'), ('coordenacao'), ('diretoria')) as p(papel)
+  -- [0066] a contadora não está em nenhum "quem": vê só a própria linha de
+  -- perfil e de usuario_papel; as notas chegam só pelas funções de api.
+  cross join (values ('comercial'), ('enfermeira'), ('financeiro'), ('marketing'), ('coordenacao'), ('diretoria'),
+                     ('contadora')) as p(papel)
   cross join (values ('aal1'), ('aal2')) as a(aal);
 
 select plan(
@@ -994,7 +1000,7 @@ select set_eq(
             ('api.transicionar'), ('api.familias_do_dia'), ('api.ficha_assistencial'), ('api.dados_contrato'),
             ('api.status_cobranca'), ('api.sessao_venda_gravacao'), ('api.status_equipe'),
             ('api.marketing_leads_por_origem'), ('api.marketing_funil'), ('api.lead_origem'),
-            ('api.log_auditoria'),
+            ('api.log_auditoria'), ('api.log_auditoria_consulta'),
             ('api.acionar_freio'), ('api.desfazer_freio'), ('api.justificar_freio'), ('api.reverter_freio'),
             ('api.retomar_agente'), ('api.eliminar_titular'),
             ('api.revogar_sessoes'), ('api.transicoes_permitidas'), ('api.parametros_da_tela'),
