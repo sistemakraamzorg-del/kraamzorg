@@ -14,6 +14,7 @@ import type {
 } from "../tipos-contrato";
 import { ROTULO_ESTADO_CIVIL } from "../tipos-contrato";
 import {
+  clausulasAlteradasDoBanco,
   enderecoDoBanco,
   kraamzorgDoBanco,
   modeloDoBanco,
@@ -144,6 +145,7 @@ export function dadosParaContratoDoBanco(valor: Json): DadosParaContrato {
           ? k.forma_pagamento
           : null,
       condicoesEspeciais: texto(k.condicoes_especiais),
+      clausulasAlteradas: clausulasAlteradasDoBanco(k.clausulas_alteradas),
     },
     pacote: {
       nome: String(pa.nome ?? ""),

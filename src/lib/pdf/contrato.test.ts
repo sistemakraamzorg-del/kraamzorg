@@ -14,6 +14,7 @@ vi.mock("server-only", () => ({}));
 import type { DadosParaContrato } from "@/lib/dados/tipos-contrato";
 import { PARAMETROS_CONTRATO } from "@/lib/dados/demonstracao/contrato-fixtures";
 import {
+  clausulasDoPedidoDoBanco,
   kraamzorgDoBanco,
   modeloDoBanco,
 } from "@/lib/dados/mapeamento-contrato";
@@ -22,6 +23,7 @@ import {
   formatarCpf,
   linhaDeEndereco,
   montarConteudoContrato,
+  paragrafosDoTexto,
   textosDoContrato,
 } from "./contrato-conteudo";
 import { gerarPdfContrato } from "./gerar-contrato";
@@ -114,7 +116,9 @@ describe("conteúdo do contrato", () => {
     expect(texto).toContain("Cláusula primeira. Objeto");
     expect(texto).toContain("enfermeira neonatal ou obstétrica");
     expect(texto).toContain("à CONTRATANTE e ao recém-nascido");
-    expect(texto).toContain("valor total de R$ 4.550,00 (quatro mil quinhentos e cinquenta reais)");
+    expect(texto).toContain(
+      "valor total de R$ 4.550,00 (quatro mil quinhentos e cinquenta reais)",
+    );
     expect(texto).toContain("protocolo de 6 (seis) dias consecutivos");
     expect(texto).toContain("atendimento diário de 03h00min + 1 teleconsulta");
     expect(texto).toContain("1 teleconsulta de pré-natal");
@@ -318,6 +322,130 @@ describe("conteúdo do contrato", () => {
       }),
     );
     expect(vazio.ok).toBe(false);
+  });
+});
+
+const QUINTA = "Cláusula quinta. Do valor e da forma de pagamento";
+const SEGUNDA = "Cláusula segunda. Execução dos serviços";
+
+describe("cláusula trocada caso a caso (0065)", () => {
+  it("o texto da diretoria substitui o corpo, com variáveis; o valor continua calculado", () => {
+    const r = montarConteudoContrato(
+      dados("completa", (d) => {
+        d.contrato.clausulasAlteradas = {
+          [QUINTA]:
+            "Pelo serviço, a CONTRATANTE pagará {total_extenso}.\n\nParágrafo único. Metade na assinatura e metade no 3º dia.",
+        };
+      }),
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const quinta = r.conteudo.clausulas.find((c) => c.titulo === QUINTA)!;
+    expect(quinta.paragrafos).toEqual([
+      "Pelo serviço, a CONTRATANTE pagará R$ 4.550,00 (quatro mil quinhentos e cinquenta reais).",
+      "Parágrafo único. Metade na assinatura e metade no 3º dia.",
+    ]);
+    expect(quinta.itens).toEqual([]);
+    expect(quinta.valores.at(-2)?.valor).toBe("R$ 4.550");
+    // as outras seguem o modelo
+    const original = montarConteudoContrato(dados());
+    expect(original.ok && original.conteudo.clausulas[0]).toEqual(
+      r.conteudo.clausulas[0],
+    );
+  });
+
+  it("Anexo I trocado perde os grupos e vira só parágrafos", () => {
+    const r = montarConteudoContrato(
+      dados("completa", (d) => {
+        d.contrato.clausulasAlteradas = {
+          "Anexo I. Protocolo de serviços": "Protocolo combinado para 8 dias.",
+        };
+      }),
+    );
+    const anexo = r.ok
+      ? r.conteudo.clausulas.find((c) => c.titulo.startsWith("Anexo I"))
+      : null;
+    expect(anexo?.grupos).toEqual([]);
+    expect(anexo?.paragrafos).toEqual(["Protocolo combinado para 8 dias."]);
+  });
+
+  it("recusa travessão no texto trocado e cláusula que saiu do modelo", () => {
+    const travessao = montarConteudoContrato(
+      dados("completa", (d) => {
+        d.contrato.clausulasAlteradas = { [SEGUNDA]: "Visitas — à tarde." };
+      }),
+    );
+    expect(travessao.ok).toBe(false);
+    const sumiu = montarConteudoContrato(
+      dados("completa", (d) => {
+        d.contrato.clausulasAlteradas = { "Cláusula décima": "Texto." };
+      }),
+    );
+    expect(sumiu.ok).toBe(false);
+    expect(!sumiu.ok && sumiu.erros.join(" ")).toContain(
+      "não existe mais no modelo",
+    );
+  });
+
+  it("parágrafos separados por linha em branco", () => {
+    expect(paragrafosDoTexto("  Um.\n\n\n Dois.\nainda dois. \n \n")).toEqual([
+      "Um.",
+      "Dois.\nainda dois.",
+    ]);
+  });
+
+  it("a tela recebe o corpo do modelo em texto, pela variante e pelo modelo", () => {
+    const modelo = PARAMETROS_CONTRATO.contrato_modelo as {
+      clausulas: unknown;
+      versao: string;
+    };
+    const base = {
+      contrato_id: ID,
+      modelo: "gemelar",
+      variante: "completa",
+      condicoes_especiais: false,
+      versao: modelo.versao,
+      clausulas: modelo.clausulas,
+      alteradas: { [SEGUNDA]: "Texto trocado." },
+      editavel: true,
+      pode_alterar: true,
+      max_caracteres: 6000,
+    } as const;
+    const tela = clausulasDoPedidoDoBanco(
+      JSON.parse(JSON.stringify(base)) as never,
+    );
+    expect(tela.podeAlterar && tela.editavel).toBe(true);
+    const primeira = tela.clausulas[0]!;
+    expect(primeira.textoModelo).toContain("recém-nascidos");
+    expect(primeira.textoModelo).toContain("{profissional}");
+    expect(primeira.textoModelo.split("\n\n").length).toBeGreaterThan(2);
+    expect(
+      tela.clausulas.find((c) => c.titulo === SEGUNDA)?.textoAlterado,
+    ).toBe("Texto trocado.");
+    expect(tela.clausulas.find((c) => c.titulo === QUINTA)?.comValores).toBe(
+      true,
+    );
+    expect(
+      tela.clausulas.some((c) => c.titulo === "Cláusula quinta. Do pagamento"),
+    ).toBe(false);
+    const presente = clausulasDoPedidoDoBanco(
+      JSON.parse(JSON.stringify({ ...base, variante: "presente" })) as never,
+    );
+    expect(presente.clausulas.some((c) => c.titulo === QUINTA)).toBe(false);
+  });
+
+  it("gera o PDF com a cláusula trocada", async () => {
+    const r = await gerarPdfContrato(
+      dados("completa", (d) => {
+        d.contrato.clausulasAlteradas = {
+          [SEGUNDA]: "As visitas deste contrato acontecem das 14h00 às 17h00.",
+        };
+      }),
+      new Date("2026-11-03T15:00:00Z"),
+    );
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(textoDasPaginas(r.buffer).join(" ")).toContain("das 14h00 às 17h00");
   });
 });
 

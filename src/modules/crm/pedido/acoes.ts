@@ -184,6 +184,58 @@ export async function acaoRevisarPedido(
   };
 }
 
+const esquemaClausula = z.object({
+  familiaId: z.uuid(),
+  contratoId: z.uuid(),
+  titulo: z.string().min(1).max(200),
+  texto: z.string().max(20000),
+  motivo: z.string().min(1).max(200),
+});
+
+/**
+ * Troca o texto de uma cláusula só neste contrato (0065, só a diretoria).
+ * Texto vazio ("Voltar ao texto do modelo") apaga a troca. Apaga a
+ * aprovação: o pedido volta a pedir a diretoria.
+ */
+export async function acaoAlterarClausula(
+  _anterior: EstadoAcaoPedido,
+  formulario: FormData,
+): Promise<EstadoAcaoPedido> {
+  await exigirSessao("/familias");
+  const voltar = texto(formulario, "voltar") === "1";
+  const dados = esquemaClausula.safeParse({
+    familiaId: texto(formulario, "familiaId"),
+    contratoId: texto(formulario, "contratoId"),
+    titulo: texto(formulario, "titulo"),
+    texto: voltar ? "" : texto(formulario, "texto"),
+    motivo: texto(formulario, "motivo"),
+  });
+  if (!dados.success) {
+    return {
+      erro: texto(formulario, "motivo")
+        ? "Confira o texto da cláusula e tente de novo."
+        : "Escreva o motivo da mudança, para ficar registrado.",
+    };
+  }
+  try {
+    const { pedido } = await obterRepositorios();
+    await pedido.alterarClausula({
+      contratoId: dados.data.contratoId,
+      titulo: dados.data.titulo,
+      texto: dados.data.texto || null,
+      motivo: dados.data.motivo,
+    });
+  } catch (erro) {
+    return { erro: fraseErroPedido(erro, "salvar a cláusula") };
+  }
+  revalidarPedido(dados.data.familiaId);
+  return {
+    sucesso: dados.data.texto
+      ? "Cláusula trocada só neste contrato. O modelo continua como estava. Aprove de novo para o contrato sair."
+      : "A cláusula voltou ao texto do modelo. Aprove de novo para o contrato sair.",
+  };
+}
+
 const esquemaIds = z.object({ familiaId: z.uuid(), contratoId: z.uuid() });
 
 /**

@@ -2,7 +2,10 @@ import "server-only";
 import type { SessaoUsuario } from "@/lib/auth/tipos";
 import { ErroRepositorio } from "@/lib/dados/erros";
 import { obterRepositorios } from "@/lib/dados/fabrica";
-import type { PedidoVenda } from "@/lib/dados/tipos-contrato";
+import type {
+  ClausulasDoPedido,
+  PedidoVenda,
+} from "@/lib/dados/tipos-contrato";
 
 /**
  * Dados da tela do pedido de venda (ficha, 0051). O pedido mostra valores
@@ -12,7 +15,12 @@ import type { PedidoVenda } from "@/lib/dados/tipos-contrato";
 export type TelaPedido =
   | { situacao: "mfa" }
   | { situacao: "sem_permissao" }
-  | { situacao: "ok"; pedido: PedidoVenda };
+  | {
+      situacao: "ok";
+      pedido: PedidoVenda;
+      /** [0065] Só na revisão (ficha recebida, antes do contrato sair). */
+      clausulas: ClausulasDoPedido | null;
+    };
 
 export async function obterTelaPedido(
   familiaId: string,
@@ -21,7 +29,17 @@ export async function obterTelaPedido(
   if (usuario.aal !== "aal2") return { situacao: "mfa" };
   const { pedido } = await obterRepositorios();
   try {
-    return { situacao: "ok", pedido: await pedido.obter(familiaId) };
+    const tela = await pedido.obter(familiaId);
+    const k = tela.contrato;
+    const emRevisao =
+      k !== null &&
+      k.ficha &&
+      (k.etapa === "aguardando_aprovacao" || k.etapa === "pronto_para_gerar");
+    return {
+      situacao: "ok",
+      pedido: tela,
+      clausulas: emRevisao ? await pedido.clausulas(k.id) : null,
+    };
   } catch (erro) {
     if (erro instanceof ErroRepositorio && erro.codigo === "sem_permissao") {
       return { situacao: "sem_permissao" };

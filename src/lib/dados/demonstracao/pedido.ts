@@ -2,6 +2,7 @@ import type { Papel } from "@/lib/auth/papeis";
 import type { Json } from "@/lib/db/types";
 import { condicaoDaForma } from "@/modules/crm/pedido/calculo";
 import { garantirDemonstracaoPermitida } from "../modo";
+import { clausulasDoPedidoDoBanco } from "../mapeamento-contrato";
 import type { PedidoRepositorio } from "../repositorios";
 import type {
   CobrancaPedido,
@@ -62,6 +63,11 @@ function pixDescontoPct(): number {
   return typeof valor?.pix_desconto_pct === "number"
     ? valor.pix_desconto_pct
     : 0;
+}
+
+function maxCaracteresClausula(): number {
+  const valor = PARAMETROS_CONTRATO.contrato_clausulas as Record<string, Json>;
+  return typeof valor?.max_caracteres === "number" ? valor.max_caracteres : 0;
 }
 
 function taxaDaFamilia(l: LojaDemonstracao, familiaId: string): number {
@@ -550,9 +556,11 @@ export function criarPedidoDemonstracao(
         pixDescontoPct(),
         p?.parcelasMaxSemJuros ?? 1,
       );
+      // [0065] Cláusula trocada caso a caso também.
       const fora =
         (k.descontoCentavos ?? 0) > regra.descontoCentavos ||
-        (k.taxaCentavos ?? 0) < taxaDaFamilia(l, k.familiaId);
+        (k.taxaCentavos ?? 0) < taxaDaFamilia(l, k.familiaId) ||
+        Object.keys(k.clausulasAlteradas ?? {}).length > 0;
       if (fora && !tem("diretoria")) recusar("pedido_precisa_diretoria");
       k.aprovadoEm = new Date().toISOString();
       k.aprovadoPor = uid;
@@ -560,6 +568,80 @@ export function criarPedidoDemonstracao(
         contrato_id: k.id,
       });
       return { jaAprovado: false };
+    },
+
+    async clausulas(contratoId) {
+      autorizar();
+      const l = obterLoja();
+      const lv = obterLojaVenda();
+      const k = contratoPorId(lv, contratoId);
+      const o = oportunidadeAberta(l, k.familiaId);
+      const pacote = vigenteHoje().find(
+        (x) => x.pacoteVersaoId === k.pacoteVersaoId,
+      );
+      const modelo = PARAMETROS_CONTRATO.contrato_modelo as Record<
+        string,
+        Json
+      >;
+      // O mesmo jsonb de api.clausulas_do_pedido, lido pelo mesmo mapeamento.
+      return clausulasDoPedidoDoBanco({
+        contrato_id: k.id,
+        modelo: k.modelo ?? (pacote?.gemelar ? "gemelar" : "padrao"),
+        variante:
+          o && lv.propostas[o.id]?.paraQuem === "presente"
+            ? "presente"
+            : "completa",
+        condicoes_especiais: Boolean(k.condicoesEspeciais),
+        versao: modelo.versao ?? null,
+        clausulas: modelo.clausulas ?? [],
+        alteradas: k.clausulasAlteradas ?? {},
+        editavel:
+          k.status === "aguardando_dados" &&
+          recebido(k) &&
+          !cobrancaDemoPorContrato(k.id),
+        pode_alterar: tem("diretoria"),
+        max_caracteres: maxCaracteresClausula(),
+      });
+    },
+
+    async alterarClausula(a) {
+      autorizar();
+      if (!tem("diretoria")) semPermissao("papel sem permissão (PRD 13)");
+      const l = obterLoja();
+      const lv = obterLojaVenda();
+      const k = contratoPorId(lv, a.contratoId);
+      if (k.status !== "aguardando_dados" || !recebido(k))
+        recusar("pedido_fora_de_revisao", k.status);
+      if (cobrancaDemoPorContrato(k.id)) recusar("cobranca_ja_gerada");
+      semFreio(l, k.familiaId);
+      const titulo = a.titulo.trim();
+      const modelo = PARAMETROS_CONTRATO.contrato_modelo as {
+        clausulas?: { titulo?: string }[];
+      };
+      if (!(modelo.clausulas ?? []).some((c) => c.titulo === titulo))
+        recusar("clausula_inexistente");
+      const texto = a.texto?.trim() || null;
+      if (texto && texto.length > maxCaracteresClausula())
+        recusar("clausula_longa");
+      if (texto && /[—–]/.test(texto)) recusar("clausula_com_travessao");
+      if (!a.motivo.trim()) recusar("revisao_sem_motivo");
+      const alteradas = { ...(k.clausulasAlteradas ?? {}) };
+      if (texto) alteradas[titulo] = texto;
+      else delete alteradas[titulo];
+      Object.assign(k, {
+        clausulasAlteradas: alteradas,
+        aprovadoEm: null,
+        aprovadoPor: null,
+      });
+      evento(
+        l,
+        k.familiaId,
+        "pedido",
+        texto
+          ? "Cláusula do contrato alterada pela diretoria"
+          : "Cláusula do contrato voltou ao texto do modelo",
+        { contrato_id: k.id, clausula: titulo },
+      );
     },
 
     async cobranca(contratoId): Promise<CobrancaPedido> {

@@ -276,6 +276,101 @@ describe("pedido de venda na demonstração", () => {
     ).toBe("pendente");
   });
 
+  it("cláusula trocada caso a caso: só a diretoria troca, o modelo fica, a aprovação volta para a diretoria (0065)", async () => {
+    const { familiaId, oportunidadeId } = prepararP1();
+    const comercial = repos("comercial");
+    const diretoria = repos("diretoria");
+    const formulario = criarFormularioDemonstracao();
+    const link = await comercial.pedido.gerarLinkFicha({
+      oportunidadeId,
+      paraQuem: "propria",
+      pagadorPessoaId: null,
+      pagadorNome: null,
+      gestanteNome: null,
+    });
+    const aberto = await formulario.abrir(link.token, "203.0.113.2");
+    const pacote =
+      aberto.situacao === "valido" ? aberto.ficha!.pacotes[0]! : null;
+    await formulario.enviar(
+      link.token,
+      dadosFicha(pacote!.pacoteVersaoId, "pix"),
+      "203.0.113.2",
+    );
+    const contratoId = (await comercial.pedido.obter(familiaId)).contrato!.id;
+    const quinta = "Cláusula quinta. Do valor e da forma de pagamento";
+
+    const vistaComercial = await comercial.pedido.clausulas(contratoId);
+    expect(vistaComercial.editavel).toBe(true);
+    expect(vistaComercial.podeAlterar).toBe(false);
+    expect(
+      vistaComercial.clausulas.every((c) => c.textoAlterado === null),
+    ).toBe(true);
+    const alteracao = {
+      contratoId,
+      titulo: quinta,
+      texto: "Pelo serviço, a CONTRATANTE pagará {total_extenso}, em 2 vezes.",
+      motivo: "Pagamento em duas vezes",
+    };
+    await expect(
+      comercial.pedido.alterarClausula(alteracao),
+    ).rejects.toMatchObject({
+      codigo: "sem_permissao",
+    });
+    await expect(
+      diretoria.pedido.alterarClausula({
+        ...alteracao,
+        texto: "Entrada — resto.",
+      }),
+    ).rejects.toThrow(/clausula_com_travessao/);
+    await expect(
+      diretoria.pedido.alterarClausula({
+        ...alteracao,
+        titulo: "Cláusula inventada",
+      }),
+    ).rejects.toThrow(/clausula_inexistente/);
+    await expect(
+      diretoria.pedido.alterarClausula({ ...alteracao, motivo: " " }),
+    ).rejects.toThrow(/revisao_sem_motivo/);
+
+    expect(await comercial.pedido.aprovar(contratoId)).toEqual({
+      jaAprovado: false,
+    });
+    await diretoria.pedido.alterarClausula(alteracao);
+    const vista = await diretoria.pedido.clausulas(contratoId);
+    expect(vista.podeAlterar).toBe(true);
+    expect(
+      vista.clausulas.find((c) => c.titulo === quinta)?.textoAlterado,
+    ).toBe(alteracao.texto);
+    expect(
+      vista.clausulas.find((c) => c.titulo === quinta)?.textoModelo,
+    ).toContain("{total_extenso}");
+    // a troca apaga a aprovação e o comercial não aprova sozinho
+    expect(
+      (await comercial.pedido.obter(familiaId)).contrato?.aprovadoEm,
+    ).toBeNull();
+    await expect(comercial.pedido.aprovar(contratoId)).rejects.toThrow(
+      /pedido_precisa_diretoria/,
+    );
+    expect(await diretoria.pedido.aprovar(contratoId)).toEqual({
+      jaAprovado: false,
+    });
+    const dados = await diretoria.contratos.dadosParaContrato(contratoId);
+    expect(dados.contrato.clausulasAlteradas).toEqual({
+      [quinta]: alteracao.texto,
+    });
+    expect(
+      dados.modelo.clausulas.find((c) => c.titulo === quinta)?.texto,
+    ).not.toContain("em 2 vezes");
+
+    // voltar ao modelo apaga a troca
+    await diretoria.pedido.alterarClausula({ ...alteracao, texto: null });
+    expect(
+      (await diretoria.pedido.clausulas(contratoId)).clausulas.every(
+        (c) => c.textoAlterado === null,
+      ),
+    ).toBe(true);
+  });
+
   it("presente sem quem presenteia é recusado; com o nome, cria o presenteador", async () => {
     const { familiaId, oportunidadeId } = prepararP1();
     const { pedido } = repos("comercial");

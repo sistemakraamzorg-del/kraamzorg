@@ -11,6 +11,7 @@ import type {
   TipoModeloContrato,
 } from "../tipos-contrato";
 import { ROTULO_ESTADO_CIVIL } from "../tipos-contrato";
+import { clausulasDoPedidoDoBanco } from "../mapeamento-contrato";
 import { dadosLinkDoBanco } from "./cobranca";
 import { exigir, type ContextoSupabase } from "./comum";
 import { contaDoBanco } from "./venda";
@@ -222,6 +223,25 @@ export function criarPedidoSupabase(
         ),
       );
       return { jaAprovado: r.ja_aprovado === true };
+    },
+    async clausulas(contratoId) {
+      return clausulasDoPedidoDoBanco(
+        exigir(
+          await api().rpc("clausulas_do_pedido", { contrato_id: contratoId }),
+          "api.clausulas_do_pedido",
+        ),
+      );
+    },
+    async alterarClausula(a) {
+      exigir(
+        await api().rpc("alterar_clausula_pedido", {
+          contrato_id: a.contratoId,
+          clausula: a.titulo,
+          texto: a.texto ?? "",
+          motivo: a.motivo,
+        }),
+        "api.alterar_clausula_pedido",
+      );
     },
     async cobranca(contratoId) {
       return cobrancaPedidoDoBanco(

@@ -113,6 +113,8 @@ export interface ContratoDemo {
   modelo?: "padrao" | "gemelar" | "extensao" | null;
   formaPagamento?: "pix" | "cartao" | null;
   condicoesEspeciais?: string | null;
+  /** [0065] {título da cláusula: texto} trocado só neste contrato. */
+  clausulasAlteradas?: Record<string, string>;
   aprovadoEm?: string | null;
   aprovadoPor?: string | null;
 }

@@ -70,6 +70,19 @@ export type Database = {
         Args: { contrato_id: string };
         Returns: Json;
       };
+      alterar_clausula_pedido: {
+        Args: {
+          clausula: string;
+          contrato_id: string;
+          motivo: string;
+          texto: string;
+        };
+        Returns: Json;
+      };
+      clausulas_do_pedido: {
+        Args: { contrato_id: string };
+        Returns: Json;
+      };
       definir_papeis: {
         Args: {
           papeis: Database["public"]["Enums"]["papel_usuario"][];
