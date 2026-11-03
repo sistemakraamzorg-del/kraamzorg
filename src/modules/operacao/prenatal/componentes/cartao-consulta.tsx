@@ -26,6 +26,12 @@ export function CartaoConsulta({
   const total = PLANO_ENTREVISTA_PRENATAL.length;
   const concluida = consulta.status === "realizada";
   const semData = consulta.status === "pendente";
+  // O-07: agendada com a data no passado e sem registro. A tela avisa; marcar
+  // "não compareceu" no banco fica para outra sessão (ver docs).
+  const dataPassou =
+    consulta.status === "agendada" &&
+    consulta.agendadaPara !== null &&
+    Date.parse(consulta.agendadaPara) < Date.now();
   const emAndamento =
     !concluida && (consulta.iniciadaEm !== null || consulta.etapa !== null);
   const ondeParou = frasePorOndeParou(consulta, total, formatarDataHora);
@@ -95,6 +101,9 @@ export function CartaoConsulta({
         <div className="flex flex-wrap gap-2">
           {consulta.chegouAlerta ? (
             <Selo variante="aviso">Chegou às 34 semanas</Selo>
+          ) : null}
+          {dataPassou ? (
+            <Selo variante="aviso">A data passou: confirme com a família</Selo>
           ) : null}
           <Selo variante={semData ? "aviso" : "neutro"}>
             {ROTULO_STATUS_CONSULTA[consulta.status]}
