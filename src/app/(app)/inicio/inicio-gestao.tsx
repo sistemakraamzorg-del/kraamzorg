@@ -8,6 +8,7 @@ import {
   Nota,
   tabelaMock,
 } from "@/components/mockup";
+import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { Selo } from "@/components/ui/selo";
 import {
   hojeEmBrasilia,
@@ -127,16 +128,24 @@ const TOM_GRUPO: Record<GrupoFamilia, TomGrafico> = {
 
 export async function InicioCoordenacao({ sessao }: { sessao: SessaoUsuario }) {
   const repos = await obterRepositorios();
-  const [dia, radar, sessoes, capacidade] = await Promise.all([
+  const [dia, radar, sessoes, capacidade, evolucoes] = await Promise.all([
     lerDoDia(),
     tentar(() => repos.operacao.radar(null)),
     tentar(() => repos.venda.listarSessoes()),
     tentar(() => obterTelaCapacidade(sessao)),
+    tentar(() => repos.evolucoes.listar("abertas")),
   ]);
   const porEnfermeira = dia.semana
     ? visitasPorEnfermeira(dia.semana.visitas, dia.hoje)
     : [];
   const visao = capacidade?.situacao === "ok" ? capacidade.visao : null;
+  // O-08: evolução que não saiu para o médico aparece aqui, não só na lista.
+  const comErroDeEnvio =
+    evolucoes?.acompanhamentos.reduce(
+      (n, a) =>
+        n + a.documentos.filter((d) => d.status === "erro_envio").length,
+      0,
+    ) ?? 0;
 
   return (
     <>
@@ -148,6 +157,24 @@ export async function InicioCoordenacao({ sessao }: { sessao: SessaoUsuario }) {
             : undefined
         }
       />
+      {comErroDeEnvio > 0 ? (
+        <FaixaAlerta
+          variante="erro"
+          titulo={
+            comErroDeEnvio === 1
+              ? "Uma evolução não foi enviada ao médico"
+              : `${comErroDeEnvio} evoluções não foram enviadas aos médicos`
+          }
+          className="mb-4"
+          acoes={
+            <Link href="/evolucoes" className="font-semibold underline">
+              Abrir as evoluções
+            </Link>
+          }
+        >
+          O envio deu erro. Abra a evolução e tente de novo.
+        </FaixaAlerta>
+      ) : null}
       <GradeIndicadores
         itens={indicadoresDoDia({
           dia,
