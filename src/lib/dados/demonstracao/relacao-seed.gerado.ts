@@ -278,6 +278,16 @@ export const PARAMETROS_RELACAO: Record<string, Json> = {
       },
     ],
   },
+  medicos_conferencia: {
+    SP: {
+      rotulo: "Conferir no Guia Médico do CREMESP",
+      url: "https://guiamedico.cremesp.org.br/",
+    },
+    outras: {
+      rotulo: "Conferir na busca de médicos do CFM",
+      url: "https://portal.cfm.org.br/busca-medicos/",
+    },
+  },
 };
 
 export const TEXTOS_RELACAO: {
@@ -718,6 +728,6 @@ export const TEXTOS_RELACAO: {
     canal: "site",
     destinatario: "equipe",
     texto:
-      "Parceria com médicos é relacionamento institucional. A Kraamzorg não paga nem oferece comissão, desconto, brinde ou qualquer contrapartida financeira por indicação de paciente, porque a ética médica veda isso. Esta tela não tem campo de valor e não deve ganhar um. Texto a validar com o jurídico da Kraamzorg.",
+      "Parceria com médicos é relacionamento institucional. A Kraamzorg não paga comissão nem qualquer contrapartida financeira por indicação de paciente, porque a ética médica veda isso. Esta tela não tem campo de valor e não deve ganhar um. Texto a validar com o Leonardo e o jurídico da Kraamzorg.",
   },
 ];

@@ -79,7 +79,10 @@ insert into parametro (chave, valor, descricao) values
        {"id": "c08", "nome": "Apresentação e postura"},
        {"id": "c09", "nome": "Identificação de situações de risco"},
        {"id": "c10", "nome": "Autonomia no domicílio"}]}',
-   'P51 item 3, PRD 12 e docs/referencia-materiais-clinicos.md seção 7: roteiro de seleção de enfermeiras com 26 perguntas em 5 blocos e 10 critérios de 1 a 5. A redação das perguntas é rascunho a partir do resumo do roteiro atual [confirmar: Edilaine]. O roteiro atual não tem peso por critério, nota de corte nem requisitos formais; se o cliente quiser, entram aqui.')
+   'P51 item 3, PRD 12 e docs/referencia-materiais-clinicos.md seção 7: roteiro de seleção de enfermeiras com 26 perguntas em 5 blocos e 10 critérios de 1 a 5. A redação das perguntas é rascunho a partir do resumo do roteiro atual [confirmar: Edilaine]. O roteiro atual não tem peso por critério, nota de corte nem requisitos formais; se o cliente quiser, entram aqui.'),
+  ('medicos_conferencia',
+   '{"SP": {"rotulo": "Conferir no Guia Médico do CREMESP", "url": "https://guiamedico.cremesp.org.br/"}, "outras": {"rotulo": "Conferir na busca de médicos do CFM", "url": "https://portal.cfm.org.br/busca-medicos/"}}',
+   'Auditoria 2, item 46 (0064): link de conferência do CRM aberto pela equipe numa aba nova. SP vai ao Guia Médico do CREMESP; as outras UFs, à busca do CFM. O sistema não consulta nem raspa esses sites.')
 on conflict (chave) do update set valor = excluded.valor, descricao = excluded.descricao;
 
 -- -----------------------------------------------------------------------------
@@ -228,9 +231,9 @@ insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, statu
   ('candidatura_erro', 'site', 'familia',
    'Não conseguimos receber a candidatura agora. Nada foi enviado. Tente de novo em instantes.', array[]::text[], 'rascunho'),
 
-  -- P50 · aviso da tela de parceiros médicos (para a equipe)
+  -- P50 · aviso da tela de parceiros médicos (para a equipe); 0064 (N-08) tirou "brinde"
   ('parceiros_aviso_vedacao', 'site', 'equipe',
-   'Parceria com médicos é relacionamento institucional. A Kraamzorg não paga nem oferece comissão, desconto, brinde ou qualquer contrapartida financeira por indicação de paciente, porque a ética médica veda isso. Esta tela não tem campo de valor e não deve ganhar um. Texto a validar com o jurídico da Kraamzorg.',
+   'Parceria com médicos é relacionamento institucional. A Kraamzorg não paga comissão nem qualquer contrapartida financeira por indicação de paciente, porque a ética médica veda isso. Esta tela não tem campo de valor e não deve ganhar um. Texto a validar com o Leonardo e o jurídico da Kraamzorg.',
    array[]::text[], 'rascunho')
 on conflict (chave) do update
   set canal = excluded.canal, destinatario = excluded.destinatario, texto = excluded.texto,

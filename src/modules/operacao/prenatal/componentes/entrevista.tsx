@@ -21,7 +21,9 @@ import {
   sobreporRascunhos,
   type PersistenciaPrenatal,
 } from "@/lib/sync/persistencia-prenatal";
+import { EscolherMedicoDaBase } from "@/modules/medicos/componentes/escolher-medico";
 import { acaoConcluirEntrevista } from "../acoes";
+import { camposDeMedico } from "../campos-medico";
 import { PLANO_ENTREVISTA_PRENATAL, pontoDeRetomada } from "../plano-etapas";
 
 /**
@@ -140,6 +142,8 @@ export function Entrevista({
     return mapa;
   }, [sugestoes]);
 
+  const medicos = React.useMemo(() => camposDeMedico(definicao), [definicao]);
+
   const automaticos = React.useMemo(() => {
     const mapa: Record<string, string> = {};
     if (idadeGestacional) mapa["B.idade_gestacional_atual"] = idadeGestacional;
@@ -194,6 +198,31 @@ export function Entrevista({
         campoInicial={pronto.campoInicial}
         plano={PLANO_ENTREVISTA_PRENATAL}
         sugestoes={sugestoesDoFormulario}
+        extraDoCampo={(endereco, preencher) => {
+          const chave = `${endereco.bloco}.${endereco.campo}`;
+          const medico = medicos[chave];
+          if (!medico) return null;
+          return (
+            <EscolherMedicoDaBase
+              familiaId={familiaId}
+              especialidade={medico.especialidade}
+              origem="prenatal"
+              idCampo={`busca-medico-${endereco.campo}`}
+              aoLigar={(m) =>
+                // o nome vem da base; o telefone que a família deu fica
+                preencher(
+                  {
+                    [endereco.campo]: m.nome,
+                    ...(medico.campoTelefone && m.telefoneE164
+                      ? { [medico.campoTelefone]: m.telefoneE164 }
+                      : {}),
+                  },
+                  medico.campoTelefone ? [medico.campoTelefone] : [],
+                )
+              }
+            />
+          );
+        }}
         valoresAutomaticos={automaticos}
         listaDeEtapas
         lateral={lateral}

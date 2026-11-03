@@ -7,6 +7,8 @@ import { Card, CardBody, CardHead } from "@/components/mockup";
 import { Botao } from "@/components/ui/botao";
 import type { Papel } from "@/lib/auth/papeis";
 import { exigirSessao } from "@/lib/auth/sessao";
+import { obterRepositorios } from "@/lib/dados/fabrica";
+import type { MedicoDaFamilia } from "@/lib/dados/tipos-relacao";
 import {
   AbasFicha,
   type AbaFicha,
@@ -34,6 +36,7 @@ import {
 import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import { BotaoArteBoasVindas } from "@/modules/crm/arte-boas-vindas/botao-arte";
 import { obterTextosArte } from "@/modules/crm/arte-boas-vindas/dados";
+import { MedicosDaFamilia } from "@/modules/medicos/componentes/escolher-medico";
 
 // Título sem nome de família (DESIGN.md, microcopy 11).
 export const metadata: Metadata = { title: "Ficha da família · Kraamzorg OS" };
@@ -111,6 +114,14 @@ export default async function PaginaFicha({
       ? await obterTextosArte()
       : null;
   const mae = ficha.pessoas.find((p) => p.papel === "mae");
+  // Auditoria 2, item 45: médicos da família escolhidos da base única. A
+  // função do banco pede AAL2; sem o código, o cartão só não aparece.
+  const medicos: MedicoDaFamilia[] | null =
+    tem("comercial", "coordenacao", "diretoria") && sessao.aal === "aal2"
+      ? await obterRepositorios()
+          .then((r) => r.relacao.medicos.daFamilia(id))
+          .catch(() => null)
+      : null;
 
   const abas: AbaFicha[] = [{ chave: "tempo", rotulo: "Linha do tempo" }];
   if (vePainelComercial) abas.push({ chave: "comercial", rotulo: "Comercial" });
@@ -279,6 +290,9 @@ export default async function PaginaFicha({
             ) : null}
             <PainelEquipe />
             <PainelPessoas pessoas={ficha.pessoas} semTom={semTom} />
+            {medicos ? (
+              <MedicosDaFamilia familiaId={ficha.familiaId} medicos={medicos} />
+            ) : null}
             <PainelEstadoSensivel estado={ficha.estadoSensivel} />
           </aside>
         </div>

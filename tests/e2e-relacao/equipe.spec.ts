@@ -23,7 +23,7 @@ test("parceiros: o aviso da vedação ética fica no topo e não há campo de va
   await expect(
     page.getByText("Parceria não tem contrapartida financeira"),
   ).toBeVisible();
-  await expect(page.getByText(/não paga nem oferece comissão/)).toBeVisible();
+  await expect(page.getByText(/não paga comissão nem qualquer contrapartida financeira/)).toBeVisible();
   await expect(page.getByLabel(/valor|comissão|desconto/i)).toHaveCount(0);
   await semRolagemLateral(page);
   await semViolacaoGrave(page);

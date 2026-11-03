@@ -20,6 +20,8 @@ import type {
   ListaTalentos,
   ManuaisRepositorio,
   MarketingRepositorio,
+  MedicoBase,
+  MedicosRepositorio,
   NomeFerramentaCopiloto,
   OrigemLead,
   ParceirosRepositorio,
@@ -44,6 +46,7 @@ import {
   type LeadDemo,
   type LojaRelacao,
   type ManualDemo,
+  type MedicoBaseDemo,
 } from "./relacao-loja";
 import { TEXTOS_RELACAO } from "./relacao-seed.gerado";
 
@@ -806,6 +809,18 @@ export function criarRelacaoDemonstracao(
       if (!p.medicoId) {
         const medicoId = novoId(l, 7);
         l.parceiros.push({ medicoId, ultimoContatoEm: null, ...campos });
+        // o parceiro também entra na base única (0064), como no banco
+        l.medicosBase.push({
+          medicoId,
+          nome,
+          especialidade: p.especialidade,
+          classificacao: "parceiro",
+          crm: null,
+          crmUf: null,
+          hospital: campos.hospital,
+          telefoneE164,
+          email: campos.email,
+        });
         return medicoId;
       }
       const atual = l.parceiros.find((m) => m.medicoId === p.medicoId);
@@ -1575,11 +1590,205 @@ export function criarRelacaoDemonstracao(
     },
   };
 
+  // --- 0064 · base única de médicos ------------------------------------------------
+  const PAPEIS_MEDICOS: Papel[] = ["comercial", "coordenacao", "diretoria"];
+  const UFS = new Set(
+    "AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(
+      " ",
+    ),
+  );
+  /** Igual a privado.medico_nome_chave: sem acento, minúsculo, sem "Dr." na frente. */
+  const chaveNome = (nome: string) =>
+    nome
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .trim()
+      .replace(/^(dr|dra|doutor|doutora)\.?\s+/, "")
+      .replace(/\s+/g, " ");
+  const comoBase = (l: LojaRelacao, m: MedicoBaseDemo): MedicoBase => ({
+    ...m,
+    familias: new Set(
+      l.medicosFamilia
+        .filter((f) => f.baseId === m.medicoId)
+        .map((f) => f.familiaId),
+    ).size,
+  });
+
+  const medicos: MedicosRepositorio = {
+    async buscar(termo, classificacao) {
+      autorizar(PAPEIS_MEDICOS, true);
+      const l = loja();
+      const chave = chaveNome(termo ?? "");
+      const soNumero = /^[0-9 ]+$/.test(chave);
+      const palavras = chave && !soNumero ? chave.split(" ") : [];
+      const crm = soNumero ? chave.replace(/\D/g, "") : "";
+      return {
+        conferencia: l.parametros.medicos_conferencia as unknown as Record<
+          string,
+          { rotulo: string; url: string }
+        >,
+        itens: l.medicosBase
+          .filter(
+            (m) =>
+              (!classificacao || m.classificacao === classificacao) &&
+              palavras.every((p) => chaveNome(m.nome).includes(p)) &&
+              (!crm || (m.crm ?? "").startsWith(crm)),
+          )
+          .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+          .slice(0, 30)
+          .map((m) => comoBase(l, m)),
+      };
+    },
+
+    async salvar(p) {
+      autorizar(PAPEIS_MEDICOS, true);
+      const l = loja();
+      const nome = p.nome.trim();
+      if (nome.length < 2 || nome.length > 120) recusarRelacao("nome_invalido");
+      const crm = p.crm.replace(/\D/g, "");
+      const uf = p.crmUf.trim().toUpperCase();
+      if (p.crm.trim() && (!crm || crm.length > 8))
+        recusarRelacao("crm_invalido");
+      if (!crm !== !uf || (uf && !UFS.has(uf))) recusarRelacao("crm_sem_uf");
+      const digitos = p.telefone.replace(/\D/g, "");
+      if (p.telefone.trim() && (digitos.length < 8 || digitos.length > 15))
+        recusarRelacao("telefone_invalido");
+      if (p.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(p.email.trim()))
+        recusarRelacao("email_invalido");
+      if (
+        crm &&
+        l.medicosBase.some(
+          (m) => m.crm === crm && m.crmUf === uf && m.medicoId !== p.medicoId,
+        )
+      )
+        recusarRelacao("crm_em_uso");
+      const campos = {
+        nome,
+        especialidade: p.especialidade,
+        classificacao: p.classificacao,
+        crm: crm || null,
+        crmUf: uf || null,
+        hospital: p.hospital.trim() || null,
+        telefoneE164: digitos
+          ? p.telefone.trim().startsWith("+") || digitos.length > 11
+            ? `+${digitos}`
+            : `+55${digitos}`
+          : null,
+        email: p.email.trim() || null,
+      };
+      let medicoId = p.medicoId;
+      if (!medicoId) {
+        if (
+          l.medicosBase.some(
+            (m) =>
+              m.especialidade === p.especialidade &&
+              chaveNome(m.nome) === chaveNome(nome),
+          )
+        )
+          recusarRelacao("medico_ja_cadastrado");
+        medicoId = novoId(l, 7);
+        l.medicosBase.push({ medicoId, ...campos });
+      } else {
+        const atual = l.medicosBase.find((m) => m.medicoId === medicoId);
+        if (!atual) recusarRelacao("medico_inexistente");
+        Object.assign(atual, campos);
+        for (const f of l.medicosFamilia)
+          if (f.baseId === medicoId) f.nome = nome;
+      }
+      // relacionamento do P50: parceiro tem a linha; assistente encerra
+      const relacao = l.parceiros.find((m) => m.medicoId === medicoId);
+      if (p.classificacao === "parceiro") {
+        if (!relacao) {
+          l.parceiros.push({
+            medicoId,
+            nome,
+            especialidade: p.especialidade,
+            hospital: campos.hospital,
+            telefoneE164: campos.telefoneE164,
+            email: campos.email,
+            estado: "prospeccao",
+            observacao: null,
+            ultimoContatoEm: null,
+            proximoContatoEm: null,
+          });
+        } else if (relacao.estado === "encerrado")
+          relacao.estado = "prospeccao";
+      } else if (relacao) relacao.estado = "encerrado";
+      return medicoId;
+    },
+
+    async ligarFamilia(familiaId, medicoId, especialidade, origem) {
+      autorizar(PAPEIS_MEDICOS, true);
+      if (origem !== "prenatal" && origem !== "coordenacao")
+        recusarRelacao("origem_ligacao_invalida");
+      const l = loja();
+      if (!obterLoja().familias.some((f) => f.id === familiaId))
+        recusarRelacao("familia_inexistente");
+      const base = l.medicosBase.find((m) => m.medicoId === medicoId);
+      if (!base) recusarRelacao("medico_inexistente");
+      const esp = especialidade ?? base.especialidade;
+      const contatos = l.medicosFamilia.filter(
+        (f) => f.familiaId === familiaId && f.especialidade === esp,
+      );
+      for (const f of contatos) {
+        f.baseId = base.medicoId;
+        f.nome = base.nome;
+        f.telefoneE164 ??= base.telefoneE164;
+        f.email ??= base.email;
+        f.hospital ??= base.hospital;
+      }
+      if (contatos.length === 0) {
+        l.medicosFamilia.push({
+          id: novoId(l, 7),
+          familiaId,
+          especialidade: esp,
+          nome: base.nome,
+          telefoneE164: base.telefoneE164,
+          email: base.email,
+          hospital: base.hospital,
+          baseId: base.medicoId,
+        });
+      }
+    },
+
+    async daFamilia(familiaId) {
+      autorizar(PAPEIS_MEDICOS, true);
+      const l = loja();
+      if (!obterLoja().familias.some((f) => f.id === familiaId))
+        recusarRelacao("familia_inexistente");
+      // ponytail: só os contatos ligados por esta tela; os do checklist e da evolução moram em outras lojas da demonstração
+      return l.medicosFamilia
+        .filter((f) => f.familiaId === familiaId)
+        .sort((a, b) => a.especialidade.localeCompare(b.especialidade))
+        .map((f) => {
+          const b = l.medicosBase.find((m) => m.medicoId === f.baseId);
+          return {
+            id: f.id,
+            especialidade: f.especialidade,
+            nome: f.nome,
+            telefoneE164: f.telefoneE164,
+            email: f.email,
+            hospital: f.hospital,
+            base: b
+              ? {
+                  medicoId: b.medicoId,
+                  classificacao: b.classificacao,
+                  crm: b.crm,
+                  crmUf: b.crmUf,
+                }
+              : null,
+          };
+        });
+    },
+  };
+
   return {
     marketing,
     copiloto,
     acessoFamilia,
     parceiros,
+    medicos,
     tarefasEquipe,
     manuais,
     talentos,

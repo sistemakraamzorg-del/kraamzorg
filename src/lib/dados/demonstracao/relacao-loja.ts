@@ -3,6 +3,7 @@ import { garantirDemonstracaoPermitida } from "../modo";
 import type {
   AvaliacaoCandidata,
   CategoriaManual,
+  ClassificacaoMedico,
   EspecialidadeMedico,
   EstadoCandidata,
   EstadoParceiro,
@@ -433,6 +434,57 @@ const PARCEIROS: ParceiroDemo[] = [
   },
 ];
 
+// --- 0064 · base única de médicos -----------------------------------------------------
+
+export interface MedicoBaseDemo {
+  medicoId: string;
+  nome: string;
+  especialidade: EspecialidadeMedico;
+  classificacao: ClassificacaoMedico;
+  crm: string | null;
+  crmUf: string | null;
+  hospital: string | null;
+  telefoneE164: string | null;
+  email: string | null;
+}
+
+export interface MedicoFamiliaDemo {
+  id: string;
+  familiaId: string;
+  especialidade: EspecialidadeMedico;
+  nome: string;
+  telefoneE164: string | null;
+  email: string | null;
+  hospital: string | null;
+  baseId: string | null;
+}
+
+// Nomes e CRMs fictícios (CRM com zeros à frente, que não existe).
+const MEDICOS_ASSISTENTES: MedicoBaseDemo[] = [
+  {
+    medicoId: id(7, 11),
+    nome: "Dra. Teste Assistente Obstetra",
+    especialidade: "obstetra",
+    classificacao: "assistente",
+    crm: "0000123",
+    crmUf: "SP",
+    hospital: "Maternidade de Teste",
+    telefoneE164: "+5511900007011",
+    email: null,
+  },
+  {
+    medicoId: id(7, 12),
+    nome: "Dr. Teste Assistente Pediatra",
+    especialidade: "pediatra",
+    classificacao: "assistente",
+    crm: "0000456",
+    crmUf: "PR",
+    hospital: null,
+    telefoneE164: null,
+    email: "pediatra.assistente@exemplo.invalid",
+  },
+];
+
 const INDICACOES: IndicacaoDemo[] = [
   {
     id: id(8, 1),
@@ -619,6 +671,9 @@ export interface LojaRelacao {
   pessoasPortal: PessoaPortalDemo[];
   profissionaisPortal: ProfissionalPortalDemo[];
   parceiros: ParceiroDemo[];
+  /** Base única (0064): parceiros e assistentes, com CRM e classificação. */
+  medicosBase: MedicoBaseDemo[];
+  medicosFamilia: MedicoFamiliaDemo[];
   indicacoes: IndicacaoDemo[];
   tarefasParceiro: {
     id: string;
@@ -658,6 +713,21 @@ export function criarLojaRelacao(): LojaRelacao {
     pessoasPortal: clonar(PESSOAS_PORTAL),
     profissionaisPortal: clonar(PROFISSIONAIS_PORTAL),
     parceiros: clonar(PARCEIROS),
+    medicosBase: [
+      ...PARCEIROS.map((m): MedicoBaseDemo => ({
+        medicoId: m.medicoId,
+        nome: m.nome,
+        especialidade: m.especialidade,
+        classificacao: "parceiro",
+        crm: null,
+        crmUf: null,
+        hospital: m.hospital,
+        telefoneE164: m.telefoneE164,
+        email: m.email,
+      })),
+      ...clonar(MEDICOS_ASSISTENTES),
+    ],
+    medicosFamilia: [],
     indicacoes: clonar(INDICACOES),
     tarefasParceiro: [],
     manuais: clonar(MANUAIS),

@@ -72,6 +72,8 @@ describe("barra lateral agrupada (PRD 20.4)", () => {
       // P48 a P50: copiloto, parceiros médicos e acesso da família ao portal.
       "Copiloto",
       "Parceiros médicos",
+      // Auditoria 2 (0064): a base única de médicos, ao lado dos parceiros.
+      "Médicos",
       "Portal da família",
     ]);
   });
@@ -157,6 +159,7 @@ describe("Mais, início e acesso", () => {
       "tarefas",
       "copiloto",
       "parceiros",
+      "medicos",
       "portalFamilia",
       "agente",
       "manuais",

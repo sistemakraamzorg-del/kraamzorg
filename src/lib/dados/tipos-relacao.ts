@@ -480,6 +480,81 @@ export interface ParceirosRepositorio {
   relatorio(filtro: FiltroPeriodo): Promise<RelatorioIndicacoes>;
 }
 
+// --- 0064 · Base única de médicos (Auditoria 2, itens 45 a 47) -----------------
+
+/** Médico parceiro (relacionamento, P50) ou médico assistente (acompanha famílias). */
+export type ClassificacaoMedico = "parceiro" | "assistente";
+
+export interface MedicoBase {
+  medicoId: string;
+  nome: string;
+  especialidade: EspecialidadeMedico;
+  classificacao: ClassificacaoMedico;
+  crm: string | null;
+  crmUf: string | null;
+  hospital: string | null;
+  telefoneE164: string | null;
+  email: string | null;
+  /** Quantas famílias têm este médico ligado. */
+  familias: number;
+}
+
+/** Onde a equipe confere o CRM (parametro.medicos_conferencia). */
+export interface LinkConferencia {
+  rotulo: string;
+  url: string;
+}
+
+export interface ResultadoBuscaMedicos {
+  itens: MedicoBase[];
+  /** Por UF ("SP") e "outras". */
+  conferencia: Record<string, LinkConferencia>;
+}
+
+export interface PedidoMedicoBase {
+  medicoId: string | null;
+  nome: string;
+  especialidade: EspecialidadeMedico;
+  classificacao: ClassificacaoMedico;
+  crm: string;
+  crmUf: string;
+  telefone: string;
+  email: string;
+  hospital: string;
+}
+
+/** Contato do médico na família, com o elo com a base quando houver. */
+export interface MedicoDaFamilia {
+  id: string;
+  especialidade: EspecialidadeMedico;
+  nome: string;
+  telefoneE164: string | null;
+  email: string | null;
+  hospital: string | null;
+  base: {
+    medicoId: string;
+    classificacao: ClassificacaoMedico;
+    crm: string | null;
+    crmUf: string | null;
+  } | null;
+}
+
+export interface MedicosRepositorio {
+  buscar(
+    termo: string,
+    classificacao?: ClassificacaoMedico | null,
+  ): Promise<ResultadoBuscaMedicos>;
+  salvar(pedido: PedidoMedicoBase): Promise<string>;
+  /** Liga o médico da base à família; não copia nem duplica a base. */
+  ligarFamilia(
+    familiaId: string,
+    medicoId: string,
+    especialidade: EspecialidadeMedico | null,
+    origem: "prenatal" | "coordenacao",
+  ): Promise<void>;
+  daFamilia(familiaId: string): Promise<MedicoDaFamilia[]>;
+}
+
 // --- P51 · Tarefas por equipe, manuais, treinamentos e talentos ----------------
 
 export interface EquipeTarefas {
@@ -773,6 +848,7 @@ export interface RelacaoRepositorio {
   copiloto: CopilotoRepositorio;
   acessoFamilia: AcessoFamiliaRepositorio;
   parceiros: ParceirosRepositorio;
+  medicos: MedicosRepositorio;
   tarefasEquipe: TarefasEquipeRepositorio;
   manuais: ManuaisRepositorio;
   talentos: TalentosRepositorio;

@@ -56,6 +56,9 @@ import { textosFormulario as t } from "./textos";
  * - `campoInicial`: reabre no campo onde a pessoa parou.
  * - `sugestoes`: valor que já está no cadastro da mesma família, com
  *   "Confirmar"; nada é gravado sem o toque.
+ * - `extraDoCampo`: conteúdo logo acima de um campo, com `preencher` para
+ *   gravar campos do mesmo bloco de uma vez (0064: escolher o médico da base
+ *   preenche nome e telefone do obstetra ou do pediatra).
  * - `listaDeEtapas` e `lateral`: no computador, a lista de etapas com o
  *   estado de cada uma (completa, em andamento, não iniciada) à esquerda e o
  *   contexto da família à direita; no celular, uma etapa por tela.
@@ -98,6 +101,12 @@ export interface FormularioInstrumentoProps {
   plano?: EtapaPlano[];
   /** "bloco.campo" para o valor do cadastro que espera confirmação. */
   sugestoes?: Record<string, SugestaoCampo>;
+  /** Conteúdo acima de um campo; `preencher` grava campos do mesmo bloco. */
+  extraDoCampo?: (
+    endereco: EnderecoCampo,
+    /** `manter`: campos que só recebem o valor se ainda estiverem vazios. */
+    preencher: (valores: Record<string, ValorCampo>, manter?: string[]) => void,
+  ) => React.ReactNode;
   /** Lista de etapas à esquerda no computador. */
   listaDeEtapas?: boolean;
   /** Contexto à direita no computador; no celular fica acima da primeira etapa. */
@@ -294,6 +303,7 @@ export function FormularioInstrumento({
   valoresAutomaticos,
   plano,
   sugestoes,
+  extraDoCampo,
   listaDeEtapas = false,
   lateral,
   rotuloConcluir,
@@ -377,6 +387,29 @@ export function FormularioInstrumento({
         contexto,
       }),
     );
+  }
+
+  /** Vários campos do mesmo bloco de uma vez, sobre as mesmas respostas. */
+  function preencherCampos(
+    b: Bloco,
+    valores: Record<string, ValorCampo>,
+    bebe?: string,
+    manter: string[] = [],
+  ) {
+    // ponytail: sem ocultos nem alertas; serve campo de texto sem condição (bloco H do DOC 1)
+    let proximas = respostas;
+    const gravados: [EnderecoCampo, ValorCampo][] = [];
+    for (const [campo, valor] of Object.entries(valores)) {
+      if (!b.campos.some((c) => c.id === campo)) continue;
+      const endereco: EnderecoCampo = { bloco: b.id, campo, bebe };
+      if (manter.includes(campo) && lerValor(proximas, endereco) !== undefined)
+        continue;
+      proximas = comValor(proximas, endereco, valor);
+      gravados.push([endereco, valor]);
+    }
+    definirRespostas(proximas);
+    for (const [endereco, valor] of gravados)
+      void persistencia.salvarCampo(endereco, valor);
   }
 
   // Troca de etapa: foco no título, para leitor de tela e teclado.
@@ -481,6 +514,9 @@ export function FormularioInstrumento({
                 </Botao>
               </div>
             ) : null}
+            {extraDoCampo?.(endereco, (valores, manter) =>
+              preencherCampos(b, valores, bebe?.id, manter),
+            )}
             <CampoInstrumento
               campo={c}
               endereco={endereco}
