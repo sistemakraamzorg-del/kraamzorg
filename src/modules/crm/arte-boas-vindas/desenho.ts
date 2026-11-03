@@ -72,6 +72,25 @@ export function tamanhoQueCabe(
   return minimo;
 }
 
+/**
+ * Nome que não cabe numa linha nem no tamanho mínimo quebra em duas, no
+ * espaço mais perto do meio, para não sumir atrás da foto.
+ */
+export function quebrarNome(
+  texto: string,
+  cabe: (linha: string) => boolean,
+): string[] {
+  if (cabe(texto)) return [texto];
+  const meio = texto.length / 2;
+  let corte = -1;
+  for (let i = texto.indexOf(" "); i !== -1; i = texto.indexOf(" ", i + 1)) {
+    if (corte === -1 || Math.abs(i - meio) < Math.abs(corte - meio)) corte = i;
+  }
+  return corte === -1
+    ? [texto]
+    : [texto.slice(0, corte), texto.slice(corte + 1)];
+}
+
 function comSombra(
   ctx: Ctx,
   desfoque: number,
@@ -191,14 +210,21 @@ export function desenharArte(
     ctx.fillStyle = COR.cartao;
     ctx.fillRect(262, 96, 316, 250);
   });
-  const nomeNoCartao = textoDoNome(textos.nome, nome);
-  const tamanhoNome = tamanhoQueCabe([nomeNoCartao], 270, 112, 44, (t, l) => {
+  const medirNome = (t: number, l: string) => {
     ctx.font = `${t}px ${fontes.cursiva}`;
     return ctx.measureText(l).width;
-  });
+  };
+  const linhasNome = quebrarNome(
+    textoDoNome(textos.nome, nome),
+    (l) => medirNome(44, l) <= 270,
+  );
+  const tamanhoNome = tamanhoQueCabe(linhasNome, 270, 112, 44, medirNome);
   ctx.font = `${tamanhoNome}px ${fontes.cursiva}`;
   ctx.fillStyle = COR.dourado;
-  ctx.fillText(nomeNoCartao, 420, 222);
+  const alturaNome = tamanhoNome * 0.9;
+  linhasNome.forEach((l, i) =>
+    ctx.fillText(l, 420, 222 + (i - (linhasNome.length - 1) / 2) * alturaNome),
+  );
 
   // Polaroide levemente girada, com o clipe por cima.
   ctx.save();

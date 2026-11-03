@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tamanhoQueCabe, textoDoNome } from "./desenho";
+import { quebrarNome, tamanhoQueCabe, textoDoNome } from "./desenho";
 
 describe("arte de boas-vindas", () => {
   it("troca {nome} sem espaços nas pontas e nunca deixa a variável na arte", () => {
@@ -16,5 +16,17 @@ describe("arte de boas-vindas", () => {
     expect(
       tamanhoQueCabe(["Maria Eduarda Beatriz,"], 270, 112, 44, medir),
     ).toBe(44);
+  });
+
+  it("nome longo quebra em duas linhas no espaço mais perto do meio", () => {
+    const cabe = (l: string) => l.length <= 15;
+    expect(quebrarNome("Helena,", cabe)).toEqual(["Helena,"]);
+    expect(quebrarNome("Maria Fernanda Albuquerque,", cabe)).toEqual([
+      "Maria Fernanda",
+      "Albuquerque,",
+    ]);
+    expect(quebrarNome("Albuquerquemonteiro,", cabe)).toEqual([
+      "Albuquerquemonteiro,",
+    ]);
   });
 });
