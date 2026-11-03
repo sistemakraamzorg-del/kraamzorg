@@ -278,6 +278,16 @@ export const PARAMETROS_RELACAO: Record<string, Json> = {
       },
     ],
   },
+  medicos_conferencia: {
+    SP: {
+      rotulo: "Conferir no Guia Médico do CREMESP",
+      url: "https://guiamedico.cremesp.org.br/",
+    },
+    outras: {
+      rotulo: "Conferir na busca de médicos do CFM",
+      url: "https://portal.cfm.org.br/busca-medicos/",
+    },
+  },
 };
 
 export const TEXTOS_RELACAO: {

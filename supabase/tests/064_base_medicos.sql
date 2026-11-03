@@ -123,7 +123,7 @@ select throws_like($s$ select api.medico_ligar_familia('c6400000-0000-4000-8000-
   (select id from medico where familia_id = 'c6400000-0000-4000-8000-000000000002' limit 1)) $s$, 'relacao:medico_inexistente%',
   'contato de outra família não serve como médico da base');
 select throws_like($s$ select api.medico_ligar_familia('c6400000-0000-4000-8000-000000000001', (select id from t_m where chave = 'ana'), null, 'ia') $s$,
-  'relacao:origem_invalida%', 'origem fora da lista é recusada');
+  'relacao:origem_ligacao_invalida%', 'origem fora da lista é recusada');
 select testes.encerrar();
 
 -- log sem dado pessoal

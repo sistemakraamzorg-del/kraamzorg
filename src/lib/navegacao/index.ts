@@ -60,6 +60,7 @@ export type NomeIcone =
   | "marketing"
   | "copiloto"
   | "parceiros"
+  | "medicos"
   | "portalFamilia"
   | "tarefasEquipe"
   | "manuais"
@@ -261,6 +262,13 @@ export const ROTAS = {
     dono: "P50",
     casca: "app",
   },
+  medicos: {
+    caminho: "/medicos",
+    rotulo: "Médicos",
+    icone: "medicos",
+    dono: "P50 e Auditoria 2 (0064)",
+    casca: "app",
+  },
   tarefasEquipe: {
     caminho: "/tarefas-equipe",
     rotulo: "Tarefas da equipe",
@@ -390,6 +398,7 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
           "tarefas",
           "copiloto",
           "parceiros",
+          "medicos",
           "portalFamilia",
         ],
       },
@@ -411,6 +420,7 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
           "agenda",
           "equipe",
           "prenatal",
+          "medicos",
           "sessoesVenda",
           "tarefas",
           "tarefasEquipe",
@@ -471,6 +481,7 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
           "tarefas",
           "copiloto",
           "parceiros",
+          "medicos",
           "portalFamilia",
         ],
       },

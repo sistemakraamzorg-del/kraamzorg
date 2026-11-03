@@ -348,7 +348,7 @@ declare
 begin
   perform privado.autorizar(array['comercial', 'coordenacao', 'diretoria']::public.papel_usuario[], true);
   if coalesce(medico_ligar_familia.origem, '') not in ('prenatal', 'coordenacao') then
-    perform privado.relacao_recusar('origem_invalida');
+    perform privado.relacao_recusar('origem_ligacao_invalida');
   end if;
   if not exists (select 1 from public.familia f where f.id = medico_ligar_familia.familia_id) then
     perform privado.relacao_recusar('familia_inexistente');

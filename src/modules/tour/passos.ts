@@ -935,6 +935,20 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
     dica: "O portal da família não entra neste tour, porque a família não usa este sistema.",
   },
 
+  "/medicos": {
+    titulo: "Médicos",
+    serve:
+      "A base única de médicos da Kraamzorg: obstetras, pediatras e outros, cada um classificado como parceiro ou assistente, com o CRM quando houver.",
+    fazer: [
+      "Procure pelo nome e sobrenome ou pelo CRM antes de cadastrar",
+      "Toque no link do Guia Médico do CREMESP para conferir o CRM",
+      "Na ficha da família e na entrevista pré-natal, escolha o médico daqui",
+    ],
+    ondeFica:
+      "A busca e o filtro parceiro ou assistente ficam no alto; cada médico é um bloco com o botão Editar; o cadastro abre embaixo.",
+    dica: "O sistema não consulta o site do CREMESP: ele só abre o guia numa aba nova para a equipe conferir.",
+  },
+
   "/parceiros": {
     titulo: "Parceiros médicos",
     serve:

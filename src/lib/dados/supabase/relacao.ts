@@ -8,6 +8,11 @@ import type {
   CanaisMarketing,
   CanalCaptacao,
   CategoriaManual,
+  ClassificacaoMedico,
+  LinkConferencia,
+  MedicoBase,
+  MedicoDaFamilia,
+  ResultadoBuscaMedicos,
   ConfigCopiloto,
   ContagensMarketing,
   ContatoEquipePortal,
@@ -371,6 +376,61 @@ export function parceirosDoBanco(valor: Json): ListaParceiros {
       };
     }),
   };
+}
+
+// --- 0064 · base de médicos -------------------------------------------------------
+
+export function buscaMedicosDoBanco(valor: Json): ResultadoBuscaMedicos {
+  const r = objeto(valor);
+  const conferencia: Record<string, LinkConferencia> = {};
+  for (const [uf, link] of Object.entries(objeto(r.conferencia))) {
+    const l = objeto(link);
+    const url = texto(l.url);
+    if (url?.startsWith("https://")) {
+      conferencia[uf] = { rotulo: textoOuVazio(l.rotulo), url };
+    }
+  }
+  return {
+    conferencia,
+    itens: lista(r.itens).map((x): MedicoBase => {
+      const m = objeto(x);
+      return {
+        medicoId: String(m.medico_id),
+        nome: String(m.nome),
+        especialidade: String(m.especialidade) as EspecialidadeMedico,
+        classificacao: String(m.classificacao) as ClassificacaoMedico,
+        crm: texto(m.crm),
+        crmUf: texto(m.crm_uf),
+        hospital: texto(m.hospital),
+        telefoneE164: texto(m.telefone_e164),
+        email: texto(m.email),
+        familias: numero(m.familias),
+      };
+    }),
+  };
+}
+
+export function medicosDaFamiliaDoBanco(valor: Json): MedicoDaFamilia[] {
+  return lista(valor).map((x): MedicoDaFamilia => {
+    const m = objeto(x);
+    const b = m.base ? objeto(m.base) : null;
+    return {
+      id: String(m.id),
+      especialidade: String(m.especialidade) as EspecialidadeMedico,
+      nome: String(m.nome),
+      telefoneE164: texto(m.telefone_e164),
+      email: texto(m.email),
+      hospital: texto(m.hospital),
+      base: b
+        ? {
+            medicoId: String(b.medico_id),
+            classificacao: String(b.classificacao) as ClassificacaoMedico,
+            crm: texto(b.crm),
+            crmUf: texto(b.crm_uf),
+          }
+        : null,
+    };
+  });
 }
 
 export function relatorioIndicacoesDoBanco(valor: Json): RelatorioIndicacoes {
@@ -777,6 +837,43 @@ export function criarRelacaoSupabase({ cliente }: ContextoSupabase): RelacaoRepo
         return relatorioIndicacoesDoBanco(
           await rpc("indicacoes_relatorio", { desde: f.desde ?? null, ate: f.ate ?? null }),
         );
+      },
+    },
+    medicos: {
+      async buscar(termo, classificacao) {
+        return buscaMedicosDoBanco(
+          await rpc("medicos_buscar", {
+            termo: textoOuNulo(termo),
+            classificacao: classificacao ?? null,
+          }),
+        );
+      },
+      async salvar(p) {
+        const r = objeto(
+          await rpc("medico_salvar", {
+            medico_id: uuidOuNulo(p.medicoId),
+            nome: p.nome,
+            especialidade: p.especialidade,
+            classificacao: p.classificacao,
+            crm: textoOuNulo(p.crm),
+            crm_uf: textoOuNulo(p.crmUf),
+            telefone: textoOuNulo(p.telefone),
+            email: textoOuNulo(p.email),
+            hospital: textoOuNulo(p.hospital),
+          }),
+        );
+        return String(r.medico_id);
+      },
+      async ligarFamilia(familiaId, medicoId, especialidade, origem) {
+        await rpc("medico_ligar_familia", {
+          familia_id: familiaId,
+          medico_id: medicoId,
+          especialidade: especialidade ?? null,
+          origem,
+        });
+      },
+      async daFamilia(familiaId) {
+        return medicosDaFamiliaDoBanco(await rpc("familia_medicos", { familia_id: familiaId }));
       },
     },
     tarefasEquipe: {
