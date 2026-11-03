@@ -1066,7 +1066,7 @@ select set_eq(
             ('api.talento_avaliar'),
             ('api.documentos_profissional_arquivos'), ('api.documento_profissional_caminho'),
             ('api.anexar_documento_profissional'), ('api.talento_anexos'), ('api.talento_anexar'),
-            ('api.talento_anexo_caminho') $$,
+            ('api.talento_anexo_caminho'), ('api.avaliacoes_enfermeira') $$,
   'authenticated executa exatamente a lista do ADR 0002 seção 6');
 
 select is_empty(
