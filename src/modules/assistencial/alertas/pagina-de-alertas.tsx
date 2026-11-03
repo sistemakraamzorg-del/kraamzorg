@@ -36,13 +36,11 @@ export async function PaginaDeAlertas({
   const { assistencial } = await obterRepositorios();
   const t = textosAlertas[papel];
   let alertas: Awaited<ReturnType<typeof assistencial.listarAlertas>>;
-  let telefone: Awaited<ReturnType<typeof assistencial.telefoneSupervisao>>;
-  let telefoneCoordenacao: string;
+  let telefone: string;
   try {
-    // Os telefones só ligam os botões de ligar: a falha deles não esconde a lista.
-    [alertas, telefone, telefoneCoordenacao] = await Promise.all([
+    // O telefone só liga o botão de ligar: a falha dele não esconde a lista.
+    [alertas, telefone] = await Promise.all([
       assistencial.listarAlertas(situacao),
-      assistencial.telefoneSupervisao().catch(() => ""),
       assistencial.telefoneCoordenacao().catch(() => ""),
     ]);
   } catch (erro) {
@@ -117,7 +115,6 @@ export async function PaginaDeAlertas({
           <ListaDeAlertas
             alertas={alertas}
             telefone={telefone}
-            telefoneCoordenacao={telefoneCoordenacao}
             papel={papel}
           />
         </div>

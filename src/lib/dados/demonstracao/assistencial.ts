@@ -699,14 +699,9 @@ export function criarAssistencialDemonstracao(
       });
     },
 
-    async telefoneSupervisao() {
-      exigirSessao("enfermeira", "coordenacao", "diretoria");
-      return loja().parametros.supervisaoTelefone;
-    },
-
     async telefoneCoordenacao() {
       exigirSessao("enfermeira", "coordenacao", "diretoria");
-      return "+5511900000098";
+      return loja().parametros.coordenacaoTelefone;
     },
 
     async situacaoContatoMedico(familiaId) {

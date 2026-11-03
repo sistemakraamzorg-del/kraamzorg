@@ -9,7 +9,6 @@ import { obterFichaTela } from "@/modules/crm/ficha/dados";
 import type { FichaTela } from "@/modules/crm/ficha/tipos";
 import { paraConversaComPausa } from "../formatacao";
 import {
-  obterHorasPausaHumano,
   pausaMotivoDemonstracao,
   pausaMotivosReais,
 } from "../repositorio";
@@ -29,8 +28,6 @@ export interface ConversaDetalheTela {
   /** `mensagem_modelo.formulario_contrato`, com o status para a tela avisar rascunho. */
   formularioContrato: { texto: string; aprovado: boolean } | null;
   comercialRespondeNoApp: boolean;
-  /** `agente_pausa_humano_horas`; null quando o papel não lê `parametro`. */
-  horasPausaHumano: number | null;
   /** Texto de encaminhamento de não lead (`mensagem_modelo.nao_lead_*`). */
   textoNaoLead: string | null;
 }
@@ -97,7 +94,6 @@ export async function obterConversaTela(
     transferencias,
     mensagemFormulario,
     parametroResposta,
-    horasPausaHumano,
   ] = await Promise.all([
     obterConversaPorId(conversaId),
     agente.mensagensDaConversa(conversaId),
@@ -106,7 +102,6 @@ export async function obterConversaTela(
     listarFilaTela(),
     configuracoes.obterMensagemModelo("formulario_contrato"),
     configuracoes.lerParametro("comercial_resposta_no_app"),
-    obterHorasPausaHumano(),
   ]);
 
   if (!conversaBase) return null;
@@ -164,7 +159,6 @@ export async function obterConversaTela(
     // vem null e a tela fica no padrão seguro ("Abrir no WhatsApp"), o
     // mesmo do seed (pendência registrada no relatório da sessão).
     comercialRespondeNoApp: parametroResposta?.valor === true,
-    horasPausaHumano,
     textoNaoLead: modeloNaoLead?.texto ?? null,
   };
 }
