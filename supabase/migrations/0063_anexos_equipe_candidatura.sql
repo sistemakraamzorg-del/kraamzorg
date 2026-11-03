@@ -33,6 +33,8 @@ begin
     values ('documentos', 'documentos', false, 4194304,
             array['application/pdf', 'image/png', 'image/jpeg', 'application/xml'])
     on conflict (id) do nothing;
+    -- o bucket já existia (contratos, notas): garante que continua privado
+    update storage.buckets set public = false where id = 'documentos';
   end if;
 end $$;
 

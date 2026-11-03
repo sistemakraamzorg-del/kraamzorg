@@ -123,7 +123,7 @@ comment on function api.assumir_conversa(uuid) is '[0060] "Assumir conversa" sem
 revoke execute on function api.assumir_conversa(uuid) from public, anon, service_role;
 grant execute on function api.assumir_conversa(uuid) to authenticated;
 
--- conversas com transferência assumida hoje (Pimentel e Urquiza na auditoria)
+-- conversas com transferência assumida hoje (casos citados na Auditoria 2)
 select privado.agente_encerrar_assumida(h.conversa_id)
 from (select distinct h.conversa_id from public.handoff h
       where h.status = 'assumido' and h.conversa_id is not null

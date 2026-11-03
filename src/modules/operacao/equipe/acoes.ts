@@ -251,6 +251,12 @@ async function guardarArquivoDocumento(
   documentoId: string,
   arquivo: File,
 ): Promise<string | null> {
+  // Só coordenação e diretoria anexam (o banco confere de novo); recusa antes
+  // de gravar no storage, para não sobrar arquivo órfão.
+  const sessao = await exigirSessao("/equipe");
+  if (!sessao.papeis.some((p) => p === "coordenacao" || p === "diretoria")) {
+    return "Só a coordenação e a diretoria anexam documentos da equipe.";
+  }
   const { equipe } = await obterRepositorios();
   const { maxBytes } = await equipe.arquivosDocumentos(profissionalId);
   const lido = await lerAnexoEnviado(arquivo, maxBytes);
