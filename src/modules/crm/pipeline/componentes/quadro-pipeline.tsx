@@ -99,7 +99,11 @@ export function QuadroPipeline({
       estagio,
       rotulo: rotuloEstagio(pipeline, estagio),
       cartoes: efetivos.filter(
-        (c) => c.situacaoSessao === null && c[campo] === estagio,
+        (c) =>
+          c.situacaoSessao === null &&
+          c[campo] === estagio &&
+          // K-08: perda gestacional não é perda comercial; fica na ficha, sem cartão em Perdido.
+          !(estagio === "perdido" && c.motivoPerda === "perda_gestacional"),
       ),
     });
     if (pipeline === 1 && estagio === "sessao_venda_agendada") {
