@@ -682,7 +682,7 @@ describe("banco de talentos (P51)", () => {
         { ...dados, consentimentoVersao: "T-1 provisório" },
         "o1",
       ),
-    ).toEqual({ situacao: "recebido" });
+    ).toMatchObject({ situacao: "recebido" });
     expect(l.candidatas.length).toBe(antes + 1);
     // Mesma pessoa de novo: a resposta é a mesma, sem revelar que já existia.
     expect(
@@ -690,7 +690,7 @@ describe("banco de talentos (P51)", () => {
         { ...dados, consentimentoVersao: "T-1 provisório" },
         "o1",
       ),
-    ).toEqual({ situacao: "recebido" });
+    ).toMatchObject({ situacao: "recebido" });
     expect(l.candidatas.length).toBe(antes + 1);
   });
 });

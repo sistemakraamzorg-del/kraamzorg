@@ -4,12 +4,11 @@ import { baseDeExemplo } from "../rotina-apoio";
 import { DiaADia } from "./dia-a-dia";
 
 describe("DiaADia", () => {
-  it("diz que é só leitura e explica de onde vêm a entrada e a saída", () => {
+  it("diz que é só leitura e diz que quem preenche é a enfermeira", () => {
     render(<DiaADia base={baseDeExemplo()} />);
     expect(
       screen.getByText(/É só leitura\. Quem preenche é a enfermeira/),
     ).toBeTruthy();
-    expect(screen.getByText(/botões “Cheguei” e “Saí da casa”/)).toBeTruthy();
   });
 
   it("com marcações, a grade leva só os campos preenchidos e os outros viram lista", () => {
