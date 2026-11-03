@@ -370,7 +370,8 @@ insert into matriz values
   ('privado.trilha_item',                   '{}', 'nega'),
   ('privado.candidata',                     '{}', 'nega'),
   ('privado.candidata_avaliacao',           '{}', 'nega'),
-  ('privado.candidata_anexo',               '{}', 'nega');
+  ('privado.candidata_anexo',               '{}', 'nega'),
+  ('privado.pos_venda_enfermeira',          '{}', 'nega');
 
 create temp table esperado on commit drop as
   select m.tabela, p.papel, a.aal,
@@ -1074,7 +1075,8 @@ select set_eq(
             ('api.documentos_profissional_arquivos'), ('api.documento_profissional_caminho'),
             ('api.anexar_documento_profissional'), ('api.talento_anexos'), ('api.talento_anexar'),
             ('api.talento_anexo_caminho'),
-            ('api.medicos_buscar'), ('api.medico_salvar'), ('api.medico_ligar_familia'), ('api.familia_medicos') $$,
+            ('api.medicos_buscar'), ('api.medico_salvar'), ('api.medico_ligar_familia'), ('api.familia_medicos'),
+            ('api.avaliacoes_enfermeira') $$,
   'authenticated executa exatamente a lista do ADR 0002 seção 6');
 
 select is_empty(

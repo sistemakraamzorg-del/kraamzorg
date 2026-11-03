@@ -10,6 +10,17 @@ import { obterRepositorios } from "@/lib/dados/fabrica";
 import type { ClassificacaoLead, NumeroPipeline } from "@/lib/dados/tipos";
 import { Nota } from "@/components/mockup";
 import { GraficosPipeline } from "@/modules/crm/pipeline/componentes/graficos-pipeline";
+import { ListaPipeline } from "@/modules/crm/pipeline/componentes/lista-pipeline";
+import { TabelaPipeline } from "@/modules/crm/pipeline/componentes/tabela-pipeline";
+import {
+  VISOES,
+  colunaValida,
+  consultaDaTela,
+  montarLinhas,
+  ordenarLinhas,
+  visaoValida,
+} from "@/modules/crm/pipeline/visoes";
+import { localidade } from "@/lib/formatacao";
 import { FiltrosPipeline } from "@/modules/crm/pipeline/componentes/filtros-pipeline";
 import { FormularioLead } from "@/modules/crm/pipeline/componentes/formulario-lead";
 import { QuadroPipeline } from "@/modules/crm/pipeline/componentes/quadro-pipeline";
@@ -71,6 +82,10 @@ export default async function PaginaPipeline({
   const bruto = texto(pesquisa, "pipeline");
   const aba: AbaPipeline =
     bruto === "2" ? 2 : bruto === "3" ? 3 : bruto === "4" ? 4 : 1;
+  // Kanban, Lista ou Tabela (item 49): só nas abas 1 e 2; a escolha fica na URL.
+  const visao = aba <= 2 ? visaoValida(texto(pesquisa, "visao")) : "kanban";
+  const ordem = colunaValida(texto(pesquisa, "ordem"));
+  const direcao = texto(pesquisa, "dir") === "desc" ? "desc" : "asc";
   // As abas 3 e 4 só leem; o filtro e os gráficos de 1 e 2 usam 1 ou 2.
   const pipeline: NumeroPipeline = aba === 2 ? 2 : 1;
   const podeCadastrar =
@@ -102,11 +117,23 @@ export default async function PaginaPipeline({
     >
   > = [];
   let leitura: CartaoSomenteLeitura[] = [];
+  const nomesResponsaveis = new Map<string, string>();
   let posVendaRestrito = false;
   let falhou = false;
   try {
-    const { configuracoes } = await obterRepositorios();
+    const { configuracoes, usuarios } = await obterRepositorios();
     if (aba <= 2) {
+      if (visao !== "kanban") {
+        // Nome do responsável só para a Lista e a Tabela; sem permissão de listar, a coluna fica em branco.
+        try {
+          for (const u of await usuarios.listarUsuarios())
+            nomesResponsaveis.set(u.id, u.nome);
+        } catch {
+          /* coluna Responsável sem nomes */
+        }
+        if (sessao.usuarioId && !nomesResponsaveis.has(sessao.usuarioId))
+          nomesResponsaveis.set(sessao.usuarioId, "Você");
+      }
       [cartoes, regioes] = await Promise.all([
         listarPipelineTela(filtro),
         configuracoes.listarRegioes(),
@@ -169,12 +196,12 @@ export default async function PaginaPipeline({
           {
             valor: "1",
             rotulo: "1 · Entrada e qualificação",
-            href: "/pipeline?pipeline=1",
+            href: `/pipeline?pipeline=1${visao === "kanban" ? "" : `&visao=${visao}`}`,
           },
           {
             valor: "2",
             rotulo: "2 · Venda e pré-atendimento",
-            href: "/pipeline?pipeline=2",
+            href: `/pipeline?pipeline=2${visao === "kanban" ? "" : `&visao=${visao}`}`,
           },
           {
             valor: "3",
@@ -189,6 +216,20 @@ export default async function PaginaPipeline({
         ]}
       />
 
+      {aba <= 2 ? (
+        <AbasPilula
+          rotulo="Como ver as famílias"
+          ativa={visao}
+          className="mt-2"
+          abas={VISOES.map((v) => ({
+            valor: v.valor,
+            rotulo: v.rotulo,
+            // Troca só a visão; etapa e filtros ficam, a ordem volta ao padrão.
+            href: `/pipeline?${consultaDaTela(pesquisa, { visao: v.valor === "kanban" ? null : v.valor, ordem: null, dir: null })}`,
+          }))}
+        />
+      ) : null}
+
       <div className="pt-2" data-tour="/pipeline:filtros">
         {aba <= 2 ? (
           <FiltrosPipeline
@@ -202,6 +243,7 @@ export default async function PaginaPipeline({
               semanasMin: texto(pesquisa, "semanasMin"),
               semanasMax: texto(pesquisa, "semanasMax"),
               situacaoSessao,
+              visao: visao === "kanban" ? undefined : visao,
             }}
           />
         ) : (
@@ -244,6 +286,24 @@ export default async function PaginaPipeline({
               />
             </>
           )
+        ) : visao !== "kanban" ? (
+          (() => {
+            const linhas = ordenarLinhas(
+              montarLinhas(pipeline, cartoes, nomesResponsaveis, localidade),
+              visao === "lista" ? "etapa" : ordem,
+              visao === "lista" ? "asc" : direcao,
+            );
+            return visao === "lista" ? (
+              <ListaPipeline linhas={linhas} />
+            ) : (
+              <TabelaPipeline
+                linhas={linhas}
+                ordem={ordem}
+                direcao={direcao}
+                pesquisa={pesquisa}
+              />
+            );
+          })()
         ) : (
           <>
             <div data-tour="/pipeline:colunas">

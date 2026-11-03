@@ -25,3 +25,9 @@ export const ERROS_PESQUISA = {
 
 export const ROTULO_SIM = "Sim";
 export const ROTULO_NAO = "Não";
+
+/** Pergunta de quem atendeu (0067). Opcional: não trava o envio da nota. */
+export const PERGUNTA_ENFERMEIRAS = {
+  uma: "Esta foi a enfermeira que cuidou de vocês? (opcional)",
+  varias: "Quem cuidou de vocês? Marque quem quiser avaliar. (opcional)",
+} as const;

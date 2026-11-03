@@ -354,6 +354,13 @@ export const ROTAS = {
     dono: "P41",
     casca: "enfermeira",
   },
+  minhasAvaliacoes: {
+    caminho: "/minhas-avaliacoes",
+    rotulo: "Minhas avaliações",
+    icone: "posVenda",
+    dono: "P42",
+    casca: "enfermeira",
+  },
   ofertas: {
     caminho: "/ofertas",
     rotulo: "Ofertas",
@@ -534,7 +541,13 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
   enfermeira: {
     abas: ["hoje", "minhasFamilias", "alertas", "perfil"],
     grupos: [],
-    ocultas: ["ofertas", "minhasEvolucoes", "treinamentos", "manuais"],
+    ocultas: [
+      "ofertas",
+      "minhasEvolucoes",
+      "minhasAvaliacoes",
+      "treinamentos",
+      "manuais",
+    ],
     inicio: "hoje",
   },
 };

@@ -2,6 +2,7 @@ import "server-only";
 import type { Json } from "@/lib/db/types";
 import type {
   ClassificacaoNps,
+  AvaliacoesEnfermeira,
   EstagioPosVenda,
   EventoHistorico,
   ListaOcorrencias,
@@ -219,6 +220,39 @@ export function criarPosVendaSupabase(
   const chamar = (funcao: string, args: Record<string, unknown>) =>
     rpcPendente(contexto.cliente, funcao, args);
   return {
+    async avaliacoes(profissionalId) {
+      const r = objeto(
+        await chamar("avaliacoes_enfermeira", {
+          profissional_id: profissionalId ?? null,
+        }),
+      );
+      const lista = (v: Json | undefined) => (Array.isArray(v) ? v : []);
+      const numeroOuNulo = (v: Json | undefined) =>
+        typeof v === "number" ? v : null;
+      return {
+        resumo: lista(r.resumo).map((x) => {
+          const o = objeto(x);
+          return {
+            profissionalId: texto(o.profissional_id) ?? "",
+            nome: texto(o.nome) ?? "",
+            respostas: numeroOuNulo(o.respostas) ?? 0,
+            media: numeroOuNulo(o.media),
+            promotores: numeroOuNulo(o.promotores) ?? 0,
+            detratores: numeroOuNulo(o.detratores) ?? 0,
+          };
+        }),
+        itens: lista(r.itens).map((x) => {
+          const o = objeto(x);
+          return {
+            mes: texto(o.mes) ?? "",
+            nota: numeroOuNulo(o.nota) ?? 0,
+            papel: o.papel === "backup" ? "backup" : "titular",
+            destaque: texto(o.destaque),
+            sugestao: texto(o.sugestao),
+          };
+        }),
+      } satisfies AvaliacoesEnfermeira;
+    },
     async listar(situacao) {
       return listaPosVendaDoBanco(await chamar("pos_vendas", { p_situacao: situacao }));
     },

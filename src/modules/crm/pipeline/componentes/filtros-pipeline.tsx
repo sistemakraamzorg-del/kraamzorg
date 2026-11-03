@@ -45,6 +45,9 @@ export function FiltrosPipeline({
         className="rounded-3 bg-areia-clara tablet:flex hidden items-center gap-2 p-1.5"
       >
         <input type="hidden" name="pipeline" value={pipeline} />
+        {valores.visao ? (
+          <input type="hidden" name="visao" value={valores.visao} />
+        ) : null}
         <BuscaCompacta
           placeholder="Nome ou telefone"
           defaultValue={valores.busca}
@@ -93,7 +96,7 @@ export function FiltrosPipeline({
           Filtrar
         </Botao>
         <Link
-          href={`/pipeline?pipeline=${pipeline}`}
+          href={`/pipeline?pipeline=${pipeline}${valores.visao ? `&visao=${valores.visao}` : ""}`}
           className="text-apoio text-texto-2 min-h-toque inline-flex items-center px-1 whitespace-nowrap underline underline-offset-2 hover:no-underline lg:min-h-8"
         >
           Limpar
