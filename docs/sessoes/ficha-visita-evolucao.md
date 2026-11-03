@@ -134,6 +134,36 @@ Conferido em 27/10:
   `montar-evolucao.tsx`) tinha campos de faixa para digitar, mas nenhuma
   rota o renderiza desde a 0052. Apagar depois do aceite, como já previsto.
 
+## Terceira sessão (03/11, auditoria 2 da Camila, itens 26, 30 e 31)
+
+- **31, texto ao médico:** a migration `0061_evolucao_texto_medico.sql` grava por
+  upsert o texto validado da ata de 15/10 nas duas `mensagem_modelo`
+  (`evolucao_compartilhar_puerperal` e `_neonatal`): saudação, apresentação,
+  parágrafo institucional, paciente e recém-nascido, link, "Fico à
+  disposição... combinado?", "Muito obrigada!" e a observação do Instagram.
+  Variáveis: `{medico}`, `{enfermeira}`, `{paciente}`, `{bebe}`, `{link}`.
+  `api.compartilhar_evolucao` recriada: o puerperal agora também recebe o nome
+  do bebê (os da família, separados por " e "). Status segue `rascunho` (o 008
+  reserva `aprovado` aos textos do agente; a função não filtra por status).
+  Na demonstração o texto vem de `evolucao-fixtures.ts`.
+- **30, link "não disponível":** `acaoCompartilharEvolucao` confere o arquivo no
+  storage (`ler`) antes de pular o envio do PDF e grava de novo se faltar; a
+  rota do PDF (`pdf-rota.ts`) gera na hora se o arquivo sumiu. Os relatórios de
+  exemplo "enviados" apontam para PDF que nunca foi gravado: o primeiro
+  "Compartilhar relatório" agora o cria.
+- **26, horário de chegada:** vale a chegada informada à mão na ficha (ata 6.4):
+  a faixa "Chegada" (`visita.checkin_em`), que é o que a evolução lê. O campo
+  "Horário" do DOC 2 (bloco 1) fica escondido e recebe a mesma hora quando a
+  chegada é registrada, porque o banco o exige (`obrigatorio`); a abertura só
+  fecha depois da chegada. Nenhum campo clínico foi removido do instrumento.
+  Texto da tela de Evoluções corrigido (já não diz "botões Cheguei e Saí").
+  Os botões "Cheguei" e "Saí da casa" da tela Hoje gravam o mesmo
+  `checkin_em`/`checkout_em`, então não há dois valores.
+
+Depende do Gabriel: colar `~/Downloads/migrations-hml/0061_evolucao_texto_medico.sql`
+na homologação. Depende da Edilaine: confirmar o texto (status continua
+rascunho) e se aceita o campo "Horário" escondido, preenchido pela chegada.
+
 ## O que falta, em ordem
 
 1. Item 1c: atendido, sem mudança de código (ver "Item 1c" abaixo).

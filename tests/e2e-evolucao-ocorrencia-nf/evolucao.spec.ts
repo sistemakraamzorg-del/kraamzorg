@@ -261,6 +261,13 @@ test.describe("evolução aos médicos", () => {
     await page.getByRole("button", { name: "Compartilhar relatório" }).click();
     await expect(page.getByRole("status")).toContainText(/copi/i);
     const texto = await page.locator("p.select-all").first().textContent();
+    // texto validado na ata de 15/10, com paciente e recém-nascido
+    expect(texto).toContain("Me chamo ");
+    expect(texto).toContain("e do recém-nascido ");
+    expect(texto).toContain("combinado?");
+    expect(texto).toContain("Muito obrigada!");
+    expect(texto).toContain("instagram.com/kraamzorgbrasil");
+    expect(texto).not.toMatch(/[{}]/);
     const caminho = texto?.match(/\/r\/[A-Za-z0-9_-]{20,100}/)?.[0];
     expect(caminho, texto ?? "").toBeTruthy();
     // nada de nome da paciente no link

@@ -590,7 +590,13 @@ export function criarEvolucaoDemonstracao(
         enfermeira:
           l.profissionais.find((p) => p.id === r.profissionalId)?.nome ?? "",
         paciente: l.pessoas.find((p) => p.familiaId === a.familiaId)?.nome ?? "",
-        bebe: nomeBebe(r.bebeId)?.nome ?? "",
+        // Puerperal não tem bebê próprio: leva o(s) da família.
+        bebe:
+          nomeBebe(r.bebeId)?.nome ??
+          l.bebes
+            .filter((b) => b.familiaId === a.familiaId)
+            .map((b) => b.nome)
+            .join(" e "),
         link: "@@LINK@@",
       };
       const texto = l.textosCompartilhar[r.tipo].replace(

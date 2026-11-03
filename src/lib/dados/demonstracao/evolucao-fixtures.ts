@@ -161,6 +161,18 @@ interface CasoDemo {
   blocosEmBranco?: string[];
 }
 
+/** Texto validado na ata de 15/10 (o mesmo da migration 0061), com variáveis. */
+const TEXTO_ENCAMINHAMENTO_MEDICO = [
+  "Olá, Dr(a). {medico}.",
+  "Me chamo {enfermeira} e sou enfermeira da Kraamzorg Brasil.",
+  "A Kraamzorg oferece acompanhamento domiciliar especializado à mãe, ao recém-nascido e à família nos primeiros dias após a alta hospitalar, promovendo a continuidade da assistência no período pós-parto.",
+  "Encaminho aqui o link com o relatório de evolução da paciente {paciente} e do recém-nascido {bebe}, referente ao acompanhamento realizado por nossa equipe.",
+  "Link: {link}",
+  "Fico à disposição para quaisquer esclarecimentos e agradeço pela parceria no cuidado à família, combinado?",
+  "Muito obrigada!",
+  "Obs.: Se desejar conhecer mais sobre o nosso modelo de assistência, será um prazer ter você nos acompanhando pelo Instagram: instagram.com/kraamzorgbrasil",
+].join("\n\n");
+
 /** Variação de poucos minutos na chegada e na saída, para a tabela não parecer carimbada. */
 const ATRASO_CHEGADA = [4, -3, 0, 7, 2, -1, 5, 0, -2, 3, 1, 6];
 const ALEM_DA_HORA = [5, 12, -4, 0, 18, 7, 3, 10, -2, 6, 0, 15];
@@ -415,10 +427,8 @@ export function criarLojaEvolucao(): LojaEvolucao {
     relatorios: [],
     textos: { ...TEXTOS_PADRAO_EVOLUCAO },
     textosCompartilhar: {
-      puerperal:
-        "Olá, Dr(a). {medico}. Aqui é {enfermeira}, enfermeira da Kraamzorg Brasil. Segue o relatório de evolução de enfermagem da paciente {paciente}, do acompanhamento domiciliar pós-parto: {link}. Fico à disposição.",
-      neonatal:
-        "Olá, Dr(a). {medico}. Aqui é {enfermeira}, enfermeira da Kraamzorg Brasil. Segue o relatório de evolução de enfermagem de {bebe}, filho(a) de {paciente}, do acompanhamento domiciliar pós-parto: {link}. Fico à disposição.",
+      puerperal: TEXTO_ENCAMINHAMENTO_MEDICO,
+      neonatal: TEXTO_ENCAMINHAMENTO_MEDICO,
     },
     linksEvolucao: [],
     textosEmail: {
