@@ -1,3 +1,4 @@
+import { textoLimpoDeCodigos } from "@/lib/formatacao/texto-interno";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { Selo } from "@/components/ui/selo";
@@ -98,7 +99,7 @@ export async function SecaoParametros() {
                 </span>
                 {parametro.descricao ? (
                   <span className="text-apoio text-texto-2 font-normal">
-                    {parametro.descricao}
+                    {textoLimpoDeCodigos(parametro.descricao)}
                   </span>
                 ) : null}
               </span>
