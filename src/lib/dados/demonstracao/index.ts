@@ -20,6 +20,7 @@ import type {
   ResumoFamilia,
 } from "../tipos";
 import { criarEquipeDemonstracao, criarPortalDemonstracao } from "./equipe";
+import { consultarLogDemonstracao } from "./log";
 import { PACOTES, REGIOES, TRANSICOES, VERSOES_PACOTE } from "./fixtures";
 import { cartaoDemonstracao, obterLoja, type LojaDemonstracao } from "./loja";
 import {
@@ -865,6 +866,16 @@ export function criarRepositoriosDemonstracao(
         );
       }
       u.papeis = novos;
+    },
+
+    async consultarLog(filtro) {
+      if (!tem("diretoria") || bloqueadoPorMfa()) {
+        throw new ErroRepositorio(
+          "sem_permissao",
+          "demonstração: só a diretoria lê o log",
+        );
+      }
+      return consultarLogDemonstracao(loja(), contexto.usuarioId, filtro);
     },
   };
 

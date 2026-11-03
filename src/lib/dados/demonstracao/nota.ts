@@ -237,7 +237,7 @@ export function criarNotaDemonstracao(
     if (!contexto.usuarioId) {
       throw new ErroRepositorio("sem_permissao", "demonstração: sem sessão");
     }
-    if (!tem("financeiro", "diretoria")) {
+    if (!tem("financeiro", "diretoria", "contadora")) {
       throw new ErroRepositorio(
         "sem_permissao",
         "demonstração: papel sem acesso",
@@ -260,13 +260,17 @@ export function criarNotaDemonstracao(
     return n;
   }
 
+  /** Mesma regra de privado.nota_so_contadora (0066): sem família nem contrato. */
+  const soContadora = () => !tem("financeiro", "diretoria");
+
   function resumo(n: NotaDemo): NotaResumo {
+    const so = soContadora();
     return {
       id: n.id,
       cobrancaId: n.cobrancaId,
-      contratoId: n.contratoId,
-      familiaId: n.familiaId,
-      familiaNome: n.familiaNome,
+      contratoId: so ? null : n.contratoId,
+      familiaId: so ? null : n.familiaId,
+      familiaNome: so ? null : n.familiaNome,
       tomadorNome: n.tomadorNome,
       parcela: n.parcela,
       valorCentavos: n.valorCentavos,
@@ -346,7 +350,7 @@ export function criarNotaDemonstracao(
       return {
         notaId: n.id,
         cobrancaId: n.cobrancaId,
-        familiaId: n.familiaId,
+        familiaId: soContadora() ? null : n.familiaId,
         status: n.status,
         valorCentavos: n.valorCentavos,
         codigoServico: l.servico.codigo,

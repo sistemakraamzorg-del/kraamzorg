@@ -3,6 +3,7 @@ import { exigirSessao } from "@/lib/auth/sessao";
 import { papelPrincipal } from "@/lib/navegacao";
 import {
   InicioComercial,
+  InicioContadora,
   InicioFinanceiro,
   InicioMarketing,
 } from "@/modules/inicio/inicio-papeis";
@@ -28,5 +29,6 @@ export default async function PaginaInicio() {
   }
   if (principal === "financeiro") return <InicioFinanceiro sessao={sessao} />;
   if (principal === "marketing") return <InicioMarketing sessao={sessao} />;
+  if (principal === "contadora") return <InicioContadora sessao={sessao} />;
   return <InicioDiretoria sessao={sessao} />;
 }

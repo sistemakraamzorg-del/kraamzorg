@@ -81,7 +81,7 @@ export default async function PaginaNota({
               variante="info"
               titulo="As notas não fazem parte da sua função"
             >
-              As notas fiscais são do financeiro e da diretoria.
+              As notas fiscais são do financeiro, da contadora e da diretoria.
             </FaixaAlerta>
           )}
         </div>
@@ -96,7 +96,9 @@ export default async function PaginaNota({
       <div className="flex flex-col gap-6 pt-2">
         <header className="rounded-3 bg-superficie-2 flex flex-col gap-2 p-5 lg:px-8 lg:py-6">
           <h1 className="font-titulo text-1 text-texto font-normal">
-            Nota da {nota.familiaNome}
+            {nota.familiaNome
+              ? `Nota da ${nota.familiaNome}`
+              : `Nota de ${nota.tomadorNome ?? "quem paga"}`}
           </h1>
         </header>
         <PainelNota nota={nota} demonstracao={demonstracao} />

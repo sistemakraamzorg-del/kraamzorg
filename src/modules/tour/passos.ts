@@ -149,6 +149,31 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
           },
         ],
       },
+      contadora: {
+        serve:
+          "O Início mostra as notas fiscais que esperam você: as que voltaram com erro e as que faltam emitir.",
+        fazer: [
+          "Comece pelas notas com erro em O que pede ação agora",
+          "Emita as notas que faltam, uma por vez",
+          "Abra o guia de emissão quando tiver dúvida",
+        ],
+        ondeFica:
+          "No alto, o que pede ação; logo abaixo, os números das notas por situação e o atalho para o guia.",
+        detalhes: [
+          {
+            nome: "acao",
+            titulo: "O que pede ação agora",
+            texto:
+              "As notas com erro e as que faltam emitir. Toque para abrir a lista já filtrada.",
+          },
+          {
+            nome: "numeros",
+            titulo: "As notas por situação",
+            texto:
+              "A emitir, com erro, em processamento e emitidas. Cada número abre a lista filtrada.",
+          },
+        ],
+      },
       financeiro: {
         serve:
           "O Início mostra o dinheiro do mês: o que entrou, as despesas, o que falta receber e as cobranças vencidas.",
@@ -514,6 +539,20 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
     dica: "Encerrar as sessões tira a pessoa de todos os aparelhos na hora.",
   },
 
+  "/auditoria": {
+    titulo: "Registro de auditoria",
+    serve:
+      "O registro de auditoria é o histórico de quem abriu ou mudou cada dado do sistema, e quando. Só a diretoria consulta, com o código do aplicativo.",
+    fazer: [
+      "Escolha o período que quer conferir",
+      "Filtre por pessoa, ação ou tipo de dado",
+      "Avance as páginas para ver os registros mais antigos",
+    ],
+    ondeFica:
+      "Os filtros ficam no alto; cada registro é uma linha da tabela, com quando, quem, a ação e o dado.",
+    dica: "Os valores pessoais e de saúde nunca aparecem aqui, só o nome dos campos. Cada consulta também fica registrada.",
+  },
+
   "/sessoes-venda": {
     titulo: "Reuniões",
     serve:
@@ -734,6 +773,16 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
           "Cada nota com quem paga, a parcela, o valor, a data do pagamento e o número, quando já tem.",
       },
     ],
+    porPapel: {
+      contadora: {
+        fazer: [
+          "Comece pelas notas Com erro, que trazem o motivo",
+          "Abra a nota e veja os dados para emitir",
+          "Registre o número e os arquivos da nota emitida",
+        ],
+        dica: "O passo a passo completo está em Guia de emissão, no alto da tela.",
+      },
+    },
   },
 
   "/evolucoes": {
@@ -1268,6 +1317,7 @@ const NOME_TOUR: Record<Papel, string> = {
   marketing: "do Marketing",
   diretoria: "da Diretoria",
   enfermeira: "da Enfermeira",
+  contadora: "da Contadora",
 };
 
 /** "Tour do Comercial", "Tour do Comercial e do Financeiro", "Tour completo, para quem administra". */
@@ -1386,4 +1436,5 @@ export const TELAS_EM_DETALHE: Record<Papel, readonly CaminhoRota[]> = {
     "/financeiro",
   ],
   enfermeira: ["/hoje", "/minhas-familias", "/alertas", "/perfil"],
+  contadora: ["/inicio", "/notas"],
 };

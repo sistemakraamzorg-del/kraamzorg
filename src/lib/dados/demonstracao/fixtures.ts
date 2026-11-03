@@ -95,6 +95,14 @@ export const USUARIOS: UsuarioDemonstracao[] = [
     papeis: ["enfermeira"],
     ativo: true,
     mfaCadastrado: true,
+  }, // Auditoria 2 item 51: só as notas fiscais; MFA obrigatório.
+  {
+    id: id(1, 7),
+    nome: "Perfil Teste Contadora",
+    email: "contadora.teste@kraamzorgbrasil.test",
+    papeis: ["contadora"],
+    ativo: true,
+    mfaCadastrado: false,
   },
 ];
 

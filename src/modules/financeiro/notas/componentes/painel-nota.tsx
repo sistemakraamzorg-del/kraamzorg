@@ -171,24 +171,40 @@ export function PainelNota({
           {fraseProximoPasso(nota.status, nota.emissaoAutomatica)}
         </p>
         <div className="flex flex-wrap gap-2">
-          <Botao
-            className="max-w-full text-balance whitespace-normal"
-            asChild
-            variante="secundario"
-            tamanho="compacto"
-          >
-            <Link href={`/cobrancas/${nota.cobrancaId}`}>Ver a cobrança</Link>
-          </Botao>
-          <Botao
-            className="max-w-full text-balance whitespace-normal"
-            asChild
-            variante="secundario"
-            tamanho="compacto"
-          >
-            <Link href={`/familias/${nota.familiaId}/contrato`}>
-              Ver o contrato
-            </Link>
-          </Botao>
+          {/* Sem família (só a contadora, 0066): ela não abre cobrança nem contrato. */}
+          {nota.familiaId ? (
+            <>
+              <Botao
+                className="max-w-full text-balance whitespace-normal"
+                asChild
+                variante="secundario"
+                tamanho="compacto"
+              >
+                <Link href={`/cobrancas/${nota.cobrancaId}`}>
+                  Ver a cobrança
+                </Link>
+              </Botao>
+              <Botao
+                className="max-w-full text-balance whitespace-normal"
+                asChild
+                variante="secundario"
+                tamanho="compacto"
+              >
+                <Link href={`/familias/${nota.familiaId}/contrato`}>
+                  Ver o contrato
+                </Link>
+              </Botao>
+            </>
+          ) : (
+            <Botao
+              className="max-w-full text-balance whitespace-normal"
+              asChild
+              variante="secundario"
+              tamanho="compacto"
+            >
+              <Link href="/notas/guia">Guia de emissão</Link>
+            </Botao>
+          )}
           {nota.temPdf ? (
             <Botao
               asChild

@@ -1,4 +1,5 @@
 import * as React from "react";
+import Link from "next/link";
 import { ArrowRight, Inbox, ListTodo } from "lucide-react";
 import { saudacao } from "@/components/shell/saudacao";
 import { Nota } from "@/components/mockup";
@@ -10,6 +11,7 @@ import { obterRepositorios } from "@/lib/dados/fabrica";
 import type { CartaoOportunidade } from "@/lib/dados/tipos";
 import type { Dre, Inadimplencia } from "@/lib/dados/tipos-gestao";
 import type { ListaCobrancas } from "@/lib/dados/tipos-contrato";
+import type { ListaNotas } from "@/lib/dados/tipos-nota";
 import type { RelatorioMarketing } from "@/lib/dados/tipos-relacao";
 import type { SessaoVenda } from "@/lib/dados/tipos-venda";
 import { formatarMoeda } from "@/lib/formatacao";
@@ -661,6 +663,89 @@ const TONS_ORIGEM = [
   "sensivel",
   "areia",
 ] as const;
+
+/**
+ * Início da contadora (Auditoria 2, item 51): só as notas fiscais. O que
+ * pede ação são as notas com erro e as que faltam emitir; os números abrem a
+ * lista já filtrada. Nada de família, cobrança ou resultado do mês.
+ */
+export async function InicioContadora({ sessao }: { sessao: SessaoUsuario }) {
+  const repos = await obterRepositorios();
+  const lista = await tentar<ListaNotas>(() => repos.notas.listar());
+  const r = lista?.resumo;
+
+  const pedidos: Pedido[] = [];
+  if (r && r.comErro > 0)
+    pedidos.push({
+      titulo: plural(r.comErro, "nota com erro", "notas com erro"),
+      apoio:
+        "O provedor devolveu com o motivo. Abra cada uma para corrigir e reenviar.",
+      href: "/notas?situacao=erro",
+    });
+  if (r && r.pendentes > 0)
+    pedidos.push({
+      titulo: plural(r.pendentes, "nota a emitir", "notas a emitir"),
+      apoio: "Pagamentos confirmados que ainda esperam a nota.",
+      href: "/notas?situacao=pendente",
+    });
+
+  const indicadores: Indicador[] = r
+    ? [
+        {
+          rotulo: "A emitir",
+          valor: r.pendentes,
+          contexto: "pagamentos confirmados sem nota",
+          href: "/notas?situacao=pendente",
+          tom: "dourado",
+        },
+        {
+          rotulo: "Com erro",
+          valor: r.comErro,
+          contexto: r.comErro > 0 ? "com o motivo na nota" : "nada a corrigir",
+          href: "/notas?situacao=erro",
+          tom: "dourado",
+        },
+        {
+          rotulo: "Em processamento",
+          valor: r.processando,
+          contexto: "ainda no provedor",
+          href: "/notas?situacao=processando",
+          tom: "dourado",
+        },
+        {
+          rotulo: r.emitidas === 1 ? "Emitida" : "Emitidas",
+          valor: r.emitidas,
+          contexto: "número e arquivos guardados",
+          href: "/notas?situacao=emitida",
+          tom: "dourado",
+        },
+      ]
+    : [];
+
+  return (
+    <>
+      <FaixaDoDia
+        saudacao={saudacao(sessao.nome)}
+        frase={
+          <>
+            Aqui você emite e acompanha as notas fiscais dos pagamentos
+            confirmados. Na dúvida, abra o{" "}
+            <Link href="/notas/guia" className="underline underline-offset-4">
+              guia de emissão
+            </Link>
+            .
+          </>
+        }
+      />
+      <PedeAcao
+        pedidos={pedidos}
+        falhas={lista ? [] : ["As notas fiscais"]}
+        vazio="Quando uma nota voltar com erro ou um pagamento pedir nota, ele aparece aqui."
+      />
+      {indicadores.length > 0 ? <GradeIndicadores itens={indicadores} /> : null}
+    </>
+  );
+}
 
 export async function InicioMarketing({ sessao }: { sessao: SessaoUsuario }) {
   const repos = await obterRepositorios();
