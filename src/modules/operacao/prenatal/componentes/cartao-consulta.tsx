@@ -1,3 +1,4 @@
+import { dataDaConsultaPassou } from "../agrupar";
 import Link from "next/link";
 import { CalendarDays, ClipboardCheck } from "lucide-react";
 import { BarraProgresso } from "@/components/ui/barra-progresso";
@@ -28,10 +29,7 @@ export function CartaoConsulta({
   const semData = consulta.status === "pendente";
   // O-07: agendada com a data no passado e sem registro. A tela avisa; marcar
   // "não compareceu" no banco fica para outra sessão (ver docs).
-  const dataPassou =
-    consulta.status === "agendada" &&
-    consulta.agendadaPara !== null &&
-    Date.parse(consulta.agendadaPara) < Date.now();
+  const dataPassou = dataDaConsultaPassou(consulta);
   const emAndamento =
     !concluida && (consulta.iniciadaEm !== null || consulta.etapa !== null);
   const ondeParou = frasePorOndeParou(consulta, total, formatarDataHora);
