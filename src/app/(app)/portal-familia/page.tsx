@@ -36,9 +36,17 @@ export default async function PaginaAcessoFamilia() {
   let familias: FamiliaAcessoPortal[] = [];
   let enfermeiras: AutorizacaoEnfermeiraPortal[] = [];
   let falhou = false;
+  // Ausente ou ilegível vale fechado, como no banco (0055).
+  let portalAberto = false;
   if (!semMfa) {
     try {
-      const { relacao } = await obterRepositorios();
+      const { relacao, configuracoes } = await obterRepositorios();
+      const cfg = (await configuracoes.lerParametro("portal_familia"))?.valor;
+      portalAberto =
+        typeof cfg === "object" &&
+        cfg !== null &&
+        !Array.isArray(cfg) &&
+        cfg.externo_ativo === true;
       familias = await relacao.acessoFamilia.listar();
       if (gestao) enfermeiras = await relacao.acessoFamilia.enfermeiras();
     } catch (erro) {
@@ -122,7 +130,7 @@ export default async function PaginaAcessoFamilia() {
                   <h2 id="acessos" className="sr-only">
                     Acessos
                   </h2>
-                  <ListaAcessos familias={familias} />
+                  <ListaAcessos familias={familias} portalAberto={portalAberto} />
                 </CardBody>
               </Card>
               {gestao ? (
