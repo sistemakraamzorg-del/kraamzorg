@@ -53,6 +53,19 @@ Diferenças que ficam de propósito (decisão da Kraamzorg pendente):
 
 PDFs de exemplo com dados fictícios (um por modelo): `~/Downloads/contratos-exemplo/`. SQL para o SQL Editor da homologação: `~/Downloads/migrations-hml/0058_contrato_modelos_oficiais.sql`.
 
+### 2c. Cláusula trocada caso a caso (03/11, Auditoria 2 item 9, migration 0065, escrita e não aplicada)
+
+Branch `r5-contrato-caso` (de `r4-junto` ＠ d3d3e22). O que a reunião de 15/10 pediu: na ata, 5.2, o Leonardo "precisa de liberdade para montar um contrato manual quando necessário, sem que o sistema o impeça" (no mesmo trecho, o pacote de 8 dias vendido na semana); ação 9, "permitir edição customizada das condições no contrato padrão, caso a caso"; nas anotações da Camila, "possibilidade de editar condições no contrato de forma customizada". Não pede um editor de modelo nem cláusula nova: pede ajustar o texto de um contrato só. O desenho segue isso.
+
+- **Banco** (`supabase/migrations/0065_contrato_clausulas_caso_a_caso.sql`): `contrato.clausulas_alteradas` (jsonb `{título da cláusula: texto}`), auditada como sensível ("[oculto]" e HMAC no log). `parametro.contrato_clausulas = {"max_caracteres": 6000}`. `api.clausulas_do_pedido` (comercial e diretoria, AAL2) devolve as cláusulas do modelo, as trocadas, se a janela está aberta e se quem lê pode trocar. `api.alterar_clausula_pedido(contrato_id, clausula, texto, motivo)`: só a diretoria, AAL2; cláusula pelo título do modelo vigente; sem travessão; até o limite; motivo obrigatório; só com a ficha recebida e antes de gerar o contrato e a cobrança, em família sem freio; texto vazio volta ao modelo; apaga a aprovação; evento (com o motivo) e log com a cláusula e "alterada" sim ou não, nunca o texto. `api.aprovar_pedido_venda`: cláusula trocada também pede a diretoria (mesma trava da 0056, `venda:pedido_precisa_diretoria`). `api.dados_para_contrato` devolve `clausulas_alteradas`. Mesmas assinaturas e grants nas redefinidas; teste 007 e ADR 0002 atualizados; pgTAP novo `supabase/tests/065_contrato_clausulas_caso_a_caso.sql` (29 asserções).
+- **PDF** (`src/lib/pdf/contrato-conteudo.ts`): o texto trocado substitui o corpo da cláusula (parágrafos, itens e grupos), em parágrafos separados por linha em branco, com as variáveis do modelo valendo (`{total_extenso}`, `{dias_extenso}`, `{pacote}`...). O quadro de valores da cláusula quinta continua calculado do pedido. Recusa travessão e cláusula trocada que não existe mais no modelo (troca de versão). O modelo em `parametro.contrato_modelo` não muda.
+- **Tela** (`/familias/[id]/pedido`, `src/modules/crm/pedido/componentes/clausulas-contrato.tsx`): na revisão, abaixo da ficha, "Cláusulas deste contrato", uma por linha (abre ao tocar). A diretoria vê o texto do modelo (ou o trocado) num campo, escreve o motivo e salva "só neste contrato", ou "Voltar ao texto do modelo". O comercial vê o texto que vai sair e o aviso de que só a diretoria troca. Selo "Trocada neste contrato". Depois de gerado o contrato, o bloco some.
+- **Demonstração** espelhando (`src/lib/dados/demonstracao/pedido.ts`, mesmo mapeamento do banco); parâmetro com paridade conferida contra a 0065.
+- **Testes**: Vitest em `src/lib/pdf/contrato.test.ts` (troca com variáveis, Anexo I, recusas, texto da tela, PDF) e `src/lib/dados/demonstracao/pedido.test.ts` (só a diretoria, recusas, aprovação, volta ao modelo); e2e escrito e não rodado: `tests/e2e/p29-p30-venda/clausulas-contrato.spec.ts` (Família Teste Estrela).
+- **Exemplo**: `~/Downloads/contratos-exemplo/contrato-exemplo-clausula-trocada.pdf` (dados fictícios, pacote de 8 dias, horário das visitas na cláusula segunda e pagamento em duas parcelas na cláusula quinta). SQL da homologação: `~/Downloads/migrations-hml/0065_contrato_clausulas_caso_a_caso.sql`.
+
+Decisões: a chave é o título da cláusula (o modelo não tem id e os títulos são únicos); a troca é da cláusula inteira, não de um item, porque o campo já vem com o texto do modelo e editar uma linha dentro dele é o mesmo gesto; uma cláusula trocada sai só com parágrafos (lista e grupos do Anexo I viram parágrafos); a cláusula nova (inexistente no modelo) fica de fora: para isso servem as condições especiais e, se virar regra, um modelo novo.
+
 ## Decisões tomadas
 
 - Reaproveitar formulário seguro, contrato, Autentique e cobrança; o pedido é uma tela nova por cima deles.
@@ -87,6 +100,11 @@ Riscos que ficaram (revisão do fim da sessão):
 - Aprovação sem conferir versão: se outra pessoa revisar entre a leitura da tela e o "Aprovar e enviar", vale o que estiver gravado. A tela já trava o botão com a revisão local não salva.
 
 Corrigido depois da revisão: freio no invólucro do formulário (link de família em bloqueio responde inválido antes de validar a ficha), lock do contrato na baixa (assinatura e pagamento simultâneos), freio em `api.pedido_cobranca`, motivo da revisão fora do log (vai no evento), desconto manual pré-preenchido na revisão.
+
+Da 0065 (cláusula caso a caso):
+- Gabriel: revisar e aplicar a 0065 (SQL em `~/Downloads/migrations-hml/`); regerar `src/lib/db/types.ts` (as duas funções novas foram escritas à mão); rodar o e2e `clausulas-contrato.spec.ts` com os outros da venda.
+- [confirmar: Leonardo] quem troca cláusula: hoje só a diretoria (o comercial vê e não aprova sozinho). Se o Leonardo entra como comercial, ele precisa do papel diretoria também.
+- [confirmar: Leonardo] limite de 6.000 caracteres por cláusula e cláusula trocada saindo só em parágrafos.
 
 Da Kraamzorg (homologação, fora do repositório):
 - `parametro.contrato_kraamzorg`: razão social, CNPJ, endereço, `representante_nome` e `representante_documento` (CPF e RG do representante só no cofre e no banco).
