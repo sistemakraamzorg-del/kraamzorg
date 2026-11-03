@@ -366,7 +366,8 @@ insert into matriz values
   ('privado.trilha',                        '{}', 'nega'),
   ('privado.trilha_item',                   '{}', 'nega'),
   ('privado.candidata',                     '{}', 'nega'),
-  ('privado.candidata_avaliacao',           '{}', 'nega');
+  ('privado.candidata_avaliacao',           '{}', 'nega'),
+  ('privado.candidata_anexo',               '{}', 'nega');
 
 create temp table esperado on commit drop as
   select m.tabela, p.papel, a.aal,
