@@ -11,9 +11,7 @@ import { formatarData } from "@/lib/formatacao";
 import { cn } from "@/lib/utils";
 import { pontosDeAtencao } from "../agrupar";
 import {
-  deDia,
   montarCronograma,
-  paraDia,
   type BarraFamilia,
   type PinNasceu,
   type SemanaCronograma,
