@@ -32,14 +32,14 @@
 -- =============================================================================
 
 -- 1. Tipo e colunas -----------------------------------------------------------
-create type public.classificacao_medico as enum ('parceiro', 'assistente');
-comment on type public.classificacao_medico is '[0064] Auditoria 2, item 47: médico parceiro (relacionamento institucional, P50) ou médico assistente (acompanha famílias, sem relacionamento comercial).';
+create type privado.classificacao_medico as enum ('parceiro', 'assistente');
+comment on type privado.classificacao_medico is '[0064] Auditoria 2, item 47: médico parceiro (relacionamento institucional, P50) ou médico assistente (acompanha famílias, sem relacionamento comercial).';
 
 alter table public.medico
   add column crm text check (crm is null or crm ~ '^[0-9]{1,8}$'),
   add column crm_uf text check (crm_uf is null or crm_uf in (
     'AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO')),
-  add column classificacao public.classificacao_medico,
+  add column classificacao privado.classificacao_medico,
   add column base_id uuid references public.medico(id) on delete set null,
   add constraint medico_crm_com_uf check ((crm is null) = (crm_uf is null));
 
@@ -173,13 +173,13 @@ declare
   v_chave  text := privado.medico_nome_chave(medicos_buscar.termo);
   v_tokens text[];
   v_crm    text := nullif(pg_catalog.regexp_replace(coalesce(medicos_buscar.termo, ''), '\D', '', 'g'), '');
-  v_classe public.classificacao_medico;
+  v_classe privado.classificacao_medico;
   v_limite integer := least(greatest(coalesce(medicos_buscar.limite, 30), 1), 100);
 begin
   perform privado.autorizar(array['comercial', 'coordenacao', 'diretoria']::public.papel_usuario[], true);
   if nullif(medicos_buscar.classificacao, '') is not null then
     begin
-      v_classe := medicos_buscar.classificacao::public.classificacao_medico;
+      v_classe := medicos_buscar.classificacao::privado.classificacao_medico;
     exception when invalid_text_representation then
       perform privado.relacao_recusar('classificacao_invalida');
     end;
@@ -239,8 +239,8 @@ declare
   v_uf     text := nullif(pg_catalog.upper(pg_catalog.btrim(medico_salvar.crm_uf)), '');
   v_id     uuid := medico_salvar.medico_id;
   v_esp    public.especialidade_medico;
-  v_classe public.classificacao_medico;
-  v_antes  public.classificacao_medico;
+  v_classe privado.classificacao_medico;
+  v_antes  privado.classificacao_medico;
 begin
   perform privado.autorizar(array['comercial', 'coordenacao', 'diretoria']::public.papel_usuario[], true);
   if v_nome is null or pg_catalog.char_length(v_nome) not between 2 and 120 then
@@ -255,7 +255,7 @@ begin
     perform privado.relacao_recusar('especialidade_invalida');
   end if;
   begin
-    v_classe := medico_salvar.classificacao::public.classificacao_medico;
+    v_classe := medico_salvar.classificacao::privado.classificacao_medico;
   exception when invalid_text_representation then
     perform privado.relacao_recusar('classificacao_invalida');
   end;

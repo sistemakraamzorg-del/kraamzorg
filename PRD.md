@@ -654,7 +654,7 @@ create table medico (
   capturado_em timestamptz,
   -- [Auditoria 2, itens 45 a 47 · 0064] base única de médicos
   crm text, crm_uf text,                       -- opcional; com CRM, a UF é obrigatória (só na base)
-  classificacao classificacao_medico,          -- 'parceiro' | 'assistente' (só na base)
+  classificacao privado.classificacao_medico,  -- 'parceiro' | 'assistente' (só na base)
   base_id uuid references medico(id)           -- no contato da família: o médico da base que ele é
 );
 ```
