@@ -75,7 +75,7 @@ test("diretoria: registro de auditoria com filtros; o financeiro não abre", asy
     page.getByRole("heading", { level: 1, name: "Registro de auditoria" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("cell").filter({ hasText: "log_auditoria" }).first(),
+    page.getByRole("cell").filter({ hasText: "Registro de auditoria" }).first(),
   ).toBeVisible();
   await semRolagemLateral(page);
   await semViolacaoGrave(page);
