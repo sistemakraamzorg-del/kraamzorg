@@ -324,10 +324,8 @@ export function CronogramaRadar({ radar }: { radar: Radar }) {
   const n = c.semanas.length;
   const visiveis = c.barras.filter((b) => !b.fora);
   const foraDaRegua = c.barras.length - visiveis.length;
-  const marcas = [
-    ...c.semanas.map((s) => s.inicio),
-    deDia(paraDia(c.semanas[n - 1]!.inicio) + 7),
-  ];
+  // Uma marca por semana (início dela): n semanas, n datas, sem a de fechamento (O-14).
+  const marcas = c.semanas.map((s) => s.inicio);
   const nasceu = new Map(radar.nasceram.map((x) => [x.familiaId, x]));
   const sem = visiveis.length === 0 && c.nasceram.length === 0;
 
@@ -348,9 +346,15 @@ export function CronogramaRadar({ radar }: { radar: Radar }) {
             className={cn(GRADE, "border-linha items-end border-b px-4 pb-2")}
           >
             <Eyebrow>Família</Eyebrow>
-            <div className="text-tinta-50 mx-3.5 flex justify-between font-mono text-[10px]">
-              {marcas.map((m) => (
-                <span key={m}>{curta(m)}</span>
+            <div className="text-tinta-50 relative mx-3.5 h-3 font-mono text-[10px]">
+              {marcas.map((m, i) => (
+                <span
+                  key={m}
+                  className="absolute"
+                  style={{ left: `${(i / n) * 100}%` }}
+                >
+                  {curta(m)}
+                </span>
               ))}
             </div>
             <Eyebrow className="text-right">Situação</Eyebrow>
