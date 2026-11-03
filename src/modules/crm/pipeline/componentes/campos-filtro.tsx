@@ -12,6 +12,8 @@ import {
 import { CampoSelecao } from "./campo-selecao";
 
 export interface ValoresFiltro {
+  /** Visão da tela (Lista ou Tabela); o filtro a mantém. Ausente = Kanban. */
+  visao?: "lista" | "tabela";
   busca?: string;
   regiaoId?: string;
   classificacao?: string;
