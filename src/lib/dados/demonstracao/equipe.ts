@@ -113,6 +113,8 @@ export interface LojaEquipe {
 
 const CHAVE_GLOBAL = "__kraamzorgLojaEquipe";
 
+const TAMANHO_MAXIMO_ANEXO_DEMO = 2_621_440;
+
 export function criarLojaEquipe(agora = Date.now()): LojaEquipe {
   const hoje = hojeEmBrasilia(new Date(agora));
   return {
@@ -332,6 +334,22 @@ export function criarEquipeDemonstracao(
   contexto: ContextoEquipeDemonstracao,
 ): EquipeRepositorio {
   const { tem, bloqueadoPorMfa } = criarContexto(contexto);
+
+  /** Coordenação e diretoria leem qualquer ficha; a enfermeira só a dela (0063). */
+  function leituraDoDocumento(profissionalId: string): LojaEquipe {
+    const l = obterLojaEquipe();
+    const propria = l.profissionais.some(
+      (p) => p.id === profissionalId && p.usuarioId === contexto.usuarioId,
+    );
+    if (
+      !contexto.usuarioId ||
+      bloqueadoPorMfa() ||
+      !(tem("coordenacao", "diretoria") || (tem("enfermeira") && propria))
+    ) {
+      semPermissao("documento da equipe");
+    }
+    return l;
+  }
 
   function exigirCoordenacao(): LojaEquipe {
     if (
@@ -948,6 +966,37 @@ export function criarEquipeDemonstracao(
       };
       l.documentos.push(novo);
       return { id: novo.id };
+    },
+
+    async arquivosDocumentos(profissionalId) {
+      const l = leituraDoDocumento(profissionalId);
+      return {
+        maxBytes: TAMANHO_MAXIMO_ANEXO_DEMO,
+        documentos: l.documentos
+          .filter((d) => d.profissionalId === profissionalId && d.arquivoPath)
+          .map((d) => d.id),
+      };
+    },
+
+    async anexarDocumento(documentoId, caminho) {
+      const l = exigirCoordenacao();
+      const d = l.documentos.find((x) => x.id === documentoId);
+      if (!d) recusar("documento_inexistente");
+      if (
+        !caminho.startsWith(`profissionais/${d.profissionalId}/documentos/${d.id}-`)
+      )
+        recusar("caminho_invalido");
+      const anterior = d.arquivoPath ?? null;
+      d.arquivoPath = caminho;
+      return { caminhoAnterior: anterior };
+    },
+
+    async caminhoDocumento(documentoId) {
+      const d = obterLojaEquipe().documentos.find((x) => x.id === documentoId);
+      if (!d) recusar("documento_inexistente");
+      leituraDoDocumento(d.profissionalId);
+      if (!d.arquivoPath) recusar("sem_arquivo");
+      return d.arquivoPath;
     },
 
     async salvarBloqueio(pedido) {

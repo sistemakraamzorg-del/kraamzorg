@@ -1159,6 +1159,35 @@ export type Database = {
         Args: { candidata_id: string; estado: string };
         Returns: Json;
       };
+      documentos_profissional_arquivos: {
+        Args: { profissional_id: string };
+        Returns: Json;
+      };
+      documento_profissional_caminho: {
+        Args: { documento_id: string };
+        Returns: Json;
+      };
+      anexar_documento_profissional: {
+        Args: { caminho: string; documento_id: string };
+        Returns: Json;
+      };
+      talento_anexos: {
+        Args: { candidata_id: string };
+        Returns: Json;
+      };
+      talento_anexar: {
+        Args: {
+          candidata_id: string;
+          caminho: string;
+          tamanho_bytes: number;
+          tipo: string;
+        };
+        Returns: Json;
+      };
+      talento_anexo_caminho: {
+        Args: { anexo_id: string };
+        Returns: Json;
+      };
       talento_obter: {
         Args: { candidata_id: string };
         Returns: Json;
@@ -4607,6 +4636,19 @@ export type Database = {
     };
     Functions: {
       candidatura_abrir: {
+        Args: never;
+        Returns: Json;
+      };
+      candidatura_anexar: {
+        Args: {
+          candidata_id: string;
+          caminho: string;
+          tamanho_bytes: number;
+          tipo: string;
+        };
+        Returns: Json;
+      };
+      candidatura_limites: {
         Args: never;
         Returns: Json;
       };

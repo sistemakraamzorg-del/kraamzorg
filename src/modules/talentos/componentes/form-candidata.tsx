@@ -5,6 +5,7 @@ import { useFormularioSemReset } from "@/modules/relacao/usar-formulario";
 import { UserPlus } from "lucide-react";
 import { TileIcone } from "@/components/ui/tile-icone";
 import { Botao } from "@/components/ui/botao";
+import { CampoArquivo } from "@/components/ui/campo-arquivo";
 import { CampoTexto } from "@/components/ui/campo-texto";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import type { DetalheCandidata } from "@/lib/dados/tipos-relacao";
@@ -97,6 +98,8 @@ export function FormularioCandidata({
         opcional
         defaultValue={candidata?.observacoes ?? ""}
       />
+      <CampoArquivo rotulo="Currículo" name="curriculo" opcional />
+      <CampoArquivo rotulo="Diploma" name="diploma" opcional />
       {estado.erro ? (
         <FaixaAlerta variante="erro" titulo="A candidata não foi salva">
           {estado.erro}

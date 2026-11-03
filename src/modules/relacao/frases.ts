@@ -64,6 +64,11 @@ const FRASES: Record<string, string> = {
   manuais_invalidos: "A trilha tem um manual repetido ou que não existe mais.",
   trilha_inexistente: "Esta trilha não existe mais. Atualize a tela.",
   papel_invalido: "Escolha o papel da trilha.",
+  anexo_tipo_invalido: "Escolha se é currículo, diploma ou outro arquivo.",
+  anexo_tamanho: "O arquivo é grande demais. Use um menor.",
+  anexo_caminho: "Não foi possível guardar o arquivo. Tente de novo.",
+  anexo_limite: "Esta candidata já tem o máximo de arquivos. Abra a ficha e confira.",
+  anexo_inexistente: "Este arquivo não está mais na ficha. Atualize a tela.",
   candidata_inexistente:
     "Esta candidata não está mais no cadastro. Atualize a tela.",
   sem_contato: "Informe o telefone ou o e-mail da candidata.",

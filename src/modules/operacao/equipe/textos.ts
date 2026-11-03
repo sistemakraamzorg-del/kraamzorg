@@ -186,6 +186,8 @@ const FRASES_RECUSA: Record<string, string> = {
   tipo_obrigatorio: "Escreva o tipo do documento.",
   profissional_inexistente: "Não achamos esta profissional.",
   documento_inexistente: "Não achamos este documento.",
+  sem_arquivo: "Este documento ainda não tem arquivo anexado.",
+  caminho_invalido: "Não foi possível guardar o arquivo. Tente de novo.",
   bloqueio_inexistente: "Este bloqueio já foi removido.",
   sem_profissional:
     "Seu acesso ainda não está ligado a uma profissional ativa. Fale com a coordenação.",

@@ -37,6 +37,7 @@ import type {
 import { obterLoja } from "./loja";
 import {
   hojeDemonstracao,
+  LIMITE_ANEXO_DEMO,
   novoId,
   obterLojaRelacao,
   type CandidataDemo,
@@ -1460,6 +1461,49 @@ export function criarRelacaoDemonstracao(
       if (!c) recusarRelacao("candidata_inexistente");
       Object.assign(c, campos);
       return c.id;
+    },
+
+    async anexos(candidataId) {
+      exigirTalentos();
+      const c = loja().candidatas.find((x) => x.id === candidataId);
+      if (!c) recusarRelacao("candidata_inexistente");
+      return {
+        maxBytes: LIMITE_ANEXO_DEMO.maxBytes,
+        maxArquivos: LIMITE_ANEXO_DEMO.candidataMaxArquivos,
+        itens: (c.anexos ?? []).map(({ caminho: _c, ...a }) => a),
+      };
+    },
+
+    async anexar(p) {
+      exigirTalentos();
+      const c = loja().candidatas.find((x) => x.id === p.candidataId);
+      if (!c) recusarRelacao("candidata_inexistente");
+      if (p.tamanhoBytes < 1 || p.tamanhoBytes > LIMITE_ANEXO_DEMO.maxBytes)
+        recusarRelacao("anexo_tamanho");
+      if (!p.caminho.startsWith(`candidatas/${c.id}/`))
+        recusarRelacao("anexo_caminho");
+      c.anexos ??= [];
+      if (c.anexos.length >= LIMITE_ANEXO_DEMO.candidataMaxArquivos)
+        recusarRelacao("anexo_limite");
+      const anexo = {
+        id: novoId(loja(), 14),
+        tipo: p.tipo,
+        caminho: p.caminho,
+        tamanhoBytes: p.tamanhoBytes,
+        origem: "coordenacao" as const,
+        criadoEm: new Date().toISOString(),
+      };
+      c.anexos.push(anexo);
+      return anexo.id;
+    },
+
+    async caminhoAnexo(anexoId) {
+      exigirTalentos();
+      for (const c of loja().candidatas) {
+        const a = c.anexos?.find((x) => x.id === anexoId);
+        if (a) return a.caminho;
+      }
+      return recusarRelacao("anexo_inexistente");
     },
 
     async mudarEstado(candidataId, estado: EstadoCandidata) {

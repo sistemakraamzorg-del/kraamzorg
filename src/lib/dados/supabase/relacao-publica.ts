@@ -67,7 +67,10 @@ export function resultadoCandidaturaDoBanco(valor: Json): ResultadoCandidatura {
   const r = objeto(valor);
   switch (r.situacao) {
     case "recebido":
-      return { situacao: "recebido" };
+      return {
+        situacao: "recebido",
+        ...(texto(r.candidata_id) ? { candidataId: String(r.candidata_id) } : {}),
+      };
     case "limite":
       return { situacao: "limite", minutos: numeroOuNulo(r.minutos) };
     case "corrigir":
@@ -135,6 +138,21 @@ export function criarRelacaoPublicaSupabase(): RelacaoPublicaRepositorio {
           origem,
         }),
       );
+    },
+    async limitesCandidatura() {
+      const r = objeto(await chamar("candidatura_limites", {}));
+      return { maxBytes: numeroOuNulo(r.max_bytes), maxArquivos: numeroOuNulo(r.max_arquivos) };
+    },
+    async anexarCandidatura(p) {
+      const r = objeto(
+        await chamar("candidatura_anexar", {
+          candidata_id: p.candidataId,
+          tipo: p.tipo,
+          caminho: p.caminho,
+          tamanho_bytes: p.tamanhoBytes,
+        }),
+      );
+      return r.situacao === "ok" || r.situacao === "limite" ? r.situacao : "recusado";
     },
   };
 }

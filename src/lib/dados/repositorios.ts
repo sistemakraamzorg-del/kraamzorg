@@ -359,6 +359,20 @@ export interface EquipeRepositorio {
   ): Promise<{ id: string; nova: boolean }>;
   salvarDocumento(pedido: PedidoDocumento): Promise<{ id: string }>;
   /**
+   * Arquivos dos documentos (0063): ids dos que têm arquivo e o tamanho
+   * máximo de um anexo. A enfermeira só pede os da própria ficha.
+   */
+  arquivosDocumentos(
+    profissionalId: string,
+  ): Promise<{ maxBytes: number | null; documentos: string[] }>;
+  /** Liga o arquivo já gravado no storage ao documento; devolve o caminho anterior. */
+  anexarDocumento(
+    documentoId: string,
+    caminho: string,
+  ): Promise<{ caminhoAnterior: string | null }>;
+  /** Caminho do arquivo no storage para assinar a URL curta (grava a abertura no log). */
+  caminhoDocumento(documentoId: string): Promise<string>;
+  /**
    * Logins com papel enfermeira ou coordenação sem outro cadastro (o já
    * ligado a `profissionalId` entra), para o campo de seleção (0057).
    */

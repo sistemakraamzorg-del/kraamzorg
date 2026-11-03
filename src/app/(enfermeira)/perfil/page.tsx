@@ -88,11 +88,17 @@ const DIAS_CURTOS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"] as const;
  */
 export default async function PaginaPerfil() {
   const sessao = await exigirSessao("/perfil");
-  const { portal } = await obterRepositorios();
+  const { portal, equipe } = await obterRepositorios();
   const [perfil, familias] = await Promise.all([
     portal.obterPerfil(),
     portal.listarFamilias(),
   ]);
+  const comArquivo = perfil.profissional.id
+    ? await equipe
+        .arquivosDocumentos(perfil.profissional.id)
+        .then((r) => r.documentos)
+        .catch(() => [] as string[])
+    : [];
   const hoje = hojeEmBrasilia();
   const dias = Array.from({ length: 7 }, (_, i) => somarDias(hoje, i));
   const visitasDoDia = (dia: string) =>
@@ -254,9 +260,21 @@ export default async function PaginaPerfil() {
                         : "sem validade"}
                     </span>
                   </span>
-                  <Selo variante={VARIANTE_SITUACAO[d.situacao]}>
-                    {ROTULO_SITUACAO_DOCUMENTO[d.situacao]}
-                  </Selo>
+                  <span className="flex flex-wrap items-center gap-3">
+                    <Selo variante={VARIANTE_SITUACAO[d.situacao]}>
+                      {ROTULO_SITUACAO_DOCUMENTO[d.situacao]}
+                    </Selo>
+                    {comArquivo.includes(d.id) ? (
+                      <a
+                        href={`/api/documentos-equipe/${d.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-apoio text-texto min-h-toque inline-flex items-center font-semibold underline underline-offset-4"
+                      >
+                        Abrir o arquivo
+                      </a>
+                    ) : null}
+                  </span>
                 </li>
               ))}
             </ul>

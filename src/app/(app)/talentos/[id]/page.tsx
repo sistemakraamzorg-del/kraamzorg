@@ -6,10 +6,11 @@ import { notFound } from "next/navigation";
 import { Selo } from "@/components/ui/selo";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { obterRepositorios } from "@/lib/dados/fabrica";
-import type { DetalheCandidata } from "@/lib/dados/tipos-relacao";
+import type { AnexosCandidata, DetalheCandidata } from "@/lib/dados/tipos-relacao";
 import { formatarData } from "@/lib/formatacao";
 import { Avatar, BlocoFicha } from "@/modules/relacao/componentes/faixa-resumo";
 import { ROTULO_ESTADO_CANDIDATA } from "@/modules/relacao/rotulos";
+import { AnexosCandidataBloco } from "@/modules/talentos/componentes/anexos-candidata";
 import { FormularioAvaliacao } from "@/modules/talentos/componentes/form-avaliacao";
 import {
   FormularioCandidata,
@@ -27,9 +28,12 @@ export default async function PaginaCandidata({
   const { id } = await params;
   await exigirSessao(`/talentos/${id}`);
   let candidata: DetalheCandidata | null = null;
+  let anexos: AnexosCandidata = { maxBytes: null, maxArquivos: null, itens: [] };
   let falhou = false;
   try {
-    candidata = await (await obterRepositorios()).relacao.talentos.obter(id);
+    const { relacao } = await obterRepositorios();
+    candidata = await relacao.talentos.obter(id);
+    if (candidata) anexos = await relacao.talentos.anexos(id);
   } catch (erro) {
     console.error(
       "[tela-erro] /talentos/[id]",
@@ -97,6 +101,14 @@ export default async function PaginaCandidata({
             nota="Onde ela está no processo de seleção."
           >
             <MudarEtapa candidataId={candidata.id} estado={candidata.estado} />
+          </BlocoFicha>
+
+          <BlocoFicha
+            id="anexos"
+            titulo="Currículo e diplomas"
+            nota="Só a coordenação e a diretoria abrem estes arquivos."
+          >
+            <AnexosCandidataBloco candidataId={candidata.id} anexos={anexos} />
           </BlocoFicha>
 
           <BlocoFicha

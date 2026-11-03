@@ -9,6 +9,7 @@ import { Card, CardBody, CardHead } from "@/components/mockup";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { Selo } from "@/components/ui/selo";
 import { exigirSessao } from "@/lib/auth/sessao";
+import { obterRepositorios } from "@/lib/dados/fabrica";
 import { formatarData } from "@/lib/formatacao";
 import { FormularioProfissional } from "@/modules/operacao/equipe/componentes/formulario-profissional";
 import { SecaoBloqueios } from "@/modules/operacao/equipe/componentes/secao-bloqueios";
@@ -99,6 +100,9 @@ export default async function PaginaProfissional({
 
   const { profissional: p, visao, linhaEscala, regioes } = detalhe;
   const logins = await listarLoginsParaCadastro(p.id);
+  const arquivos = await (await obterRepositorios()).equipe
+    .arquivosDocumentos(p.id)
+    .catch(() => ({ maxBytes: null, documentos: [] as string[] }));
 
   return (
     <>
@@ -174,6 +178,8 @@ export default async function PaginaProfissional({
             profissionalId={p.id}
             documentos={p.documentos}
             tiposSugeridos={visao.documentoTipos}
+            comArquivo={arquivos.documentos}
+            maxBytes={arquivos.maxBytes}
           />
         </Secao>
 
