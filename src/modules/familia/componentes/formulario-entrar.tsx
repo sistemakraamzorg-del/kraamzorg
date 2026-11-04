@@ -98,8 +98,8 @@ export function FormularioEntrar({
           <p className="text-corpo text-texto">{textos.limite}</p>
         ) : resultado?.situacao === "fechado" ? (
           <p className="text-corpo text-texto" data-teste="portal-fechado">
-            O portal da família ainda não está aberto. Quando abrir, a equipe da
-            Kraamzorg avisa você por aqui.
+            O portal da família está quase pronto. Assim que abrir, a equipe da
+            Kraamzorg avisa você pelo WhatsApp.
           </p>
         ) : resultado?.situacao === "verificacao" ? (
           <p className="text-corpo text-texto">
