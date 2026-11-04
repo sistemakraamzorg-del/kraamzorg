@@ -231,9 +231,9 @@ insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, statu
   ('candidatura_erro', 'site', 'familia',
    'Não conseguimos receber a candidatura agora. Nada foi enviado. Tente de novo em instantes.', array[]::text[], 'rascunho'),
 
-  -- P50 · aviso da tela de parceiros médicos (para a equipe); 0064 (N-08) tirou "brinde"
+  -- P50 · aviso da tela de parceiros médicos (para a equipe); 0064 (N-08) tirou "brinde"; 0069 aprova o texto em hml (o seed entra sempre como rascunho)
   ('parceiros_aviso_vedacao', 'site', 'equipe',
-   'Parceria com médicos é relacionamento institucional. A Kraamzorg não paga comissão nem qualquer contrapartida financeira por indicação de paciente, porque a ética médica veda isso. Esta tela não tem campo de valor e não deve ganhar um. Texto a validar com o Leonardo e o jurídico da Kraamzorg.',
+   'Parceria com médicos é relacionamento institucional. A Kraamzorg não paga comissão nem qualquer contrapartida financeira por indicação de paciente, porque a ética médica veda isso. Esta tela não tem campo de valor e não deve ganhar um.',
    array[]::text[], 'rascunho')
 on conflict (chave) do update
   set canal = excluded.canal, destinatario = excluded.destinatario, texto = excluded.texto,

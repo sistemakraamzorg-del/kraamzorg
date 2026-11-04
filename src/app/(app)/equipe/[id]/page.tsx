@@ -25,6 +25,8 @@ import {
   type DetalheProfissional,
 } from "@/modules/operacao/equipe/dados";
 import { ROTULO_FUNCAO } from "@/modules/operacao/equipe/textos";
+import { BlocoAvaliacoesDe } from "@/modules/operacao/avaliacoes/componentes/avaliacoes-enfermeira";
+import { obterTelaAvaliacoes } from "@/modules/operacao/avaliacoes/dados";
 
 export const metadata: Metadata = { title: "Profissional · Kraamzorg OS" };
 
@@ -103,6 +105,11 @@ export default async function PaginaProfissional({
   const arquivos = await (await obterRepositorios()).equipe
     .arquivosDocumentos(p.id)
     .catch(() => ({ maxBytes: null, documentos: [] as string[] }));
+  // Avaliações das famílias (0067): só coordenação e diretoria leem; para os
+  // outros papéis, ou se a leitura falhar, a seção não aparece.
+  const avaliacoes = p.atendeVisitas
+    ? await obterTelaAvaliacoes(p.id).catch(() => null)
+    : null;
 
   return (
     <>
@@ -172,6 +179,17 @@ export default async function PaginaProfissional({
             </Secao>
           ) : null}
         </div>
+
+        {avaliacoes?.situacao === "ok" ? (
+          <Secao id="avaliacoes" titulo="Avaliações das famílias">
+            <BlocoAvaliacoesDe
+              resumo={avaliacoes.avaliacoes.resumo.find(
+                (r) => r.profissionalId === p.id,
+              )}
+              itens={avaliacoes.avaliacoes.itens}
+            />
+          </Secao>
+        ) : null}
 
         <Secao id="documentos" titulo="Documentos">
           <SecaoDocumentos

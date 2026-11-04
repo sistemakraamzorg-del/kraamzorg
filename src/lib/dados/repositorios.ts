@@ -327,6 +327,8 @@ export interface OperacaoRepositorio {
   /** Um campo por vez; é o que o motor offline sobe. */
   salvarCampo(pedido: PedidoSalvarCampo): Promise<ResultadoSalvarCampo>;
   concluirEntrevista(consultaId: string): Promise<ResultadoNascimento>;
+  /** O-07: agendada que não aconteceu; volta para a fila de agendamento. */
+  marcarConsultaNaoRealizada(consultaId: string): Promise<void>;
   // Designação (P36)
   alocacao(familiaId: string): Promise<AlocacaoFamilia>;
   oferecer(pedido: PedidoOferecer): Promise<void>;

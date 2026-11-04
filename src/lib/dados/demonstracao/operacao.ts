@@ -983,6 +983,38 @@ export function criarOperacaoDemonstracao(
       return { estagioP2: f.estagioP2 };
     },
 
+    async marcarConsultaNaoRealizada(consultaId) {
+      exigirCoordenacao();
+      const l = loja();
+      const c = l.consultas.find((x) => x.id === consultaId);
+      if (!c || c.status === "cancelada" || c.status === "nao_realizada")
+        recusar("sem_consulta");
+      if (c.status === "realizada") recusar("consulta_ja_realizada");
+      if (
+        c.status !== "agendada" ||
+        c.agendadaPara === null ||
+        new Date(c.agendadaPara).getTime() > Date.now()
+      )
+        recusar("consulta_ainda_nao_passou");
+      c.status = "nao_realizada";
+      c.versao += 1;
+      l.consultas.push({
+        ...structuredClone(c),
+        id: uuid(),
+        status: "pendente",
+        agendadaPara: null,
+        realizadaEm: null,
+        versao: 1,
+      });
+      tarefa(
+        l,
+        c.familiaId,
+        "agendar_prenatal",
+        "Remarcar a consulta pré-natal (a anterior não aconteceu)",
+        c.urgente ? "maxima" : "alta",
+      );
+    },
+
     // --- Designação ------------------------------------------------------------------------------
 
     async alocacao(familiaId): Promise<AlocacaoFamilia> {

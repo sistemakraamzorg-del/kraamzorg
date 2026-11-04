@@ -249,7 +249,7 @@ export function QuadroPipeline({
                       : `${n} famílias já seguem no Atendimento.`}
                   </p>
                   <Link
-                    href="/familias"
+                    href="/familias?fase=atendimento"
                     className="min-h-toque lg:min-h-6 font-semibold underline underline-offset-4"
                   >
                     Ver no Atendimento

@@ -9,7 +9,12 @@ import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { ListaFamilias } from "@/modules/crm/ficha/componentes/lista-familias";
 import { listarFamiliasTela } from "@/modules/crm/ficha/dados";
-import { ORDENS, type OrdemFamilias } from "@/modules/crm/ficha/lista-familias";
+import {
+  FILTROS_FASE,
+  ORDENS,
+  type FiltroFase,
+  type OrdemFamilias,
+} from "@/modules/crm/ficha/lista-familias";
 import type { FamiliaListaTela } from "@/modules/crm/ficha/tipos";
 
 export const metadata: Metadata = { title: "Famílias · Kraamzorg OS" };
@@ -44,6 +49,10 @@ export default async function PaginaFamilias({
   const ordem = ORDENS.some((o) => o.valor === ordemPedida)
     ? (ordemPedida as OrdemFamilias)
     : "nome";
+  const fasePedida = texto(pesquisa, "fase");
+  const filtro = FILTROS_FASE.some((f) => f.valor === fasePedida)
+    ? (fasePedida as FiltroFase)
+    : "todas";
 
   let familias: FamiliaListaTela[] = [];
   let resultadoBusca: FamiliaListaTela[] | undefined;
@@ -96,6 +105,7 @@ export default async function PaginaFamilias({
             buscaInicial={busca ?? ""}
             resultadoBusca={resultadoBusca}
             ordemInicial={ordem}
+            filtroInicial={filtro}
             truncada={familias.length >= LIMITE_LISTA}
           />
         )}

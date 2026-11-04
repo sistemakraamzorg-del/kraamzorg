@@ -18,6 +18,8 @@ const FRASES: Record<string, string> = {
     "Esta família está em estado sensível. Nada é marcado nem oferecido até a coordenação liberar.",
   sem_consulta:
     "Esta família ainda não tem consulta pré-natal. Ela nasce quando o pagamento é confirmado.",
+  consulta_ainda_nao_passou:
+    "Só dá para marcar como não realizada uma consulta agendada cujo horário já passou.",
   consulta_ja_realizada:
     "A entrevista desta família já foi concluída. Abra a entrevista para ver as respostas.",
   consulta_encerrada:

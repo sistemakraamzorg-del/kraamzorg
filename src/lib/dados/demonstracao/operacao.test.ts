@@ -265,6 +265,28 @@ describe("consulta pré-natal e entrevista (P35)", () => {
       ),
     ).toHaveLength(0);
   });
+
+  it("consulta que não aconteceu: recusa a futura; a passada vira não realizada e abre uma pendente", async () => {
+    const { operacao } = repos("coordenacao");
+    const familiaId = await idDaFamilia("Begônia");
+    await operacao.agendarConsulta({
+      familiaId,
+      agendadaPara: new Date(Date.now() + 86_400_000).toISOString(),
+    });
+    const loja = obterLojaOperacao();
+    const antiga = loja.consultas.find(
+      (c) => c.familiaId === familiaId && c.status === "agendada",
+    )!;
+    await recusaCom(
+      operacao.marcarConsultaNaoRealizada(antiga.id),
+      "consulta_ainda_nao_passou",
+    );
+    antiga.agendadaPara = new Date(Date.now() - 3_600_000).toISOString();
+    await operacao.marcarConsultaNaoRealizada(antiga.id);
+    const doFamilia = loja.consultas.filter((c) => c.familiaId === familiaId);
+    expect(antiga.status).toBe("nao_realizada");
+    expect(doFamilia.filter((c) => c.status === "pendente")).toHaveLength(1);
+  });
 });
 
 describe("designação (P36)", () => {

@@ -11,6 +11,7 @@ import { formatarDataHora } from "@/lib/formatacao";
 import { ROTULO_STATUS_CONSULTA } from "../../comum/rotulos";
 import { frasePorOndeParou } from "../agrupar";
 import { PLANO_ENTREVISTA_PRENATAL } from "../plano-etapas";
+import { MarcarNaoRealizada } from "./marcar-nao-realizada";
 
 /**
  * Uma consulta pré-natal na lista da coordenação (direção "Colo"): quem é,
@@ -27,8 +28,8 @@ export function CartaoConsulta({
   const total = PLANO_ENTREVISTA_PRENATAL.length;
   const concluida = consulta.status === "realizada";
   const semData = consulta.status === "pendente";
-  // O-07: agendada com a data no passado e sem registro. A tela avisa; marcar
-  // "não compareceu" no banco fica para outra sessão (ver docs).
+  // O-07: agendada com a data no passado e sem registro. A tela avisa e
+  // oferece marcar como não realizada (api.prenatal_marcar_nao_realizada).
   const dataPassou = dataDaConsultaPassou(consulta);
   const emAndamento =
     !concluida && (consulta.iniciadaEm !== null || consulta.etapa !== null);
@@ -133,14 +134,22 @@ export function CartaoConsulta({
         <p className="text-apoio text-texto-2">{ondeParou}</p>
       )}
 
-      <Botao
-        asChild
-        variante="primario"
-        tamanho="compacto"
-        className="mt-auto self-start"
-      >
-        <Link href={`/prenatal/${consulta.familiaId}`}>{rotuloAcao}</Link>
-      </Botao>
+      <div className="mt-auto flex flex-col gap-2">
+        <Botao
+          asChild
+          variante="primario"
+          tamanho="compacto"
+          className="self-start"
+        >
+          <Link href={`/prenatal/${consulta.familiaId}`}>{rotuloAcao}</Link>
+        </Botao>
+        {dataPassou ? (
+          <MarcarNaoRealizada
+            consultaId={consulta.consultaId}
+            familiaId={consulta.familiaId}
+          />
+        ) : null}
+      </div>
     </Card>
   );
 }

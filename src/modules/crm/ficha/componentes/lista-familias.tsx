@@ -329,6 +329,7 @@ export function ListaFamilias({
   buscaInicial = "",
   resultadoBusca,
   ordemInicial = "nome",
+  filtroInicial = "todas",
   truncada = false,
 }: {
   /** Todas as famílias que o papel vê (até o limite da lista). */
@@ -341,11 +342,13 @@ export function ListaFamilias({
    */
   resultadoBusca?: FamiliaListaTela[];
   ordemInicial?: OrdemFamilias;
+  /** K-01: `?fase=atendimento` vindo do pipeline já abre filtrado. */
+  filtroInicial?: FiltroFase;
   /** A lista chegou no limite: nem toda família está aqui sem busca. */
   truncada?: boolean;
 }) {
   const [consulta, definirConsulta] = React.useState(buscaInicial);
-  const [filtro, definirFiltro] = React.useState<FiltroFase>("todas");
+  const [filtro, definirFiltro] = React.useState<FiltroFase>(filtroInicial);
   const [ordem, definirOrdem] = React.useState<OrdemFamilias>(ordemInicial);
   const idFormulario = React.useId();
 

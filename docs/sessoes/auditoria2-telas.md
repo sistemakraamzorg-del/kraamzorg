@@ -17,6 +17,13 @@ Branch `r4-telas-ajustes`, de `revisao2-homologacao` (95b22cb). Sem migration, s
 | O-07 | Consulta pré-natal "agendada" com data vencida ganha o selo "A data passou: confirme com a família". | `operacao/prenatal/componentes/cartao-consulta.tsx` |
 | 7 | Na proposta aberta, a diretoria vê "Criar pacote sob medida". Abre Configurações, aba Pacotes, com "Voltar para a proposta" (só aceita caminho `/familias/<uuid>/proposta`). | `familias/[id]/proposta/page.tsx`, `configuracoes/page.tsx` |
 
+## Fechado em 04/11 (migration 0069)
+
+- **O-07 completo:** botão "A consulta não aconteceu" no cartão com data vencida (`api.prenatal_marcar_nao_realizada`, coordenação e diretoria, AAL2, log só com ids). A antiga vira `nao_realizada`, nasce uma pendente com as respostas e a tarefa de remarcar.
+- **K-01:** "Ver no Atendimento" abre `/familias?fase=atendimento`, já filtrado.
+- **41/43:** perguntas do Forms transcritas (docs/referencia-pesquisa.md); média da enfermeira pela `nota_enfermeira`; avaliações na ficha da profissional (Equipe).
+- **N-08:** aviso dos parceiros aprovado, sem a nota "a validar".
+
 ## O que ficou de fora
 
 - **K-11 a K-13.** A auditoria só traz o título ("etiqueta genérica", filtro "Futuro", bairro como cidade) e o exemplo "Camila Teste 14.10 / Pinheiros", que é dado de teste. "Futuro" é a região de Campinas e Sorocaba em Regiões; esconder ou renomear é decisão de produto. Preciso da Camila dizendo onde viu cada um.
