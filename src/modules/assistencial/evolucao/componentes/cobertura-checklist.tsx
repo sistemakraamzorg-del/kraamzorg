@@ -60,7 +60,7 @@ export function CoberturaChecklist({
     <div className="flex flex-col gap-5">
       <section
         aria-labelledby="checklist-dias-titulo"
-        className="flex flex-col gap-3"
+        className="@container flex flex-col gap-3"
       >
         <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h3
@@ -78,7 +78,10 @@ export function CoberturaChecklist({
             de {dias.length}
           </p>
         </div>
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+        {/* Grade pela largura da própria faixa (container query): 6 dias
+            numa linha só quando cada cartão tem uns 140 px; senão 3 + 3 ou
+            2 + 2 + 2. O selo "Ainda não chegou" não quebra linha. */}
+        <ul className="grid grid-cols-2 gap-2 @[440px]:grid-cols-3 @[880px]:grid-cols-6">
           {dias.map((dia) => (
             <li key={dia.diaNumero}>
               <CartaoDia dia={dia} />
