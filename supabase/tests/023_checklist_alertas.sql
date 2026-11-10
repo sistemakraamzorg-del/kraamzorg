@@ -117,7 +117,7 @@ returns jsonb language sql stable as $$
                               'temperatura', p_temp, 'frequencia_cardiaca', 78),
     '2.5', jsonb_build_object('turgidas_ou_secretantes', true, 'flacidas', false, 'ingurgitadas', false),
     '2.6', jsonb_build_object('dor_mamilos_amamentar', false, 'evn', 0, 'intervencoes_para_dor', 'Nenhuma'),
-    '2.7', jsonb_build_object('lesao_mamilar', 'nao', 'nts', 0, 'interrupcao_adequada_succao', true),
+    '2.7', jsonb_build_object('lesao_mamilar', 'nao', 'interrupcao_adequada_succao', true),
     '2.8', jsonb_build_object('latch', jsonb_build_object('valor', 9, 'complemento', 'otimo'), 'teste_da_linguinha', 'normal'),
     '2.9', jsonb_build_object('fbm_aplicada', jsonb_build_array('nao_aplicada')),
     '2.10', jsonb_build_object('bicos_artificiais', false, 'forros_e_conchas', false, 'bomba_de_extracao', false),

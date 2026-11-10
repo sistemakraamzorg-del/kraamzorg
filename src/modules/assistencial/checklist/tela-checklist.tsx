@@ -555,8 +555,10 @@ function Edicao({
 
   const doc4 = checklist.instrumentoDoc4;
   const apoiosDoCampo = (bloco: string, campo: string): Bloco[] =>
-    (doc4?.blocos ?? []).filter(
-      (b) => b.apoia_campo?.split(":")[1] === `${bloco}.${campo}`,
+    (doc4?.blocos ?? []).filter((b) =>
+      (b.apoia_campo?.split(":")[1] ?? "")
+        .split(",")
+        .includes(`${bloco}.${campo}`),
     );
 
   const nomesDeOutras: string[] = []; // o aparelho guarda só as famílias do dia (P38)

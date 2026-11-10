@@ -277,7 +277,7 @@ function registroDoDia(
   if (caso.comLesao && dia >= 2 && dia <= 4) {
     dados["2.7"] = {
       lesao_mamilar: "esquerda",
-      nts: 3,
+      nts_esquerda: 3,
       interrupcao_adequada_succao: true,
     };
   }

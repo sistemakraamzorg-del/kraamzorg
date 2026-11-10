@@ -272,7 +272,6 @@ export function dadosDeExemplo(
     },
     "2.7": {
       lesao_mamilar: "nao",
-      nts: 0,
       interrupcao_adequada_succao: true,
     },
     "2.8": {

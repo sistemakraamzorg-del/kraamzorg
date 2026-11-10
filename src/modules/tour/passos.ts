@@ -816,11 +816,11 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   "/pos-venda": {
     titulo: "Pós-venda",
     serve:
-      "O pós-venda cuida da pesquisa de satisfação de quem terminou o cuidado. O NPS é a nota de 0 a 10 que mede se a família indicaria a Kraamzorg.",
+      "Pesquisa de satisfação de quem terminou o cuidado. O NPS é a nota de 0 a 10. Não sai sozinha: no fim do atendimento, a coordenação recebe a tarefa de enviar.",
     fazer: [
-      "Gere o link da pesquisa para quem não recebeu",
-      "Leia as respostas recentes e as notas",
-      "Siga a ação indicada para cada faixa de nota",
+      "Gere o link da pesquisa da família",
+      "Mande pelo WhatsApp da coordenação e toque em Marcar como enviada",
+      "Leia as respostas e siga a ação de cada nota",
     ],
     ondeFica:
       "Os números e os gráficos ficam no alto; as respostas recentes, no meio; as famílias, com Gerar o link da pesquisa, embaixo. No menu, a tela se chama Pós-venda.",
