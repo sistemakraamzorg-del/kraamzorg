@@ -1108,6 +1108,41 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
     ondeFica: "No computador, tudo isso já aparece na barra lateral.",
   },
 
+  // [v4.8, R6c] Caixa de solicitações do suporte (PRD 12, T-21).
+  "/mais/solicitacoes": {
+    titulo: "Solicitações",
+    serve:
+      "As solicitações são os pedidos de ajuda ao suporte do sistema. Cada uma tem um estado, para nada se perder.",
+    fazer: [
+      "Toque em Nova solicitação e conte o que aconteceu",
+      "Acompanhe o estado: aberta, aguardando retorno ou resolvida",
+      "Responda os comentários e reabra se o problema voltar",
+    ],
+    ondeFica:
+      "Fica no menu, no grupo Sistema. O filtro de estado está no alto e cada solicitação abre com o histórico.",
+    dica: "Não escreva nome de família nem dado de saúde na solicitação.",
+    porPapel: {
+      coordenacao: {
+        serve:
+          "As solicitações são os pedidos de ajuda ao suporte do sistema. Você vê as de todos e comenta em cada uma.",
+        fazer: [
+          "Abra uma solicitação para ler o histórico",
+          "Comente para dar mais detalhes ao suporte",
+          "Peça à diretoria para mudar o estado",
+        ],
+      },
+      diretoria: {
+        serve:
+          "As solicitações são os pedidos de ajuda da equipe ao suporte. Você vê as de todos e muda o estado de cada uma.",
+        fazer: [
+          "Abra uma solicitação para ler o histórico",
+          "Comente para pedir mais detalhes a quem abriu",
+          "Mude o estado para aguardando retorno ou resolvida",
+        ],
+      },
+    },
+  },
+
   "/hoje": {
     titulo: "Hoje",
     serve:

@@ -492,6 +492,32 @@
     "descricao": "PRD 7.1, 22.2 C-14; formato exato exigido por privado.calcular_score (P17, migration 0010): três eixos com peso e componentes de 0 a 1, mais os critérios de cada componente [confirmar: Leonardo, pesos internos e critérios]."
   },
   {
+    "chave": "solicitacoes_suporte",
+    "valor": {
+      "titulo_max": 120,
+      "descricao_max": 2000,
+      "comentario_max": 1000,
+      "tela_max": 200,
+      "lista_max": 100,
+      "canais": ["app"],
+      "avisos": {
+        "nova": {
+          "titulo": "Nova solicitação de suporte",
+          "corpo": "Alguém da equipe abriu uma solicitação. Abra para ler e responder."
+        },
+        "comentario": {
+          "titulo": "Há um comentário novo em uma solicitação",
+          "corpo": "Uma solicitação de suporte recebeu uma resposta. Abra para ler."
+        },
+        "estado": {
+          "titulo": "Uma solicitação sua mudou de estado",
+          "corpo": "O estado de uma solicitação sua foi atualizado. Abra para ver."
+        }
+      }
+    },
+    "descricao": "[v4.8, R6c, T-21] Caixa de solicitações do suporte (ação 59): tamanho máximo do título, da descrição, do comentário e do caminho da tela de origem, quantas solicitações a lista traz, canais do aviso interno e o texto dos três avisos (nova, comentário e mudança de estado). O aviso nunca leva o título nem o texto da solicitação."
+  },
+  {
     "chave": "taxa_visivel_agente",
     "valor": false,
     "descricao": "PRD 6.8, 22.2 C-17: a Isadora nunca confirma o valor da taxa de deslocamento, só avisa que existe e passa para o comercial.",

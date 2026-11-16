@@ -67,6 +67,7 @@ export type NomeIcone =
   | "talentos"
   | "treinamentos"
   | "auditoria"
+  | "solicitacoes"
   | "mais";
 
 export interface Rota {
@@ -306,6 +307,14 @@ export const ROTAS = {
     dono: "P07 e Auditoria 2 S-06",
     casca: "app",
   },
+  // [v4.8, R6c] Caixa de solicitações do suporte (ação 59): mora dentro de Mais.
+  solicitacoes: {
+    caminho: "/mais/solicitacoes",
+    rotulo: "Solicitações",
+    icone: "solicitacoes",
+    dono: "P10 e R6c (ação 59)",
+    casca: "app",
+  },
   mais: {
     caminho: "/mais",
     rotulo: "Mais",
@@ -418,7 +427,7 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
           "portalFamilia",
         ],
       },
-      { titulo: "Sistema", itens: ["agente", "manuais"] },
+      { titulo: "Sistema", itens: ["agente", "manuais", "solicitacoes"] },
     ],
     ocultas: TRANSFERENCIAS_DENTRO_DAS_CONVERSAS,
     inicio: "inicio",
@@ -451,7 +460,10 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
         titulo: "Experiência",
         itens: ["familias", "conversas", "posVenda", "portalFamilia"],
       },
-      { titulo: "Sistema", itens: ["configuracoes", "manuais"] },
+      {
+        titulo: "Sistema",
+        itens: ["configuracoes", "manuais", "solicitacoes"],
+      },
     ],
     ocultas: TRANSFERENCIAS_DENTRO_DAS_CONVERSAS,
     inicio: "inicio",
@@ -471,7 +483,7 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
           "marketing",
         ],
       },
-      { titulo: "Sistema", itens: ["manuais"] },
+      { titulo: "Sistema", itens: ["manuais", "solicitacoes"] },
     ],
     inicio: "inicio",
   },
@@ -479,7 +491,7 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
     abas: ["inicio", "mais"],
     grupos: [
       { titulo: "Gestão", itens: ["inicio", "marketing"] },
-      { titulo: "Sistema", itens: ["manuais"] },
+      { titulo: "Sistema", itens: ["manuais", "solicitacoes"] },
     ],
     inicio: "inicio",
   },
@@ -526,7 +538,14 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
       },
       {
         titulo: "Sistema",
-        itens: ["agente", "configuracoes", "sessoes", "auditoria", "manuais"],
+        itens: [
+          "agente",
+          "configuracoes",
+          "sessoes",
+          "auditoria",
+          "manuais",
+          "solicitacoes",
+        ],
       },
     ],
     ocultas: TRANSFERENCIAS_DENTRO_DAS_CONVERSAS,

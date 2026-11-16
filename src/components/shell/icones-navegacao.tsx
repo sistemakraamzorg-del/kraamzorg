@@ -17,6 +17,7 @@ import {
   House,
   Inbox,
   Kanban,
+  LifeBuoy,
   ListChecks,
   ScrollText,
   ListTodo,
@@ -77,6 +78,7 @@ export const ICONES_NAVEGACAO: Record<NomeIcone, LucideIcon> = {
   talentos: UserSearch,
   treinamentos: GraduationCap,
   auditoria: ScrollText,
+  solicitacoes: LifeBuoy,
   mais: Ellipsis,
 };
 

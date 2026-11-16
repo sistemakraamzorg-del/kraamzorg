@@ -102,6 +102,8 @@ describe("barra lateral agrupada (PRD 20.4)", () => {
       "Acessos ao sistema",
       "Registro de auditoria",
       "Manuais",
+      // [v4.8, R6c] caixa de solicitações do suporte
+      "Solicitações",
     ]);
     for (const papel of PAPEIS.filter((p) => p !== "diretoria")) {
       expect(podeAbrir([papel], "/sessoes")).toBe(false);
@@ -185,7 +187,30 @@ describe("Mais, início e acesso", () => {
       "portalFamilia",
       "agente",
       "manuais",
+      "solicitacoes",
     ]);
+  });
+
+  it("a caixa de solicitações (R6c) abre para a equipe com o menu Mais, e não para enfermeira nem contadora", () => {
+    for (const papel of [
+      "comercial",
+      "financeiro",
+      "marketing",
+      "coordenacao",
+      "diretoria",
+    ] as const) {
+      expect(podeAbrir([papel], "/mais/solicitacoes"), papel).toBe(true);
+      expect(podeAbrir([papel], "/mais/solicitacoes/nova"), papel).toBe(true);
+      expect(
+        gruposDoMais([papel]).flatMap((g) => g.itens.map((i) => i.id)),
+        papel,
+      ).toContain("solicitacoes");
+    }
+    for (const papel of ["enfermeira", "contadora"] as const) {
+      expect(podeAbrir([papel], "/mais/solicitacoes"), papel).toBe(false);
+    }
+    // a tela de notificações continua dentro de Mais, aberta como antes
+    expect(podeAbrir(["comercial"], "/mais/notificacoes")).toBe(true);
   });
 
   it("Transferências saiu da navegação, mas a rota continua aberta para quem já abria (leva às conversas)", () => {
