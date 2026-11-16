@@ -152,6 +152,7 @@ export async function CascaApp({
           grupos={grupos}
           nome={sessao.nome}
           papeis={descreverPapeis(sessao.papeis)}
+          comNotificacoes={abas.some((a) => a.caminho === "/mais")}
         />
         <main
           id="conteudo"

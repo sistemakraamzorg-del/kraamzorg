@@ -343,7 +343,9 @@ create or replace function privado.pesquisa_pedir_envio() returns trigger
 begin
   if privado.venda_parametro('pesquisa_envio_automatico') is not distinct from 'true'::jsonb then
     begin
-      perform privado.chamar_rota_automacao(null, '/pesquisa',
+      -- o primeiro argumento só vai no cabeçalho X-Automacao-Execucao-Id; a
+      -- execução de verdade nasce no preparo, então aqui segue o id do pós-venda
+      perform privado.chamar_rota_automacao(new.id, '/pesquisa',
         pg_catalog.jsonb_build_object('pos_venda_id', new.id));
     exception when others then
       null;

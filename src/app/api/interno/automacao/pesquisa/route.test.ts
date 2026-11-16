@@ -30,7 +30,7 @@ function requisicao(corpo: unknown, autorizacao?: string): NextRequest {
 
 beforeEach(() => {
   process.env.AUTOMACAO_INTERNO_TOKEN = "token-de-teste-bem-comprido";
-  delete process.env.APP_BASE_URL;
+  process.env.APP_BASE_URL = "https://app.exemplo.invalid";
   enviar.mockReset();
 });
 
@@ -83,7 +83,21 @@ describe("POST /api/interno/automacao/pesquisa", () => {
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ enviado: true });
     // telefone e texto do corpo são ignorados: vêm sempre do banco
-    expect(enviar).toHaveBeenCalledWith(ID, "http://localhost");
+    // o link usa o endereço público configurado, nunca o da requisição
+    expect(enviar).toHaveBeenCalledWith(ID, "https://app.exemplo.invalid");
+  });
+
+  it("sem APP_BASE_URL, não prepara nada: o link nunca sai com o endereço interno da chamada", async () => {
+    delete process.env.APP_BASE_URL;
+    const r = await POST(
+      requisicao({ pos_venda_id: ID }, "Bearer token-de-teste-bem-comprido"),
+    );
+    expect(r.status).toBe(503);
+    expect(await r.json()).toEqual({
+      enviado: false,
+      motivo: "app_base_url_ausente",
+    });
+    expect(enviar).not.toHaveBeenCalled();
   });
 
   it("erro por dentro vira 500 sem detalhe", async () => {

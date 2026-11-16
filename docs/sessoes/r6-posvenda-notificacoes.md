@@ -43,7 +43,7 @@ Caminho (PRD 7.4, D-11 ajustada):
 
 1. O pós-venda nasce como antes (0024, quando o registro do último dia entra). A tarefa humana `enviar_pesquisa` **continua nascendo**, como antes.
 2. Um gatilho novo em `pos_venda` (`pedir_envio_pesquisa`), com `parametro.pesquisa_envio_automatico` ligado, pede o envio à rota interna do app por `privado.chamar_rota_automacao` (a base vem de `parametro.automacao_rota_interna`, o token do Vault). Se o pedido falhar (sem parâmetro, sem segredo, `pg_net` fora do ar), nada é desfeito: o registro do último dia fica gravado e a tarefa humana cuida do envio.
-3. A rota `POST /api/interno/automacao/pesquisa` confere o token em tempo constante e recebe só o id do pós-venda. Telefone, texto, canal e freio vêm do banco.
+3. A rota `POST /api/interno/automacao/pesquisa` confere o token em tempo constante e recebe só o id do pós-venda. Telefone, texto, canal e freio vêm do banco. O link que vai para a família usa só `APP_BASE_URL`: quem chama a rota é o banco, por um endereço que pode ser interno. Sem `APP_BASE_URL` a rota responde 503 antes de preparar, a tentativa automática não é gasta e a tarefa humana segue aberta.
 4. `public.pesquisa_envio_preparar` (só `service_role`): parâmetro ligado, pós-venda aguardando envio, **uma tentativa automática por pós-venda** (reserva em `automacao_execucao`, com a linha do pós-venda travada), texto `pesquisa_convite` com status `aprovado`, `privado.pode_executar` e `privado.pode_enviar_mensagem` no canal vigente (`whatsapp_canal_agente`: `uazapi` ou `cloud_api`, padrão `cloud_api`). Gera o link de uso único (só o sha256 fica no banco).
 5. O adaptador de mensageria (`src/lib/messaging`) envia. O verificador que ele recebe chama `public.pesquisa_envio_liberado`, que reconsulta `pode_executar` e `pode_enviar_mensagem` naquele instante. No `cloud_api`, a janela de 24 horas e o modelo aprovado pela Meta vêm do preparo: fora da janela, sem modelo aprovado, nada sai.
 6. `public.pesquisa_envio_registrar`. Enviado: anda o pipeline 4 para `pesquisa_enviada`, conclui a tarefa `enviar_pesquisa`, grava a mensagem na conversa **sem o link** e loga. Não enviado: invalida o link gerado, marca a execução como `falhou` com o motivo e deixa a tarefa aberta.
@@ -87,7 +87,8 @@ Arquivos: `src/lib/dados/respostas-pesquisa.ts`, `tipos-ocorrencia.ts`, `supabas
 ## Arquivos compartilhados tocados (menor mudança, bloco próprio)
 
 - `src/lib/db/cliente-servico.ts` e `cliente-servico.test.ts`: motivo novo `rotas_internas` e dois arquivos autorizados.
-- `src/components/shell/navegacao-app.tsx`: link "Notificações" na barra lateral.
+- `src/components/shell/navegacao-app.tsx` e `casca-app.tsx`: link "Notificações" na barra lateral, só para quem tem a aba Mais.
+- `supabase/LIGAR.md`: o nome da variável do token das rotas internas.
 - `src/components/ui/barra-lateral.tsx` e `abas-inferiores.tsx`: uma linha cada (`IndicadorDoLink`).
 - `src/app/(app)/mais/page.tsx`: link "Notificações".
 - `src/app/(app)/agente/page.tsx` e `src/app/(app)/pipeline/page.tsx`: só a ordem das consultas.
@@ -100,12 +101,14 @@ Arquivos: `src/lib/dados/respostas-pesquisa.ts`, `tipos-ocorrencia.ts`, `supabas
 Dependem do Gabriel:
 
 - Revisar e aplicar a `0078_posvenda_notificacoes.sql` (depois das outras da R6, na ordem dos números). Rodar o pgTAP `078`.
-- Para o envio automático sair de verdade: `AUTOMACAO_INTERNO_TOKEN` no servidor do app com o mesmo valor do segredo `automacao_interno_token` do Vault; `parametro.automacao_rota_interna` com o endereço real do app (`https://.../api/interno/automacao`); `APP_BASE_URL` (o link da pesquisa usa esse endereço); `pg_net` ativo.
+- Para o envio automático sair de verdade: `AUTOMACAO_INTERNO_TOKEN` no servidor do app com o mesmo valor do segredo `automacao_interno_token` do Vault; `parametro.automacao_rota_interna` com o endereço real do app (`https://.../api/interno/automacao`); `APP_BASE_URL` com o endereço público (obrigatório: sem ele a rota não envia); `pg_net` ativo.
 - `/api/interno/notificar` continua sem quem a chame do banco (já era assim antes desta sessão). Quando alguém ligar, mandar `area` no corpo.
 - Base do worktree: o worktree nasceu de `d8bdaa2`, anterior à homologação. O merge do `r6-ata-revisao2` conflitou e foi resolvido com a árvore igual à do `r6-ata-revisao2`. Os cinco commits antigos já estavam lá com outra numeração, menos o `6610446` ("recorta de novo o símbolo da barra lateral"), que não está no `r6-ata-revisao2` e por isso não está nesta árvore.
 - Mover as listas com detalhe para grupo de rota, depois da junção dos branches, para dar `loading.tsx` a `/pipeline` e `/familias`.
 - Medir as telas lentas em homologação antes de decidir índice ou plano pago.
-- A contadora não tem a aba Mais, então não abre `/mais/notificacoes` (ela só recebe aviso das notas).
+- A contadora não tem a aba Mais, então não abre `/mais/notificacoes` e não vê o link (ela só recebe aviso das notas).
+- **Nenhuma tela foi aberta em navegador nesta sessão** (regra da rodada: sem `next dev`, sem Playwright). O celular (390 px) e o computador foram conferidos só pelo código e pelos testes de componente; o roteiro manual abaixo ainda precisa ser feito.
+- O pgTAP `078` foi escrito sem rodar. As linhas de apoio dele (`conversa`, `pessoa`, `tarefa`, o `update` de `estado_sensivel` e de `agente_janela_envio`) não foram conferidas contra o banco: quem rodar pode precisar ajustar o preparo antes de olhar as asserções.
 
 Dependem da cliente:
 

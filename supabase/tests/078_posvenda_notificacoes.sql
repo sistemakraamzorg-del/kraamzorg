@@ -2,7 +2,7 @@
 -- pesquisa (ação 47) e todas as respostas da pesquisa (ação 48).
 -- ESCRITO, NÃO RODADO nesta sessão (a etapa seguinte roda o pgTAP).
 begin;
-select plan(47);
+select plan(48);
 
 insert into auth.users (id, email) values
   ('a7800000-0000-4000-8000-000000000001', 'comercial.p78@exemplo.invalid'),
@@ -41,6 +41,8 @@ select is(privado.notificacao_area('/alertas-clinicos?alerta=1', 'alta'), null, 
 select is(privado.notificacao_area('/conversas/abc', 'alta'), null, 'aviso de transferência (saúde) fica sem área');
 select is(privado.notificacao_area('/familias/abc', 'alta'), null, 'link fora de qualquer área fica sem área');
 select is(privado.notificacao_area('/torta', 'normal'), null, 'marca de clínica mal escrita conta como clínica');
+select is(privado.notificacao_area('/alertas-clinicos', 'normal'), null,
+  'o link real do alerta do checklist (0023), mesmo com prioridade normal, fica sem área');
 
 -- uma origem por tipo, pelo gatilho
 insert into notificacao (id, papel, prioridade, titulo, link) values

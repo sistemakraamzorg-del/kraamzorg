@@ -1,7 +1,6 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { origemPublicaDoApp } from "@/lib/integracoes/fabrica";
 import { enviarPesquisaAutomatica } from "@/modules/operacao/ocorrencias/envio-pesquisa";
 
 export const runtime = "nodejs";
@@ -17,6 +16,11 @@ export const runtime = "nodejs";
  * A rota só recebe o id do pós-venda. Telefone, texto, canal e freio vêm do
  * banco, nunca do corpo do pedido. Token comparado em tempo constante, como
  * em `/api/interno/notificar`. A resposta nunca traz dado da família.
+ *
+ * O link que vai para a família usa só `APP_BASE_URL`. Quem chama esta rota é
+ * o banco, por um endereço que pode ser interno: o endereço da requisição
+ * nunca serve. Sem `APP_BASE_URL`, nada é preparado (a tentativa automática
+ * não é gasta) e a tarefa humana de enviar a pesquisa segue aberta.
  */
 const corpoSchema = z.object({ pos_venda_id: z.uuid() });
 
@@ -40,10 +44,17 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!corpo.success) {
     return NextResponse.json({ erro: "corpo inválido" }, { status: 400 });
   }
+  const origemDoApp = process.env.APP_BASE_URL?.trim();
+  if (!origemDoApp || !/^https?:\/\//.test(origemDoApp)) {
+    return NextResponse.json(
+      { enviado: false, motivo: "app_base_url_ausente" },
+      { status: 503 },
+    );
+  }
   try {
     const resultado = await enviarPesquisaAutomatica(
       corpo.data.pos_venda_id,
-      origemPublicaDoApp(request.nextUrl.origin),
+      origemDoApp,
     );
     return NextResponse.json(resultado);
   } catch {
