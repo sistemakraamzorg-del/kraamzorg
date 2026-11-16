@@ -25,11 +25,14 @@ import {
 import {
   obterAtendimentoDaConversa,
   obterAtendimentoGeral,
+  receberMensagemDoAparelhoDemonstracao,
+  registrarIntencaoResposta,
   transferirConversa,
 } from "./atendimento";
 import { ATENDIMENTO_PADRAO } from "./atendimento-regras";
 import {
   acaoEnviarMensagemConversa,
+  acaoRegistrarIntencaoResposta,
   acaoTransferirConversa,
 } from "./conversa-detalhe/acoes";
 import { obterLojaExtra, reiniciarLojaExtra } from "./loja-extra";
@@ -399,5 +402,168 @@ describe("cada resposta identifica quem respondeu, só para a equipe", () => {
       }),
     );
     expect(r.erro).toContain("ainda não está ligada a uma família");
+  });
+});
+
+describe("resposta manual com autor: a intenção de envio (D-29, 0086)", () => {
+  beforeEach(() => {
+    definirParametro("conversa_resposta_canal", "manual");
+  });
+
+  async function autorDe(mensagemId: string) {
+    const { autores } = await obterAtendimentoDaConversa(idConversaHorizonte);
+    return autores[mensagemId];
+  }
+
+  it("quem tocou em Abrir no WhatsApp leva o nome na mensagem que volta igual", async () => {
+    await acaoRegistrarIntencaoResposta(
+      idConversaHorizonte,
+      "Oi, tudo bem?  Segue o formulário.",
+    );
+    const r = receberMensagemDoAparelhoDemonstracao(
+      idConversaHorizonte,
+      "Oi, tudo bem?\nSegue o formulário.",
+    );
+    expect(r.autorPerfilId).toBe(COMERCIAL);
+    expect(await autorDe(r.mensagemId)).toBe(COMERCIAL);
+  });
+
+  it("o texto que a família recebe não muda: nenhum nome entra nele (C-44)", async () => {
+    await acaoRegistrarIntencaoResposta(idConversaHorizonte, "Texto fictício");
+    const r = receberMensagemDoAparelhoDemonstracao(
+      idConversaHorizonte,
+      "Texto fictício",
+    );
+    const msg = obterLoja().mensagens.find((m) => m.id === r.mensagemId);
+    expect(msg?.conteudo).toBe("Texto fictício");
+  });
+
+  it("escrito direto no celular, com o texto mudado, ou sem tocar: Equipe", async () => {
+    await acaoRegistrarIntencaoResposta(idConversaHorizonte, "Texto fictício");
+    const mudado = receberMensagemDoAparelhoDemonstracao(
+      idConversaHorizonte,
+      "Texto fictício, mudei",
+    );
+    expect(mudado.autorPerfilId).toBeNull();
+    expect(await autorDe(mudado.mensagemId)).toBeUndefined();
+
+    const semToque = receberMensagemDoAparelhoDemonstracao(
+      idConversaHorizonte,
+      "Nunca toquei por este",
+    );
+    expect(semToque.autorPerfilId).toBeNull();
+  });
+
+  it("cada intenção vale uma mensagem", async () => {
+    await acaoRegistrarIntencaoResposta(idConversaHorizonte, "Texto fictício");
+    const primeira = receberMensagemDoAparelhoDemonstracao(
+      idConversaHorizonte,
+      "Texto fictício",
+    );
+    const segunda = receberMensagemDoAparelhoDemonstracao(
+      idConversaHorizonte,
+      "Texto fictício",
+    );
+    expect(primeira.autorPerfilId).toBe(COMERCIAL);
+    expect(segunda.autorPerfilId).toBeNull();
+  });
+
+  it("tocar de novo só renova a validade", async () => {
+    await registrarIntencaoResposta(idConversaHorizonte, "Texto fictício");
+    await registrarIntencaoResposta(idConversaHorizonte, " Texto  fictício ");
+    expect(obterLojaExtra().intencoes).toHaveLength(1);
+  });
+
+  it("depois da validade do parâmetro, a mensagem fica como Equipe", async () => {
+    definirParametro("conversa_resposta_intencao", { validade_minutos: 10 });
+    await registrarIntencaoResposta(idConversaHorizonte, "Texto fictício");
+    const em11Minutos = Date.now() + 11 * 60_000;
+    const r = receberMensagemDoAparelhoDemonstracao(
+      idConversaHorizonte,
+      "Texto fictício",
+      em11Minutos,
+    );
+    expect(r.autorPerfilId).toBeNull();
+    const em9Minutos = Date.now() + 9 * 60_000;
+    expect(
+      receberMensagemDoAparelhoDemonstracao(
+        idConversaHorizonte,
+        "Texto fictício",
+        em9Minutos,
+      ).autorPerfilId,
+    ).toBe(COMERCIAL);
+  });
+
+  it("sem a validade no parâmetro nada é gravado (a ação não quebra a tela)", async () => {
+    definirParametro("conversa_resposta_intencao", {});
+    await expect(
+      registrarIntencaoResposta(idConversaHorizonte, "Texto fictício"),
+    ).rejects.toMatchObject({ codigo: "recusado" });
+    await acaoRegistrarIntencaoResposta(idConversaHorizonte, "Texto fictício");
+    expect(obterLojaExtra().intencoes).toHaveLength(0);
+  });
+
+  it("outra conversa com o mesmo texto não casa", async () => {
+    await acaoRegistrarIntencaoResposta(idConversaHorizonte, "Texto fictício");
+    const r = receberMensagemDoAparelhoDemonstracao(
+      idConversaBruma,
+      "Texto fictício",
+    );
+    expect(r.autorPerfilId).toBeNull();
+  });
+
+  it("duas pessoas com o mesmo texto vivo na mesma conversa: ambíguo, vale Equipe", async () => {
+    await acaoRegistrarIntencaoResposta(idConversaHorizonte, "Texto fictício");
+    await logarComo("Perfil Teste Coordenacao");
+    await acaoRegistrarIntencaoResposta(idConversaHorizonte, "Texto fictício");
+    const r = receberMensagemDoAparelhoDemonstracao(
+      idConversaHorizonte,
+      "Texto fictício",
+    );
+    expect(r.autorPerfilId).toBeNull();
+    expect(obterLojaExtra().intencoes.every((i) => !i.usada)).toBe(true);
+  });
+
+  it("quem deixou de atender não conta como autor", async () => {
+    await acaoRegistrarIntencaoResposta(idConversaHorizonte, "Texto fictício");
+    const u = obterLoja().usuarios.find((x) => x.id === COMERCIAL);
+    if (!u) throw new Error("comercial");
+    u.ativo = false;
+    const r = receberMensagemDoAparelhoDemonstracao(
+      idConversaHorizonte,
+      "Texto fictício",
+    );
+    expect(r.autorPerfilId).toBeNull();
+  });
+
+  it("enfermeira não grava intenção", async () => {
+    await logarComo("Perfil Teste Enfermeira");
+    await expect(
+      registrarIntencaoResposta(idConversaHorizonte, "Texto fictício"),
+    ).rejects.toMatchObject({ codigo: "sem_permissao" });
+  });
+
+  it("texto vazio e conversa que não existe não gravam", async () => {
+    await expect(
+      registrarIntencaoResposta(idConversaHorizonte, "   "),
+    ).rejects.toMatchObject({ codigo: "recusado" });
+    await expect(
+      registrarIntencaoResposta("conversa-que-nao-existe", "Texto fictício"),
+    ).rejects.toMatchObject({ codigo: "nao_encontrado" });
+    expect(obterLojaExtra().intencoes).toHaveLength(0);
+  });
+
+  it("o link montado pelo app no canal manual também guarda a intenção", async () => {
+    const r = await acaoEnviarMensagemConversa(
+      {},
+      formulario({ conversaId: idConversaHorizonte, texto: "Texto fictício" }),
+    );
+    expect(r.link).toContain("wa.me");
+    expect(
+      receberMensagemDoAparelhoDemonstracao(
+        idConversaHorizonte,
+        "Texto fictício",
+      ).autorPerfilId,
+    ).toBe(COMERCIAL);
   });
 });

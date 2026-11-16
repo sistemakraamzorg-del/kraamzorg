@@ -8,7 +8,10 @@ import { Botao } from "@/components/ui/botao";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { montarLinkWhatsApp } from "@/lib/messaging";
 import { primeiroNome } from "../../formatacao";
-import { acaoEnviarMensagemConversa } from "../acoes";
+import {
+  acaoEnviarMensagemConversa,
+  acaoRegistrarIntencaoResposta,
+} from "../acoes";
 
 export interface CompositorProps {
   conversaId: string;
@@ -40,7 +43,9 @@ function variaveisPendentes(texto: string): string[] {
  * está desenhada para as duas saídas, `fluxos.md` item 3) e "Enviar" pelo
  * app só quando `comercial_resposta_no_app` estiver ligado, o canal não for
  * `manual` e a conversa já tiver sido assumida (o envio do app não pausa a
- * Isadora; sem assumir, ela responderia junto).
+ * Isadora; sem assumir, ela responderia junto). Ao tocar em "Abrir no
+ * WhatsApp" com texto, grava a intenção de envio: a mensagem que voltar igual
+ * pelo webhook leva o nome de quem tocou (D-29).
  */
 export function Compositor({
   conversaId,
@@ -157,7 +162,19 @@ export function Compositor({
                 />
               }
             >
-              <a href={linkWhatsApp} target="_blank" rel="noopener">
+              <a
+                href={linkWhatsApp}
+                target="_blank"
+                rel="noopener"
+                // Guarda quem vai enviar e com qual texto: se a mensagem
+                // voltar igual pelo número da Kraamzorg, leva o seu nome.
+                // Melhor esforço; o link abre de qualquer jeito.
+                onClick={() => {
+                  if (texto.trim()) {
+                    void acaoRegistrarIntencaoResposta(conversaId, texto);
+                  }
+                }}
+              >
                 {/* No celular, só "WhatsApp" aparece; o nome acessível
                     continua "Abrir no WhatsApp". */}
                 <span>
@@ -229,6 +246,12 @@ export function Compositor({
         {podeEnviarPeloApp
           ? "Sai pelo número da Kraamzorg, sem assinatura. Seu nome aparece só para a equipe."
           : "A conversa segue no seu celular. As mensagens voltam para cá pelo número da Kraamzorg."}
+      </p>
+      {/* Visível também no celular: é a regra de quando o nome aparece. */}
+      <p className="text-mini text-texto-2">
+        Pelo botão Abrir no WhatsApp, seu nome só aparece aqui, para a equipe,
+        se o texto enviado for igual ao da tela. O que for escrito direto no
+        celular aparece como Equipe.
       </p>
     </form>
   );

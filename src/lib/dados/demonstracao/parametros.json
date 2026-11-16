@@ -94,6 +94,11 @@
     "descricao": "[v4.8, D-29] Menção dentro da conversa: tamanho máximo da nota interna, texto do aviso que o colega marcado recebe (sem nome de família), título do evento na linha do tempo e canais do aviso."
   },
   {
+    "chave": "conversa_resposta_intencao",
+    "valor": { "validade_minutos": 30 },
+    "descricao": "[v4.8, R6c, D-29] Resposta manual com autor: por quantos minutos vale a intenção de envio gravada quando a pessoa toca em \"Abrir no WhatsApp\" na conversa do app. Se a mensagem humana chegar pelo webhook nesta conversa, com o mesmo texto, dentro desse prazo, ela recebe o nome de quem tocou. Passado o prazo, ou com o texto mudado, a mensagem fica como \"Equipe\". Aceita de 1 a 1440 minutos [confirmar: Leonardo e Edilaine]."
+  },
+  {
     "chave": "conversa_resposta_canal",
     "valor": "uazapi",
     "descricao": "[v4.8, D-29] Por qual canal sai a resposta que a equipe escreve na conversa do app: \"manual\", \"uazapi\" ou \"cloud_api\". Na demonstração o envio é simulado e a resposta fica gravada com quem escreveu."
