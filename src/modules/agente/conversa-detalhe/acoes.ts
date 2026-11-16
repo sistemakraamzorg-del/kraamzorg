@@ -122,6 +122,14 @@ export async function acaoEnviarMensagemConversa(
     }
 
     const canal = atendimento.config.canal;
+    // A tela esconde o campo com `comercial_resposta_no_app` desligado; o
+    // servidor confere de novo, para a ação chamada direto não enviar pelo
+    // número da Kraamzorg. O canal manual só monta o link do aparelho.
+    if (canal !== "manual" && !atendimento.config.respostaNoApp) {
+      return {
+        erro: "A resposta pelo sistema está desligada. Responda pelo botão Abrir no WhatsApp.",
+      };
+    }
     if (canal === "manual") {
       resultado = await criarMensageiro("manual").enviar(
         {

@@ -24,6 +24,14 @@ Também nesta frente:
 - O comercial e a coordenação passam a receber `comercial_resposta_no_app` por função (`api.atendimento_conversas`). Antes só a diretoria lia o parâmetro, e para os outros o campo de resposta nunca aparecia no banco real.
 - Tour de Conversas atualizado (número único, filtro Comigo, Marcar colega).
 
+## Retomada (16/11)
+
+A frente foi pausada com tudo em commit. Na retomada conferi a migration contra o esquema (colunas de `notificacao`, `evento_familia.tipo` em texto, `wa_message_id` único, nome da entidade no log, gatilho da transferência da 0060) e fechei três pontos:
+
+- **Envio conferido no servidor.** Com `comercial_resposta_no_app` desligado e canal `uazapi` ou `cloud_api`, a ação de enviar recusa, mesmo chamada direto. O canal `manual` continua montando só o link do aparelho. Teste novo em `atendimento.test.ts`.
+- **`supabase/tests/007_permissoes.sql`:** faltava a linha de `privado.conversa_mencao` na matriz (o teste exige toda tabela do projeto na lista).
+- **`supabase/tests/008_seed.sql`:** esperava `comercial_resposta_no_app` falso; o seed agora grava verdadeiro (D-29).
+
 ## Migration
 
 `supabase/migrations/0076_whatsapp_atendentes.sql` (idempotente, pode ser colada no SQL Editor):
@@ -67,7 +75,8 @@ Teste de banco: `supabase/tests/076_whatsapp_atendentes.sql`, 40 asserções. **
 
 - `supabase/seed.sql`: só `comercial_resposta_no_app`, que passa a verdadeiro (o seed regravava falso por cima da migration).
 - `src/lib/dados/demonstracao/parametros.json`: `comercial_resposta_no_app` verdadeiro, `conversa_mencao` e `conversa_resposta_canal` (`uazapi`, com envio simulado).
-- `supabase/tests/007_permissoes.sql`: quatro funções novas na lista de `authenticated`.
+- `supabase/tests/007_permissoes.sql`: quatro funções novas na lista de `authenticated` e `privado.conversa_mencao` na matriz.
+- `supabase/tests/008_seed.sql`: `comercial_resposta_no_app` esperado verdadeiro.
 - `docs/adr/0002-permissoes.md`: linhas das funções e da tabela novas.
 - `src/modules/tour/passos.ts`: texto do verbete `/conversas`.
 

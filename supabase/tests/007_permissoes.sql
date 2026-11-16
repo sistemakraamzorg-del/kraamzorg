@@ -359,6 +359,8 @@ insert into matriz values
   ('privado.conversa_origem',               '{}', 'nega'),
   ('privado.custo_canal',                   '{}', 'nega'),
   ('privado.copiloto_pergunta',             '{}', 'nega'),
+  -- 0076 (R6, ação 12): passagens de conversa entre colegas, só por função
+  ('privado.conversa_mencao',               '{}', 'nega'),
   ('privado.acesso_familia',                '{}', 'nega'),
   ('privado.profissional_portal',           '{}', 'nega'),
   ('privado.parceiro_medico',               '{}', 'nega'),

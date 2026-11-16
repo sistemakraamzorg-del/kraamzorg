@@ -335,6 +335,17 @@ describe("cada resposta identifica quem respondeu, só para a equipe", () => {
     expect(obterLoja().mensagens.length).toBe(antes);
   });
 
+  it("com a resposta pelo sistema desligada, o servidor não envia", async () => {
+    definirParametro("comercial_resposta_no_app", false);
+    const antes = obterLoja().mensagens.length;
+    const r = await acaoEnviarMensagemConversa(
+      {},
+      formulario({ conversaId: idConversaHorizonte, texto: "Texto fictício" }),
+    );
+    expect(r.erro).toContain("está desligada");
+    expect(obterLoja().mensagens.length).toBe(antes);
+  });
+
   it("conversa sem família não envia pelo app", async () => {
     const r = await acaoEnviarMensagemConversa(
       {},
