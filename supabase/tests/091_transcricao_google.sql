@@ -9,7 +9,7 @@
 -- e se a transcrição chega sozinha, nunca o id do evento; a origem da colada
 -- e do arquivo vem do app e não muda quando o texto volta igual.
 begin;
-select plan(39);
+select plan(40);
 
 insert into auth.users (id, email) values
   ('a9100000-0000-4000-8000-000000000001', 'comercial.p91@exemplo.invalid');
@@ -128,8 +128,12 @@ select ok((select count(*) = 1 and bool_and(valor_depois = '{"origem": "google",
               and valor_depois ->> 'gravada' = 'true'),
   'log da entrega com origem agente e sem o texto');
 select is_empty($$ select 1 from log_auditoria
-                   where entidade_id = 'd9100000-0000-4000-8000-000000000001' and valor_depois::text like '%Texto do Meet%' $$,
-  'o texto não aparece em nenhuma linha do log');
+                   where coalesce(valor_antes::text, '') || coalesce(valor_depois::text, '') like '%Texto do Meet%' $$,
+  'o texto não aparece em nenhuma linha do log (nem na do gatilho de auditoria)');
+select ok(exists (select 1 from log_auditoria l join sessao_venda_gravacao g on g.id::text = l.entidade_id
+                  where l.entidade = 'sessao_venda_gravacao' and g.sessao_id = 'd9100000-0000-4000-8000-000000000001'
+                    and l.valor_depois ->> 'transcricao' like '[oculto]%'),
+  'o gatilho de auditoria registra a transcrição do Google como oculta');
 
 -- 5. Permissões ---------------------------------------------------------------------------
 select testes.autenticar_authenticated('a9100000-0000-4000-8000-000000000001', 'aal2');
