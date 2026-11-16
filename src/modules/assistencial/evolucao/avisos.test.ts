@@ -73,6 +73,7 @@ describe("despacharAvisoEvolucao (ação 36)", () => {
       canais: ["push", "whatsapp_interno"],
       whatsappInterno: [{ telefoneOuJid: "+5511900000000" }],
       usuarioId: undefined,
+      link: "/evolucoes",
       preferencias: undefined,
     });
   });
@@ -94,6 +95,8 @@ describe("despacharAvisoEvolucao (ação 36)", () => {
       usuarioId: ENFERMEIRA,
       whatsappInterno: [],
       corpo: "https://app.exemplo.invalid/minhas-evolucoes",
+      // o despacho tira a área do link e respeita a preferência da enfermeira
+      link: "/minhas-evolucoes",
     });
   });
 

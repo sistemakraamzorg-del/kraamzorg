@@ -57,6 +57,9 @@ export async function despacharAvisoEvolucao(
       canais,
       whatsappInterno,
       usuarioId,
+      // A área vem do link (a evolução cai em Assistencial, que a pessoa
+      // pode desligar); o despacho pergunta ao banco, sem chave no código.
+      link: aviso.link,
       preferencias: usuarioId
         ? await obterPreferenciasRepositorio().obter(usuarioId)
         : undefined,

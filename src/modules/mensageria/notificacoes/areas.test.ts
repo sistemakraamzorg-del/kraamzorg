@@ -17,7 +17,7 @@ vi.mock("@/lib/auth/sessao", () => {
 });
 
 import {
-  listarNotificacoes,
+  lerCentral,
   registrarNotificacaoDemo,
   reiniciarNotificacoesDemoParaTestes,
 } from "./central";
@@ -25,6 +25,7 @@ import { despacharNotificacao } from "./despachar";
 import {
   areaLigadaPara,
   areasDoBanco,
+  avisoLigadoPara,
   definirAreaNotificacao,
   ErroAreaNotificacao,
   FRASE_AREA_NAO_DESLIGA,
@@ -127,54 +128,102 @@ describe("áreas de notificação", () => {
     aviso("comercial", "Proposta aceita");
     aviso(null, "Alerta clínico imediato");
     await definirAreaNotificacao("financeiro", false);
-    const titulos = (await listarNotificacoes()).map((n) => n.titulo);
+    const titulos = (await lerCentral()).avisos.map((n) => n.titulo);
     expect(titulos).toContain("Proposta aceita");
     expect(titulos).toContain("Alerta clínico imediato");
     expect(titulos).not.toContain("Cobrança em atraso");
   });
 
-  it("com o banco, as áreas desligadas saem no filtro da consulta e a clínica nunca entra nele", async () => {
+  it("com o banco, a central pede a função do banco, que já tira as áreas desligadas", async () => {
     process.env.KZ_DADOS = "supabase";
-    const filtros: string[] = [];
-    const consulta = {
-      select: () => consulta,
-      or: (f: string) => (filtros.push(f), consulta),
-      order: () => consulta,
-      limit: async () => ({ data: [], error: null }),
-    };
+    const chamadas: string[] = [];
     clienteFalso = {
-      from: () => consulta,
       schema: () => ({
-        rpc: async () => ({
-          data: [
-            { chave: "financeiro", rotulo: "F", clinica: false, ativa: false },
-            { chave: "comercial", rotulo: "C", clinica: false, ativa: true },
-            { chave: "clinico", rotulo: "X", clinica: true, ativa: false },
-            { chave: "a,b)", rotulo: "Y", clinica: false, ativa: false },
-          ],
-          error: null,
-        }),
+        rpc: async (nome: string) => {
+          chamadas.push(nome);
+          return { data: { nao_lidas: 0, avisos: [] }, error: null };
+        },
       }),
     };
-    expect(await listarNotificacoes()).toEqual([]);
-    expect(filtros).toEqual(["area.is.null,area.not.in.(financeiro)"]);
+    expect(await lerCentral()).toEqual({ naoLidas: 0, avisos: [] });
+    expect(chamadas).toEqual(["minhas_notificacoes"]);
   });
 
   it("o despacho de uma área desligada não manda push, WhatsApp interno nem e-mail", async () => {
+    await definirAreaNotificacao("financeiro", false);
     const buscar = vi.fn();
     vi.stubGlobal("fetch", buscar);
-    const resultados = await despacharNotificacao({
+    const pedido = {
       titulo: "Cobrança em atraso",
-      canais: ["push", "whatsapp_interno", "email"],
+      canais: ["push", "whatsapp_interno", "email"] as (
+        "push" | "whatsapp_interno" | "email"
+      )[],
       usuarioId: "u1",
       emails: ["pessoa@exemplo.invalid"],
       whatsappInterno: [{ telefoneOuJid: "5511900000000" }],
-      areaDesligada: true,
-    });
-    expect(resultados).toHaveLength(3);
-    expect(resultados.every((r) => !r.ok)).toBe(true);
+    };
+    // pela área informada e pelo link (a área sai do link, como no banco)
+    for (const origem of [{ area: "financeiro" }, { link: "/cobrancas/abc" }]) {
+      const resultados = await despacharNotificacao({ ...pedido, ...origem });
+      expect(resultados).toHaveLength(3);
+      expect(resultados.every((r) => !r.ok)).toBe(true);
+    }
     expect(buscar).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
+  });
+
+  it("o despacho de quem não desligou a área, de aviso clínico, de prioridade máxima ou de grupo segue", async () => {
+    await definirAreaNotificacao("financeiro", false);
+    const buscar = vi.fn(
+      async () => new Response(JSON.stringify({ id: "x" }), { status: 200 }),
+    );
+    vi.stubGlobal("fetch", buscar);
+    vi.stubEnv("UAZAPI_BASE_URL", "https://uazapi.exemplo.com");
+    vi.stubEnv("UAZAPI_TOKEN", "token-teste");
+    const base = {
+      titulo: "Aviso",
+      canais: ["whatsapp_interno" as const],
+      whatsappInterno: [{ telefoneOuJid: "5511900000000" }],
+    };
+    const segue = async (extra: Record<string, unknown>) =>
+      (await despacharNotificacao({ ...base, ...extra }))[0]?.ok;
+    // outra pessoa, que não desligou
+    expect(await segue({ usuarioId: "u2", link: "/cobrancas" })).toBe(true);
+    // a pessoa desligou Financeiro, mas o aviso é de alerta clínico
+    expect(await segue({ usuarioId: "u1", link: "/alertas-clinicos" })).toBe(
+      true,
+    );
+    // o link do alerta clínico com marca de financeiro não vale: a clínica ganha
+    expect(await segue({ usuarioId: "u1", link: "/conversas/abc" })).toBe(true);
+    // prioridade máxima nunca se desliga
+    expect(
+      await segue({
+        usuarioId: "u1",
+        link: "/cobrancas",
+        prioridade: "maxima",
+      }),
+    ).toBe(true);
+    // sem área e sem link, e aviso a grupo (sem pessoa): sai sempre
+    expect(await segue({ usuarioId: "u1" })).toBe(true);
+    expect(await segue({ area: "financeiro" })).toBe(true);
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it("avisoLigadoPara: o link decide a área; fora de qualquer área ou clínico, sempre liga", async () => {
+    await definirAreaNotificacao("financeiro", false);
+    await definirAreaNotificacao("assistencial", false);
+    expect(await avisoLigadoPara("u1", { link: "/cobrancas" })).toBe(false);
+    expect(await avisoLigadoPara("u1", { link: "/minhas-evolucoes" })).toBe(
+      false,
+    );
+    expect(await avisoLigadoPara("u1", { link: "/evolucoes?aba=a" })).toBe(
+      false,
+    );
+    expect(await avisoLigadoPara("u1", { link: "/familias/abc" })).toBe(true);
+    expect(await avisoLigadoPara("u1", { link: "/ocorrencias/x" })).toBe(true);
+    expect(await avisoLigadoPara("u1", { link: "/cobrancasx" })).toBe(true);
+    expect(await avisoLigadoPara("u1", {})).toBe(true);
   });
 
   it("o que vem do banco falha para o lado seguro: marca de clínica estranha conta como clínica e fica ligada", () => {

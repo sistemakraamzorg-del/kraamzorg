@@ -2,6 +2,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+// Cliente de serviço falso: a pergunta "a pessoa deixou esta área ligada?"
+// (public.notificacao_ligada_por_link, 0081) é a única chamada ao banco.
+const rpc = vi.fn();
+vi.mock("@/lib/db/cliente-servico", () => ({
+  criarClienteServico: () => ({ rpc }),
+}));
 
 import { NextRequest } from "next/server";
 import { POST } from "./route";
@@ -92,5 +98,62 @@ describe("POST /api/interno/notificar", () => {
         motivo: undefined,
       },
     ]);
+  });
+
+  it("aviso de uma pessoa que desligou a área do link não sai por nenhum canal", async () => {
+    const buscar = vi.fn(async () => new Response("{}", { status: 200 }));
+    vi.stubGlobal("fetch", buscar);
+    rpc.mockResolvedValue({ data: false, error: null });
+    const resposta = await POST(
+      requisicao(
+        {
+          titulo: "Cobrança em atraso",
+          canais: ["whatsapp_interno", "email"],
+          whatsappInterno: [{ telefoneOuJid: "5511900000000" }],
+          emails: ["equipe@kraamzorg.example"],
+          usuarioId: "a7800000-0000-4000-8000-000000000001",
+          link: "/cobrancas",
+        },
+        "segredo-de-teste-bem-comprido",
+      ),
+    );
+    expect(resposta.status).toBe(200);
+    const corpo = (await resposta.json()) as {
+      resultados: { ok: boolean }[];
+    };
+    expect(corpo.resultados).toHaveLength(2);
+    expect(corpo.resultados.every((r) => !r.ok)).toBe(true);
+    expect(buscar).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledWith("notificacao_ligada_por_link", {
+      p_usuario_id: "a7800000-0000-4000-8000-000000000001",
+      p_link: "/cobrancas",
+      p_prioridade: "normal",
+    });
+  });
+
+  it("aviso a grupo, sem pessoa, não pergunta pela área e sai", async () => {
+    rpc.mockClear();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("{}", { status: 200 })),
+    );
+    process.env.RESEND_API_KEY = "re_teste";
+    process.env.RESEND_FROM_EMAIL = "central@kraamzorg.example";
+    const resposta = await POST(
+      requisicao(
+        {
+          titulo: "Aviso ao grupo",
+          canais: ["email"],
+          emails: ["equipe@kraamzorg.example"],
+          link: "/cobrancas",
+        },
+        "segredo-de-teste-bem-comprido",
+      ),
+    );
+    const corpo = (await resposta.json()) as {
+      resultados: { ok: boolean }[];
+    };
+    expect(corpo.resultados[0]?.ok).toBe(true);
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

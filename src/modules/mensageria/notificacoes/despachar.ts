@@ -1,7 +1,9 @@
 import "server-only";
 import { criarMensageiro, type VerificadorFreio } from "@/lib/messaging";
 import { enviarPushParaUsuarios } from "../push/servidor";
+import type { Prioridade } from "@/lib/dados/tipos";
 import { enviarEmail } from "./email";
+import { avisoLigadoPara } from "./preferencias";
 import type { CanalNotificacao, PreferenciasNotificacao } from "./tipos";
 
 /**
@@ -41,11 +43,16 @@ export interface PedidoDespacho {
   /** Quem recebe o aviso no celular (canal "push"): a pessoa da notificação. */
   usuarioId?: string;
   /**
-   * [v4.8] A pessoa desligou a área deste aviso (PRD 6.7): nenhum canal sai.
-   * Quem chama só marca isto para aviso de uma pessoa e de área que pode ser
-   * desligada; alerta clínico, de saúde e de freio nunca chegam aqui marcados.
+   * [v4.8, R6b] Área do aviso (`notificacao.area`) ou, sem ela, o link e a
+   * prioridade, de onde o banco tira a área. Com `usuarioId`, o despacho
+   * pergunta se a pessoa desligou a área e, se desligou, nenhum canal sai
+   * (PRD 6.7). Alerta clínico, de saúde e de freio, aviso de prioridade
+   * máxima e aviso sem área nunca são barrados. Aviso a grupo ou a papel (sem
+   * `usuarioId`) não é de uma pessoa e sai sempre.
    */
-  areaDesligada?: boolean;
+  area?: string | null;
+  link?: string | null;
+  prioridade?: Prioridade;
 }
 
 export interface ResultadoCanal {
@@ -56,6 +63,10 @@ export interface ResultadoCanal {
 }
 
 /**
+ * Ponto único de despacho de push, WhatsApp interno e e-mail (R6b, ação 46):
+ * a preferência da pessoa por área e por canal vale aqui, para a rota interna
+ * e para quem despacha direto do servidor do app.
+ *
  * Despacha uma notificação pelos canais além de "app" (que já está
  * gravado na tabela `notificacao` por quem chamou esta rota, PRD 6.7).
  * "push" (P11) manda o aviso genérico, sem nome nem conteúdo, para os
@@ -69,7 +80,7 @@ export async function despacharNotificacao(
     ? `${pedido.titulo}\n${pedido.corpo}`
     : pedido.titulo;
   const resultados: ResultadoCanal[] = [];
-  if (pedido.areaDesligada) {
+  if (pedido.usuarioId && !(await avisoLigadoPara(pedido.usuarioId, pedido))) {
     return pedido.canais
       .filter((canal) => canal !== "app")
       .map((canal) => ({
