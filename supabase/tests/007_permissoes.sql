@@ -367,6 +367,8 @@ insert into matriz values
   ('privado.copiloto_pergunta',             '{}', 'nega'),
   -- 0076 (R6, ação 12): passagens de conversa entre colegas, só por função
   ('privado.conversa_mencao',               '{}', 'nega'),
+  -- 0086 (R6c, ação 12): intenção de envio da resposta manual, só por função
+  ('privado.conversa_resposta_intencao',    '{}', 'nega'),
   ('privado.acesso_familia',                '{}', 'nega'),
   ('privado.profissional_portal',           '{}', 'nega'),
   ('privado.parceiro_medico',               '{}', 'nega'),
@@ -1092,6 +1094,8 @@ select set_eq(
             -- 0076 (R6, ação 12): um número, vários atendentes
             ('api.transferir_conversa'), ('api.registrar_resposta_conversa'),
             ('api.atendimento_conversas'), ('api.atendimento_conversa'),
+            -- 0086 (R6c, ação 12): resposta manual com autor
+            ('api.registrar_intencao_resposta'),
             -- 0078 (R6): preferências de notificação e respostas da pesquisa
             ('api.minhas_preferencias_notificacao'), ('api.definir_preferencia_notificacao'),
             ('api.respostas_pos_venda'),
