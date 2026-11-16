@@ -219,6 +219,7 @@ function BlocoDesignacao({
         <FormularioTrocar
           familiaId={familiaId}
           atual={atual.profissional}
+          atualId={atual.profissionalId}
           candidatas={alocacao.candidatas}
         />
       ) : null}

@@ -348,6 +348,21 @@ export function criarGestaoDemonstracao(
           hoje: l.hoje,
           ate: somarDias(inicioDaSemana(l.hoje), n * 7 - 1),
           deslocamentoInicio: CONFIG_DISTRIBUICAO.deslocamentoInicioDias,
+          // como api.capacidade (0073): o atendimento que já terminou conta
+          // no mês em que aconteceu (do início à última visita)
+          encerrados: l.acompanhamentos.flatMap((a) =>
+            a.estado === "encerrado" && a.inicioEfetivo
+              ? [
+                  {
+                    inicio: a.inicioEfetivo,
+                    fim: a.visitas.reduce(
+                      (fim, v) => (v.data > fim ? v.data : fim),
+                      a.inicioEfetivo,
+                    ),
+                  },
+                ]
+              : [],
+          ),
           limiteFamiliasMes: PARAMETROS_GESTAO.capacidadeLimiteFamiliasMes,
           alertaPct: PARAMETROS_GESTAO.capacidadeAlertaPct,
         }),

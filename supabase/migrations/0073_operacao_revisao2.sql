@@ -32,9 +32,15 @@
 -- Funções trocadas com create or replace (se outra migration da Revisão 2
 -- trocar a mesma função, vale a de número maior: conferir ao juntar):
 --   api.alocacao_familia, api.oferecer_designacao, api.atribuir_designacao,
---   api.prenatal_concluir (só deixa de abrir a tarefa de designar),
 --   privado.aplicar_nascimento, privado.recalculo_alertas_dpp,
 --   privado.recalculo_alerta_34s, privado.resumo_coordenacao, api.capacidade.
+--
+-- Funções remendadas no corpo vivo (pg_get_functiondef), sem recriar, porque
+-- a 0071b da frente do pipeline remenda as mesmas e os remendos precisam
+-- conviver em qualquer ordem:
+--   api.prenatal_concluir (só deixa de abrir a tarefa de designar) e
+--   api.radar_nascimentos (quem nasceu e está sem titular continua na lista
+--   depois da alta).
 --
 -- Estágios comparados como texto (estagio_p2::text) onde entra
 -- 'aguardando_consulta_prenatal': o valor novo do enum é de outra migration
@@ -373,93 +379,51 @@ end;
 $$;
 comment on function api.oferecer_designacao(uuid, uuid, public.papel_designacao) is '[P36 item 1] Oferta com aceite pelo app. [0073, D-25] Recusa com operacao:oferta_desligada enquanto parametro.designacao_oferta_app_ativa não for verdadeiro, e com operacao:sem_nascimento sem o nascimento registrado. Coordenação ou diretoria, AAL2, família com pagamento confirmado e fora de bloqueio total, profissional ativa (não a coordenação), uma titular e um backup ativos por acompanhamento, a mesma pessoa nunca nos dois papéis. Prazo de resposta em parametro.designacao_prazo_resposta_horas. Avisa a profissional (título sem nome de família). Evento e log.';
 
--- Consulta pré-natal concluída: igual à 0021, sem abrir a tarefa de designar.
-create or replace function api.prenatal_concluir(consulta_id uuid) returns jsonb
-  language plpgsql
-  volatile
-  security definer
-  set search_path = ''
-  as $$
+-- Consulta pré-natal concluída: deixa de abrir a tarefa de designar (D-25).
+-- Remendo no corpo vivo, e não create or replace: a 0071b (frente do
+-- pipeline) remenda esta mesma função para levar o P2 a aguardando_nascimento
+-- sem depender de titular, e recriar a função inteira aqui apagaria aquilo.
+-- Os dois remendos mexem em trechos diferentes e valem em qualquer ordem.
+-- Rodar de novo não faz nada; se o trecho tiver mudado, recusa para alguém
+-- olhar à mão.
+do $remendo$
 declare
-  v_uid       uuid := auth.uid();
-  v_cp        public.consulta_prenatal;
-  v_f         public.familia;
-  v_def       jsonb;
-  v_faltam    text;
-  v_o         public.oportunidade;
-  v_titular   public.designacao;
-  v_estagio   text;
+  c_ancora constant text := $a$elsif privado.op_tarefa_aberta(v_f.id, 'designar_profissional') is null then$a$;
+  c_frase  constant text := '; sem titular, abre a tarefa designar_profissional';
+  v_def text := pg_catalog.pg_get_functiondef('api.prenatal_concluir(uuid)'::regprocedure);
+  v_com text := pg_catalog.obj_description('api.prenatal_concluir(uuid)'::regprocedure, 'pg_proc');
+  v_ini integer := pg_catalog.strpos(v_def, c_ancora);
+  v_fim integer;
 begin
-  perform privado.autorizar(array['coordenacao', 'diretoria']::public.papel_usuario[], true);
-  if privado.origem_atual() is null then
-    perform pg_catalog.set_config('app.origem', 'app', true);
-  end if;
-
-  select cp.* into v_cp from public.consulta_prenatal cp where cp.id = prenatal_concluir.consulta_id for update;
-  if not found or v_cp.status not in ('pendente', 'agendada', 'realizada') then
-    perform privado.operacao_recusar('sem_consulta');
-  end if;
-  if v_cp.status = 'realizada' then
-    perform privado.operacao_recusar('consulta_ja_realizada');
-  end if;
-  select f.* into v_f from public.familia f where f.id = v_cp.familia_id for update;
-
-  v_def := privado.prenatal_definicao(v_cp.instrumento_versao);
-  if v_def is null then
-    perform privado.operacao_recusar('instrumento_nao_aprovado');
-  end if;
-
-  -- obrigatórios sem condição para aparecer (a tela confere os condicionais)
-  select pg_catalog.string_agg((b.valor ->> 'id') || '.' || (c.valor ->> 'id'), ', ' order by b.n, c.n)
-    into v_faltam
-  from pg_catalog.jsonb_array_elements(v_def -> 'blocos') with ordinality as b(valor, n),
-       pg_catalog.jsonb_array_elements(b.valor -> 'campos') with ordinality as c(valor, n)
-  where coalesce((c.valor ->> 'obrigatorio')::boolean, false)
-    and c.valor ->> 'tipo' <> 'automatico'
-    and not (b.valor ? 'aparece_se') and not (c.valor ? 'aparece_se')
-    and not coalesce((b.valor ->> 'repete_por_bebe')::boolean, false)
-    and (v_cp.ficha -> (b.valor ->> 'id') -> (c.valor ->> 'id')) is null;
-  if v_faltam is not null then
-    perform privado.operacao_recusar('obrigatorios_faltando', v_faltam);
-  end if;
-
-  update public.consulta_prenatal cp
-     set status = 'realizada',
-         realizada_em = pg_catalog.clock_timestamp(),
-         agendada_para = coalesce(cp.agendada_para, pg_catalog.clock_timestamp()),
-         conduzida_por = coalesce(cp.conduzida_por, v_uid)
-   where cp.id = v_cp.id;
-
-  perform privado.op_fechar_tarefas(v_f.id, 'agendar_prenatal');
-
-  v_o := privado.venda_oportunidade(v_f.id);
-  if v_o.id is not null and v_f.data_nascimento is null then
-    perform privado.op_avancar_p2(v_o.id, 'consulta_realizada', 'Consulta pré-natal realizada');
-    v_titular := privado.op_designada(v_f.id, 'titular');
-    if v_titular.id is not null then
-      perform privado.op_avancar_p2(v_o.id, 'aguardando_nascimento', 'Titular já designada');
+  if v_ini > 0 then
+    -- tira do "elsif" até o "end if;" que fecha o bloco, deixando o "end if;"
+    v_fim := pg_catalog.strpos(pg_catalog.substr(v_def, v_ini), 'end if;');
+    if v_fim = 0 then
+      raise exception '0073: api.prenatal_concluir mudou; tire à mão o ramo que abre a tarefa designar_profissional';
     end if;
-    -- [0073] D-25: a tarefa "Designar a titular e o backup" não nasce mais
-    -- aqui. A designação é depois do nascimento (privado.aplicar_nascimento).
+    execute pg_catalog.substr(v_def, 1, v_ini - 1) || pg_catalog.substr(v_def, v_ini + v_fim - 1);
+  elsif pg_catalog.strpos(v_def, $a$'designar_profissional'$a$) > 0 then
+    raise exception '0073: api.prenatal_concluir ainda cita designar_profissional de outro jeito; tire a abertura da tarefa à mão';
   end if;
-
-  select o.estagio_p2::text into v_estagio from public.oportunidade o where o.id = v_o.id;
-  perform privado.op_evento(v_f.id, 'prenatal', 'Entrevista pré-natal concluída',
-    pg_catalog.jsonb_build_object('consulta_prenatal_id', v_cp.id), true);
-  perform privado.venda_log('consulta_prenatal_concluida', 'consulta_prenatal', v_cp.id::text, null,
-    pg_catalog.jsonb_build_object('familia_id', v_f.id));
-
-  return pg_catalog.jsonb_build_object('ok', true, 'consulta_id', v_cp.id, 'estagio_p2', v_estagio);
-end;
-$$;
-comment on function api.prenatal_concluir(uuid) is '[P35 itens 2 e 5; 0073: não abre mais a tarefa de designar, que passou para depois do nascimento, D-25] Conclui a entrevista do DOC 1: coordenação ou diretoria, AAL2. Confere os obrigatórios sem condição da definição, marca realizada, conclui a tarefa agendar_prenatal e leva o P2 a consulta_realizada (passando por consulta_prenatal_agendada se nunca foi marcada) e, havendo titular aceita, a aguardando_nascimento; sem titular, abre a tarefa designar_profissional. Família que já teve o parto não anda no P2.';
+  if pg_catalog.strpos(coalesce(v_com, ''), c_frase) > 0 then
+    execute pg_catalog.format('comment on function api.prenatal_concluir(uuid) is %L',
+      pg_catalog.replace(v_com, c_frase, '')
+      || ' [0073, D-25] Não abre mais a tarefa de designar: a designação é depois do nascimento (privado.aplicar_nascimento).');
+  end if;
+end
+$remendo$;
 
 -- Registro da designação combinada e troca no meio do atendimento (D-25).
 -- Mesma assinatura da 0021. O que muda:
 --   * recusa sem o nascimento registrado (operacao:sem_nascimento);
---   * a primeira designação não pede motivo; com alguém no papel pede
---     (operacao:motivo_obrigatorio), e a troca recusa a mesma enfermeira
+--   * a primeira designação não pede motivo, nem quando tira uma oferta que
+--     ficou pendente; a troca (alguém aceita no papel) pede
+--     (operacao:motivo_obrigatorio) e recusa a mesma enfermeira
 --     (operacao:mesma_profissional);
+--   * a troca espera a visita em andamento: com visita de quem sai em
+--     a_caminho, iniciada, concluida ou ficha_pendente, recusa com
+--     operacao:visita_em_andamento (ela perderia o acesso antes de fechar a
+--     ficha);
 --   * na troca, as visitas que ainda não começaram, de hoje em diante, passam
 --     para a nova enfermeira; as já feitas ficam com quem as fez;
 --   * quem sai é avisada (perde o acesso à família por
@@ -522,16 +486,25 @@ begin
   -- quem ocupa o papel hoje (aceita, ou ainda em oferta no fluxo antigo)
   select d.* into v_atual from public.designacao d
   where d.acompanhamento_id = v_a and d.papel = atribuir_designacao.papel and d.status in ('oferecida', 'aceita');
-  if found then
+  -- só a troca de fato pede motivo; oferta que ficou pendente sai sem motivo
+  if found and v_atual.status = 'aceita' then
+    if v_atual.profissional_id = v_p.id then
+      perform privado.operacao_recusar('mesma_profissional');
+    end if;
     if v_motivo is null then
       perform privado.operacao_recusar('motivo_obrigatorio');
     end if;
-    if v_atual.status = 'aceita' then
-      if v_atual.profissional_id = v_p.id then
-        perform privado.operacao_recusar('mesma_profissional');
-      end if;
-      v_troca := true;
+    -- Quem sai perde o acesso à família na hora (privado.familias_atribuidas
+    -- só olha designação aceita). Com visita dela aberta, ela não conseguiria
+    -- mais fechar a ficha: a troca espera a visita terminar.
+    if atribuir_designacao.papel = 'titular' and exists (
+         select 1 from public.visita v
+         where v.acompanhamento_id = v_a
+           and v.profissional_id = v_atual.profissional_id
+           and v.estado in ('a_caminho', 'iniciada', 'concluida', 'ficha_pendente')) then
+      perform privado.operacao_recusar('visita_em_andamento');
     end if;
+    v_troca := true;
   end if;
 
   -- sai quem ocupava o papel (aceita ou ainda em oferta) e a própria
@@ -589,7 +562,7 @@ begin
                                        'visitas_transferidas', v_movidas);
 end;
 $$;
-comment on function api.atribuir_designacao(uuid, uuid, public.papel_designacao, text) is '[P36 item 1, O-01; 0073, D-25] Registra a designação combinada fora do sistema: coordenação ou diretoria, AAL2, só com o nascimento registrado (operacao:sem_nascimento, regra em parametro.designacao_exige_nascimento). Nasce aceita, avisa a profissional e avança o que dependia da titular (visitas depois da alta). Com alguém no papel pede motivo; se ela já estava aceita é troca: recusa a mesma profissional, cancela a designação anterior, passa à nova as visitas que ainda não começaram (agendada ou confirmada, de hoje em diante) e avisa quem saiu. Log com motivo oculto (HMAC).';
+comment on function api.atribuir_designacao(uuid, uuid, public.papel_designacao, text) is '[P36 item 1, O-01; 0073, D-25] Registra a designação combinada fora do sistema: coordenação ou diretoria, AAL2, só com o nascimento registrado (operacao:sem_nascimento, regra em parametro.designacao_exige_nascimento). Nasce aceita, avisa a profissional e avança o que dependia da titular (visitas depois da alta). Oferta pendente no papel sai sem motivo. Com alguém aceita no papel é troca: pede motivo, recusa a mesma profissional, recusa com operacao:visita_em_andamento enquanto quem sai tiver visita aberta (a caminho, iniciada, concluída sem ficha ou ficha pendente), cancela a designação anterior, passa à nova as visitas que ainda não começaram (agendada ou confirmada, de hoje em diante) e avisa quem saiu. Log com motivo oculto (HMAC).';
 
 create or replace function privado.aplicar_nascimento(familia_id uuid) returns jsonb
   language plpgsql
@@ -692,6 +665,51 @@ begin
 end;
 $$;
 comment on function privado.aplicar_nascimento(uuid) is '[P36 item 4] Efeitos do nascimento de uma família com contrato: P2 para bebe_nasceu (e aguardando_alta se a previsão veio), tarefa para o pré-natal que ficou para trás, [0073, D-25] tarefa de registrar a enfermeira (prioridade alta: é o passo normal depois do nascimento), aviso à operação e à enfermeira já designada, se houver, e a tarefa com o texto parabens_nascimento pedindo a previsão de alta. A agenda se recalcula sozinha: public.ocupacao_projetada passa a usar a data do nascimento. Lead sem contrato: nada. Sem grant.';
+
+-- Radar, lista de quem já nasceu: a alta pode ser registrada antes da
+-- designação (a família avisa nascimento e alta juntos). Aí o P2 vai a
+-- atendimento_liberado e a família sumia do radar, que é onde a designação é
+-- registrada. Quem nasceu, tem acompanhamento em curso e está sem titular
+-- aceita continua na lista, com o cartão "Sem titular".
+create or replace function privado.op_sem_titular_em_curso(familia_id uuid) returns boolean
+  language sql
+  stable
+  set search_path = ''
+  as $$
+  select (privado.op_designada(op_sem_titular_em_curso.familia_id, 'titular')).id is null
+     and exists (select 1 from public.acompanhamento a
+                  where a.familia_id = op_sem_titular_em_curso.familia_id
+                    and a.estado not in ('encerrado', 'interrompido_familia', 'interrompido_clinico'));
+$$;
+comment on function privado.op_sem_titular_em_curso(uuid) is '[0073, D-25] Verdadeiro quando a família tem acompanhamento em curso e nenhuma titular aceita. Mantém no radar quem já teve a alta registrada sem enfermeira designada. Sem grant.';
+revoke all on function privado.op_sem_titular_em_curso(uuid) from public;
+
+-- Remendo no corpo vivo de api.radar_nascimentos (a 0071b remenda a mesma
+-- função em dois pontos; recriar inteira apagaria aquilo). A lista de
+-- estágios fica como está, com ou sem enfermeira_designada, e ganha um
+-- "ou": os dois remendos valem em qualquer ordem.
+do $remendo$
+declare
+  c_braco constant text := $a$ or (o.estagio_p2::text = 'atendimento_liberado' and privado.op_sem_titular_em_curso(f.id)))$a$;
+  v_ancora text;
+  v_def text := pg_catalog.pg_get_functiondef('api.radar_nascimentos(uuid)'::regprocedure);
+begin
+  if pg_catalog.strpos(v_def, 'op_sem_titular_em_curso') > 0 then
+    return;
+  end if;
+  foreach v_ancora in array array[
+    $a$o.estagio_p2 in ('bebe_nasceu', 'enfermeira_designada', 'aguardando_alta')$a$,
+    $a$o.estagio_p2 in ('bebe_nasceu', 'aguardando_alta')$a$
+  ] loop
+    if pg_catalog.strpos(v_def, 'and ' || v_ancora) > 0 then
+      execute pg_catalog.replace(v_def, 'and ' || v_ancora, 'and (' || v_ancora || c_braco);
+      return;
+    end if;
+  end loop;
+  raise exception '0073: api.radar_nascimentos não tem mais a lista de quem já nasceu; inclua à mão quem está em atendimento_liberado sem titular';
+end
+$remendo$;
+
 
 -- =============================================================================
 -- 4. Check-in na data da DPP (ação 31)

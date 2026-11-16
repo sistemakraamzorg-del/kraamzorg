@@ -413,17 +413,19 @@ describe("designação (P36), fluxo antigo com os parâmetros de reversão", () 
       coord.oferecer({ familiaId, profissionalId: SUL_1, papel: "backup" }),
       "mesma_profissional",
     );
-    // [v4.8] o motivo é pedido quando já há alguém no papel (aqui, a oferta
-    // da titular); o primeiro registro de um papel vazio entra sem motivo.
-    await recusaCom(
-      coord.atribuir({
-        familiaId,
-        profissionalId: SUL_3,
-        papel: "titular",
-        motivo: "  ",
-      }),
-      "motivo_obrigatorio",
-    );
+    // [v4.8] só a troca de fato pede motivo: a oferta que ficou pendente sai
+    // sem motivo quando a coordenação registra a designação.
+    await coord.atribuir({
+      familiaId,
+      profissionalId: SUL_1,
+      papel: "titular",
+      motivo: "  ",
+    });
+    expect(
+      (await coord.alocacao(familiaId)).designacoes.find(
+        (d) => d.papel === "titular" && d.status === "aceita",
+      ),
+    ).toMatchObject({ profissionalId: SUL_1, direta: true });
     await coord.atribuir({
       familiaId,
       profissionalId: SUL_3,
@@ -519,7 +521,8 @@ describe("designação depois do nascimento (D-25)", () => {
     );
     // a enfermeira de teste (Sul 2) é avisada, sem nome de família no título
     const avisos = avisosDaOperacaoDemo().filter(
-      (a) => a.titulo === "Você foi designada como titular de um acompanhamento",
+      (a) =>
+        a.titulo === "Você foi designada como titular de um acompanhamento",
     );
     expect(avisos).toHaveLength(1);
     expect(avisos[0]!.titulo).not.toContain("Tulipa");
@@ -565,6 +568,19 @@ describe("designação depois do nascimento (D-25)", () => {
     // uma visita que já passou fica com quem a fez
     visitas()[0]!.data = diaBrasilia(-1);
 
+    // com visita de quem sai em andamento, a troca espera a ficha fechar
+    visitas()[1]!.estado = "ficha_pendente";
+    await recusaCom(
+      coord.atribuir({
+        familiaId,
+        profissionalId: SUL_3,
+        papel: "titular",
+        motivo: "Troca com visita aberta",
+      }),
+      "visita_em_andamento",
+    );
+    delete visitas()[1]!.estado;
+
     await recusaCom(
       coord.atribuir({
         familiaId,
@@ -607,6 +623,34 @@ describe("designação depois do nascimento (D-25)", () => {
       SUL_3,
       SUL_3,
     ]);
+  });
+
+  it("alta registrada antes da designação: a família continua no radar até ter enfermeira", async () => {
+    const coord = repos("coordenacao").operacao;
+    const familiaId = await idDaFamilia("Tulipa"); // nasceu, sem enfermeira
+    await coord.registrarAlta({
+      familiaId,
+      dataAlta: diaBrasilia(),
+      primeiraVisita: diaBrasilia(),
+      periodo: "manha",
+    });
+    const naLista = async () =>
+      (await coord.radar(null)).nasceram.find((n) => n.familiaId === familiaId);
+    expect(await naLista()).toMatchObject({
+      estagioP2: "atendimento_liberado",
+      titular: null,
+    });
+    await coord.atribuir({
+      familiaId,
+      profissionalId: SUL_3,
+      papel: "titular",
+      motivo: null,
+    });
+    expect(await naLista()).toBeUndefined();
+    expect(
+      obterLojaOperacao().visitas.filter((v) => v.familiaId === familiaId)
+        .length,
+    ).toBeGreaterThan(0);
   });
 
   it("as candidatas trazem quantas famílias cada uma já acompanha", async () => {

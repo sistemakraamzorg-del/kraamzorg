@@ -160,7 +160,23 @@ interface VisitaOp {
   data: string;
   horaPrevista: string | null;
   profissionalId: string;
+  /**
+   * Estado da visita, como no banco. Esta loja só gera as visitas (o
+   * atendimento mora na loja assistencial), então fica vazio, que vale
+   * "agendada". Existe para a troca de enfermeira seguir a regra da 0073.
+   */
+  estado?: string;
 }
+
+/** Visita de quem sai que ainda pede a mão dela: a troca espera (0073). */
+const VISITA_EM_ANDAMENTO = new Set([
+  "a_caminho",
+  "iniciada",
+  "concluida",
+  "ficha_pendente",
+]);
+/** Visita que ainda não começou: passa para a nova enfermeira na troca. */
+const VISITA_NAO_COMECOU = new Set(["agendada", "confirmada"]);
 
 interface TarefaOp {
   id: string;
@@ -1202,12 +1218,26 @@ export function criarOperacaoDemonstracao(
       const p = PROFISSIONAIS.find((x) => x.id === pedido.profissionalId);
       if (!p || !p.ativa || p.funcao === "coordenacao")
         recusar("profissional_invalida");
-      // Com alguém no papel pede motivo; se ela já estava aceita é troca: as
-      // visitas de hoje em diante passam para a nova enfermeira.
+      // Com alguém aceita no papel é troca: pede motivo, espera a visita em
+      // andamento de quem sai (ela perderia o acesso antes de fechar a ficha)
+      // e passa à nova enfermeira as visitas que ainda não começaram. Oferta
+      // que ficou pendente sai sem motivo.
       const atual = ativas(l, f.id).find((d) => d.papel === pedido.papel);
       const troca = atual?.status === "aceita";
-      if (atual && !motivo) recusar("motivo_obrigatorio");
       if (troca && atual.profissionalId === p.id) recusar("mesma_profissional");
+      if (troca && !motivo) recusar("motivo_obrigatorio");
+      if (
+        troca &&
+        pedido.papel === "titular" &&
+        l.visitas.some(
+          (v) =>
+            v.familiaId === f.id &&
+            v.profissionalId === atual.profissionalId &&
+            VISITA_EM_ANDAMENTO.has(v.estado ?? "agendada"),
+        )
+      ) {
+        recusar("visita_em_andamento");
+      }
       for (const d of ativas(l, f.id)) {
         if (d.papel === pedido.papel || d.profissionalId === p.id) {
           d.status = "cancelada";
@@ -1233,6 +1263,7 @@ export function criarOperacaoDemonstracao(
           if (
             v.familiaId === f.id &&
             v.profissionalId === atual.profissionalId &&
+            VISITA_NAO_COMECOU.has(v.estado ?? "agendada") &&
             v.data >= h
           ) {
             v.profissionalId = p.id;
@@ -1442,7 +1473,12 @@ export function criarOperacaoDemonstracao(
           (f) =>
             f.dataNascimento !== null &&
             (f.estagioP2 === "bebe_nasceu" ||
-              f.estagioP2 === "aguardando_alta") &&
+              f.estagioP2 === "aguardando_alta" ||
+              // [0073] alta registrada antes da designação: continua no
+              // radar, que é onde a enfermeira é registrada
+              (f.estagioP2 === "atendimento_liberado" &&
+                acompanhamento(l, f.id) !== undefined &&
+                !designada(l, f.id, "titular"))) &&
             (!regiaoId || f.regiaoId === regiaoId),
         )
         .map((f) => ({

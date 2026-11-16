@@ -69,8 +69,13 @@
   },
   {
     "chave": "capacidade_alerta_pct",
-    "valor": 85,
-    "descricao": "PRD 3.4, 16.3: limite de alerta de ocupação, motor de capacidade."
+    "valor": 80,
+    "descricao": "PRD 3.4 e 10.2 [v4.8]: percentual da capacidade (semana e mês) a partir do qual a ocupação entra em atenção. Reunião de 10/11: 80%, ou 4 famílias na semana e 16 no mês."
+  },
+  {
+    "chave": "capacidade_limite_familias_mes",
+    "valor": 20,
+    "descricao": "PRD 3.4 [v4.8]: limite de famílias em atendimento no mesmo mês, somando as praças. A semana continua a medida principal (regiao.limite_familias_semana). [confirmar: Leonardo e Edilaine, equipe de hoje ou projetada, C-42]"
   },
   {
     "chave": "comercial_resposta_no_app",

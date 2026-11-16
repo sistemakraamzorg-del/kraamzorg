@@ -456,7 +456,7 @@ export function criarRelacaoDemonstracao(
         return {
           de: inicio,
           semanas,
-          alerta_pct: typeof cfg === "number" ? cfg : 85,
+          alerta_pct: typeof cfg === "number" ? cfg : null,
           itens: ocupacaoDemonstracao(inicio, semanas),
         };
       }

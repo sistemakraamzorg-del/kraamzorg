@@ -42,6 +42,8 @@ const FRASES: Record<string, string> = {
     "Esta família já tem uma enfermeira. Para mudar, use a troca de enfermeira.",
   mesma_profissional:
     "Essa enfermeira já é a designada desta família. Escolha outra para a troca.",
+  visita_em_andamento:
+    "A enfermeira atual está com uma visita em andamento ou com a ficha por fechar nesta família. Peça para ela fechar a ficha e registre a troca em seguida.",
   oferta_desligada:
     "A oferta pelo aplicativo está desligada. Combine com a enfermeira e registre a designação.",
   profissional_invalida:

@@ -8,7 +8,10 @@
 --      textos em rascunho.
 --   2. Designação só com o nascimento registrado; oferta pelo app desligada.
 --   3. Registro da designação sem motivo; troca com motivo, que passa à nova
---      enfermeira as visitas que ainda não começaram.
+--      enfermeira as visitas que ainda não começaram e espera a visita em
+--      andamento de quem sai. Alta registrada antes da designação: a família
+--      continua no radar até ter enfermeira; oferta pendente sai sem motivo.
+--      api.prenatal_concluir não abre mais a tarefa de designar.
 --   4. Check-in na data da DPP, tarefa da diretoria, sem texto sugerido
 --      enquanto o texto está em rascunho.
 --   5. Aviso das 34 semanas: texto de mensagem_modelo depois de aprovado,
@@ -21,7 +24,7 @@
 
 begin;
 
-select plan(42);
+select plan(48);
 
 -- -----------------------------------------------------------------------------
 -- 0. Preparação
@@ -130,6 +133,7 @@ begin
   perform testes.p73_familia(4, 'Família Teste DPP Amanhã P73',     testes.p73_hoje() + 1);
   perform testes.p73_familia(5, 'Família Teste Trinta e Cinco P73', testes.p73_hoje() + 35);
   perform testes.p73_familia(6, 'Família Teste Já Agendou P73',     testes.p73_hoje() + 34);
+  perform testes.p73_familia(7, 'Família Teste Alta Antes P73',     testes.p73_hoje() - 2);
 end $$;
 
 -- -----------------------------------------------------------------------------
@@ -201,6 +205,24 @@ update visita v set checkin_em = now()
   from acompanhamento a
  where a.id = v.acompanhamento_id and a.familia_id = testes.p73_id('c', 2) and v.dia_numero = 1;
 
+-- visita de quem sai em andamento: a troca espera (ela perderia o acesso
+-- antes de fechar a ficha). O estado é posto direto, com os gatilhos
+-- desligados só aqui: o que se testa é a recusa, não a máquina de estados.
+alter table visita disable trigger user;
+update visita v set estado = 'iniciada'
+  from acompanhamento a
+ where a.id = v.acompanhamento_id and a.familia_id = testes.p73_id('c', 2) and v.dia_numero = 1;
+alter table visita enable trigger user;
+select testes.autenticar_authenticated('a7300000-0000-4000-8000-000000000001', 'aal2');
+select throws_ok(format($f$ select api.atribuir_designacao(%L, %L, 'titular', 'troca com visita aberta') $f$, testes.p73_id('c', 2), testes.p73_id('d', 12)),
+  'P0001', 'operacao:visita_em_andamento ', 'com visita de quem sai em andamento, a troca é recusada');
+select testes.encerrar();
+alter table visita disable trigger user;
+update visita v set estado = 'agendada'
+  from acompanhamento a
+ where a.id = v.acompanhamento_id and a.familia_id = testes.p73_id('c', 2) and v.dia_numero = 1;
+alter table visita enable trigger user;
+
 select testes.autenticar_authenticated('a7300000-0000-4000-8000-000000000001', 'aal2');
 select throws_ok(format($f$ select api.atribuir_designacao(%L, %L, 'titular', '  ') $f$, testes.p73_id('c', 2), testes.p73_id('d', 12)),
   'P0001', 'operacao:motivo_obrigatorio ', 'a troca pede o motivo');
@@ -226,6 +248,37 @@ select is((select count(*)::integer from notificacao where usuario_id = 'a730000
 select is((select valor_depois ->> 'motivo_direta' from log_auditoria where entidade = 'designacao' and acao = 'insert'
             and valor_depois ->> 'profissional_id' = testes.p73_id('d', 12)::text order by id desc limit 1), '[oculto]',
   'o motivo da troca fica oculto no log (HMAC)');
+
+-- alta registrada antes da designação: a família continua no radar, sem titular
+select testes.p73_coord(format($f$ select api.registrar_nascimento(%L, %L, '[{}]'::jsonb) $f$,
+                               testes.p73_id('c', 7), testes.p73_hoje() - 3));
+select testes.p73_coord(format($f$ select api.registrar_alta(%L, %L, %L, 'manha') $f$,
+                               testes.p73_id('c', 7), testes.p73_hoje() - 1, testes.p73_hoje()));
+select results_eq(
+  $$ select n ->> 'estagio_p2', n ->> 'titular'
+       from jsonb_array_elements(testes.p73_coord($f$ select api.radar_nascimentos() $f$) -> 'nasceram') n
+      where n ->> 'familia_id' = testes.p73_id('c', 7)::text $$,
+  $$ values ('atendimento_liberado'::text, null::text) $$,
+  'com a alta registrada e sem enfermeira, a família continua na lista de quem nasceu');
+-- oferta que ficou pendente (fluxo antigo religado) sai sem motivo
+update parametro set valor = 'true' where chave = 'designacao_oferta_app_ativa';
+select testes.p73_coord(format($f$ select api.oferecer_designacao(%L, %L, 'titular') $f$, testes.p73_id('c', 7), testes.p73_id('d', 11)));
+update parametro set valor = 'false' where chave = 'designacao_oferta_app_ativa';
+select results_eq(
+  $$ select r ->> 'ok', r ->> 'troca' from (select testes.p73_atribuir(7, 12, null) as r) x $$,
+  $$ values ('true'::text, 'false'::text) $$,
+  'com oferta pendente, o registro da designação não pede motivo');
+select is((select count(*)::integer from visita v join acompanhamento a on a.id = v.acompanhamento_id
+            where a.familia_id = testes.p73_id('c', 7) and v.profissional_id = testes.p73_id('d', 12)), 6,
+  'a designação depois da alta gera as visitas com a enfermeira registrada');
+select is((select count(*)::integer
+             from jsonb_array_elements(testes.p73_coord($f$ select api.radar_nascimentos() $f$) -> 'nasceram') n
+            where n ->> 'familia_id' = testes.p73_id('c', 7)::text), 0,
+  'com enfermeira e alta, a família sai da lista de quem nasceu');
+
+-- a consulta pré-natal concluída não abre mais a tarefa de designar
+select is(strpos(pg_get_functiondef('api.prenatal_concluir(uuid)'::regprocedure), 'designar_profissional'), 0,
+  'api.prenatal_concluir não cita mais a tarefa de designar');
 
 -- -----------------------------------------------------------------------------
 -- 4. Check-in na data da DPP, para a diretoria (D-28)

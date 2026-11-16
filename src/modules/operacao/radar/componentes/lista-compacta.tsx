@@ -113,9 +113,11 @@ function ItemNasceu({ n }: { n: RadarNasceu }) {
         <span className="text-corpo text-texto font-semibold">{n.nome}</span>
         <span className="text-mini text-texto-2">
           {`Nasceu em ${formatarData(n.dataNascimento) ?? n.dataNascimento}. `}
-          {n.previsaoAlta
-            ? `Alta prevista para ${formatarData(n.previsaoAlta) ?? n.previsaoAlta} (estimativa).`
-            : "Sem previsão de alta ainda."}
+          {n.estagioP2 === "atendimento_liberado"
+            ? "A alta já foi registrada."
+            : n.previsaoAlta
+              ? `Alta prevista para ${formatarData(n.previsaoAlta) ?? n.previsaoAlta} (estimativa).`
+              : "Sem previsão de alta ainda."}
           {n.titular ? ` Enfermeira: ${n.titular}.` : ""}
         </span>
       </div>

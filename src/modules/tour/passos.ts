@@ -145,7 +145,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
             nome: "decisoes",
             titulo: "Precisa de decisão",
             texto:
-              "Conflitos de escala, semanas perto do limite e famílias sem enfermeira titular, cada um com o botão que resolve.",
+              "Conflitos de escala, semanas perto do limite e famílias com bebê nascido e sem enfermeira designada, cada um com o botão que resolve.",
           },
         ],
       },

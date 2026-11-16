@@ -23,9 +23,17 @@ function rotuloCandidata(c: Candidata) {
   );
 }
 
-function opcoesDe(candidatas: Candidata[]) {
+/**
+ * Quem pode ser escolhida. No registro e na troca sai só a enfermeira
+ * designada hoje (`fora`): quem tinha oferta pendente ou era backup no fluxo
+ * antigo pode assumir, e o banco cancela o papel anterior dela. Na oferta
+ * pelo app sai quem já tem papel na família.
+ */
+function opcoesDe(candidatas: Candidata[], fora?: string | null) {
   return candidatas
-    .filter((c) => !c.jaNestaFamilia)
+    .filter((c) =>
+      fora === undefined ? !c.jaNestaFamilia : c.profissionalId !== fora,
+    )
     .map((c) => ({ valor: c.profissionalId, rotulo: rotuloCandidata(c) }));
 }
 
@@ -54,7 +62,7 @@ export function FormularioDesignar({
     acaoAtribuirDesignacao,
     estadoInicialOperacao,
   );
-  const opcoes = opcoesDe(candidatas);
+  const opcoes = opcoesDe(candidatas, null);
   if (opcoes.length === 0) return <SemCandidata />;
 
   return (
@@ -105,18 +113,21 @@ export function FormularioDesignar({
 export function FormularioTrocar({
   familiaId,
   atual,
+  atualId,
   candidatas,
 }: {
   familiaId: string;
   /** Nome de quem está designada hoje. */
   atual: string;
+  /** Cadastro de quem está designada hoje: sai da lista de quem assume. */
+  atualId: string;
   candidatas: Candidata[];
 }) {
   const { estado, enviar, pendente } = useAcao(
     acaoAtribuirDesignacao,
     estadoInicialOperacao,
   );
-  const opcoes = opcoesDe(candidatas);
+  const opcoes = opcoesDe(candidatas, atualId);
 
   return (
     <details

@@ -77,7 +77,7 @@ export const ROTULO_ORIGEM_TAREFA: Record<string, string> = {
   followup_comercial: "Acompanhamento comercial de uma conversa em andamento",
   agendar_sessao: "Marcar a sessão de venda com a família",
   enviar_formulario_contrato: "Enviar o formulário do contrato",
-  checkin_dpp: "Confirmar como a família está perto da data prevista",
+  checkin_dpp: "Conferir se o bebê nasceu, na data provável do parto",
   agendar_prenatal: "Marcar a consulta pré-natal",
   designar_profissional: "Escolher a profissional que vai atender a família",
   obter_contato_medico: "Conseguir o contato do médico da família",
