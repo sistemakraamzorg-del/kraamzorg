@@ -6,7 +6,10 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { obterRepositorios } from "@/lib/dados/fabrica";
-import type { PedidoAtualizarOcorrencia } from "@/lib/dados/tipos-ocorrencia";
+import type {
+  PedidoAtualizarOcorrencia,
+  RespostasPosVenda,
+} from "@/lib/dados/tipos-ocorrencia";
 import { origemPublicaDoApp } from "@/lib/integracoes/fabrica";
 import type { EstadoAcaoOcorrencia } from "./estado-acoes";
 import {
@@ -222,4 +225,22 @@ export async function acaoAvancarPosVenda(
   }
   revalidar();
   return { sucesso: "Pós-venda avançou para o próximo passo." };
+}
+
+/**
+ * [v4.8] Todas as respostas da pesquisa de um pós-venda (PRD 6.6). O banco
+ * confere papel e AAL2 e grava a leitura no log antes de devolver.
+ */
+export async function acaoRespostasPosVenda(
+  posVendaId: string,
+): Promise<{ respostas?: RespostasPosVenda; erro?: string }> {
+  await exigirSessao("/pos-venda");
+  const id = z.uuid().safeParse(posVendaId);
+  if (!id.success) return { erro: FRASE_TELA_VELHA };
+  try {
+    const { posVenda } = await obterRepositorios();
+    return { respostas: await posVenda.respostas(id.data) };
+  } catch (erro) {
+    return { erro: fraseErroPesquisa(erro, "abrir as respostas da pesquisa") };
+  }
 }

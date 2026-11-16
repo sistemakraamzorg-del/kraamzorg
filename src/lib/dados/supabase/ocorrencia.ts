@@ -17,6 +17,10 @@ import type {
   StatusOcorrencia,
   TipoOcorrencia,
 } from "../tipos-ocorrencia";
+import {
+  montarRespostasDaPesquisa,
+  perguntasDoBanco,
+} from "../respostas-pesquisa";
 import { rpcPendente, type ContextoSupabase } from "./comum";
 
 /**
@@ -265,6 +269,27 @@ export function criarPosVendaSupabase(
     async avancar(posVendaId) {
       const r = objeto(await chamar("avancar_pos_venda", { p_pos_venda_id: posVendaId }));
       return { estagio: (texto(r.estagio) ?? "arquivado") as EstagioPosVenda };
+    },
+    async respostas(posVendaId) {
+      const r = objeto(
+        await chamar("respostas_pos_venda", { p_pos_venda_id: posVendaId }),
+      );
+      return {
+        respondidaEm: texto(r.respondida_em),
+        itens: montarRespostasDaPesquisa(
+          objeto(r.respostas),
+          perguntasDoBanco(r.perguntas),
+        ),
+        enfermeiras: (Array.isArray(r.enfermeiras) ? r.enfermeiras : []).map(
+          (x) => {
+            const o = objeto(x);
+            return {
+              nome: texto(o.nome) ?? "",
+              papel: o.papel === "backup" ? "backup" : "titular",
+            } as const;
+          },
+        ),
+      };
     },
   };
 }

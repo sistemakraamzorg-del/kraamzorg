@@ -27,10 +27,12 @@ import type {
   PrioridadeOcorrencia,
   ResultadoEnvioPesquisa,
   ResultadoLinkPesquisa,
+  RespostasPosVenda,
   RespostasPesquisa,
   StatusOcorrencia,
   TextosPesquisa,
 } from "../tipos-ocorrencia";
+import { montarRespostasDaPesquisa } from "../respostas-pesquisa";
 import { familiaPorNome, USUARIOS } from "./fixtures";
 import { obterLoja } from "./loja";
 
@@ -333,6 +335,8 @@ function criarLoja(): LojaOcorrencias {
           nps: 10,
           destaque: "A presença todos os dias.",
           sugestao: "Mais um retorno depois da alta.",
+          // pergunta que já saiu do formulário: continua aparecendo no cartão
+          comentario_livre: "A orientação sobre o banho ajudou muito.",
         },
         nps: 10,
         classificacao: "promotor",
@@ -920,6 +924,22 @@ export function criarPosVendaDemonstracao(
       p.estagio = para;
       if (para === "acao_executada") p.acaoEm = new Date().toISOString();
       return { estagio: para };
+    },
+
+    async respostas(posVendaId): Promise<RespostasPosVenda> {
+      autorizar();
+      const p = achar(posVendaId);
+      return {
+        respondidaEm: p.respondidaEm,
+        itens: montarRespostasDaPesquisa(p.respostas, PERGUNTAS_PESQUISA),
+        enfermeiras: enfermeirasDe(p)
+          .filter((e) =>
+            obterLojaOcorrencias().vinculos.some(
+              (v) => v.posVendaId === p.id && v.profissionalId === e.id,
+            ),
+          )
+          .map((e) => ({ nome: e.nome, papel: e.papel })),
+      };
     },
   };
 }
