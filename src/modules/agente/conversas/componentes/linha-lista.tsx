@@ -2,6 +2,7 @@ import * as React from "react";
 import Link from "next/link";
 import {
   ArrowRightLeft,
+  AtSign,
   Bot,
   CircleAlert,
   ClockAlert,
@@ -11,6 +12,7 @@ import {
 } from "lucide-react";
 import { Selo } from "@/components/ui/selo";
 import { cn } from "@/lib/utils";
+import { etiquetaVisivel } from "../../atendimento-regras";
 import {
   estadoPrazo,
   quandoRecebida,
@@ -236,6 +238,13 @@ export function LinhaLista({
           >
             {rotuloDaSituacao(c.situacao, c.agenteEncerradoMotivo)}
             {voltaDaPausa ? `, ${voltaDaPausa}` : ""}
+          </Selo>
+        ) : null}
+        {/* [v4.8, D-29] Quem atende, para os dois verem a mesma conversa
+            sabendo com quem ela está. Diz quem atende, não quem pode ler. */}
+        {etiquetaVisivel(c.situacao, c.atendente) ? (
+          <Selo variante="neutro" icone={<AtSign />}>
+            {c.atendente.souEu ? "Com você" : `Com ${c.atendente.nome}`}
           </Selo>
         ) : null}
         {t ? <SeloTransferencia t={t} /> : null}

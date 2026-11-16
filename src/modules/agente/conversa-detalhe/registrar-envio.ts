@@ -1,57 +1,57 @@
 import "server-only";
+import { obterSessao } from "@/lib/auth/sessao";
 import { criarClienteServidor } from "@/lib/db/cliente-servidor";
 import { ErroRepositorio } from "@/lib/dados/erros";
 import { modoDados } from "@/lib/dados/modo";
+import { rpcPendente } from "@/lib/dados/supabase/comum";
 import { obterLoja } from "@/lib/dados/demonstracao/loja";
+import { registrarAutorDemonstracao } from "../atendimento";
 
 /**
- * Grava a mensagem que uma pessoa da equipe mandou para a família,
- * `enviado_por = 'humano'` (P27, mesmo padrão de
- * `src/modules/mensageria/tarefas/registrar-envio.ts`, P18): o canal
- * manual (`src/lib/messaging`) só monta o link do WhatsApp, quem grava o
- * registro é quem chama, depois de checar o freio.
+ * Grava a resposta que uma pessoa da equipe enviou pela conversa do app,
+ * `enviado_por = 'humano'`, com quem escreveu (PRD 6.4 [v4.8], D-29). Só é
+ * chamado depois de o adaptador de mensageria ter enviado, com o freio
+ * conferido lá.
  *
- * Não existe ainda uma função `api.*` para isto (0012 a 0014 são de outra
- * trilha) nem grant de INSERT em `mensagem` para `authenticated`
- * (`0007_permissoes.sql`: "só L; o texto passa por
- * privado.mascarar_documentos antes de gravar, então o registro do
- * 'enviei' é função, P18"). Mesma pendência do P18, registrada lá; aqui
- * herda a mesma solução: funciona na demonstração, e no Supabase real
- * falha com um erro claro até a função existir.
+ * No banco, `api.registrar_resposta_conversa` (0076): confere papel e AAL,
+ * mascara CPF e cartão e grava `enviada_por_perfil_id`. `authenticated` não
+ * tem INSERT em `mensagem` (0007), então não existe caminho direto. O
+ * `idExterno` é o id da mensagem no provedor: quando o provedor devolve a
+ * mesma mensagem pelo webhook, ela não duplica.
  */
 export async function registrarEnvioConversa(
   conversaId: string,
   texto: string,
+  idExterno?: string | null,
 ): Promise<void> {
   if (modoDados() === "demonstracao") {
+    const sessao = await obterSessao();
+    if (!sessao) throw new ErroRepositorio("sem_permissao", "sem sessão");
     const l = obterLoja();
-    if (!l.conversas.some((c) => c.id === conversaId)) {
+    const conversa = l.conversas.find((c) => c.id === conversaId);
+    if (!conversa) {
       throw new ErroRepositorio("nao_encontrado", "demonstração: conversa");
     }
+    const agora = new Date().toISOString();
+    const id = crypto.randomUUID();
     l.mensagens.push({
-      id: crypto.randomUUID(),
+      id,
       conversaId,
       direcao: "saida",
       enviadoPor: "humano",
       tipo: "texto",
       conteudo: texto,
-      enviadaEm: new Date().toISOString(),
+      enviadaEm: agora,
     });
+    conversa.ultimaSaidaEm = agora;
+    registrarAutorDemonstracao(id, sessao.usuarioId);
     return;
   }
 
   const cliente = await criarClienteServidor();
-  const insercao = await cliente.from("mensagem").insert({
+  await rpcPendente(cliente, "registrar_resposta_conversa", {
     conversa_id: conversaId,
-    direcao: "saida",
-    enviado_por: "humano",
-    tipo: "texto",
-    conteudo: texto,
+    texto,
+    wa_message_id: idExterno ?? null,
   });
-  if (insercao.error) {
-    throw new ErroRepositorio(
-      "indisponivel",
-      `registrar envio: gravar mensagem (${insercao.error.message})`,
-    );
-  }
 }

@@ -79,9 +79,8 @@ export function Compositor({
       action={acaoEnviar}
       className="bg-superficie flex shrink-0 flex-col gap-2 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:px-4 lg:pb-4"
     >
+      {/* Só o id: o telefone e a família são lidos no servidor. */}
       <input type="hidden" name="conversaId" value={conversaId} />
-      <input type="hidden" name="familiaId" value={familiaId ?? ""} />
-      <input type="hidden" name="telefoneE164" value={telefoneE164} />
 
       {/* Com freio, nenhuma sugestão de texto comercial (fluxos.md, fluxo E, estados). */}
       {formularioContrato && !freioAtivo && ofereceTextoComercial ? (
@@ -211,7 +210,7 @@ export function Compositor({
 
       <p className="text-mini text-texto-2 max-tablet:hidden">
         {podeEnviarPeloApp
-          ? "Sai pelo número da Kraamzorg. O botão ao lado abre no WhatsApp do seu celular."
+          ? "Sai pelo número da Kraamzorg, sem assinatura. Seu nome aparece só para a equipe."
           : "A conversa segue no seu celular. As mensagens voltam para cá pelo número da Kraamzorg."}
       </p>
     </form>

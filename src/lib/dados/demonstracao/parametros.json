@@ -74,8 +74,24 @@
   },
   {
     "chave": "comercial_resposta_no_app",
-    "valor": false,
-    "descricao": "[v4.2] PRD 6.8, 20.6, 22.2 C-19: com falso, a conversa assumida é respondida no WhatsApp do aparelho [confirmar: Leonardo]."
+    "valor": true,
+    "descricao": "[v4.8] PRD 6.8, 20.6, D-29: com verdadeiro, o campo de resposta aparece na conversa do app e a resposta sai pelo adaptador de mensageria (canal em conversa_resposta_canal). Com falso, a conversa é respondida só no WhatsApp do aparelho."
+  },
+  {
+    "chave": "conversa_mencao",
+    "valor": {
+      "nota_max": 500,
+      "aviso_titulo": "Marcaram você em uma conversa",
+      "aviso_corpo": "Um colega passou uma conversa do WhatsApp para você. Abra para ler o recado e continuar o atendimento.",
+      "evento_titulo": "Conversa passada a outra pessoa da equipe",
+      "canais": ["app", "push"]
+    },
+    "descricao": "[v4.8, D-29] Menção dentro da conversa: tamanho máximo da nota interna, texto do aviso que o colega marcado recebe (sem nome de família), título do evento na linha do tempo e canais do aviso."
+  },
+  {
+    "chave": "conversa_resposta_canal",
+    "valor": "uazapi",
+    "descricao": "[v4.8, D-29] Por qual canal sai a resposta que a equipe escreve na conversa do app: \"manual\", \"uazapi\" ou \"cloud_api\". Na demonstração o envio é simulado e a resposta fica gravada com quem escreveu."
   },
   {
     "chave": "deduplicacao",

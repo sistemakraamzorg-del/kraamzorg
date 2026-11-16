@@ -15,6 +15,7 @@ import {
   ResumoIsadora,
 } from "@/modules/agente/conversa-detalhe/componentes/painel-resumo";
 import { CorpoConversa } from "@/modules/agente/conversa-detalhe/componentes/corpo-conversa";
+import { FaixaAtendente } from "@/modules/agente/conversa-detalhe/componentes/faixa-atendente";
 import { FaixaTransferencia } from "@/modules/agente/transferencias/componentes/faixa-transferencia";
 import { obterTelefonePlantao } from "@/modules/agente/transferencias/dados";
 import { DESTINO_DO_PAPEL } from "@/modules/agente/tipos";
@@ -26,6 +27,7 @@ export const metadata: Metadata = { title: "Conversa · Kraamzorg OS" };
  * Conversa aberta, ao lado da lista (pedido do dono em 30/09: "estilo
  * WhatsApp Web"). De cima para baixo: o cabeçalho da família (com o freio),
  * a transferência aberta e quem conduz a conversa, o resumo da Isadora,
+ * quem da equipe atende (com a passagem para um colega),
  * as mensagens (rolagem própria, abrindo no fim) e o campo de resposta.
  * As ações são as de sempre: assumir, pausar, devolver, resolver, reenviar
  * o aviso, marcar como não lead. Dono: P27.
@@ -44,7 +46,9 @@ export default async function PaginaConversa({
 
   const {
     conversa,
-    mensagens,
+    fio,
+    colegas,
+    notaMax,
     transferenciaAberta,
     ficha,
     formularioContrato,
@@ -81,6 +85,7 @@ export default async function PaginaConversa({
         lugar={ficha ? localidade(ficha.bairro, ficha.cidade) : null}
         situacao={conversa.situacao}
         motivoEncerramento={conversa.agenteEncerradoMotivo}
+        atendente={conversa.atendente ?? null}
         conversa={{
           id: conversa.id,
           nomeContato: conversa.nomeContato ?? nome,
@@ -94,7 +99,7 @@ export default async function PaginaConversa({
           e quem conduz a conversa. No computador fica preso embaixo do
           cabeçalho; no celular rola junto com as mensagens (CorpoConversa). */}
       <CorpoConversa
-        quantidade={mensagens.length}
+        quantidade={fio.length}
         comecarNoTopo={Boolean(transferenciaAberta)}
         topo={
           <>
@@ -123,6 +128,14 @@ export default async function PaginaConversa({
               textoNaoLead={textoNaoLead}
               ficha={ficha}
             />
+            {/* [v4.8, D-29] Quem atende e a passagem para um colega. */}
+            <FaixaAtendente
+              conversaId={conversa.id}
+              situacao={conversa.situacao}
+              atendente={conversa.atendente ?? null}
+              colegas={colegas}
+              notaMax={notaMax}
+            />
           </>
         }
       >
@@ -134,7 +147,7 @@ export default async function PaginaConversa({
             <ResumoIsadora ficha={ficha} />
           </div>
         ) : null}
-        <FioMensagens mensagens={mensagens} />
+        <FioMensagens fio={fio} />
       </CorpoConversa>
 
       <Compositor

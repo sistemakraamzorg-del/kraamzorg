@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
+import type { ConversaComPausa } from "../tipos";
 import {
   contagemParaNavegacao,
+  filtrarLinhas,
   iniciais,
   lerFiltro,
+  montarLinhas,
   prazoCurto,
   quandoNaLista,
   rotuloDoDia,
@@ -110,5 +113,55 @@ describe("contagemParaNavegacao (contador do item Conversas)", () => {
         AGORA,
       ),
     ).toEqual({ esperando: 1, urgente: false });
+  });
+});
+
+describe("filtro 'Comigo' (um número, vários atendentes, D-29)", () => {
+  function conversa(
+    id: string,
+    situacao: ConversaComPausa["situacao"],
+    atendente: ConversaComPausa["atendente"],
+  ): ConversaComPausa {
+    return {
+      id,
+      familiaId: null,
+      nomeFamilia: null,
+      nomeContato: `Contato Teste ${id}`,
+      telefoneE164: "+5511900000000",
+      classificacao: "lead",
+      agentePausadoAte: null,
+      agenteEncerradoEm: null,
+      agenteEncerradoMotivo: null,
+      ultimaEntradaEm: null,
+      ultimaSaidaEm: null,
+      transferenciaAbertaId: null,
+      pausaMotivo: null,
+      situacao,
+      ultimaMensagem: null,
+      transferenciaAberta: null,
+      estadoSensivel: "normal",
+      atendente,
+    };
+  }
+  const eu = { id: "p-eu", nome: "Pessoa Teste Um", souEu: true };
+  const colega = { id: "p-colega", nome: "Pessoa Teste Dois", souEu: false };
+
+  it("mostra só as conversas em que quem vê é a etiqueta", () => {
+    const { linhas } = montarLinhas([
+      conversa("minha", "equipe", eu),
+      conversa("dela", "equipe", colega),
+      conversa("sem-etiqueta", "equipe", null),
+      // voltou à Isadora sem a etiqueta ter sido limpa: não conta
+      conversa("com-isadora", "isadora", eu),
+    ]);
+    const resultado = filtrarLinhas(linhas, "comigo");
+    expect(resultado.linhas.map((l) => l.chave)).toEqual(["c:minha"]);
+    expect(resultado.contagem.comigo).toBe(1);
+    // a visibilidade cruzada continua: "todas" mostra as quatro
+    expect(resultado.contagem.todas).toBe(4);
+  });
+
+  it("a URL aceita o filtro", () => {
+    expect(lerFiltro("comigo")).toBe("comigo");
   });
 });
