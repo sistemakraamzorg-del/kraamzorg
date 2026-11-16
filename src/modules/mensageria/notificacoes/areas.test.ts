@@ -224,6 +224,13 @@ describe("áreas de notificação", () => {
     expect(await avisoLigadoPara("u1", { link: "/ocorrencias/x" })).toBe(true);
     expect(await avisoLigadoPara("u1", { link: "/cobrancasx" })).toBe(true);
     expect(await avisoLigadoPara("u1", {})).toBe(true);
+    // prioridade máxima nunca é barrada, nem com área nem com link
+    expect(
+      await avisoLigadoPara("u1", { area: "financeiro", prioridade: "maxima" }),
+    ).toBe(true);
+    expect(
+      await avisoLigadoPara("u1", { link: "/cobrancas", prioridade: "maxima" }),
+    ).toBe(true);
   });
 
   it("o que vem do banco falha para o lado seguro: marca de clínica estranha conta como clínica e fica ligada", () => {

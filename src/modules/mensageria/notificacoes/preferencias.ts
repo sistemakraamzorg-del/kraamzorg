@@ -312,9 +312,11 @@ export async function avisoLigadoPara(
     prioridade?: Prioridade;
   },
 ): Promise<boolean> {
+  const prioridade = aviso.prioridade ?? "normal";
+  // Prioridade máxima nunca se desliga, venha o aviso com área ou com link.
+  if (prioridade === "maxima") return true;
   if (aviso.area) return areaLigadaPara(usuarioId, aviso.area);
   if (!aviso.link) return true;
-  const prioridade = aviso.prioridade ?? "normal";
   if (modoDados() === "demonstracao") {
     return areaLigadaPara(
       usuarioId,

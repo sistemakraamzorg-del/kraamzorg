@@ -61,6 +61,8 @@ export async function lerCentral(): Promise<CentralNotificacoes> {
   return centralDoBanco(await rpcPendente(cliente, "minhas_notificacoes", {}));
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 /**
  * Marca como lidos, só para quem está logado, os avisos pedidos (sem lista,
  * todos os da central). Aviso que não é dele o banco ignora.
@@ -69,10 +71,14 @@ export async function marcarNotificacoesLidas(ids?: string[]): Promise<void> {
   if (modoDados() === "demonstracao") {
     return marcarLidasDemonstracao(ids);
   }
-  if (ids && ids.length === 0) return;
+  // O banco recebe uuid[]: id velho ou adulterado (não uuid) é descartado aqui,
+  // senão o 22P02 derrubaria a chamada inteira. Lista pedida que sobra vazia
+  // não marca nada (nunca vira "todas").
+  const validos = ids?.filter((id) => UUID.test(id));
+  if (validos && validos.length === 0) return;
   const cliente = await criarClienteServidor();
   await rpcPendente(cliente, "marcar_notificacoes_lidas", {
-    p_ids: ids ?? null,
+    p_ids: validos ?? null,
   });
 }
 

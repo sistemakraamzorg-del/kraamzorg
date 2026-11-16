@@ -9,5 +9,5 @@ Segredo no cabeçalho `x-kz-interno-secret`, comparado com `INTERNAL_ROUTES_SECR
 `timingSafeEqual`, para nem o tamanho do segredo vazar pelo tempo de resposta.
 
 Corpo com limites (título, corpo e listas de destino), `usuarioId` opcional para aplicar
-as preferências da pessoa, e o e-mail sai com assunto fixo e neutro: nome de família nunca
+as preferências da pessoa (com ele, `area`, ou `link` e `prioridade` de onde o banco tira a área; área desligada barra todos os canais, prioridade máxima nunca), e o e-mail sai com assunto fixo e neutro: nome de família nunca
 vai em assunto de e-mail (CLAUDE.md).

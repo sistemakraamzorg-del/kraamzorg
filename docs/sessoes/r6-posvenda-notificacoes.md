@@ -243,6 +243,13 @@ Roteiro manual (`pnpm dev:demo`), no celular (390 px) e no computador:
 3. Entrar como enfermeira: o sino mostra "Evolução aprovada. Já pode enviar ao médico."; o atalho "Ver os avisos" do Perfil abre as áreas.
 4. Dentro de uma visita (`/visita/...`) o sino não aparece.
 
+### Revisão da R6b (16/11)
+
+- Prioridade máxima agora nunca é barrada em `avisoLigadoPara`, também quando o aviso traz `area` (antes só valia com `link`); teste novo em `areas.test.ts`.
+- `marcarNotificacoesLidas` (modo Supabase) descarta id que não é uuid antes do `rpc`, em vez de deixar o 22P02 virar "Tente de novo". Feito aí e não no zod da ação porque os ids da demonstração (`demo-aviso-N`) não são uuid; lista que sobra vazia não marca nada e nunca vira "todas". Teste em `central.supabase.test.ts`.
+- README do módulo e da rota atualizados (sino, leitura por pessoa, `link` e `prioridade`).
+- Recusado: "Co-Authored-By Sonnet 5.5" (já documentado nas pendências) e a altura do sino contra o respiro de 42 px (precisa de olho humano, sem navegador nesta rodada).
+
 ### Pendências novas
 
 Dependem do Gabriel:
