@@ -2,7 +2,9 @@ import "server-only";
 import { obterSessao } from "@/lib/auth/sessao";
 import { criarClienteServidor } from "@/lib/db/cliente-servidor";
 import { traduzirErroBanco } from "@/lib/dados/erros";
+import { rpcPendente } from "@/lib/dados/supabase/comum";
 import { modoDados } from "@/lib/dados/modo";
+import { listarAreasNotificacao } from "./preferencias";
 import type { CanalNotificacao, NotificacaoInterna } from "./tipos";
 
 /**
@@ -22,28 +24,31 @@ export async function listarNotificacoes(): Promise<NotificacaoInterna[]> {
   if (modoDados() === "demonstracao") {
     return listarNotificacoesDemonstracao();
   }
+  // [v4.8] `api.minhas_notificacoes` (0078) roda com a RLS de `notificacao`
+  // e tira os avisos das áreas que a pessoa desligou. Aviso sem área (alerta
+  // clínico, saúde, freio, prioridade máxima) vem sempre.
   const cliente = await criarClienteServidor();
-  const resposta = await cliente
-    .from("notificacao")
-    .select(
-      "id, usuario_id, papel, prioridade, titulo, corpo, link, canais, lida_em, criado_em",
-    )
-    .order("criado_em", { ascending: false })
-    .limit(50);
-  if (resposta.error)
-    throw traduzirErroBanco(resposta.error, "listar notificações");
-  return resposta.data.map((n) => ({
-    id: n.id,
-    usuarioId: n.usuario_id,
-    papel: n.papel,
-    prioridade: n.prioridade,
-    titulo: n.titulo,
-    corpo: n.corpo,
-    link: n.link,
-    canais: n.canais as CanalNotificacao[],
-    lidaEm: n.lida_em,
-    criadaEm: n.criado_em,
-  }));
+  const linhas = await rpcPendente(cliente, "minhas_notificacoes", {
+    p_limite: 50,
+  });
+  return (Array.isArray(linhas) ? linhas : []).map((linha) => {
+    const n = (linha ?? {}) as Record<string, unknown>;
+    const texto = (v: unknown) => (typeof v === "string" ? v : null);
+    return {
+      id: String(n.id),
+      usuarioId: texto(n.usuario_id),
+      papel: texto(n.papel) as NotificacaoInterna["papel"],
+      prioridade: (texto(n.prioridade) ??
+        "normal") as NotificacaoInterna["prioridade"],
+      titulo: texto(n.titulo) ?? "",
+      corpo: texto(n.corpo),
+      link: texto(n.link),
+      canais: (Array.isArray(n.canais) ? n.canais : []) as CanalNotificacao[],
+      lidaEm: texto(n.lida_em),
+      criadaEm: texto(n.criado_em) ?? "",
+      area: texto(n.area),
+    };
+  });
 }
 
 export async function marcarNotificacaoLida(id: string): Promise<void> {
@@ -86,13 +91,20 @@ export function registrarNotificacaoDemo(
 async function listarNotificacoesDemonstracao(): Promise<NotificacaoInterna[]> {
   const sessao = await obterSessao();
   if (!sessao) return [];
+  // [v4.8] Área desligada pela pessoa some; aviso sem área aparece sempre.
+  const desligadas = new Set(
+    (await listarAreasNotificacao())
+      .filter((a) => !a.ativa && !a.clinica)
+      .map((a) => a.chave),
+  );
   return notificacoesDemo.filter(
     (n) =>
-      n.usuarioId === sessao.usuarioId ||
-      (n.usuarioId === null &&
-        n.papel !== null &&
-        sessao.papeis.includes(n.papel)) ||
-      sessao.papeis.includes("diretoria"),
+      !(n.area && desligadas.has(n.area)) &&
+      (n.usuarioId === sessao.usuarioId ||
+        (n.usuarioId === null &&
+          n.papel !== null &&
+          sessao.papeis.includes(n.papel)) ||
+        sessao.papeis.includes("diretoria")),
   );
 }
 

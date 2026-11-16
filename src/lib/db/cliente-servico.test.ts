@@ -38,6 +38,10 @@ const AUTORIZADOS = new Set([
   // Link curto do relatório de evolução ([15/10], motivo link_evolucao): só
   // public.evolucao_por_link da 0052.
   "src/lib/dados/supabase/link-evolucao.ts",
+  // [v4.8] Rotas internas chamadas pelo banco (motivo rotas_internas): a área
+  // de notificação desligada e o envio automático da pesquisa, da 0078.
+  "src/modules/mensageria/notificacoes/preferencias.ts",
+  "src/modules/operacao/ocorrencias/envio-pesquisa.ts",
 ]);
 
 function arquivos(pasta: string): string[] {

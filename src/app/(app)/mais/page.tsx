@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ChevronRight, LogOut } from "lucide-react";
+import { Bell, ChevronRight, LogOut } from "lucide-react";
 import { CabecalhoTela } from "@/components/shell/cabecalho-tela";
 import { IconeNavegacao } from "@/components/shell/icones-navegacao";
 import { descreverPapeis } from "@/lib/auth/papeis";
@@ -62,6 +62,20 @@ export default async function PaginaMais() {
             </ul>
           </section>
         ))}
+
+        {/* [v4.8] Cada pessoa liga e desliga as áreas de aviso (PRD 6.7). */}
+        <Link
+          href="/mais/notificacoes"
+          className="rounded-3 bg-superficie shadow-1 hover:shadow-2 ease-estado min-h-toque-campo text-corpo text-texto flex items-center gap-3 px-5 py-3 font-semibold no-underline transition-shadow duration-140"
+        >
+          <Bell aria-hidden="true" className="size-5" strokeWidth={1.75} />
+          <span>Notificações</span>
+          <ChevronRight
+            aria-hidden="true"
+            className="text-texto-2 ml-auto"
+            strokeWidth={1.75}
+          />
+        </Link>
 
         <BotaoFazerTour variante="lista" />
 
