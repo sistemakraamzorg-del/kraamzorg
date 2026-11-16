@@ -618,6 +618,15 @@ export function gruposDe(
     }
   }
 
+  // [v4.8] PRD 13, reunião de 10/11 (ação 43): quem soma o papel de
+  // enfermeira a outro papel fica na casca do app, e o papel de enfermeira
+  // não tem grupo na barra lateral. Sem este bloco a pessoa só chegaria ao
+  // atendimento digitando o endereço. Entra só o Hoje, que leva às visitas:
+  // "Famílias" do portal repetiria o rótulo de outro item do menu.
+  if (principal !== "enfermeira" && papeis.includes("enfermeira")) {
+    porGrupo.set("Operação", [...(porGrupo.get("Operação") ?? []), "hoje"]);
+  }
+
   return ORDEM_GRUPOS.filter(
     (titulo) => (porGrupo.get(titulo) ?? []).length > 0,
   ).map((titulo) => ({

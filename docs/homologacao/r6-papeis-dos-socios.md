@@ -33,7 +33,7 @@ O papel Enfermeira sozinho não mostra família nenhuma: a enfermeira vê só as
 2. Se a Edilaine já tem cadastro de profissional, abra o cadastro e toque em editar. Se não tem, toque em **Nova profissional**.
 3. Em **Função**, escolha Enfermeira obstetra ou Enfermeira neonatal, a que for a dela. Com a função Coordenação o cadastro não aparece entre as enfermeiras na hora de designar.
 4. Preencha conselho, regiões em que atende e os demais campos como nos outros cadastros.
-5. Em **Login da profissional**, escolha o login da Edilaine.
+5. Em **Login da profissional**, escolha o login da Edilaine. A lista só mostra quem já tem o papel Enfermeira ou Coordenação e ainda não está ligado a um cadastro, por isso o passo 2 vem antes.
 6. Em **Situação**, deixe ativa e salve.
 
 Trocar ou tirar um login já ligado a um cadastro é só com a Diretoria.
@@ -41,9 +41,9 @@ Trocar ou tirar um login já ligado a um cadastro é só com a Diretoria.
 ## Como conferir
 
 1. Em **Acessos ao sistema**, as duas linhas mostram os papéis dos passos 1 e 2.
-2. Com o login da Edilaine: o menu mostra as telas da gestão e também o portal da enfermeira (Hoje). Sem família designada, o Hoje abre vazio, sem erro.
+2. Com o login da Edilaine: ela continua entrando pelo Início da gestão (quem tem outro papel além de Enfermeira não cai direto no portal). No menu, em Operação, aparece o item **Hoje**, que abre o dia de atendimento dela. Sem família designada, o Hoje abre vazio, sem erro.
 3. No **Radar**, abra uma família com nascimento registrado e sem titular: a Edilaine aparece entre as enfermeiras para registrar a designação. Registre, entre com o login dela e confira que a família aparece no Hoje.
-4. Com o login do Leonardo: o portal da enfermeira não aparece, e ele não aparece entre as enfermeiras do Radar.
+4. Com o login do Leonardo: o item Hoje do atendimento não aparece no menu, `/hoje` não abre, e ele não aparece entre as enfermeiras do Radar.
 5. Desfaça a designação de teste do item 3 pela mesma tela (trocar a enfermeira, com motivo), se ela foi feita em família de homologação que não devia ficar com a Edilaine.
 
 ## Se algo travar

@@ -40,7 +40,7 @@ Branch `r6-operacao`, a partir de `r6-ata-revisao2` (PRD v4.8). Ações da ata: 
 - Banco (0073): `mensagem_modelo.alerta_34s` (destinatário equipe, sem nome de família e sem dado clínico), `privado.whatsapp_interno_enviar` (chama `POST /api/interno/notificar` com o segredo do Vault) e `privado.recalculo_alerta_34s` usando os dois. Telefone (`coordenacao_clinica_telefone`), rota (`interno_notificar_rota`) ou segredo vazio: não envia e não quebra; o aviso continua no app e no aparelho.
 - Tela: a faixa do pré-natal pede "Combine com a paciente e agende a consulta pré-natal".
 
-**43. Papéis dos sócios.** Roteiro em `docs/homologacao/r6-papeis-dos-socios.md`, pela tela Acessos ao sistema e pelo login da profissional. Nenhum dado pessoal no repositório.
+**43. Papéis dos sócios.** Roteiro em `docs/homologacao/r6-papeis-dos-socios.md`, pela tela Acessos ao sistema e pelo login da profissional. Nenhum dado pessoal no repositório. Quem soma Enfermeira a outro papel continua na casca do app; para essa pessoa chegar ao atendimento, o menu ganha o item Hoje no grupo Operação (`gruposDe`, em `src/lib/navegacao/index.ts`, com teste).
 
 ## O que ficou de fora e por quê
 
@@ -48,16 +48,19 @@ Branch `r6-operacao`, a partir de `r6-ata-revisao2` (PRD v4.8). Ações da ata: 
 - **Textos de `src/modules/operacao/designacao/acoes.ts`** (resposta da enfermeira à oferta) ainda citam backup: só aparecem com `designacao_oferta_app_ativa` ligado.
 - **Nada no n8n**: o aviso das 34 semanas sai do banco pela rota do app, não por fluxo.
 - **PRD**: não foi editado.
-- **Não rodados** (ordem da tarefa): `next build`, Playwright, `supabase start` e pgTAP.
+- **Não rodados** (ordem da tarefa): `next build`, `next dev`, Playwright, `supabase start` e pgTAP. Por isso nenhuma tela foi vista no navegador, nem em 390 px nem no computador: a conferência visual fica para a próxima etapa, com o roteiro manual do fim deste documento.
+- **e2e**: `tests/e2e/p35-p36-operacao/designacao.spec.ts` testava oferta e backup; os dois primeiros testes foram reescritos para a regra nova (antes do nascimento, registrar e trocar) e o terceiro foi ajustado. **Reescrito, não rodado**: conferir os seletores na primeira rodada. `tests/e2e-gestao/1-capacidade.spec.ts` já estava desalinhado da tela antes desta frente (procura um gráfico por região e "Ver como tabela" com outro texto) e não foi mexido.
+- **Navegação de quem soma papéis dentro do portal da enfermeira**: ao abrir o Hoje, as abas de baixo continuam as do papel principal (diretoria). Já era assim; serve para voltar à gestão, mas "Famílias" do portal não tem atalho para essa pessoa além dos cartões do Hoje.
 
 ## Decisões tomadas
 
 1. **Medida do mês = famílias em atendimento no mês** (PRD 10.2 [v4.8]), não famílias que começam no mês. Uma família que atravessa a virada conta nos dois meses. A tela diz isso. Ver pendência 1.
 2. **Alerta em famílias sempre calculado** (`familiasNoAlerta(limite, pct)`), nunca escrito: 80% de 3 em Londrina dá 3.
-3. **Texto novo do aviso das 34 semanas entra em rascunho** (C-43). Em rascunho o aviso sai no app e no aparelho com o texto de antes e não vai ao WhatsApp. O seed de homologação marca como aprovado para o teste rodar.
+3. **Texto novo do aviso das 34 semanas entra em rascunho** (C-43), na migration e no seed. Em rascunho o aviso sai no app e no aparelho com o texto de antes e não vai ao WhatsApp. O pgTAP 073 aprova o texto dentro do próprio teste.
 4. **"Reservada"** continua na legenda da equipe (O-21 pergunta à Edilaine se sai).
 5. **Papel Contadora** fica fora de "todos os papéis" no roteiro da ação 43: é o acesso da contabilidade externa e não soma nada a quem já é Diretoria.
-6. **Indicador "Ofertas sem resposta" do Início** só aparece se houver alguma (uma linha em `inicio-gestao.tsx`).
+6. **Indicador "Ofertas sem resposta" do Início** só aparece se houver alguma (uma linha em `inicio-gestao.tsx`). O tour do Início ainda cita "ofertas sem resposta" em duas frases: é de outra frente e fica na pendência da O-21.
+7. **A faixa das 34 semanas no pré-natal** só pede o agendamento quando alguma das famílias ainda está sem data.
 
 ## Pendências novas
 
@@ -68,7 +71,7 @@ Para o Gabriel:
 3. Preencher `parametro.coordenacao_clinica_telefone` com o WhatsApp da coordenadora (hoje vazio) e aprovar o texto `alerta_34s` em Configurações.
 4. Executar o roteiro da ação 43 em homologação.
 5. Ao juntar os branches: a `0073` troca com `create or replace` as funções `api.alocacao_familia`, `api.oferecer_designacao`, `api.atribuir_designacao`, `api.prenatal_concluir`, `privado.aplicar_nascimento`, `privado.recalculo_alertas_dpp`, `privado.recalculo_alerta_34s`, `privado.resumo_coordenacao` e `api.capacidade`. Se outra frente trocar a mesma função, vale a de número maior: conferir.
-6. Arquivos compartilhados tocados, com mudança mínima: `supabase/seed.sql`, `supabase/dados/gestao_seed.sql`, `src/modules/tour/passos.ts` (radar e capacidade), `src/modules/mensageria/tarefas/origem.ts` (duas tarefas), `src/modules/crm/ficha/componentes/painel-equipe.tsx`, `src/modules/painel/componentes/painel-tela.tsx` (um link), `src/lib/gestao/painel.ts` (duas descrições), `src/app/(app)/inicio/inicio-gestao.tsx` (uma linha), `src/app/(app)/prenatal/page.tsx` (uma frase), `src/app/(enfermeira)/ofertas/page.tsx` (comentário), `src/lib/dados/tipos-gestao.ts` e as duas camadas de `gestao`. `src/lib/db/types.ts` não mudou.
+6. Arquivos compartilhados tocados, com mudança mínima: `supabase/seed.sql`, `supabase/dados/gestao_seed.sql`, `src/modules/tour/passos.ts` (radar e capacidade), `src/modules/mensageria/tarefas/origem.ts` (duas tarefas), `src/modules/crm/ficha/componentes/painel-equipe.tsx`, `src/modules/painel/componentes/painel-tela.tsx` (um link), `src/lib/gestao/painel.ts` (duas descrições), `src/app/(app)/inicio/inicio-gestao.tsx` (uma linha), `src/app/(app)/prenatal/page.tsx` (uma frase), `src/lib/navegacao/index.ts` (um bloco em `gruposDe`), `tests/e2e/p35-p36-operacao/` (ver abaixo), `src/app/(enfermeira)/ofertas/page.tsx` (comentário), `src/lib/dados/tipos-gestao.ts` e as duas camadas de `gestao`. `src/lib/db/types.ts` não mudou.
 
 Para a cliente:
 

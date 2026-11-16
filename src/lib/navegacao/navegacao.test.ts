@@ -226,6 +226,44 @@ describe("Mais, início e acesso", () => {
   });
 });
 
+// PRD 13 [v4.8], reunião de 10/11 (ação 43): a sócia que também atende tem
+// todos os papéis, inclusive enfermeira, e precisa chegar ao atendimento.
+describe("quem soma enfermeira a outro papel", () => {
+  const todos = [
+    "diretoria",
+    "coordenacao",
+    "comercial",
+    "financeiro",
+    "marketing",
+    "enfermeira",
+  ] as const;
+
+  it("fica na casca do app e encontra o Hoje do atendimento em Operação", () => {
+    expect(cascaDoUsuario(todos)).toBe("app");
+    const operacao = gruposDe(todos).find((g) => g.titulo === "Operação");
+    expect(operacao!.itens.map((i) => i.caminho)).toContain("/hoje");
+    expect(podeAbrir(todos, "/hoje")).toBe(true);
+    expect(podeAbrir(todos, "/minhas-familias")).toBe(true);
+    // nenhum rótulo repetido no menu
+    const nomes = gruposDe(todos).flatMap((g) => rotulos(g.itens));
+    expect(new Set(nomes).size).toBe(nomes.length);
+  });
+
+  it("sem o papel de enfermeira o atendimento não aparece nem abre", () => {
+    const semEnfermeira = todos.filter((p) => p !== "enfermeira");
+    const caminhos = gruposDe(semEnfermeira).flatMap((g) =>
+      g.itens.map((i) => i.caminho),
+    );
+    expect(caminhos).not.toContain("/hoje");
+    expect(podeAbrir(semEnfermeira, "/hoje")).toBe(false);
+  });
+
+  it("só enfermeira continua no portal, sem barra lateral", () => {
+    expect(cascaDoUsuario(["enfermeira"])).toBe("enfermeira");
+    expect(gruposDe(["enfermeira"])).toEqual([]);
+  });
+});
+
 describe("pré-natal e ofertas (P35 e P36)", () => {
   it("Pré-natal é da coordenação e da diretoria, no grupo Operação; comercial, financeiro e enfermeira não abrem", () => {
     for (const papel of ["coordenacao", "diretoria"] as const) {

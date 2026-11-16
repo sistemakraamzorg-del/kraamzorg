@@ -7,87 +7,83 @@ import {
 import { abrirAlocacao, abrirGruposDoRadar, cartaoRadar } from "./apoio";
 
 /**
- * P36 (aceite): a recusa da titular aciona o backup e avisa a coordenação.
- * Família Teste Girassol: titular com oferta sem resposta (a enfermeira de
- * teste) e backup já aceita.
+ * PRD 6.5 [v4.8], D-25 (Revisão 2, reunião de 10/11/2026): a designação só
+ * existe depois do nascimento registrado, é combinada fora do sistema e
+ * registrada pelo radar, sem oferta e sem enfermeira backup na tela. A troca
+ * no meio do atendimento é na mesma tela, com motivo.
+ * Reescrito na frente Operação da R6 e ainda não rodado (Playwright fica para
+ * a etapa seguinte): conferir os seletores na primeira rodada.
  */
-test("a recusa da titular aciona o backup e avisa a coordenação", async ({
+test("antes do nascimento a tela só explica que a designação vem depois", async ({
   page,
 }) => {
-  // A enfermeira vê a oferta e recusa com o motivo.
-  await entrarComo(page, "Enfermeira");
-  await page.goto("/ofertas");
-  const oferta = page.locator("[data-oferta]", {
-    has: page.getByRole("heading", { name: "Família Teste Girassol" }),
-  });
-  await expect(oferta).toBeVisible();
-  await expect(oferta.getByText("Titular", { exact: true })).toBeVisible();
-  await semViolacaoGrave(page);
-  await semRolagemLateral(page);
-
-  await oferta.getByText("Não posso aceitar").click();
-  await oferta.getByText("Folga ou bloqueio").click();
-  await oferta.getByRole("button", { name: "Recusar a oferta" }).click();
-  await expect(
-    oferta.getByText(/O backup assumiu a família e a coordenação foi avisada/),
-  ).toBeVisible();
-
-  // A coordenação vê o backup como titular e a pendência de novo backup.
   await entrarComo(page, "Coordenação");
-  await abrirAlocacao(page, "Família Teste Girassol");
-  const titular = page.locator("[data-papel='titular']");
-  await expect(titular.getByText("Profissional Teste Sul 3")).toBeVisible();
-  await expect(titular.getByText("Aceita")).toBeVisible();
-  await expect(titular.getByText("Profissional Teste Sul 2")).toBeVisible();
-  await expect(titular.getByText("Recusada")).toBeVisible();
+  // Lírio: consulta realizada, bebê ainda não nasceu.
+  await abrirAlocacao(page, "Família Teste Lírio");
+  const bloco = page.locator("[data-designacao='aguarda_nascimento']");
+  await expect(bloco).toBeVisible();
   await expect(
-    titular.getByText(/Folga ou bloqueio|folga ou bloqueada/i),
+    bloco.getByText(/A enfermeira é designada depois do nascimento/),
   ).toBeVisible();
-  await expect(page.getByText("Designar um novo backup")).toBeVisible();
+  await expect(page.locator("[data-designar]")).toHaveCount(0);
+  await expect(page.getByText(/backup/i)).toHaveCount(0);
   await semViolacaoGrave(page);
   await semRolagemLateral(page);
 });
 
-test("a coordenação oferece a titular e atribui direto o backup em urgência", async ({
+test("com o bebê nascido, a coordenação registra a enfermeira e depois troca com motivo", async ({
   page,
 }) => {
   await entrarComo(page, "Coordenação");
-  await abrirAlocacao(page, "Família Teste Lírio");
-
-  // Oferta: a enfermeira tem o prazo para responder.
-  const titular = page.locator("[data-papel='titular']");
-  await titular
-    .getByRole("radiogroup", { name: "Quem será a titular" })
-    .getByText("Profissional Teste Sul 1")
-    .click();
-  await titular.getByRole("button", { name: "Fazer a oferta" }).click();
-  await expect(titular.getByText("Oferta sem resposta")).toBeVisible();
-  await expect(titular.getByText(/Responde até/)).toBeVisible();
-
-  // Atribuição direta pede o motivo e fica no histórico.
-  const backup = page.locator("[data-papel='backup']");
-  await backup.getByText("Atribuir direto, em urgência").click();
-  await backup
-    .getByLabel("Quem assume como backup")
-    .getByText("Profissional Teste Sul 3")
-    .click();
-  await backup.getByRole("button", { name: "Atribuir agora" }).click();
-  await expect(
-    backup.getByText("Escreva o motivo da atribuição direta."),
-  ).toBeVisible();
-  await backup
-    .getByLabel("Motivo da atribuição direta")
-    .fill("Titular de folga na semana do parto");
-  await backup.getByRole("button", { name: "Atribuir agora" }).click();
-  await expect(backup.getByText("Atribuição direta").first()).toBeVisible();
-  await expect(backup.getByText("Aceita")).toBeVisible();
-
-  // No radar, os dois aparecem no cartão da família.
+  // Tulipa: nasceu e está sem titular; é ela que o radar manda resolver.
   await page.goto("/radar");
   await abrirGruposDoRadar(page);
-  const cartao = cartaoRadar(page, "Família Teste Lírio");
-  await expect(cartao.getByText("Profissional Teste Sul 1")).toBeVisible();
-  await expect(cartao.getByText("Profissional Teste Sul 3")).toBeVisible();
+  await expect(
+    cartaoRadar(page, "Família Teste Tulipa").getByText("Sem titular"),
+  ).toBeVisible();
+  await abrirAlocacao(page, "Família Teste Tulipa");
+
+  // Registro do que foi combinado: nasce valendo, sem motivo.
+  const registrar = page.locator("[data-designar='registrar']");
+  await registrar
+    .getByRole("radiogroup", { name: "Quem vai atender esta família" })
+    .getByText("Profissional Teste Sul 1")
+    .click();
+  await registrar.getByRole("button", { name: "Registrar designação" }).click();
+  const bloco = page.locator("[data-designacao]");
+  await expect(
+    bloco.getByRole("heading", { name: "Profissional Teste Sul 1" }),
+  ).toBeVisible();
+  await expect(bloco.getByText("Designada", { exact: true })).toBeVisible();
+
+  // Troca: mesma tela, pede o motivo.
+  const trocar = page.locator("[data-designar='trocar']");
+  await trocar.getByText("Trocar a enfermeira").click();
+  await trocar
+    .getByRole("radiogroup", { name: /Quem assume no lugar de/ })
+    .getByText("Profissional Teste Sul 2")
+    .click();
+  await trocar.getByRole("button", { name: "Confirmar a troca" }).click();
+  await expect(
+    trocar.getByText("Escolha quem assume e escreva o motivo da troca."),
+  ).toBeVisible();
+  await trocar
+    .getByLabel("Motivo da troca")
+    .fill("Mudança de agenda combinada com a família");
+  await trocar.getByRole("button", { name: "Confirmar a troca" }).click();
+  await expect(
+    bloco.getByRole("heading", { name: "Profissional Teste Sul 2" }),
+  ).toBeVisible();
+  await expect(page.getByText(/backup/i)).toHaveCount(0);
+  await semViolacaoGrave(page);
+  await semRolagemLateral(page);
+
+  // No radar, a família aparece com a nova enfermeira e sem o selo.
+  await page.goto("/radar");
+  await abrirGruposDoRadar(page);
+  const cartao = cartaoRadar(page, "Família Teste Tulipa");
+  await expect(cartao.getByText(/Profissional Teste Sul 2/)).toBeVisible();
+  await expect(cartao.getByText("Sem titular")).toHaveCount(0);
 });
 
 test("o radar mostra a janela do parto, quem está sem contato e a ocupação por praça", async ({
@@ -102,15 +98,18 @@ test("o radar mostra a janela do parto, quem está sem contato e a ocupação po
     page.locator("summary", { hasText: "Na janela do parto" }),
   ).toBeVisible();
 
-  // Ipê passou da janela, com titular e sem contato há mais de dez dias.
+  // Ipê passou da data provável, sem contato há mais de dez dias. Nenhum
+  // ponto de atenção fala em backup (D-25).
   await abrirGruposDoRadar(page);
   const ipe = cartaoRadar(page, "Família Teste Ipê");
-  await expect(ipe.getByText("Sem backup")).toBeVisible();
   await expect(ipe.getByText(/Sem contato há/)).toBeVisible();
+  await expect(page.getByText("Sem backup")).toHaveCount(0);
 
   // Margarida já nasceu: espera a alta.
   await expect(
-    page.locator("summary", { hasText: "Já nasceram, aguardando a alta" }),
+    page.locator("summary", {
+      hasText: "Já nasceram: designar e aguardar a alta",
+    }),
   ).toBeVisible();
   await expect(
     cartaoRadar(page, "Família Teste Margarida").getByRole("link", {
