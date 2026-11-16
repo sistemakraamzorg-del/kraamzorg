@@ -76,43 +76,13 @@ export interface PontoDeAtencao {
 }
 
 /**
- * O que a coordenação precisa ver em cada família, em frase curta e na
- * ordem de importância. Sem titular vem primeiro dentro da janela: é a
- * pendência que impede a operação de se preparar.
+ * O que a coordenação precisa ver em cada família que ainda espera o parto,
+ * em frase curta e na ordem de importância. [v4.8] D-25: antes do nascimento
+ * não há enfermeira designada, então "sem titular" não é pendência aqui; ela
+ * aparece em quem já nasceu (`semTitular`). Enfermeira backup saiu da tela.
  */
 export function pontosDeAtencao(f: RadarFamilia): PontoDeAtencao[] {
   const pontos: PontoDeAtencao[] = [];
-  if (
-    !f.titular ||
-    ["recusada", "expirada", "cancelada"].includes(f.titular.status)
-  ) {
-    pontos.push({
-      chave: "sem_titular",
-      texto:
-        f.naJanela || f.passouDaJanela
-          ? "Sem titular na janela do parto"
-          : "Sem titular",
-      tom: f.naJanela || f.passouDaJanela ? "alerta" : "aviso",
-    });
-  } else if (f.titular.status === "oferecida") {
-    pontos.push({
-      chave: "titular_sem_resposta",
-      texto: "Titular ainda não respondeu",
-      tom: "aviso",
-    });
-  }
-  if (
-    !f.backup ||
-    ["recusada", "expirada", "cancelada"].includes(f.backup.status)
-  ) {
-    pontos.push({ chave: "sem_backup", texto: "Sem backup", tom: "aviso" });
-  } else if (f.backup.status === "oferecida") {
-    pontos.push({
-      chave: "backup_sem_resposta",
-      texto: "Backup ainda não respondeu",
-      tom: "neutro",
-    });
-  }
   if (f.dppSemContato) {
     pontos.push({
       chave: "dpp_sem_contato",
@@ -149,11 +119,27 @@ export function pontosDeAtencao(f: RadarFamilia): PontoDeAtencao[] {
   return pontos;
 }
 
-/** Quantas famílias têm algum ponto de tom alerta: o número da faixa do topo. */
-export function contarUrgentes(familias: RadarFamilia[]): number {
-  return familias.filter((f) =>
-    pontosDeAtencao(f).some((p) => p.tom === "alerta"),
-  ).length;
+/**
+ * [v4.8] D-25: o bebê nasceu e ninguém foi designada. É o cartão "Sem
+ * titular" do radar, onde a designação é registrada.
+ */
+export function semTitular(n: RadarNasceu): boolean {
+  return !n.titular;
+}
+
+/**
+ * Quantas famílias pedem ação agora, o número da faixa do topo: quem espera
+ * o parto com algum ponto de tom alerta, mais quem já nasceu e está sem
+ * titular.
+ */
+export function contarUrgentes(
+  familias: RadarFamilia[],
+  nasceram: RadarNasceu[] = [],
+): number {
+  return (
+    familias.filter((f) => pontosDeAtencao(f).some((p) => p.tom === "alerta"))
+      .length + nasceram.filter(semTitular).length
+  );
 }
 
 export interface LinhaOcupacao {

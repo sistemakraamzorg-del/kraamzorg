@@ -29,9 +29,10 @@ type Pesquisa = Record<string, string | string[] | undefined>;
 
 /**
  * Radar de nascimentos (P36 item 2, fluxo C): famílias com pagamento
- * confirmado pela janela da data provável do parto, com titular e backup, o
- * que está sem contato, os check-ins pendentes, quem já nasceu e a ocupação
- * por praça. A DPP é estimativa: ela ordena a tela, nunca dispara algo
+ * confirmado pela janela da data provável do parto, o que está sem contato,
+ * os check-ins pendentes, quem já nasceu (e ainda está sem titular, [v4.8]
+ * D-25: a designação é registrada depois do nascimento) e a ocupação por
+ * praça. A DPP é estimativa: ela ordena a tela, nunca dispara algo
  * sozinha. Só coordenação e diretoria (PRD 13).
  */
 export default async function PaginaRadar({
@@ -74,21 +75,21 @@ export default async function PaginaRadar({
   const pracas = pracasDoRadar(radar);
   const visivel = filtrarPorPraca(radar, praca);
   const grupos = agruparRadar(visivel.familias);
-  const urgentes = contarUrgentes(visivel.familias);
+  const urgentes = contarUrgentes(visivel.familias, visivel.nasceram);
   const vazio = visivel.familias.length === 0 && visivel.nasceram.length === 0;
 
   return (
     <>
       <CabecalhoTela
         titulo="Radar"
-        subtitulo="Famílias com parto provável nas próximas semanas, com titular e backup de cada uma. A data provável é uma estimativa e não move nada sozinha."
+        subtitulo="Famílias com parto provável nas próximas semanas e as que já nasceram. A enfermeira é designada depois do nascimento. A data provável é uma estimativa e não move nada sozinha."
       />
       <div className="flex flex-col gap-[18px] pt-6">
         <Nota>
           <b>Para que serve o radar:</b> ver quanto ainda dá para vender para
-          cada período sem faltar enfermeira. Cada contrato confirmado reserva
-          dias de profissional perto da data provável do parto. Quando o bebê
-          nasce, essa reserva vira datas certas.
+          cada período sem faltar enfermeira. Cada contrato confirmado conta
+          uma família perto da data provável do parto. Quando o bebê nasce, a
+          enfermeira é designada e a previsão vira datas certas.
         </Nota>
 
         {pracas.length > 1 ? (
@@ -112,8 +113,8 @@ export default async function PaginaRadar({
                 ? "1 família precisa de você agora."
                 : `${urgentes} famílias precisam de você agora.`}
             </b>{" "}
-            Sem titular na janela do parto ou com a data provável passada sem
-            resposta. Abra a alocação de cada uma para resolver.
+            Bebê nascido e sem titular, ou data provável passada sem resposta.
+            Abra a família para resolver.
           </Nota>
         ) : null}
 
@@ -126,7 +127,7 @@ export default async function PaginaRadar({
                 ? "Nenhuma família no radar nesta praça"
                 : "Nenhuma família no radar por enquanto"
             }
-            texto="As famílias entram aqui quando o pagamento é confirmado e a data provável do parto cai no horizonte configurado. Cada uma vira uma barra na janela do parto, e a coluna da semana muda de cor quando há sobrevenda ou família sem titular."
+            texto="As famílias entram aqui quando o pagamento é confirmado e a data provável do parto cai no horizonte configurado. Cada uma vira uma barra na janela do parto, e a coluna da semana muda de cor quando há sobrevenda ou bebê nascido sem titular."
           />
         ) : (
           <div data-tour="/radar:cronograma" className="min-w-0">

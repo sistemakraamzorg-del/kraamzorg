@@ -183,6 +183,7 @@ export function alocacaoDoBanco(valor: Json): AlocacaoFamilia {
   const f = objeto(r.familia);
   const a = r.acompanhamento ? objeto(r.acompanhamento) : null;
   return {
+    ofertaAppAtiva: r.oferta_app_ativa === true,
     familia: {
       id: String(f.id),
       nome: String(f.nome ?? ""),
@@ -266,6 +267,7 @@ function candidataDoBanco(valor: Json): Candidata {
     estadoHoje: texto(c.estado_hoje) as Candidata["estadoHoje"],
     naRegiao: c.na_regiao !== false,
     titularesNaJanela: numero(c.titulares_na_janela),
+    familiasEmCurso: numero(c.familias_em_curso),
     bloqueioNaJanela: c.bloqueio_na_janela === true,
     ofertaPendente: c.oferta_pendente === true,
     jaNestaFamilia: c.ja_nesta_familia === true,

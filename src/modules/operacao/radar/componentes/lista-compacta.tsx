@@ -4,8 +4,8 @@ import { Selo } from "@/components/ui/selo";
 import type { RadarFamilia, RadarNasceu } from "@/lib/dados/tipos-operacao";
 import { formatarData } from "@/lib/formatacao";
 import { cn } from "@/lib/utils";
-import { fraseDias, ROTULO_STATUS_DESIGNACAO } from "../../comum/rotulos";
-import { pontosDeAtencao } from "../agrupar";
+import { fraseDias, ROTULO_STATUS_CONSULTA } from "../../comum/rotulos";
+import { pontosDeAtencao, semTitular } from "../agrupar";
 
 const ACAO =
   "text-corpo text-texto inline-flex min-h-11 items-center px-3 font-semibold underline underline-offset-2";
@@ -51,10 +51,6 @@ function Grupo({
 
 function ItemFamilia({ f }: { f: RadarFamilia }) {
   const pontos = pontosDeAtencao(f);
-  const quem = (rot: string, d: RadarFamilia["titular"]) =>
-    d && !["recusada", "expirada", "cancelada"].includes(d.status)
-      ? `${rot}: ${d.nome} (${ROTULO_STATUS_DESIGNACAO[d.status].toLowerCase()})`
-      : `${rot}: ninguém ainda`;
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
       <div className="flex min-w-0 flex-1 basis-60 flex-col">
@@ -68,7 +64,10 @@ function ItemFamilia({ f }: { f: RadarFamilia }) {
           {f.regiao ? ` · ${f.regiao}` : ""}
         </span>
         <span className="text-mini text-texto-2">
-          {quem("Titular", f.titular)}. {quem("Backup", f.backup)}.
+          {f.consultaStatus
+            ? `Consulta pré-natal: ${ROTULO_STATUS_CONSULTA[f.consultaStatus].toLowerCase()}. `
+            : ""}
+          A enfermeira é designada depois do nascimento.
         </span>
       </div>
       <ul
@@ -104,8 +103,12 @@ function ItemFamilia({ f }: { f: RadarFamilia }) {
 }
 
 function ItemNasceu({ n }: { n: RadarNasceu }) {
+  const sem = semTitular(n);
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
+    <li
+      className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2"
+      data-sem-titular={sem ? "" : undefined}
+    >
       <div className="flex min-w-0 flex-1 basis-60 flex-col">
         <span className="text-corpo text-texto font-semibold">{n.nome}</span>
         <span className="text-mini text-texto-2">
@@ -113,11 +116,26 @@ function ItemNasceu({ n }: { n: RadarNasceu }) {
           {n.previsaoAlta
             ? `Alta prevista para ${formatarData(n.previsaoAlta) ?? n.previsaoAlta} (estimativa).`
             : "Sem previsão de alta ainda."}
-          {n.titular ? ` Titular: ${n.titular}.` : " Sem titular."}
+          {n.titular ? ` Enfermeira: ${n.titular}.` : ""}
         </span>
       </div>
+      {sem ? (
+        <ul
+          className="flex flex-1 basis-60 flex-wrap gap-1.5"
+          aria-label="Pontos de atenção"
+        >
+          <li>
+            <Selo
+              variante="alerta"
+              className="py-1 leading-snug whitespace-normal"
+            >
+              Sem titular
+            </Selo>
+          </li>
+        </ul>
+      ) : null}
       <Link href={`/radar/${n.familiaId}`} className={ACAO}>
-        Registrar a alta
+        {sem ? "Designar enfermeira" : "Registrar a alta"}
       </Link>
     </li>
   );
@@ -168,7 +186,7 @@ export function ListasDoRadar({
       </Grupo>
       <Grupo
         id="nasceram"
-        titulo="Já nasceram, aguardando a alta"
+        titulo="Já nasceram: designar e aguardar a alta"
         contagem={nasceram.length}
         aberto
       >

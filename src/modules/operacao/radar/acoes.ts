@@ -26,21 +26,19 @@ function revalidarRadar(familiaId: string) {
   revalidatePath("/pipeline");
 }
 
-const papel = z.enum(["titular", "backup"], {
-  error: "Escolha titular ou backup.",
-});
 const uuid = z.uuid("Escolha uma enfermeira da lista.");
 
+// [v4.8] D-25: a tela só registra a enfermeira da família (papel titular no
+// banco). Enfermeira backup saiu da tela; o valor continua no enum.
 const esquemaOferecer = z.object({
   familiaId: z.uuid(),
   profissionalId: uuid,
-  papel,
 });
 
 /**
- * Oferece o papel de titular ou backup a uma enfermeira (P36 item 1). Ela
- * tem o prazo do parâmetro `designacao_prazo_resposta_horas` para aceitar ou
- * recusar; a recusa aciona o backup e avisa a coordenação (no banco).
+ * Oferta com aceite pelo aplicativo (P36 item 1). [v4.8] Fica atrás de
+ * `parametro.designacao_oferta_app_ativa` (falso por padrão, O-21): com o
+ * parâmetro desligado a tela não mostra o formulário e o banco recusa.
  */
 export async function acaoOferecerDesignacao(
   _anterior: EstadoAcaoOperacao,
@@ -50,17 +48,16 @@ export async function acaoOferecerDesignacao(
   const dados = esquemaOferecer.safeParse({
     familiaId: textoDoCampo(formulario, "familiaId"),
     profissionalId: textoDoCampo(formulario, "profissionalId"),
-    papel: textoDoCampo(formulario, "papel"),
   });
   if (!dados.success) {
     return {
-      erro: "Escolha a enfermeira e o papel para fazer a oferta.",
+      erro: "Escolha a enfermeira para fazer a oferta.",
       campos: camposComErro(dados.error),
     };
   }
   try {
     const { operacao } = await obterRepositorios();
-    await operacao.oferecer(dados.data);
+    await operacao.oferecer({ ...dados.data, papel: "titular" });
   } catch (erro) {
     return { erro: fraseErroOperacao(erro, "fazer a oferta") };
   }
@@ -68,36 +65,65 @@ export async function acaoOferecerDesignacao(
   return { sucesso: "Oferta enviada. A enfermeira responde dentro do prazo." };
 }
 
-const esquemaAtribuir = esquemaOferecer.extend({
-  motivo: z.string().min(3, "Escreva o motivo da atribuição direta."),
+const esquemaTroca = esquemaOferecer.extend({
+  motivo: z.string().min(3, "Escreva o motivo da troca."),
 });
 
-/** Atribuição direta pela coordenação em urgência (P36 item 1): exige motivo, que vai para o histórico. */
+/**
+ * Registra a designação combinada fora do sistema e, no meio do atendimento,
+ * a troca de enfermeira (PRD 6.5 [v4.8], D-25). O primeiro registro não pede
+ * motivo; a troca (campo `troca` do formulário) pede, e ele vai para o
+ * histórico. O banco só aceita com o nascimento registrado.
+ */
 export async function acaoAtribuirDesignacao(
   _anterior: EstadoAcaoOperacao,
   formulario: FormData,
 ): Promise<EstadoAcaoOperacao> {
   await exigirSessao("/radar");
-  const dados = esquemaAtribuir.safeParse({
-    familiaId: textoDoCampo(formulario, "familiaId"),
-    profissionalId: textoDoCampo(formulario, "profissionalId"),
-    papel: textoDoCampo(formulario, "papel"),
-    motivo: textoDoCampo(formulario, "motivo"),
-  });
+  const troca = textoDoCampo(formulario, "troca") === "1";
+  const motivo = textoDoCampo(formulario, "motivo");
+  const dados = troca
+    ? esquemaTroca.safeParse({
+        familiaId: textoDoCampo(formulario, "familiaId"),
+        profissionalId: textoDoCampo(formulario, "profissionalId"),
+        motivo,
+      })
+    : esquemaOferecer.safeParse({
+        familiaId: textoDoCampo(formulario, "familiaId"),
+        profissionalId: textoDoCampo(formulario, "profissionalId"),
+      });
   if (!dados.success) {
     return {
-      erro: "Falta um dado para atribuir.",
+      erro: troca
+        ? "Escolha quem assume e escreva o motivo da troca."
+        : "Escolha a enfermeira que vai atender.",
       campos: camposComErro(dados.error),
     };
   }
   try {
     const { operacao } = await obterRepositorios();
-    await operacao.atribuir(dados.data);
+    await operacao.atribuir({
+      familiaId: dados.data.familiaId,
+      profissionalId: dados.data.profissionalId,
+      papel: "titular",
+      motivo: troca ? motivo.trim() : null,
+    });
   } catch (erro) {
-    return { erro: fraseErroOperacao(erro, "atribuir a enfermeira") };
+    return {
+      erro: fraseErroOperacao(
+        erro,
+        troca ? "trocar a enfermeira" : "registrar a designação",
+      ),
+    };
   }
   revalidarRadar(dados.data.familiaId);
-  return { sucesso: "Enfermeira atribuída. O motivo ficou no histórico." };
+  revalidatePath("/equipe");
+  revalidatePath("/agenda");
+  return {
+    sucesso: troca
+      ? "Troca registrada. As visitas que faltavam passaram para a nova enfermeira e o motivo ficou no histórico."
+      : "Designação registrada. A enfermeira foi avisada e já vê os dados da família.",
+  };
 }
 
 const SEXOS = ["feminino", "masculino", "nao_informado"] as const;

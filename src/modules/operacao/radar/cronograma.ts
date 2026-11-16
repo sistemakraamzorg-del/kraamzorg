@@ -4,7 +4,7 @@ import type {
   RadarFamilia,
   RadarNasceu,
 } from "@/lib/dados/tipos-operacao";
-import { pontosDeAtencao } from "./agrupar";
+import { semTitular } from "./agrupar";
 
 /**
  * Cronograma sincronizado do radar: uma régua de semanas só, usada pelas
@@ -39,8 +39,11 @@ export interface SemanaCronograma {
   inicio: string;
   /** Famílias esperadas na semana pela DPP. */
   esperadas: number;
-  /** Famílias sem titular com a janela da DPP tocando a semana. */
-  semTitular: RadarFamilia[];
+  /**
+   * [v4.8] D-25: bebês que nasceram na semana e ainda estão sem titular (o
+   * nascimento de antes da régua conta na primeira semana).
+   */
+  semTitular: RadarNasceu[];
   /** Regiões acima do limite de alerta na semana. */
   regioesAcima: string[];
   /** Algum cruzamento a destacar na coluna. */
@@ -53,7 +56,6 @@ export interface BarraFamilia {
   esq: number;
   larg: number;
   dppPct: number | null;
-  semTitular: boolean;
   /** A janela começa antes ou termina depois da régua. */
   cortadaAntes: boolean;
   cortadaDepois: boolean;
@@ -94,10 +96,6 @@ export function situacaoDaSemana(o: OcupacaoSemana): SituacaoSemana {
   return "normal";
 }
 
-function semTitular(f: RadarFamilia): boolean {
-  return pontosDeAtencao(f).some((p) => p.chave === "sem_titular");
-}
-
 export function montarCronograma(radar: Radar): Cronograma {
   const ini = segundaDe(radar.hoje);
   const hoje = paraDia(radar.hoje);
@@ -123,9 +121,11 @@ export function montarCronograma(radar: Radar): Cronograma {
   const semanas: SemanaCronograma[] = Array.from({ length: n }, (_, i) => {
     const s = ini + i * 7;
     const e = s + 6;
-    const sem = familiasComJanela
-      .filter((x) => x.de <= e && x.ate >= s && semTitular(x.f))
-      .map((x) => x.f);
+    const sem = radar.nasceram.filter((nasc) => {
+      if (!semTitular(nasc)) return false;
+      const d = Math.max(paraDia(nasc.dataNascimento), ini);
+      return d >= s && d <= e;
+    });
     const regioesAcima = radar.ocupacao
       .filter((o) => paraDia(o.semana) === s && o.acimaDoLimite)
       .map((o) => o.regiao);
@@ -170,7 +170,6 @@ export function montarCronograma(radar: Radar): Cronograma {
         esq: Math.min(esq, 100),
         larg: Math.max(0, dir - Math.min(esq, 100)),
         dppPct: d >= ini && d < ini + total ? pct(d) : null,
-        semTitular: semTitular(f),
         cortadaAntes: de < ini,
         cortadaDepois: ate + 1 > ini + total,
         fora,
