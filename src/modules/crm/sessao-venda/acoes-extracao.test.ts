@@ -114,6 +114,7 @@ afterEach(() => {
 
 describe("acaoBuscarDadosNaTranscricao", () => {
   it("com o parâmetro desligado, nada sai para a IA, nem com a chave presente", async () => {
+    ligar(false); // a demonstração nasce com ele ligado (parametros.json)
     process.env.OPENAI_API_KEY = "chave-falsa-de-teste";
     process.env.OPENAI_MODELO_EXTRACAO = "modelo-teste";
     const fetchFalso = iaDevolve([]);

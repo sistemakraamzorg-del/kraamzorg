@@ -65,11 +65,14 @@ afterEach(() => {
 });
 
 describe("parâmetros e campos", () => {
-  it("a extração nasce desligada e, desligada, não devolve sugestão nenhuma", async () => {
+  it("a extração nasce ligada só na demonstração e, desligada, não devolve sugestão nenhuma", async () => {
     const parametro = obterLoja().parametros.find(
       (p) => p.chave === "transcricao_extracao_ativa",
     );
-    expect(parametro?.valor).toBe(false);
+    // No banco (0077) ela nasce desligada; parametros.json liga para as telas
+    // da demonstração mostrarem as sugestões fictícias.
+    expect(parametro?.valor).toBe(true);
+    ligar(false);
     const quadro = await repos("coordenacao").transcricao.sugestoes({
       consultaPrenatalId: consultaMarcada().id,
     });
@@ -589,6 +592,7 @@ describe("confirmar na família (R6c, 0087)", () => {
   });
 
   it("confirmadas na conversa esperam o DOC 1 até a entrevista marcar; extração desligada não devolve nada", async () => {
+    ligar(false);
     const consulta = consultaMarcada();
     const { transcricao } = repos("coordenacao");
     expect(await transcricao.confirmadasParaFicha(consulta.familiaId)).toEqual(

@@ -294,6 +294,8 @@ interface LinhaInicial {
   parcelasCartao: number | null;
   pagoHaDias: number | null;
   nota: "emitida" | null;
+  /** Padrão "assinado". "enviado": a família pagou antes de assinar (0051). */
+  contrato?: "enviado";
 }
 
 const LINHAS_INICIAIS: LinhaInicial[] = [
@@ -349,6 +351,34 @@ const LINHAS_INICIAIS: LinhaInicial[] = [
     pagoHaDias: 21,
     nota: "emitida",
   },
+  // [v4.8] R6: só na demonstração, para o quadro 2 (fixtures.ts).
+  {
+    n: 5,
+    nomeFamilia: "Garoa",
+    pacote: "Essencial",
+    valor: 420000,
+    desconto: 0,
+    parcelas: 1,
+    status: "paga",
+    metodo: "pix",
+    parcelasCartao: 1,
+    pagoHaDias: 1,
+    nota: null,
+    contrato: "enviado",
+  },
+  {
+    n: 6,
+    nomeFamilia: "Ônix",
+    pacote: "Essencial",
+    valor: 420000,
+    desconto: 0,
+    parcelas: 2,
+    status: "paga",
+    metodo: "credit_card",
+    parcelasCartao: 2,
+    pagoHaDias: 6,
+    nota: "emitida",
+  },
 ];
 
 function versaoVigente(nomePacote: string) {
@@ -382,12 +412,14 @@ export function contratosIniciais(agora: number): ContratoDemo[] {
       templateVersao: "padrao-provisorio-v1",
       tokenHash: null,
       expiraEm: new Date(agora - 12 * dia).toISOString(),
-      status: "assinado" as const,
+      status: l.contrato ?? ("assinado" as const),
       criadoEm: new Date(agora - 12 * dia).toISOString(),
-      pdfPath: `contratos/${idContrato(l.n)}-assinado.pdf`,
+      pdfPath: l.contrato
+        ? `contratos/${idContrato(l.n)}.pdf`
+        : `contratos/${idContrato(l.n)}-assinado.pdf`,
       autentiqueDocId: `teste-autentique-${l.n}`,
       enviadoEm: new Date(agora - 10 * dia).toISOString(),
-      assinadoEm: new Date(agora - 9 * dia).toISOString(),
+      assinadoEm: l.contrato ? null : new Date(agora - 9 * dia).toISOString(),
     };
   });
 }

@@ -1,6 +1,7 @@
 import { nomeAExibir, type ResolverNome } from "../nome-cliente";
 import type { FonteDeNomes } from "../nomes-a-exibir";
 import { obterLoja } from "./loja";
+import { FAMILIAS_OPERACAO } from "./operacao-fixtures";
 import { obterLojaRelacao } from "./relacao-loja";
 
 /**
@@ -9,6 +10,7 @@ import { obterLojaRelacao } from "./relacao-loja";
  * (assistencial, equipe, gestão) repetem as mesmas famílias fictícias com
  * outros ids e sem pessoas; para elas vale o nome de cadastro igual
  * ("Família Teste Aurora"), para a homologação ver o mesmo nome em toda tela.
+ * As da loja de operação trazem a paciente na própria fixture (`mae`).
  */
 export function resolverNomesDemonstracao(): ResolverNome {
   const loja = obterLoja();
@@ -30,6 +32,13 @@ export function resolverNomesDemonstracao(): ResolverNome {
     const mae = porId.get(familia.id);
     if (mae && !porNomeDeCadastro.has(familia.nome)) {
       porNomeDeCadastro.set(familia.nome, mae);
+    }
+  }
+  // As famílias da loja de operação (radar, pré-natal) não têm pessoas: a
+  // paciente vem da fixture, pelo mesmo nome de cadastro.
+  for (const semente of FAMILIAS_OPERACAO) {
+    if (!porNomeDeCadastro.has(semente.nome)) {
+      porNomeDeCadastro.set(semente.nome, semente.mae);
     }
   }
   return (familiaId, nomeDeCadastro) =>

@@ -172,6 +172,19 @@ function criarLojaTranscricao(): LojaTranscricao {
         "Menina",
         "E já sabemos que é uma menina.",
       ),
+      nova(daSessao, "C.nome_do_bebe", "Alice", "O nome vai ser Alice."),
+      nova(
+        daSessao,
+        "C.endereco_completo",
+        "Rua Fictícia das Flores, 200, Granja Viana",
+        "O atendimento seria em casa, na Rua Fictícia das Flores, 200, na Granja Viana.",
+      ),
+      nova(
+        daSessao,
+        "A.como_chegou",
+        "indicacao_de_amigo",
+        "Chegamos até vocês por indicação de uma amiga que teve bebê no ano passado.",
+      ),
     );
   }
   return loja;

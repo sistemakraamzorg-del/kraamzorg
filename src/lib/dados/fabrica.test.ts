@@ -121,7 +121,8 @@ describe("repositórios de demonstração (as mesmas interfaces, dados do seed)"
   });
 
   it("as fixtures seguem o padrão fictício do seed", () => {
-    expect(FAMILIAS).toHaveLength(12);
+    // as doze do seed e as sete só da demonstração (quadro 2, R6)
+    expect(FAMILIAS).toHaveLength(19);
     for (const familia of FAMILIAS)
       expect(familia.nome).toMatch(/^Família Teste /);
     const loja = obterLoja();

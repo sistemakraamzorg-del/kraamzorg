@@ -487,6 +487,22 @@ export const VISITAS_DEMO = (): VisitaDemoAssistencial[] => [
   visita(11, 6, 2, 6, 0, "iniciada", PROFISSIONAL_OUTRA.id),
 ];
 
+/**
+ * [0080] Um áudio gravado no D3 da Família Teste Aurora, atendimento em curso:
+ * a aba "Áudios do atendimento" da ficha mostra ao lado dos áudios da evolução
+ * concluída. Sem arquivo: o armazenamento da demonstração devolve um tom curto
+ * gerado na hora (armazenamento-audio.ts).
+ */
+export const AUDIOS_DEMO = (): AudioDemoAssistencial[] => [
+  {
+    id: id(580, 1),
+    visitaId: id(530, 3),
+    arquivoPath: `visitas/${id(530, 3)}/${id(580, 1)}.webm`,
+    duracaoSeg: 48,
+    criadoEm: `${dataBrasilia(-1)}T15:50:00.000Z`,
+  },
+];
+
 export const MEDICOS_DEMO = (): MedicoDemoAssistencial[] => [
   {
     id: id(550, 1),

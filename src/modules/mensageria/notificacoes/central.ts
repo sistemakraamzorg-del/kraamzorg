@@ -152,6 +152,39 @@ const notificacoesDemo = ((
         "pos_venda",
         50,
       ],
+      // A diretoria também abre o sino com avisos (R6).
+      [
+        "diretoria",
+        "normal",
+        "Check-in da data provável do parto para conferir",
+        "/radar",
+        "operacao",
+        4,
+      ],
+      [
+        "diretoria",
+        "normal",
+        "Pagamento confirmado antes da assinatura do contrato",
+        "/pipeline",
+        "comercial",
+        7,
+      ],
+      [
+        "diretoria",
+        "normal",
+        "Nota fiscal emitida",
+        "/cobrancas",
+        "financeiro",
+        20,
+      ],
+      [
+        "diretoria",
+        "normal",
+        "Nova resposta da pesquisa",
+        "/pos-venda",
+        "pos_venda",
+        30,
+      ],
     ] as const
   ).map(
     (

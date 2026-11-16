@@ -386,5 +386,8 @@ export const GRAVACAO_GRUTA = {
     "Diego: Pode mandar a proposta por escrito que a gente decide até sexta.",
     "Juliana: O médico passou a data provável do parto para daqui a umas semanas, mais perto do fim do ano.",
     "Diego: E já sabemos que é uma menina.",
+    "Juliana: O nome vai ser Alice.",
+    "Diego: O atendimento seria em casa, na Rua Fictícia das Flores, 200, na Granja Viana.",
+    "Juliana: Chegamos até vocês por indicação de uma amiga que teve bebê no ano passado.",
   ].join("\n"),
 };

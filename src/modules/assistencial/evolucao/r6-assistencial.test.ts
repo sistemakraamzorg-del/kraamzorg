@@ -275,7 +275,9 @@ describe("ações 34 e 35: áudio do atendimento e transcrição desligada", () 
       const tela = await obterTelaDocumento(AURORA, "puerperal");
       if (tela.situacao !== "ok") throw new Error(tela.situacao);
       expect(tela.audios?.transcricaoAtiva).toBe(false);
-      expect(tela.audios?.audios.map((a) => a.diaNumero)).toEqual([1, 2]);
+      // 1 e 2 da evolução; 3 é o áudio de exemplo do atendimento em curso
+      // (AUDIOS_DEMO, loja da ficha da visita), casado pelo nome da família.
+      expect(tela.audios?.audios.map((a) => a.diaNumero)).toEqual([1, 2, 3]);
       expect(tela.audios?.audios.every((a) => a.transcricao === null)).toBe(
         true,
       );
@@ -309,7 +311,7 @@ describe("ações 34 e 35: áudio do atendimento e transcrição desligada", () 
     const { audios } = await (
       await obterRepositorios()
     ).evolucoes.audios(AURORA);
-    expect(audios.map((a) => a.diaNumero)).toEqual([1, 2, 4]);
+    expect(audios.map((a) => a.diaNumero)).toEqual([1, 2, 3, 4]);
     const gravado = audios.find((a) => a.id === id)!;
     expect(gravado.visitaId).toBe(visita.id);
     const ouvir = await (
@@ -382,8 +384,13 @@ describe("ações 34 e 35: áudio do atendimento e transcrição desligada", () 
       const { evolucoes } = await obterRepositorios();
       const lista = await evolucoes.audiosDaFamilia(aurora.id);
       expect(lista.transcricaoAtiva).toBe(false);
-      expect(lista.audios.map((a) => a.diaNumero)).toEqual([1, 2, 4]);
-      expect(lista.audios.map((a) => a.emCurso)).toEqual([false, false, true]);
+      expect(lista.audios.map((a) => a.diaNumero)).toEqual([1, 2, 3, 4]);
+      expect(lista.audios.map((a) => a.emCurso)).toEqual([
+        false,
+        false,
+        true,
+        true,
+      ]);
       expect(lista.audios.find((a) => a.id === id)?.visitaId).toBe(visita.id);
       expect(lista.audios.every((a) => a.transcricao === null)).toBe(true);
       // Sem áudio gravado: lista vazia, não erro.

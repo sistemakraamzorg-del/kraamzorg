@@ -378,18 +378,20 @@ describe("cobrança e baixa", () => {
       repos("financeiro", "aal1").cobrancas.listar(),
     ).rejects.toMatchObject({ codigo: "sem_permissao" });
     const lista = await repos("financeiro").cobrancas.listar();
-    expect(lista.cobrancas.length).toBe(5);
+    // quatro do seed, duas só da demonstração (Garoa e Ônix) e a nova
+    expect(lista.cobrancas.length).toBe(7);
     expect(lista.cobrancas[0]?.situacao).not.toBe("paga");
   });
 
-  it("a lista inicial espelha o seed: uma aberta e três pagas, com os totais em centavos", async () => {
+  it("a lista inicial espelha o seed (uma aberta e três pagas) mais as duas pagas só da demonstração, com os totais em centavos", async () => {
     const lista = await repos("diretoria").cobrancas.listar();
     expect(lista.resumo).toMatchObject({
       abertas: 1,
       vencidas: 0,
-      pagas: 3,
+      pagas: 5,
       aReceberCentavos: 741000,
-      recebidoCentavos: 420000 + 420000 + 540000,
+      // seed: Íris, Jade e Lua; demonstração: Garoa e Ônix
+      recebidoCentavos: 420000 + 420000 + 540000 + 420000 + 420000,
     });
     const abertas = await repos("diretoria").cobrancas.listar("aberta");
     expect(abertas.cobrancas).toHaveLength(1);

@@ -333,6 +333,9 @@ function criarLoja(): LojaOcorrencias {
         respondidaEm: iso(-60),
         respostas: {
           nps: 10,
+          recomendaria: "com_certeza",
+          depoimento_autorizado: true,
+          autorizacao_imagem: true,
           destaque: "A presença todos os dias.",
           sugestao: "Mais um retorno depois da alta.",
           // pergunta que já saiu do formulário: continua aparecendo no cartão

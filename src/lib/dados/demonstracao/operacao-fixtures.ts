@@ -107,6 +107,11 @@ export const SUL_3 = PROFISSIONAIS[2]!.id;
 export interface FamiliaOperacaoSemente {
   chave: string;
   nome: string;
+  /**
+   * [v4.8] D-27: a paciente. Esta loja não tem pessoas; o resolvedor de nomes
+   * da demonstração (nomes-de-clientes.ts) lê daqui pelo nome de cadastro.
+   */
+  mae: string;
   bairro: string;
   cidade: string;
   uf: string;
@@ -140,6 +145,7 @@ export const FAMILIAS_OPERACAO: FamiliaOperacaoSemente[] = [
   {
     chave: "anturio",
     nome: "Família Teste Antúrio",
+    mae: "Luana Teste Antúrio",
     bairro: "Vila Mariana",
     cidade: "São Paulo",
     uf: "SP",
@@ -160,6 +166,7 @@ export const FAMILIAS_OPERACAO: FamiliaOperacaoSemente[] = [
   {
     chave: "begonia",
     nome: "Família Teste Begônia",
+    mae: "Priscila Teste Begônia",
     bairro: "Pinheiros",
     cidade: "São Paulo",
     uf: "SP",
@@ -180,6 +187,7 @@ export const FAMILIAS_OPERACAO: FamiliaOperacaoSemente[] = [
   {
     chave: "camelia",
     nome: "Família Teste Camélia",
+    mae: "Tatiane Teste Camélia",
     bairro: "Moema",
     cidade: "São Paulo",
     uf: "SP",
@@ -200,6 +208,7 @@ export const FAMILIAS_OPERACAO: FamiliaOperacaoSemente[] = [
   {
     chave: "jasmim",
     nome: "Família Teste Jasmim",
+    mae: "Helena Teste Jasmim",
     bairro: "Alphaville",
     cidade: "Barueri",
     uf: "SP",
@@ -225,6 +234,7 @@ export const FAMILIAS_OPERACAO: FamiliaOperacaoSemente[] = [
   {
     chave: "girassol",
     nome: "Família Teste Girassol",
+    mae: "Carolina Teste Girassol",
     bairro: "Itaim Bibi",
     cidade: "São Paulo",
     uf: "SP",
@@ -241,6 +251,7 @@ export const FAMILIAS_OPERACAO: FamiliaOperacaoSemente[] = [
   {
     chave: "hortensia",
     nome: "Família Teste Hortênsia",
+    mae: "Débora Teste Hortênsia",
     bairro: "Perdizes",
     cidade: "São Paulo",
     uf: "SP",
@@ -257,6 +268,7 @@ export const FAMILIAS_OPERACAO: FamiliaOperacaoSemente[] = [
   {
     chave: "ipe",
     nome: "Família Teste Ipê",
+    mae: "Sabrina Teste Ipê",
     bairro: "Santana",
     cidade: "São Paulo",
     uf: "SP",
@@ -280,6 +292,7 @@ export const FAMILIAS_OPERACAO: FamiliaOperacaoSemente[] = [
   {
     chave: "lirio",
     nome: "Família Teste Lírio",
+    mae: "Natália Teste Lírio",
     bairro: "Tatuapé",
     cidade: "São Paulo",
     uf: "SP",
@@ -294,6 +307,7 @@ export const FAMILIAS_OPERACAO: FamiliaOperacaoSemente[] = [
   {
     chave: "orquidea",
     nome: "Família Teste Orquídea",
+    mae: "Gabriela Teste Orquídea",
     bairro: "Jardim do Mar",
     cidade: "São Bernardo do Campo",
     uf: "SP",
@@ -310,6 +324,7 @@ export const FAMILIAS_OPERACAO: FamiliaOperacaoSemente[] = [
   {
     chave: "violeta",
     nome: "Família Teste Violeta",
+    mae: "Marina Teste Violeta",
     bairro: "Centro",
     cidade: "Santo André",
     uf: "SP",
@@ -326,6 +341,7 @@ export const FAMILIAS_OPERACAO: FamiliaOperacaoSemente[] = [
   {
     chave: "margarida",
     nome: "Família Teste Margarida",
+    mae: "Letícia Teste Margarida",
     bairro: "Higienópolis",
     cidade: "São Paulo",
     uf: "SP",
@@ -345,6 +361,7 @@ export const FAMILIAS_OPERACAO: FamiliaOperacaoSemente[] = [
   {
     chave: "tulipa",
     nome: "Família Teste Tulipa",
+    mae: "Bianca Teste Tulipa",
     bairro: "Lapa",
     cidade: "São Paulo",
     uf: "SP",
