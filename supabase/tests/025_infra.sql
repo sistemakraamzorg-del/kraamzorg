@@ -59,7 +59,7 @@ select is(
 select is(
   (select count(*)::integer from pg_type t join pg_namespace n on n.oid = t.typnamespace
     where n.nspname = 'public' and t.typtype = 'e'),
-  53, 'os enums novos ficam em privado: public segue com 53 (49 mais os três da agenda da Isadora, 0028, e status_sugestao do PRD 6.3 [v4.8], 0077)');
+  55, 'os enums novos ficam em privado: public segue com 55 (49 mais os três da agenda da Isadora, 0028, status_sugestao do PRD 6.3 [v4.8], 0077, e os dois da caixa de solicitações [R6c], 0089)');
 select is(
   (select count(*)::integer from privado.modelo_whatsapp where status <> 'rascunho'),
   0, 'o seed traz todos os modelos em rascunho: nenhum foi submetido à Meta');
