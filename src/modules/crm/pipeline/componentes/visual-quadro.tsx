@@ -31,6 +31,7 @@ const PONTO: Record<string, string> = {
   ganho: "bg-sucesso",
   contrato_gerado: "bg-dourado-2",
   aguardando_assinatura: "bg-marinho-3",
+  aguardando_consulta_prenatal: "bg-aviso",
   assinado: "bg-sucesso",
   cobranca_gerada: "bg-alerta",
   pagamento_confirmado: "bg-sucesso",
@@ -111,6 +112,22 @@ export function PontuacaoCartao({
       className={`rounded-[4px] px-[5px] py-px font-mono text-[10.5px] font-medium ${tom}`}
     >
       {valor}
+    </span>
+  );
+}
+
+/**
+ * Idade gestacional em destaque, no lugar da pontuação, do fechamento em
+ * diante (PRD 7.2 [v4.8]). Lavanda é o tom de tempo e agenda (PRD 20.2).
+ */
+export function IdadeGestacionalCartao({ texto }: { texto: string }) {
+  return (
+    <span
+      title="Idade gestacional hoje, pela data provável do parto (estimativa)"
+      className="bg-lavanda-clara text-marinho rounded-[4px] px-[5px] py-px font-mono text-[10.5px] font-semibold"
+    >
+      <span className="sr-only">Idade gestacional: </span>
+      {texto}
     </span>
   );
 }

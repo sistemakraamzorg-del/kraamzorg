@@ -228,8 +228,8 @@ $$;
 
 select results_eq(
   $$ select maquina::text, count(*)::integer from privado.transicao_permitida group by maquina order by 1 $$,
-  $$ values ('acompanhamento', 29), ('p1', 22), ('p2', 75), ('p4', 5), ('visita', 22) $$,
-  'transicao_permitida: 22 transições no p1, 75 no p2 (0051: seis entradas do P1 direto em ganho), 29 no acompanhamento, 22 na visita e 5 no p4');
+  $$ values ('acompanhamento', 29), ('p1', 22), ('p2', 85), ('p4', 5), ('visita', 22) $$,
+  'transicao_permitida: 22 transições no p1, 85 no p2 (0051: seis entradas do P1 direto em ganho; 0071b: dez da espera do pré-natal e da ordem nova), 29 no acompanhamento, 22 na visita e 5 no p4');
 
 select ok(
   (select relrowsecurity from pg_class where oid = 'privado.transicao_permitida'::regclass)
@@ -304,8 +304,8 @@ select results_eq(
 select results_eq(
   $$ select de from privado.transicao_permitida
      where maquina = 'p2' and para = 'bebe_nasceu' and de <> 'intercorrencia' order by de $$,
-  $$ values ('aguardando_nascimento'), ('consulta_prenatal_agendada'), ('consulta_realizada'),
-            ('enfermeira_designada'), ('nota_fiscal_emitida'), ('pagamento_confirmado') $$,
+  $$ values ('aguardando_consulta_prenatal'), ('aguardando_nascimento'), ('consulta_prenatal_agendada'),
+            ('consulta_realizada'), ('enfermeira_designada'), ('nota_fiscal_emitida'), ('pagamento_confirmado') $$,
   'bebe_nasceu vem de pagamento_confirmado e de todo estágio depois dele até aguardando_nascimento (fora a volta de intercorrencia)');
 
 select results_eq(

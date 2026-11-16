@@ -652,6 +652,15 @@ export type Database = {
         Args: { p_relatorio_id: string };
         Returns: Json;
       };
+      pipeline_colunas: { Args: never; Returns: Json };
+      pipeline_pendencias: {
+        Args: { familias: string[] };
+        Returns: {
+          contrato_assinado: boolean;
+          familia_id: string;
+          pagamento_confirmado: boolean;
+        }[];
+      };
       pode_enviar_mensagem: {
         Args: {
           canal?: Database["public"]["Enums"]["modo_mensageria"];
@@ -4864,6 +4873,7 @@ export type Database = {
         | "cobranca_gerada"
         | "pagamento_confirmado"
         | "nota_fiscal_emitida"
+        | "aguardando_consulta_prenatal"
         | "consulta_prenatal_agendada"
         | "consulta_realizada"
         | "enfermeira_designada"
@@ -5239,6 +5249,7 @@ export const Constants = {
         "cobranca_gerada",
         "pagamento_confirmado",
         "nota_fiscal_emitida",
+        "aguardando_consulta_prenatal",
         "consulta_prenatal_agendada",
         "consulta_realizada",
         "enfermeira_designada",

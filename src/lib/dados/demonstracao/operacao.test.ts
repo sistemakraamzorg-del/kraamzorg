@@ -210,6 +210,13 @@ describe("consulta pré-natal e entrevista (P35)", () => {
     );
   });
 
+  it("[v4.8] concluir a entrevista sem titular leva o P2 a aguardando nascimento", async () => {
+    const { operacao } = repos("coordenacao");
+    const aberta = await operacao.abrirEntrevista(await idDaFamilia("Begônia"));
+    const r = await operacao.concluirEntrevista(aberta.consulta.id);
+    expect(r.estagioP2).toBe("aguardando_nascimento");
+  });
+
   it("o aviso das 34 semanas é só da coordenação; o comercial vê apenas o estado", async () => {
     const coord = repos("coordenacao").operacao;
     const lista = await coord.listarConsultas();

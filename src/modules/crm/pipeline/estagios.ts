@@ -13,7 +13,10 @@ import { rotulo } from "@/lib/rotulos-a-confirmar";
  * `supabase/migrations/0006_maquinas_estado.sql` (tabela
  * `transicao_permitida`) e `src/lib/dados/demonstracao/transicoes.json`: se
  * uma migration nova mudar a tabela, este arquivo precisa acompanhar (fora
- * da pasta do módulo, então não dá para importar direto).
+ * da pasta do módulo, então não dá para importar direto). [v4.8] A 0071b
+ * acrescentou a espera do pré-natal e a ordem consulta realizada, bebê
+ * nasceu, enfermeira designada; a única linha do banco que a tela deixou de
+ * oferecer é "consulta_realizada → enfermeira_designada".
  *
  * A tela mostra em "Mover para" só o que está aqui: quem chama confere
  * `podeVerTransicao` para não oferecer um botão que o próprio papel não vai
@@ -43,11 +46,14 @@ export const ORDEM_P2: readonly EstagioP2[] = [
   "cobranca_gerada",
   "pagamento_confirmado",
   "nota_fiscal_emitida",
+  // [v4.8] espera das 34 semanas, do fechamento até o agendamento do pré-natal
+  "aguardando_consulta_prenatal",
   "consulta_prenatal_agendada",
   "consulta_realizada",
-  "enfermeira_designada",
   "aguardando_nascimento",
+  // [v4.8] a designação vem depois do nascimento (PRD 7.2, D-24 e D-25)
   "bebe_nasceu",
+  "enfermeira_designada",
   "aguardando_alta",
   "atendimento_liberado",
   "intercorrencia",
@@ -82,6 +88,7 @@ export const ROTULO_ESTAGIO_P2: Record<EstagioP2, string> = {
   cobranca_gerada: "Cobrança gerada",
   pagamento_confirmado: "Venda realizada",
   nota_fiscal_emitida: "Nota fiscal emitida",
+  aguardando_consulta_prenatal: "Aguardando consulta pré-natal",
   consulta_prenatal_agendada: "Consulta pré-natal agendada",
   consulta_realizada: "Consulta realizada",
   enfermeira_designada: "Enfermeira designada",
@@ -251,6 +258,19 @@ const TRANSICOES_P2: readonly Transicao[] = [
     para: "nota_fiscal_emitida",
     papelMinimo: "financeiro",
   },
+  // [v4.8] quem fecha antes das 34 semanas espera aqui; a entrada é
+  // movimentação da equipe (0071b). Vem antes da linha de baixo para o
+  // botão "Próximo passo" sugerir a espera.
+  {
+    de: "nota_fiscal_emitida",
+    para: "aguardando_consulta_prenatal",
+    papelMinimo: "coordenacao",
+  },
+  {
+    de: "aguardando_consulta_prenatal",
+    para: "consulta_prenatal_agendada",
+    papelMinimo: "coordenacao",
+  },
   {
     de: "nota_fiscal_emitida",
     para: "consulta_prenatal_agendada",
@@ -261,19 +281,34 @@ const TRANSICOES_P2: readonly Transicao[] = [
     para: "consulta_realizada",
     papelMinimo: "coordenacao",
   },
+  // [v4.8] ordem nova: consulta realizada, bebê nasceu, enfermeira designada.
+  // "consulta_realizada → enfermeira_designada" continua no banco para as
+  // famílias do caminho antigo, mas a tela não oferece mais: a designação
+  // só entra depois do nascimento (PRD 7.2 e 6.5).
   {
     de: "consulta_realizada",
-    para: "enfermeira_designada",
-    papelMinimo: "coordenacao",
-  },
-  {
-    de: "enfermeira_designada",
     para: "aguardando_nascimento",
     papelMinimo: "coordenacao",
   },
   {
     de: "aguardando_nascimento",
     para: "bebe_nasceu",
+    papelMinimo: "coordenacao",
+  },
+  {
+    de: "bebe_nasceu",
+    para: "enfermeira_designada",
+    papelMinimo: "coordenacao",
+  },
+  {
+    de: "enfermeira_designada",
+    para: "aguardando_alta",
+    papelMinimo: "coordenacao",
+  },
+  // caminho antigo: designada antes do parto
+  {
+    de: "enfermeira_designada",
+    para: "aguardando_nascimento",
     papelMinimo: "coordenacao",
   },
   { de: "bebe_nasceu", para: "aguardando_alta", papelMinimo: "coordenacao" },
@@ -283,6 +318,11 @@ const TRANSICOES_P2: readonly Transicao[] = [
     papelMinimo: "coordenacao",
   },
   // nota fiscal em paralelo
+  {
+    de: "pagamento_confirmado",
+    para: "aguardando_consulta_prenatal",
+    papelMinimo: "coordenacao",
+  },
   {
     de: "pagamento_confirmado",
     para: "consulta_prenatal_agendada",
@@ -298,6 +338,11 @@ const TRANSICOES_P2: readonly Transicao[] = [
   },
   {
     de: "nota_fiscal_emitida",
+    para: "bebe_nasceu",
+    papelMinimo: "coordenacao",
+  },
+  {
+    de: "aguardando_consulta_prenatal",
     para: "bebe_nasceu",
     papelMinimo: "coordenacao",
   },
@@ -328,6 +373,11 @@ const TRANSICOES_P2: readonly Transicao[] = [
   { de: "cobranca_gerada", para: "distrato", papelMinimo: "diretoria" },
   { de: "pagamento_confirmado", para: "distrato", papelMinimo: "diretoria" },
   { de: "nota_fiscal_emitida", para: "distrato", papelMinimo: "diretoria" },
+  {
+    de: "aguardando_consulta_prenatal",
+    para: "distrato",
+    papelMinimo: "diretoria",
+  },
   {
     de: "consulta_prenatal_agendada",
     para: "distrato",
@@ -362,6 +412,11 @@ const TRANSICOES_P2: readonly Transicao[] = [
   },
   {
     de: "nota_fiscal_emitida",
+    para: "intercorrencia",
+    papelMinimo: null,
+  },
+  {
+    de: "aguardando_consulta_prenatal",
     para: "intercorrencia",
     papelMinimo: null,
   },
@@ -411,6 +466,11 @@ const TRANSICOES_P2: readonly Transicao[] = [
   {
     de: "intercorrencia",
     para: "nota_fiscal_emitida",
+    papelMinimo: "coordenacao",
+  },
+  {
+    de: "intercorrencia",
+    para: "aguardando_consulta_prenatal",
     papelMinimo: "coordenacao",
   },
   {
@@ -598,7 +658,7 @@ export function proximoPasso(
       t.de === de &&
       t.para !== "perdido" &&
       t.para !== "cancelado" &&
-      t.para !== "distato" &&
+      t.para !== "distrato" &&
       t.para !== "intercorrencia",
   );
   if (!regra) return null;

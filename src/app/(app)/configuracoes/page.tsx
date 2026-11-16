@@ -17,6 +17,7 @@ import { SecaoRegioes } from "@/modules/configuracoes/componentes/secao-regioes"
 import { SecaoRegua } from "@/modules/configuracoes/componentes/secao-regua";
 import { SecaoTermosAlerta } from "@/modules/configuracoes/componentes/secao-termos-alerta";
 import { podeVerTudo } from "@/modules/configuracoes/dados/tipos";
+import { SecaoColunasPipeline } from "@/modules/crm/pipeline/componentes/secao-colunas-pipeline";
 
 export const metadata: Metadata = { title: "Configurações · Kraamzorg OS" };
 
@@ -28,6 +29,8 @@ const ABAS_DIRETORIA: AbaConfiguracoes[] = [
   { chave: "mensagens", rotulo: "Mensagens" },
   { chave: "termos-alerta", rotulo: "Termos de alerta" },
   { chave: "regua", rotulo: "Régua" },
+  // [v4.8] R6, ação 10: ordem das colunas do quadro de vendas (PRD 7.2)
+  { chave: "colunas-vendas", rotulo: "Colunas de vendas" },
 ];
 
 const ABAS_COORDENACAO: AbaConfiguracoes[] = [
@@ -108,7 +111,7 @@ export default async function PaginaConfiguracoes({
         titulo="Configurações"
         subtitulo={
           vePreco
-            ? "Parâmetros, preços, regiões, condições comerciais, mensagens, termos de alerta e a régua de contato."
+            ? "Parâmetros, preços, regiões, condições comerciais, mensagens, termos de alerta, a régua de contato e as colunas do quadro de vendas."
             : "Os termos que disparam alerta ou bloqueio para a equipe de saúde."
         }
       />
@@ -142,6 +145,10 @@ export default async function PaginaConfiguracoes({
           </div>
         ) : aba === "regua" && vePreco ? (
           <SecaoRegua />
+        ) : aba === "colunas-vendas" && vePreco ? (
+          <div className={BLOCO_TABELA}>
+            <SecaoColunasPipeline />
+          </div>
         ) : (
           <EstadoVazio
             ilustracao={<ChaveDeCasa tamanho={104} />}

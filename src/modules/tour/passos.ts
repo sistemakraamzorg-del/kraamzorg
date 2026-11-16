@@ -300,7 +300,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
         nome: "colunas",
         titulo: "As colunas das etapas",
         texto:
-          "Cada coluna é uma etapa e cada cartão, uma família. Arraste o cartão para outra coluna ou use o botão Mover para.",
+          "Cada coluna é uma etapa e cada cartão, uma família. Arraste o cartão ou use Mover para. Depois da venda realizada, o cartão mostra a idade gestacional no lugar da nota.",
       },
       {
         nome: "cadastrar",
@@ -474,7 +474,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
       "Revise cada mensagem antes de aprovar",
     ],
     ondeFica:
-      "As abas ficam no alto: Pacotes e preços, Regiões e localidades, Condições comerciais, Mensagens, Termos de alerta e Régua.",
+      "As abas ficam no alto: Pacotes e preços, Regiões e localidades, Condições comerciais, Mensagens, Termos de alerta, Régua e Colunas de vendas.",
     dica: "Contrato já assinado mantém o preço da versão em que foi assinado.",
     porPapel: {
       coordenacao: {

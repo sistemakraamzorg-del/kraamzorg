@@ -2,6 +2,11 @@ import type { Papel } from "@/lib/auth/papeis";
 import { Selo } from "@/components/ui/selo";
 import { formatarData, localidade } from "@/lib/formatacao";
 import type { EstadoSensivel, NumeroPipeline } from "@/lib/dados/tipos";
+import {
+  depoisDoFechamento,
+  etiquetasDePendencia,
+  temPendenciaDeVenda,
+} from "../colunas";
 import { ROTULO_SITUACAO_SESSAO } from "../sessao-nao-realizada";
 import type { CartaoPipelineTela } from "../tipos";
 import { ROTULO_ORIGEM_LEAD } from "../estagios";
@@ -15,6 +20,7 @@ import {
   CLASSE_CARTAO,
   CLASSE_RODAPE,
   ETIQUETA_MIUDA,
+  IdadeGestacionalCartao,
   PontuacaoCartao,
 } from "./visual-quadro";
 
@@ -40,16 +46,29 @@ function fraseNoEstagio(tempo: string): string {
  * pontuação, linha 2 semanas e bairro, linha 3 selos (classificação,
  * origem e uma só pendência). Tempo no estágio, próximo contato, DPP e as
  * demais pendências ficam na dica de hover e no painel de detalhes.
+ *
+ * [v4.8] Do fechamento em diante (PRD 7.2) a pontuação sai e a idade
+ * gestacional vai para o lugar dela, uma vez só no cartão, até o nascimento
+ * ser registrado. Entre o contrato gerado e a venda realizada o cartão leva
+ * as duas etiquetas de assinatura e pagamento, lidas dos fatos.
  */
 export function CartaoOportunidadePipeline({
   cartao,
   pipeline,
   papeis,
+  etapaNaColuna = null,
   aoAbrir,
 }: {
   cartao: CartaoPipelineTela;
   pipeline: NumeroPipeline;
   papeis: readonly Papel[];
+  /**
+   * Nome do estágio do cartão quando a coluna junta vários e ele não é o que
+   * dá nome a ela (`etapaDentroDaColuna`). Aparece quando o cartão não tem as
+   * etiquetas dos fatos: quem não lê contrato e cobrança vê em que etapa a
+   * família está, sem abrir os detalhes.
+   */
+  etapaNaColuna?: string | null;
   /** Abre o painel de detalhes (clique no cartão ou Enter no nome). */
   aoAbrir?: () => void;
 }) {
@@ -61,7 +80,28 @@ export function CartaoOportunidadePipeline({
     cartao.estadoSensivel === "bloqueio_total" ||
     cartao.estadoSensivel === "encerrado_sensivel";
   const lugar = localidade(cartao.bairro, cartao.cidade);
-  const semanas = !sensivel ? cartao.idadeGestacional : null;
+  const fechado = pipeline === 2 && depoisDoFechamento(cartao.estagioP2);
+  // Depois do nascimento registrado a idade gestacional sai; a linha 2
+  // continua dizendo "Nasceu em 16/08".
+  // Só o texto em semanas vai para o selo de idade gestacional: depois de 42
+  // semanas sem nascimento o texto vira "DPP passou há N dias", que não é
+  // idade gestacional e continua na linha 2.
+  const igDestaque =
+    fechado &&
+    !sensivel &&
+    !cartao.dataNascimento &&
+    /^\d+s/.test(cartao.idadeGestacional ?? "")
+      ? cartao.idadeGestacional
+      : null;
+  const semanas = !sensivel && !igDestaque ? cartao.idadeGestacional : null;
+  const mostraNota = !sensivel && !fechado && cartao.score !== null;
+  const comPendenciaDeVenda =
+    pipeline === 2 && temPendenciaDeVenda(cartao.estagioP2);
+  // Família em freio não leva pendência comercial (DESIGN.md, 11.8).
+  const etiquetas =
+    comPendenciaDeVenda && cartao.pendencias && !emFreio
+      ? etiquetasDePendencia(cartao.pendencias)
+      : [];
 
   // Uma só pendência no cartão; o resto vai na dica e nos detalhes.
   const pendencia =
@@ -72,7 +112,10 @@ export function CartaoOportunidadePipeline({
         } as const)
       : cartao.transferenciaAberta
         ? ({ texto: "Transferência aberta", variante: "aviso" } as const)
-        : pipeline === 2 && etiquetaDoEstagio(cartao.estagioP2, "atendimento")
+        : pipeline === 2 &&
+            // nesses estágios quem fala são as etiquetas dos fatos, nunca o estágio
+            !comPendenciaDeVenda &&
+            etiquetaDoEstagio(cartao.estagioP2, "atendimento")
           ? ({
               texto:
                 ROTULO_ETIQUETA[
@@ -80,7 +123,9 @@ export function CartaoOportunidadePipeline({
                 ],
               variante: "neutro",
             } as const)
-          : pipeline === 1 &&
+          : etapaNaColuna && etiquetas.length === 0
+            ? ({ texto: etapaNaColuna, variante: "neutro" } as const)
+            : pipeline === 1 &&
               cartao.pdfEnviadoEm &&
               ESTAGIOS_ENTRADA.includes(cartao.estagioP1 ?? "")
             ? ({ texto: "Apresentação enviada", variante: "neutro" } as const)
@@ -151,12 +196,15 @@ export function CartaoOportunidadePipeline({
           {lugar ? <span>{lugar}</span> : null}
         </p>
       ) : null}
-      {(!sensivel && cartao.score !== null) ||
+      {mostraNota ||
+      igDestaque ||
       cartao.situacaoSessao ||
       origemTexto ||
+      etiquetas.length > 0 ||
       pendencia ? (
         <div className={CLASSE_RODAPE}>
-          {!sensivel && cartao.score !== null ? (
+          {igDestaque ? <IdadeGestacionalCartao texto={igDestaque} /> : null}
+          {mostraNota && cartao.score !== null ? (
             <PontuacaoCartao
               valor={cartao.score}
               classificacao={cartao.classificacao}
@@ -177,6 +225,15 @@ export function CartaoOportunidadePipeline({
               {origemTexto}
             </Selo>
           ) : null}
+          {etiquetas.map((e) => (
+            <Selo
+              key={e.texto}
+              variante={e.variante}
+              className={ETIQUETA_MIUDA}
+            >
+              {e.texto}
+            </Selo>
+          ))}
           {pendencia ? (
             <Selo variante={pendencia.variante} className={ETIQUETA_MIUDA}>
               {pendencia.texto}

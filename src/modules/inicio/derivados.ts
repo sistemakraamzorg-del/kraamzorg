@@ -30,6 +30,7 @@ const GRUPO_DO_ESTAGIO: Partial<Record<EstagioP2, GrupoFamilia>> = {
   cobranca_gerada: "contratada",
   pagamento_confirmado: "contratada",
   nota_fiscal_emitida: "contratada",
+  aguardando_consulta_prenatal: "contratada", // [v4.8] 0071b
   consulta_prenatal_agendada: "contratada",
   consulta_realizada: "contratada",
   enfermeira_designada: "contratada",

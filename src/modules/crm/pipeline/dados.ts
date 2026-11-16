@@ -7,6 +7,7 @@ import { obterRepositorios } from "@/lib/dados/fabrica";
 import { modoDados } from "@/lib/dados/modo";
 import type {
   CartaoOportunidade,
+  EstagioP2,
   MotivoPerda,
   NumeroPipeline,
 } from "@/lib/dados/tipos";
@@ -16,7 +17,14 @@ import {
   haQuantoTempo,
   textoIdadeGestacional,
 } from "./idade-gestacional";
-import { ROTULO_MOTIVO_PERDA } from "./estagios";
+import {
+  CHAVE_PIPELINE_COLUNAS,
+  normalizarColunasP2,
+  temPendenciaDeVenda,
+} from "./colunas";
+import type { ColunaConfig, PendenciasVenda } from "./colunas";
+import { ORDEM_P2, ROTULO_MOTIVO_PERDA } from "./estagios";
+import { estagioAntesDaPausa } from "./componentes/soltar";
 import { cartaoDeAcompanhamento, cartaoDePosVenda } from "./somente-leitura";
 import type { CartaoSomenteLeitura } from "./somente-leitura";
 import type { ResumoPosVenda } from "@/lib/dados/tipos-ocorrencia";
@@ -55,6 +63,133 @@ export function reiniciarDetalhesPerdaDemoParaTestes(): void {
   detalhesPerdaDemo.clear();
 }
 
+/** Quem lê o quadro (RLS de `oportunidade`) lê as colunas dele (`api.pipeline_colunas`, 0071b). */
+const PAPEIS_VEEM_COLUNAS: readonly Papel[] = [
+  "comercial",
+  "coordenacao",
+  "financeiro",
+  "diretoria",
+];
+
+/** Contrato e cobrança (PRD 13): coordenação não lê; os três só com MFA. */
+const PAPEIS_VEEM_PENDENCIAS: readonly Papel[] = [
+  "comercial",
+  "financeiro",
+  "diretoria",
+];
+
+/**
+ * Colunas do quadro de vendas (PRD 7.2 [v4.8]), já consertadas por
+ * `normalizarColunasP2`. A tabela `parametro` é só da diretoria, então a
+ * leitura vai por `api.pipeline_colunas`. Qualquer falha devolve o padrão: o
+ * quadro nunca deixa de abrir por causa da configuração.
+ */
+export async function lerColunasPipeline(): Promise<ColunaConfig[]> {
+  try {
+    if (modoDados() === "demonstracao") {
+      const sessao = await obterSessao();
+      if (!sessao?.papeis.some((p) => PAPEIS_VEEM_COLUNAS.includes(p)))
+        return normalizarColunasP2(null);
+      const { obterLoja } = await import("@/lib/dados/demonstracao/loja");
+      return normalizarColunasP2(
+        obterLoja().parametros.find((p) => p.chave === CHAVE_PIPELINE_COLUNAS)
+          ?.valor,
+      );
+    }
+    const cliente = await criarClienteServidor();
+    const { data, error } = await cliente.schema("api").rpc("pipeline_colunas");
+    return normalizarColunasP2(error ? null : data);
+  } catch {
+    return normalizarColunasP2(null);
+  }
+}
+
+/**
+ * Assinatura e pagamento por família (`api.pipeline_pendencias`, 0071b), só
+ * os dois booleanos. Devolve nulo quando o papel não lê contrato e cobrança
+ * ou a função não respondeu: o cartão fica sem etiqueta, nunca com uma
+ * etiqueta chutada pelo estágio.
+ */
+async function pendenciasDasFamilias(
+  familiaIds: string[],
+): Promise<Map<string, PendenciasVenda> | null> {
+  if (familiaIds.length === 0) return new Map();
+  try {
+    // Mesma regra de api.pipeline_pendencias, conferida antes de chamar:
+    // quem não lê contrato e cobrança nem vai ao banco para ser recusado.
+    const sessao = await obterSessao();
+    if (
+      !sessao ||
+      sessao.aal !== "aal2" ||
+      !sessao.papeis.some((p) => PAPEIS_VEEM_PENDENCIAS.includes(p))
+    )
+      return null;
+    const mapa = new Map<string, PendenciasVenda>();
+    if (modoDados() === "demonstracao") {
+      const { obterLojaVenda } =
+        await import("@/lib/dados/demonstracao/venda");
+      const lv = obterLojaVenda();
+      for (const familiaId of familiaIds) {
+        // o contrato mais recente que não foi cancelado, como no banco
+        const contrato = lv.contratos
+          .filter((k) => k.familiaId === familiaId && k.status !== "cancelado")
+          .sort((a, b) => b.criadoEm.localeCompare(a.criadoEm))[0];
+        if (!contrato) continue;
+        mapa.set(familiaId, {
+          contratoAssinado: contrato.status === "assinado",
+          pagamentoConfirmado: lv.cobrancas.some(
+            (c) => c.contratoId === contrato.id && c.status === "paga",
+          ),
+        });
+      }
+      return mapa;
+    }
+    const cliente = await criarClienteServidor();
+    const { data, error } = await cliente
+      .schema("api")
+      .rpc("pipeline_pendencias", { familias: familiaIds });
+    if (error || !data) return null;
+    for (const l of data)
+      mapa.set(l.familia_id, {
+        contratoAssinado: l.contrato_assinado,
+        pagamentoConfirmado: l.pagamento_confirmado,
+      });
+    return mapa;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Estágio anterior de quem está em intercorrência no pipeline 2, pela linha
+ * do tempo (mesma leitura nas duas camadas de dados). É o que o banco aceita
+ * como volta (0006). Falha de leitura deixa sem resposta: a tela não chuta.
+ */
+async function estagiosAntesDaPausa(
+  cartoes: readonly CartaoOportunidade[],
+): Promise<Map<string, EstagioP2>> {
+  const mapa = new Map<string, EstagioP2>();
+  const emPausa = cartoes.filter((c) => c.estagioP2 === "intercorrencia");
+  if (emPausa.length === 0) return mapa;
+  const { ficha } = await obterRepositorios();
+  await Promise.all(
+    emPausa.map(async (c) => {
+      try {
+        const anterior = estagioAntesDaPausa(
+          await ficha.linhaDoTempo(c.familiaId),
+          "p2",
+          c.oportunidadeId,
+        );
+        if (anterior && (ORDEM_P2 as readonly string[]).includes(anterior))
+          mapa.set(c.oportunidadeId, anterior as EstagioP2);
+      } catch {
+        // sem linha do tempo, sem palpite
+      }
+    }),
+  );
+  return mapa;
+}
+
 /** Quem lê a agenda de sessões de venda (`api.sessoes_venda`, 0028). */
 const PAPEIS_VEEM_SESSOES: readonly Papel[] = [
   "comercial",
@@ -87,6 +222,17 @@ export async function listarPipelineTela(
     ? await venda.listarSessoes().catch(() => [])
     : [];
   const comSituacao = anexarSituacaoSessao(cartoes, sessoes);
+  // Etiquetas só para quem está entre o contrato gerado e a venda realizada.
+  const pendencias =
+    filtro.pipeline === 2
+      ? await pendenciasDasFamilias(
+          cartoes
+            .filter((c) => temPendenciaDeVenda(c.estagioP2))
+            .map((c) => c.familiaId),
+        )
+      : null;
+  const anteriores =
+    filtro.pipeline === 2 ? await estagiosAntesDaPausa(cartoes) : null;
 
   return comSituacao
     .filter(
@@ -106,7 +252,17 @@ export async function listarPipelineTela(
         return false;
       return true;
     })
-    .map((c) => paraCartaoTela(c, hoje));
+    .map((c) => ({
+      ...paraCartaoTela(c, hoje),
+      pendencias:
+        pendencias && temPendenciaDeVenda(c.estagioP2)
+          ? (pendencias.get(c.familiaId) ?? {
+              contratoAssinado: false,
+              pagamentoConfirmado: false,
+            })
+          : null,
+      estagioAnterior: anteriores?.get(c.oportunidadeId) ?? null,
+    }));
 }
 
 function paraCartaoTela(
@@ -114,7 +270,7 @@ function paraCartaoTela(
     situacaoSessao: CartaoPipelineTela["situacaoSessao"];
   },
   hoje: string,
-): CartaoPipelineTela {
+): Omit<CartaoPipelineTela, "pendencias" | "estagioAnterior"> {
   return {
     ...cartao,
     idadeGestacional: textoIdadeGestacional(

@@ -56,6 +56,7 @@ describe("destinosPermitidos: espelha privado.transicao_permitida (PRD 7.1 e 7.2
     for (const de of [
       "pagamento_confirmado",
       "nota_fiscal_emitida",
+      "aguardando_consulta_prenatal",
       "consulta_prenatal_agendada",
       "consulta_realizada",
       "enfermeira_designada",
@@ -162,8 +163,9 @@ describe("proximoPasso", () => {
       estagio: "cobranca_gerada",
       papelMinimo: "financeiro",
     });
+    // [v4.8] depois da consulta a família espera o nascimento; a designação vem depois dele
     expect(proximoPasso(2, "consulta_realizada")).toMatchObject({
-      estagio: "enfermeira_designada",
+      estagio: "aguardando_nascimento",
       papelMinimo: "coordenacao",
     });
   });
@@ -173,10 +175,94 @@ describe("proximoPasso", () => {
       const ordem = p === 1 ? ORDEM_P1 : ORDEM_P2;
       for (const e of ordem) {
         const passo = proximoPasso(p, e);
-        if (passo?.tipo === "mover") expect(passo.estagio).not.toBe("perdido");
+        if (passo?.tipo === "mover") {
+          expect(passo.estagio).not.toBe("perdido");
+          expect(passo.estagio).not.toBe("distrato");
+          expect(passo.estagio).not.toBe("cancelado");
+          expect(passo.estagio).not.toBe("intercorrencia");
+        }
       }
     }
     expect(proximoPasso(1, null)).toBeNull();
     expect(proximoPasso(1, "perdido")).toBeNull();
+  });
+});
+
+describe("pipeline 2 depois da Revisão 2 (PRD 7.2 [v4.8], 0071b)", () => {
+  const destinos = (de: Parameters<typeof destinosPermitidos>[1]) =>
+    destinosPermitidos(2, de).map((d) => d.estagio);
+
+  it("a espera do pré-natal fica entre a nota fiscal e a consulta agendada", () => {
+    const i = ORDEM_P2.indexOf("aguardando_consulta_prenatal");
+    expect(ORDEM_P2[i - 1]).toBe("nota_fiscal_emitida");
+    expect(ORDEM_P2[i + 1]).toBe("consulta_prenatal_agendada");
+    expect(rotuloEstagio(2, "aguardando_consulta_prenatal")).toBe(
+      "Aguardando consulta pré-natal",
+    );
+  });
+
+  it("entra na espera pelo pagamento ou pela nota, e é da coordenação", () => {
+    for (const de of ["pagamento_confirmado", "nota_fiscal_emitida"] as const) {
+      const d = destinosPermitidos(2, de).find(
+        (x) => x.estagio === "aguardando_consulta_prenatal",
+      );
+      expect(d?.papelMinimo).toBe("coordenacao");
+    }
+    // a regra das 34 semanas no pagamento continua: dá para ir direto à consulta agendada
+    expect(destinos("pagamento_confirmado")).toContain(
+      "consulta_prenatal_agendada",
+    );
+  });
+
+  it("da espera sai para a consulta agendada, para o nascimento e para os desvios, nunca para trás", () => {
+    expect(destinos("aguardando_consulta_prenatal").sort()).toEqual(
+      [
+        "bebe_nasceu",
+        "consulta_prenatal_agendada",
+        "distrato",
+        "intercorrencia",
+      ].sort(),
+    );
+    expect(destinos("intercorrencia")).toContain("aguardando_consulta_prenatal");
+  });
+
+  it("o próximo passo depois da nota é a espera; depois da espera, agendar a consulta", () => {
+    expect(proximoPasso(2, "nota_fiscal_emitida")).toMatchObject({
+      estagio: "aguardando_consulta_prenatal",
+    });
+    expect(proximoPasso(2, "aguardando_consulta_prenatal")).toMatchObject({
+      estagio: "consulta_prenatal_agendada",
+      papelMinimo: "coordenacao",
+    });
+  });
+
+  it("ordem nova: consulta realizada, bebê nasceu, enfermeira designada", () => {
+    const pos = (e: (typeof ORDEM_P2)[number]) => ORDEM_P2.indexOf(e);
+    expect(pos("consulta_realizada")).toBeLessThan(pos("bebe_nasceu"));
+    expect(pos("bebe_nasceu")).toBeLessThan(pos("enfermeira_designada"));
+    expect(pos("enfermeira_designada")).toBeLessThan(pos("aguardando_alta"));
+  });
+
+  it("a tela não oferece mais enfermeira designada antes do nascimento", () => {
+    expect(destinos("consulta_realizada")).not.toContain("enfermeira_designada");
+    expect(destinos("consulta_realizada")).toContain("aguardando_nascimento");
+    expect(destinos("aguardando_nascimento")).not.toContain(
+      "enfermeira_designada",
+    );
+  });
+
+  it("depois do nascimento vem a designação, e dela a alta", () => {
+    expect(proximoPasso(2, "bebe_nasceu")).toMatchObject({
+      estagio: "enfermeira_designada",
+      papelMinimo: "coordenacao",
+    });
+    expect(proximoPasso(2, "enfermeira_designada")).toMatchObject({
+      estagio: "aguardando_alta",
+    });
+    // quem já estava no caminho antigo continua podendo seguir
+    expect(destinos("enfermeira_designada")).toEqual(
+      expect.arrayContaining(["aguardando_nascimento", "bebe_nasceu"]),
+    );
+    expect(destinos("bebe_nasceu")).toContain("aguardando_alta");
   });
 });

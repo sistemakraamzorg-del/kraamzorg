@@ -12,6 +12,7 @@ import { Selo } from "@/components/ui/selo";
 import { formatarData, localidade } from "@/lib/formatacao";
 import type { Papel } from "@/lib/auth/papeis";
 import type { NumeroPipeline } from "@/lib/dados/tipos";
+import { depoisDoFechamento, etiquetasDePendencia } from "../colunas";
 import { ROTULO_ORIGEM_LEAD, rotuloEstagio } from "../estagios";
 import { calcularIdadeGestacional, hojeBrasilia } from "../idade-gestacional";
 import type { CartaoPipelineTela } from "../tipos";
@@ -126,7 +127,17 @@ export function DetalheOportunidade({
             {cartao.origem ? (
               <Linha rotulo="Origem">{ROTULO_ORIGEM_LEAD[cartao.origem]}</Linha>
             ) : null}
-            {!sensivel && cartao.score !== null ? (
+            {!emFreio && cartao.pendencias ? (
+              <Linha rotulo="Assinatura e pagamento">
+                {etiquetasDePendencia(cartao.pendencias)
+                  .map((e) => e.texto)
+                  .join(" · ")}
+              </Linha>
+            ) : null}
+            {/* [v4.8] Do fechamento em diante a pontuação sai (PRD 7.2). */}
+            {!sensivel &&
+            cartao.score !== null &&
+            !(pipeline === 2 && depoisDoFechamento(cartao.estagioP2)) ? (
               <Linha rotulo="Pontuação">
                 <span className="font-mono">{cartao.score}</span>
                 {cartao.classificacao ? (

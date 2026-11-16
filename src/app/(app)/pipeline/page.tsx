@@ -27,7 +27,9 @@ import { QuadroPipeline } from "@/modules/crm/pipeline/componentes/quadro-pipeli
 import { GraficosSomenteLeitura } from "@/modules/crm/pipeline/componentes/graficos-somente-leitura";
 import { FiltrosSomenteLeitura } from "@/modules/crm/pipeline/componentes/filtros-somente-leitura";
 import { QuadroSomenteLeitura } from "@/modules/crm/pipeline/componentes/quadro-somente-leitura";
+import type { ColunaConfig } from "@/modules/crm/pipeline/colunas";
 import {
+  lerColunasPipeline,
   listarAtendimentoTela,
   listarPipelineTela,
   listarPosVendaTela,
@@ -109,6 +111,8 @@ export default async function PaginaPipeline({
   };
 
   let cartoes: CartaoPipelineTela[] = [];
+  // Colunas de exibição do quadro 2 (PRD 7.2 [v4.8]); a leitura nunca falha.
+  let colunasP2: ColunaConfig[] | undefined;
   let regioes: Awaited<
     ReturnType<
       Awaited<
@@ -134,9 +138,10 @@ export default async function PaginaPipeline({
         if (sessao.usuarioId && !nomesResponsaveis.has(sessao.usuarioId))
           nomesResponsaveis.set(sessao.usuarioId, "Você");
       }
-      [cartoes, regioes] = await Promise.all([
+      [cartoes, regioes, colunasP2] = await Promise.all([
         listarPipelineTela(filtro),
         configuracoes.listarRegioes(),
+        pipeline === 2 ? lerColunasPipeline() : undefined,
       ]);
     } else if (aba === 3) {
       const regiaoId = texto(pesquisa, "regiaoId");
@@ -289,7 +294,13 @@ export default async function PaginaPipeline({
         ) : visao !== "kanban" ? (
           (() => {
             const linhas = ordenarLinhas(
-              montarLinhas(pipeline, cartoes, nomesResponsaveis, localidade),
+              montarLinhas(
+                pipeline,
+                cartoes,
+                nomesResponsaveis,
+                localidade,
+                colunasP2,
+              ),
               visao === "lista" ? "etapa" : ordem,
               visao === "lista" ? "asc" : direcao,
             );
@@ -311,6 +322,7 @@ export default async function PaginaPipeline({
                 pipeline={pipeline}
                 cartoes={cartoes}
                 papeis={sessao.papeis}
+                colunas={colunasP2}
               />
             </div>
             <GraficosPipeline cartoes={cartoes} pipeline={pipeline} />
@@ -323,7 +335,17 @@ export default async function PaginaPipeline({
                   muda sozinha quando a data prevista do parto é corrigida.
                 </Nota>
               </>
-            ) : null}
+            ) : (
+              <Nota className="mt-4">
+                <b className="font-semibold">
+                  Aguardando assinatura e pagamento.
+                </b>{" "}
+                A família fica nessa coluna enquanto faltar a assinatura, o
+                pagamento ou os dois, e as etiquetas do cartão dizem o que
+                falta. Da venda realizada em diante, o cartão mostra a idade
+                gestacional no lugar da nota.
+              </Nota>
+            )}
           </>
         )}
       </div>

@@ -6,6 +6,7 @@ import {
   ordenarLinhas,
   visaoValida,
 } from "./visoes";
+import { COLUNAS_P2_PADRAO, moverColuna, normalizarColunasP2 } from "./colunas";
 import type { CartaoPipelineTela } from "./tipos";
 
 function cartao(p: Partial<CartaoPipelineTela>): CartaoPipelineTela {
@@ -33,6 +34,7 @@ function cartao(p: Partial<CartaoPipelineTela>): CartaoPipelineTela {
     idadeGestacional: null,
     tempoNoEstagio: "Hoje",
     situacaoSessao: null,
+    pendencias: null,
     ...p,
   };
 }
@@ -100,6 +102,124 @@ describe("visões do pipeline", () => {
     expect(a!.etiqueta).toBe("Quente");
     expect(b!.etiqueta).toBe("");
     expect(b!.semanas).toBeNull();
+  });
+
+  it("no pipeline 2, Lista e Tabela usam as mesmas colunas e a mesma ordem do Kanban", () => {
+    const p2 = (id: string, estagioP2: CartaoPipelineTela["estagioP2"]) =>
+      cartao({ oportunidadeId: id, pipeline: 2, estagioP1: null, estagioP2 });
+    const cartoes = [
+      p2("designada", "enfermeira_designada"),
+      p2("nasceu", "bebe_nasceu"),
+      p2("assinado", "assinado"),
+      p2("gerado", "contrato_gerado"),
+      p2("espera", "aguardando_consulta_prenatal"),
+    ];
+    const colunas = normalizarColunasP2(COLUNAS_P2_PADRAO);
+    const linhas = ordenarLinhas(
+      montarLinhas(2, cartoes, new Map(), sem, colunas),
+      "etapa",
+      "asc",
+    );
+    expect(linhas.map((l) => l.etapa)).toEqual([
+      "Aguardando assinatura e pagamento",
+      "Aguardando assinatura e pagamento",
+      "Aguardando consulta pré-natal",
+      "Bebê nasceu",
+      "Enfermeira designada",
+    ]);
+    // a diretoria troca a ordem: a Lista acompanha
+    const trocadas = moverColuna(colunas, 9, 1);
+    const depois = ordenarLinhas(
+      montarLinhas(2, cartoes, new Map(), sem, trocadas),
+      "etapa",
+      "asc",
+    );
+    expect(depois.map((l) => l.oportunidadeId).slice(-2)).toEqual([
+      "designada",
+      "nasceu",
+    ]);
+  });
+
+  it("entre o contrato e a venda realizada a etiqueta vem da assinatura e do pagamento", () => {
+    const base = {
+      pipeline: 2 as const,
+      estagioP1: null,
+      estagioP2: "aguardando_assinatura" as const,
+    };
+    const [com, sem2] = montarLinhas(
+      2,
+      [
+        cartao({
+          ...base,
+          pendencias: { contratoAssinado: true, pagamentoConfirmado: false },
+        }),
+        cartao(base),
+      ],
+      new Map(),
+      sem,
+      normalizarColunasP2(COLUNAS_P2_PADRAO),
+    );
+    expect(com!.etiqueta).toBe("Contrato assinado · Pagamento pendente");
+    // sem leitura de contrato e cobrança: o nome do estágio, nunca um fato deduzido dele
+    expect(sem2!.etiqueta).toBe("Aguardando assinatura");
+  });
+
+  it("do fechamento em diante Lista e Tabela não mostram quente, morno ou frio", () => {
+    const linhas = montarLinhas(
+      2,
+      [
+        cartao({
+          oportunidadeId: "a",
+          pipeline: 2,
+          estagioP2: "pagamento_confirmado",
+          classificacao: "quente",
+        }),
+        cartao({
+          oportunidadeId: "b",
+          pipeline: 2,
+          estagioP2: "aguardando_consulta_prenatal",
+          classificacao: "frio",
+        }),
+        cartao({
+          oportunidadeId: "c",
+          pipeline: 2,
+          estagioP2: "intercorrencia",
+          classificacao: "morno",
+        }),
+      ],
+      new Map(),
+      sem,
+      normalizarColunasP2(null),
+    );
+    expect(linhas.find((l) => l.oportunidadeId === "a")?.etiqueta).toBe("");
+    expect(linhas.find((l) => l.oportunidadeId === "b")?.etiqueta).toBe("");
+    // desvio fica como estava
+    expect(linhas.find((l) => l.oportunidadeId === "c")?.etiqueta).toBe("Morno");
+  });
+
+  it("sem as etiquetas dos fatos, a coluna agrupada diz em que estágio a família está", () => {
+    const linhas = montarLinhas(
+      2,
+      [
+        cartao({ oportunidadeId: "a", pipeline: 2, estagioP2: "cobranca_gerada" }),
+        cartao({ oportunidadeId: "b", pipeline: 2, estagioP2: "aguardando_alta" }),
+        cartao({
+          oportunidadeId: "c",
+          pipeline: 2,
+          estagioP2: "enfermeira_designada",
+        }),
+      ],
+      new Map(),
+      sem,
+      normalizarColunasP2(null),
+    );
+    expect(linhas.find((l) => l.oportunidadeId === "a")?.etiqueta).toBe(
+      "Cobrança gerada",
+    );
+    expect(linhas.find((l) => l.oportunidadeId === "b")?.etiqueta).toBe(
+      "Aguardando alta",
+    );
+    expect(linhas.find((l) => l.oportunidadeId === "c")?.etiqueta).toBe("");
   });
 
   it("troca de visão mantém os filtros e tira a ordem", () => {

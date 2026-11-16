@@ -262,8 +262,132 @@
     "restrito": true
   },
   {
+    "chave": "pipeline_colunas",
+    "valor": [
+      {
+        "estagios": [
+          "proposta_enviada"
+        ],
+        "rotulo": "Proposta enviada",
+        "visivel": true
+      },
+      {
+        "estagios": [
+          "em_negociacao"
+        ],
+        "rotulo": "Negociação",
+        "visivel": true
+      },
+      {
+        "estagios": [
+          "ganho"
+        ],
+        "rotulo": "Pedido de venda",
+        "visivel": true
+      },
+      {
+        "estagios": [
+          "contrato_gerado",
+          "aguardando_assinatura",
+          "assinado",
+          "cobranca_gerada"
+        ],
+        "rotulo": "Aguardando assinatura e pagamento",
+        "visivel": true
+      },
+      {
+        "estagios": [
+          "pagamento_confirmado"
+        ],
+        "rotulo": "Venda realizada",
+        "visivel": true
+      },
+      {
+        "estagios": [
+          "nota_fiscal_emitida"
+        ],
+        "rotulo": "Nota fiscal emitida",
+        "visivel": true
+      },
+      {
+        "estagios": [
+          "aguardando_consulta_prenatal"
+        ],
+        "rotulo": "Aguardando consulta pré-natal",
+        "visivel": true
+      },
+      {
+        "estagios": [
+          "consulta_prenatal_agendada"
+        ],
+        "rotulo": "Consulta pré-natal agendada",
+        "visivel": true
+      },
+      {
+        "estagios": [
+          "consulta_realizada",
+          "aguardando_nascimento"
+        ],
+        "rotulo": "Consulta realizada",
+        "visivel": true
+      },
+      {
+        "estagios": [
+          "bebe_nasceu"
+        ],
+        "rotulo": "Bebê nasceu",
+        "visivel": true
+      },
+      {
+        "estagios": [
+          "enfermeira_designada",
+          "aguardando_alta"
+        ],
+        "rotulo": "Enfermeira designada",
+        "visivel": true
+      },
+      {
+        "estagios": [
+          "atendimento_liberado"
+        ],
+        "rotulo": "Atendimento liberado",
+        "visivel": true
+      },
+      {
+        "estagios": [
+          "intercorrencia"
+        ],
+        "rotulo": "Intercorrência",
+        "visivel": true
+      },
+      {
+        "estagios": [
+          "perdido"
+        ],
+        "visivel": true
+      },
+      {
+        "estagios": [
+          "cancelado"
+        ],
+        "rotulo": "Cancelado",
+        "visivel": true
+      },
+      {
+        "estagios": [
+          "distrato"
+        ],
+        "rotulo": "Distrato",
+        "visivel": true
+      }
+    ],
+    "descricao": "Colunas do quadro Venda e pré-atendimento, na ordem em que aparecem: estágios que cada uma agrupa, rótulo e se aparece (PRD 7.2). A diretoria muda a ordem e esconde coluna em Configurações, Colunas de vendas. Só muda a exibição: criar etapa continua pedindo migration."
+  },
+  {
     "chave": "plantao_telefones",
-    "valor": ["+5511900000003"],
+    "valor": [
+      "+5511900000003"
+    ],
     "descricao": "PRD 6.8: números do plantão para prioridade máxima. Só dado sintético.",
     "restrito": true
   },

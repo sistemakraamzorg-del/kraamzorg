@@ -30,11 +30,13 @@ const base: CartaoPipelineTela = {
   idadeGestacional: null,
   tempoNoEstagio: "Hoje",
   situacaoSessao: null,
+  pendencias: null,
 };
 
 describe("CartaoOportunidadePipeline (auditoria 2, item 16)", () => {
   it("no P2 mostra a etiqueta da etapa, não a apresentação", () => {
-    render(<CartaoOportunidadePipeline cartao={base} pipeline={2} papeis={[]} />);
+    const pedido = { ...base, estagioP2: "ganho" as const };
+    render(<CartaoOportunidadePipeline cartao={pedido} pipeline={2} papeis={[]} />);
     expect(screen.getByText("Aguardando contrato")).toBeTruthy();
     expect(screen.queryByText("Apresentação enviada")).toBeNull();
   });
@@ -48,5 +50,138 @@ describe("CartaoOportunidadePipeline (auditoria 2, item 16)", () => {
     render(<CartaoOportunidadePipeline cartao={f} pipeline={2} papeis={[]} />);
     expect(screen.queryByText(/bloqueio total/i)).toBeNull();
     expect(screen.getByText("Em atenção")).toBeTruthy();
+  });
+});
+
+describe("CartaoOportunidadePipeline depois da Revisão 2 (R6, ações 7, 8 e 9)", () => {
+  const comNota = {
+    ...base,
+    score: 72,
+    classificacao: "quente" as const,
+    dpp: "2027-02-01",
+    idadeGestacional: "30s2d",
+  };
+
+  it("antes do fechamento mostra a nota do lead e a semana na linha de baixo do nome", () => {
+    const c = { ...comNota, estagioP2: "em_negociacao" as const };
+    render(<CartaoOportunidadePipeline cartao={c} pipeline={2} papeis={[]} />);
+    expect(screen.getByText("72")).toBeTruthy();
+    expect(screen.getAllByText("30s2d")).toHaveLength(1);
+    expect(screen.queryByText("Idade gestacional:")).toBeNull();
+  });
+
+  it("da venda realizada em diante a nota sai e a idade gestacional entra no lugar, uma vez só", () => {
+    for (const estagioP2 of [
+      "pagamento_confirmado",
+      "nota_fiscal_emitida",
+      "aguardando_consulta_prenatal",
+      "consulta_prenatal_agendada",
+    ] as const) {
+      const { unmount } = render(
+        <CartaoOportunidadePipeline
+          cartao={{ ...comNota, estagioP2 }}
+          pipeline={2}
+          papeis={[]}
+        />,
+      );
+      expect(screen.queryByText("72")).toBeNull();
+      expect(screen.getAllByText("30s2d")).toHaveLength(1);
+      expect(screen.getByText("Idade gestacional:")).toBeTruthy();
+      unmount();
+    }
+  });
+
+  it("depois do nascimento registrado a idade gestacional sai, e a nota não volta", () => {
+    const c = {
+      ...comNota,
+      estagioP2: "bebe_nasceu" as const,
+      dataNascimento: "2027-01-20",
+      idadeGestacional: "Nasceu em 20/01",
+    };
+    render(<CartaoOportunidadePipeline cartao={c} pipeline={2} papeis={[]} />);
+    expect(screen.queryByText("72")).toBeNull();
+    expect(screen.queryByText("Idade gestacional:")).toBeNull();
+    expect(screen.getByText("Nasceu em 20/01")).toBeTruthy();
+  });
+
+  it("perda ou intercorrência: nem semana da gestação nem nota, em nenhum estágio", () => {
+    const c = {
+      ...comNota,
+      estagioP2: "aguardando_consulta_prenatal" as const,
+      estadoSensivel: "bloqueio_total" as const,
+    };
+    render(<CartaoOportunidadePipeline cartao={c} pipeline={2} papeis={[]} />);
+    expect(screen.queryByText("30s2d")).toBeNull();
+    expect(screen.queryByText("72")).toBeNull();
+  });
+
+  it("na coluna de assinatura e pagamento as etiquetas vêm dos fatos, não do estágio", () => {
+    // estágio diz "aguardando assinatura", mas a cobrança já foi paga (0051)
+    const c = {
+      ...base,
+      pendencias: { contratoAssinado: false, pagamentoConfirmado: true },
+    };
+    render(<CartaoOportunidadePipeline cartao={c} pipeline={2} papeis={[]} />);
+    expect(screen.getByText("Assinatura pendente")).toBeTruthy();
+    expect(screen.getByText("Pagamento confirmado")).toBeTruthy();
+    expect(screen.queryByText("Aguardando contrato")).toBeNull();
+  });
+
+  it("quem não lê contrato e cobrança vê o cartão sem etiqueta, nunca uma etiqueta chutada", () => {
+    render(<CartaoOportunidadePipeline cartao={base} pipeline={2} papeis={[]} />);
+    expect(screen.queryByText(/pendente|confirmado|assinado/i)).toBeNull();
+    expect(screen.queryByText("Aguardando contrato")).toBeNull();
+  });
+
+  it("família em freio não leva etiqueta de pendência comercial", () => {
+    const c = {
+      ...base,
+      estadoSensivel: "atencao" as const,
+      pendencias: { contratoAssinado: false, pagamentoConfirmado: false },
+    };
+    render(<CartaoOportunidadePipeline cartao={c} pipeline={2} papeis={[]} />);
+    expect(screen.queryByText("Assinatura pendente")).toBeNull();
+    expect(screen.getByText("Em atenção")).toBeTruthy();
+  });
+
+  it("sem as etiquetas dos fatos, o cartão da coluna agrupada mostra a própria etapa", () => {
+    render(
+      <CartaoOportunidadePipeline
+        cartao={base}
+        pipeline={2}
+        papeis={[]}
+        etapaNaColuna="Aguardando assinatura"
+      />,
+    );
+    expect(screen.getByText("Aguardando assinatura")).toBeTruthy();
+    expect(screen.queryByText(/pendente|confirmado/i)).toBeNull();
+  });
+
+  it("com as etiquetas dos fatos, a etapa não aparece de novo", () => {
+    const c = {
+      ...base,
+      pendencias: { contratoAssinado: true, pagamentoConfirmado: false },
+    };
+    render(
+      <CartaoOportunidadePipeline
+        cartao={c}
+        pipeline={2}
+        papeis={[]}
+        etapaNaColuna="Aguardando assinatura"
+      />,
+    );
+    expect(screen.queryByText("Aguardando assinatura")).toBeNull();
+    expect(screen.getByText("Contrato assinado")).toBeTruthy();
+  });
+
+  it("DPP passada sem nascimento não entra no selo de idade gestacional", () => {
+    const c = {
+      ...base,
+      estagioP2: "consulta_realizada" as const,
+      idadeGestacional: "DPP passou há 6 dias",
+    };
+    render(<CartaoOportunidadePipeline cartao={c} pipeline={2} papeis={[]} />);
+    expect(screen.getByText("DPP passou há 6 dias")).toBeTruthy();
+    expect(screen.queryByTitle(/Idade gestacional/)).toBeNull();
   });
 });
