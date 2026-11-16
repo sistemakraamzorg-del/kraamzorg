@@ -166,8 +166,15 @@ create or replace function privado.handoff_assumido_encerra_agente() returns tri
 begin
   if new.conversa_id is not null then
     perform privado.agente_encerrar_assumida(new.conversa_id);
-    -- [0076, D-29] quem assumiu a transferência vira a etiqueta
+    -- [0076, D-29] quem assumiu a transferência vira a etiqueta. Só quando a
+    -- transferência passa a assumida: outra escrita de status numa já
+    -- assumida não desfaz uma menção feita depois.
     if new.assumido_por is not null then
+      if tg_op = 'UPDATE' then
+        if old.status is not distinct from new.status then
+          return null;
+        end if;
+      end if;
       update public.conversa c
          set atendente_perfil_id = new.assumido_por
        where c.id = new.conversa_id

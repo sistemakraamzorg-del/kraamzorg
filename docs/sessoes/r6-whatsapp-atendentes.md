@@ -2,6 +2,8 @@
 
 Branch `r6-whatsapp-atendentes`, a partir de `r6-ata-revisao2` (commit "R6: PRD v4.8"). Uma migration escrita e **não aplicada**: `0076_whatsapp_atendentes.sql`. Nada publicado, nada enviado.
 
+**Desvio na preparação do branch.** O worktree nasceu em `d8bdaa2` (linha antiga, 5 commits que não estão em `r6-ata-revisao2`) e o `git merge refs/heads/r6-ata-revisao2` pedido deu conflito em 12 arquivos de outras frentes (PRD, barra lateral, evolução). Quatro daqueles cinco commits já estão em `r6-ata-revisao2` com outro hash (`git cherry`), e a linha antiga traz a migration `0046_rotina_evolucao.sql`, que em `r6-ata-revisao2` é a `0047`: juntar as duas deixaria a mesma migration duas vezes. Abortei o merge e pus o branch em cima de `r6-ata-revisao2` (`git reset --hard`, com o worktree limpo e o branch recém-criado). Fica de fora só o commit `6610446` ("P10: recorta de novo o símbolo da barra lateral"), que `r6-ata-revisao2` já substituiu pela logo oficial.
+
 PRD que manda: D-29, 6.4 ("Um número, vários atendentes"), 13 (a menção não cria permissão), 6.8 (`comercial_resposta_no_app` verdadeiro) e C-44 (o nome de quem atende aparece só para a equipe).
 
 ## O que foi feito (ação 12)
@@ -44,7 +46,7 @@ Teste de banco: `supabase/tests/076_whatsapp_atendentes.sql`, 40 asserções. **
 
 - **Tabela nova em `privado`, leitura por função.** O comercial não lê o `perfil` dos colegas pela RLS (só coordenação e diretoria leem todos). Por isso nomes, etiquetas, autores e menções saem de duas funções de `api`, e o app não lê as colunas novas direto. Efeito bom: nenhuma mudança em `src/lib/db/types.ts`, nas interfaces de `src/lib/dados` nem nas duas implementações do repositório.
 - **Tela não cai sem a 0076.** Se as funções ainda não existirem no banco, as leituras caem no padrão (sem etiqueta, sem menção, resposta pelo aparelho) e as ações avisam "ainda não está disponível".
-- **Canal da resposta em parâmetro.** No canal `manual` o app só monta o link e a pessoa envia do aparelho: a mensagem volta pelo número da Kraamzorg sem autor. Para o nome aparecer, a resposta precisa sair por `uazapi` ou `cloud_api`. Padrão da migration: `manual` (não envia nada sozinho em produção). Seed de desenvolvimento e homologação: `uazapi`, como o `whatsapp_canal_agente`.
+- **Canal da resposta em parâmetro.** No canal `manual` o app só monta o link e a pessoa envia do aparelho: a mensagem volta pelo número da Kraamzorg sem autor. Para o nome aparecer, a resposta precisa sair por `uazapi` ou `cloud_api`. Padrão da migration: `manual` (não envia nada sozinho). O seed não muda isso: a resposta do app não tem lista de números de teste como a Isadora tem, e em homologação `uazapi` mandaria WhatsApp de verdade para os números sintéticos. Quem liga é a diretoria ou a implantação, em Configurações, sabendo para quem vai.
 - **Marcar colega só com a conversa fora da mão da Isadora.** A tela não oferece o botão enquanto a Isadora conduz (primeiro alguém assume). O banco não impõe essa regra, porque o PRD não a traz; ele só garante que a menção não muda o modo.
 - **Recado e aviso.** O aviso ao colega não leva o recado nem o nome da família (pode ir para o aviso do aparelho). O recado fica só no histórico da conversa, para quem já pode ler a conversa.
 - **Nada de assinatura no texto da família** (C-44, padrão do PRD).
@@ -57,13 +59,14 @@ Teste de banco: `supabase/tests/076_whatsapp_atendentes.sql`, 40 asserções. **
 - **Autor quando o provedor devolve a mensagem antes do registro.** `mensagem` não aceita UPDATE fora da transcrição. Se o webhook gravar a mesma mensagem antes de `api.registrar_resposta_conversa`, vale a linha que chegou primeiro e a bolha fica "Equipe". Não afrouxei a regra de só inclusão.
 - **Áudios e imagens na conversa.** A visibilidade é a mesma para todos os atendentes, mas a tela continua sem abrir mídia (aviso "abra com cuidado no WhatsApp"), como antes. Não é desta ação.
 - **Segundo número.** Preterido na reunião; nada foi feito.
+- **Conferência no navegador.** Não rodei `next dev` nem Playwright (limite desta etapa). O 390 px e o computador foram cuidados no código (faixa que quebra linha, botões de 44 px, folha de diálogo do projeto), mas ninguém olhou a tela ainda.
 - **Evento na ficha com nome próprio.** A linha do tempo da família recebe o evento `conversa_transferida` com o título do parâmetro; o módulo da ficha (de outra frente) mostra o título como está.
 - **n8n.** Não foi tocado.
 
 ## Arquivos compartilhados tocados (menor mudança possível)
 
-- `supabase/seed.sql`: `comercial_resposta_no_app` verdadeiro (o seed regravava falso por cima da migration) e um bloco próprio com `conversa_resposta_canal`.
-- `src/lib/dados/demonstracao/parametros.json`: os mesmos três parâmetros.
+- `supabase/seed.sql`: só `comercial_resposta_no_app`, que passa a verdadeiro (o seed regravava falso por cima da migration).
+- `src/lib/dados/demonstracao/parametros.json`: `comercial_resposta_no_app` verdadeiro, `conversa_mencao` e `conversa_resposta_canal` (`uazapi`, com envio simulado).
 - `supabase/tests/007_permissoes.sql`: quatro funções novas na lista de `authenticated`.
 - `docs/adr/0002-permissoes.md`: linhas das funções e da tabela novas.
 - `src/modules/tour/passos.ts`: texto do verbete `/conversas`.
@@ -71,7 +74,8 @@ Teste de banco: `supabase/tests/076_whatsapp_atendentes.sql`, 40 asserções. **
 ## Pendências novas
 
 - **Gabriel:** revisar e aplicar a 0076 (depois da 0070 e das outras da R6, na ordem) **antes** de publicar este código; rodar `supabase/tests/076_whatsapp_atendentes.sql`.
-- **Gabriel e Leonardo (T-01):** valor de `conversa_resposta_canal` em produção. Enquanto for `manual`, a resposta sai pelo aparelho e o nome de quem respondeu não aparece.
+- **Gabriel e Leonardo (T-01):** valor de `conversa_resposta_canal` em homologação e em produção. Enquanto for `manual`, a resposta sai pelo aparelho e o nome de quem respondeu não aparece. O caminho com provedor de verdade (`uazapi`, `cloud_api`) não foi exercitado nesta sessão: só o canal manual e o envio simulado da demonstração.
+- **Leonardo e Edilaine (regra do freio, PRD 8.2): a resposta humana sai como categoria `conteudo`.** Já era assim; com a resposta saindo pelo sistema isso passa a pesar. `privado.pode_enviar_mensagem` recusa `conteudo` quando: a família está em atenção, bloqueio total ou encerrado sensível (justo quando só o contato humano vale); fora de `agente_janela_envio` (resposta à noite não sai); no dia em que uma automação de conteúdo já foi executada para a família; e, fora da `cloud_api`, quando a conversa não foi iniciada pela família. Nesses casos a tela diz por que não saiu e a pessoa responde pelo aparelho. Não mexi na regra. Falta decidir se a resposta escrita por uma pessoa, dentro da conversa, deve ter categoria própria (mudança do PRD 8.2 e do banco, com o teste do invariante 3).
 - **Gabriel:** conferir em homologação se o id que a UAZAPI devolve no envio é o mesmo `wa_message_id` que o webhook do n8n grava. Se não for, a resposta enviada pelo app aparece duas vezes (uma com autor, outra "Equipe"). Conferir também se a resposta enviada pelo app, ao voltar pelo webhook, pausa a Isadora como a digitada no aparelho (comportamento esperado numa conversa assumida).
 - **Leonardo e Edilaine (C-44):** confirmar que o nome fica só na tela.
 - **Leonardo:** textos do aviso e do evento em `parametro.conversa_mencao` e o limite de 500 caracteres do recado.

@@ -336,15 +336,6 @@ insert into parametro (chave, valor, descricao) values
    'PRD 23.3 {motivo_legivel} do grupo_generico (P22), a partir da coluna Situação da 11.4. Motivo sem rótulo aparece pelo código.')
 on conflict (chave) do update set valor = excluded.valor, descricao = excluded.descricao;
 
--- [R6, ação 12, D-29] Um número, vários atendentes: em desenvolvimento e
--- homologação a resposta escrita na conversa sai pela UAZAPI (número comum),
--- como o agente. Produção fica no padrão da migration 0076 ("manual") até o
--- canal ser decidido (T-01).
-insert into parametro (chave, valor, descricao) values
-  ('conversa_resposta_canal', '"uazapi"',
-   '[v4.8, D-29] Por qual canal sai a resposta que a equipe escreve na conversa do app: "manual", "uazapi" ou "cloud_api". Seed de desenvolvimento e homologação usa uazapi; o padrão da migration 0076 é "manual" [confirmar: Leonardo e implantação].')
-on conflict (chave) do update set valor = excluded.valor, descricao = excluded.descricao;
-
 -- --- P29 e P30 (0018_venda): sessão de venda, proposta e formulário seguro ---
 insert into parametro (chave, valor, descricao) values
   ('sessao_venda_retorno_horas', '48',

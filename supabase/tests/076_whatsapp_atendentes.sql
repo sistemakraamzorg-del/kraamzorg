@@ -142,6 +142,9 @@ insert into t_r select 'repetida', api.transferir_conversa('e7600000-0000-4000-8
   'a7600000-0000-4000-8000-000000000002', 'Outro recado sintético');
 select testes.encerrar();
 
+-- outra escrita de status numa transferência já assumida não desfaz a menção
+update handoff set status = 'assumido' where id = 'f7600000-0000-4000-8000-000000000001';
+
 select is((select r ->> 'alterado' from t_r where chave = 'mencao'), 'true', 'a menção troca a etiqueta');
 select is((select r ->> 'alterado' from t_r where chave = 'repetida'), 'false',
   'marcar quem já está na etiqueta não muda nada');
@@ -149,7 +152,7 @@ select results_eq(
   $$ select atendente_perfil_id::text, agente_encerrado_motivo, agente_encerrado_em is not null
        from conversa where id = 'e7600000-0000-4000-8000-000000000001' $$,
   $$ values ('a7600000-0000-4000-8000-000000000002', 'assumida_pela_equipe', true) $$,
-  'o colega vira a etiqueta e o modo da conversa não muda');
+  'o colega vira a etiqueta, o modo não muda e regravar a transferência assumida não desfaz a menção');
 select results_eq(
   $$ select de_perfil_id::text, para_perfil_id::text, criado_por::text from privado.conversa_mencao
       where conversa_id = 'e7600000-0000-4000-8000-000000000001' $$,
