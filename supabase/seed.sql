@@ -1893,6 +1893,39 @@ select 'agendar_prenatal', f.id, 'coordenacao', 'normal', 'Agendar a consulta pr
        now() + interval '3 days'
 from seed_familia f join consulta_prenatal cp on cp.familia_id = f.id where f.chave = 'iris';
 
+-- --- Revisão 2 (reunião de 10/11/2026), frente Operação: migration 0073 ------
+-- Bloco próprio, no fim, para não mexer nas linhas de cima. Os mesmos valores
+-- que a 0073 grava num banco que já tinha o seed antigo (PRD 3.4, 6.5, 10.1).
+insert into parametro (chave, valor, descricao) values
+  ('capacidade_alerta_pct', '80',
+   'PRD 3.4 e 10.2 [v4.8]: percentual da capacidade (semana e mês) a partir do qual a ocupação entra em atenção. Reunião de 10/11: 80%, ou 4 famílias na semana e 16 no mês.'),
+  ('capacidade_limite_familias_mes', '20',
+   'PRD 3.4 [v4.8]: limite de famílias que começam o atendimento no mesmo mês, somando as praças. A semana continua a medida principal (regiao.limite_familias_semana). [confirmar: Leonardo e Edilaine, equipe de hoje ou projetada, C-42]'),
+  ('designacao_oferta_app_ativa', 'false',
+   'PRD 6.5 [v4.8], D-25 e O-21: liga a oferta de acompanhamento com aceite pelo app. Falso: a designação é combinada fora do sistema e só registrada. [confirmar: Leonardo e Edilaine]'),
+  ('designacao_exige_nascimento', 'true',
+   'PRD 6.5 [v4.8], D-25 e O-23: a designação só é aceita com o nascimento registrado. Falso volta à regra anterior (designar antes do parto) sem pedir código. Ausente vale como verdadeiro.'),
+  ('interno_notificar_rota', '"http://localhost:3000/api/interno/notificar"',
+   'PRD 23.3 [v4.8]: endereço completo da rota POST /api/interno/notificar do app, que leva o aviso interno ao WhatsApp. Placeholder local; homologação e produção trocam a base. O segredo fica no Vault (interno_notificar_segredo), nunca aqui.')
+on conflict (chave) do update set valor = excluded.valor, descricao = excluded.descricao;
+
+update automacao
+   set gatilho = '{"tipo":"dpp_menos_dias","dias":0}',
+       acoes = '[{"tipo":"criar_tarefa"},{"tipo":"sinalizar_radar"}]',
+       descricao = 'PRD 10.1 [v4.8], D-28: na data da DPP, tarefa interna para a diretoria conferir se o bebê nasceu e a equipe não foi avisada. Sinaliza no radar. Nada à família.'
+ where id = 'checkin_dpp';
+
+update mensagem_modelo
+   set texto = 'Oi, {nome}! Passando para saber como vocês estão 🤍 O bebê já chegou? Se já nasceu, me conta a data e a previsão de alta, que a gente organiza o começo do acompanhamento.',
+       status = 'rascunho', aprovado_por = null, aprovado_em = null
+ where chave = 'checkin_dpp';
+
+insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, status) values
+  ('alerta_34s', 'whatsapp', 'equipe',
+   'Gestação com {ig}. Combine com a paciente e agende a consulta pré-natal. Ficha: {link_ficha}',
+   array['ig', 'link_ficha'], 'rascunho')
+on conflict (chave) do nothing;
+
 commit;
 
 -- =============================================================================
