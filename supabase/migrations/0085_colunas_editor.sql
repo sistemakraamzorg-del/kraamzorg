@@ -101,6 +101,9 @@ begin
       raise exception 'colunas do quadro: toda coluna precisa de pelo menos uma etapa' using errcode = '22023';
     end if;
     for v_estagio in select pg_catalog.jsonb_array_elements_text(v_coluna -> 'estagios') loop
+      if v_estagio is null then
+        raise exception 'colunas do quadro: uma das colunas tem etapa vazia' using errcode = '22023';
+      end if;
       if v_estagio <> all (v_estagios) then
         raise exception 'colunas do quadro: etapa que não existe neste quadro: %', v_estagio using errcode = '22023';
       end if;

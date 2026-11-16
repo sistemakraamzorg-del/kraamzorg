@@ -10,7 +10,7 @@
 --      (coordenação lê pelo api.pipeline_colunas e api.pipeline_colunas_p1).
 --   4. O gatilho de parametro vale para quem grava por outro caminho.
 begin;
-select plan(21);
+select plan(23);
 
 insert into auth.users (id, email) values
   ('a8500000-0000-4000-8000-000000000001', 'coordenacao.p85@exemplo.invalid'),
@@ -86,6 +86,11 @@ select throws_ok(format($f$ select api.salvar_pipeline_colunas(2::smallint, %L::
 select throws_ok(format($f$ select api.salvar_pipeline_colunas(2::smallint, %L::jsonb) $f$,
     (select testes.p85_p2() - 0)),
   '22023', null, 'estágio fora de toda coluna é recusado (cartão sumiria)');
+select throws_ok(format($f$ select api.salvar_pipeline_colunas(2::smallint, %L::jsonb) $f$,
+    (select jsonb_set(testes.p85_p2(), '{0,estagios}', (testes.p85_p2() -> 0 -> 'estagios') || 'null'::jsonb))),
+  '22023', null, 'etapa nula no fim da coluna é recusada');
+select throws_ok($s$ select api.salvar_pipeline_colunas(2::smallint, '[{"estagios":[null],"visivel":true}]'::jsonb) $s$,
+  '22023', null, 'coluna só com etapa nula é recusada');
 select throws_ok(format($f$ select api.salvar_pipeline_colunas(2::smallint, %L::jsonb) $f$,
     (select jsonb_set(testes.p85_p2(), '{0}', (testes.p85_p2() -> 0) || '{"cor":"azul"}'::jsonb))),
   '22023', null, 'campo que o quadro não conhece é recusado');
