@@ -1,5 +1,6 @@
 "use client";
 
+import { textoLimpoDeCodigos } from "@/lib/formatacao/texto-interno";
 import * as React from "react";
 import { useActionState, useState } from "react";
 import { Pencil } from "lucide-react";
@@ -73,7 +74,11 @@ export function FormularioParametro({
       </DialogoGatilho>
       <DialogoConteudo
         titulo={parametro.chave}
-        descricao={parametro.descricao ?? undefined}
+        descricao={
+          parametro.descricao
+            ? textoLimpoDeCodigos(parametro.descricao)
+            : undefined
+        }
         rotuloFechar="Fechar sem salvar"
       >
         <form action={acao} className="mt-2 flex flex-col gap-4">

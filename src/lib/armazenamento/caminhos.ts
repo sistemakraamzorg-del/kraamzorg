@@ -8,6 +8,11 @@
  * - profissionais/<id da profissional>/foto.<jpg|jpeg|png|webp> (P49: a foto
  *   que a enfermeira autorizou a família a ver; a 0027 confere o mesmo formato)
  *
+ * - profissionais/<id da profissional>/documentos/<id do documento>-<código>.<pdf|png|jpg|jpeg>
+ *   (0063: arquivo do documento da equipe)
+ * - candidatas/<id da candidata>/<código>.<pdf|png|jpg|jpeg> (0063: currículo e
+ *   diplomas do banco de talentos)
+ *
  * O banco confere os mesmos formatos (0019_contrato_cobranca.sql); aqui a
  * checagem vem antes de qualquer gravação ou leitura no storage.
  */
@@ -25,6 +30,13 @@ const RE_FOTO_PROFISSIONAL = new RegExp(
   `^profissionais/${UUID}/foto\\.(jpg|jpeg|png|webp)$`,
 );
 
+const RE_DOCUMENTO_PROFISSIONAL = new RegExp(
+  `^profissionais/${UUID}/documentos/${UUID}-[a-z0-9]{8,32}\\.(pdf|png|jpg|jpeg)$`,
+);
+const RE_ANEXO_CANDIDATA = new RegExp(
+  `^candidatas/${UUID}/[a-z0-9]{16,32}\\.(pdf|png|jpg|jpeg)$`,
+);
+
 export type ExtensaoComprovante = "pdf" | "png" | "jpg";
 
 export function caminhoContrato(contratoId: string, assinado: boolean): string {
@@ -37,6 +49,23 @@ export function caminhoComprovante(
   codigo: string,
 ): string {
   return `comprovantes/${cobrancaId}-${codigo}.${extensao}`;
+}
+
+export function caminhoDocumentoProfissional(
+  profissionalId: string,
+  documentoId: string,
+  extensao: ExtensaoComprovante,
+  codigo: string,
+): string {
+  return `profissionais/${profissionalId}/documentos/${documentoId}-${codigo}.${extensao}`;
+}
+
+export function caminhoAnexoCandidata(
+  candidataId: string,
+  extensao: ExtensaoComprovante,
+  codigo: string,
+): string {
+  return `candidatas/${candidataId}/${codigo}.${extensao}`;
 }
 
 export function caminhoEvolucao(relatorioId: string): string {
@@ -59,7 +88,9 @@ export function caminhoValido(caminho: string): boolean {
     RE_COMPROVANTE.test(caminho) ||
     RE_EVOLUCAO.test(caminho) ||
     RE_NOTA.test(caminho) ||
-    RE_FOTO_PROFISSIONAL.test(caminho)
+    RE_FOTO_PROFISSIONAL.test(caminho) ||
+    RE_DOCUMENTO_PROFISSIONAL.test(caminho) ||
+    RE_ANEXO_CANDIDATA.test(caminho)
   );
 }
 
@@ -120,4 +151,33 @@ export function tipoDoArquivoNota(
     return { extensao: "xml", contentType: "application/xml" };
   }
   return null;
+}
+
+/**
+ * Confere um arquivo enviado pela tela (documento da equipe, anexo da
+ * candidata): tamanho pelo limite do parâmetro e tipo pelo conteúdo (PDF,
+ * PNG ou JPG); a extensão e o tipo que o navegador diz não valem.
+ */
+export async function lerAnexoEnviado(
+  arquivo: File,
+  maxBytes: number | null,
+): Promise<
+  | {
+      ok: true;
+      bytes: Uint8Array;
+      extensao: ExtensaoComprovante;
+      contentType: string;
+    }
+  | { ok: false; erro: string }
+> {
+  if (maxBytes !== null && arquivo.size > maxBytes) {
+    return {
+      ok: false,
+      erro: `O arquivo é grande demais. Use um de até ${(maxBytes / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB.`,
+    };
+  }
+  const bytes = new Uint8Array(await arquivo.arrayBuffer());
+  const tipo = tipoDoArquivo(bytes);
+  if (!tipo) return { ok: false, erro: "Envie um arquivo PDF, PNG ou JPG." };
+  return { ok: true, bytes, ...tipo };
 }

@@ -1,4 +1,5 @@
 import doc2 from "../../../../supabase/dados/instrumentos/doc2.json";
+import doc2Secoes from "../../../../supabase/dados/instrumentos/doc2-secoes.json";
 import doc4 from "../../../../supabase/dados/instrumentos/doc4.json";
 import {
   lerDefinicao,
@@ -30,7 +31,11 @@ import type { EstadoSensivel } from "../tipos";
 
 export const VERSAO_INSTRUMENTO = "v1-2026-09";
 
-export const DEFINICAO_DOC2: DefinicaoInstrumento = lerDefinicao(doc2);
+// As seções da ficha entram pela migration 0052, como no banco.
+export const DEFINICAO_DOC2: DefinicaoInstrumento = lerDefinicao({
+  ...doc2,
+  secoes: doc2Secoes.secoes,
+});
 export const DEFINICAO_DOC4: DefinicaoInstrumento = lerDefinicao(doc4);
 
 const id = (grupo: number, n: number) =>
@@ -267,7 +272,6 @@ export function dadosDeExemplo(
     },
     "2.7": {
       lesao_mamilar: "nao",
-      nts: 0,
       interrupcao_adequada_succao: true,
     },
     "2.8": {
@@ -500,7 +504,7 @@ export function parametrosDemo(): ParametrosChecklist {
     // A demonstração liga o seletor para mostrar o fluxo; em produção ele
     // nasce desligado até a validação clínica da lista (K-07).
     seletorSinaisAtivo: true,
-    supervisaoTelefone: "+5511900000099",
+    coordenacaoTelefone: "+5511900000098",
     audioUrlAssinadaSegundos: 60,
     audio: {
       duracaoMaxSeg: 1800,

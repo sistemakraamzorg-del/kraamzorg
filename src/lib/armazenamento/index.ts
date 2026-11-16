@@ -6,14 +6,17 @@ import type { ArmazenamentoPrivado } from "./tipos";
 
 export type { ArmazenamentoPrivado } from "./tipos";
 export {
+  caminhoAnexoCandidata,
   caminhoComprovante,
   caminhoContrato,
+  caminhoDocumentoProfissional,
   caminhoEvolucao,
   caminhoNota,
   caminhoValido,
   codigoAleatorio,
   ehComprovante,
   ehFotoProfissional,
+  lerAnexoEnviado,
   tipoDoArquivo,
   tipoDoArquivoNota,
 } from "./caminhos";

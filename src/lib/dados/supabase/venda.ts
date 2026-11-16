@@ -124,6 +124,8 @@ export function propostaDoBanco(valor: Json): Proposta {
         horasPorVisita: numero(x.horas_por_visita),
         valorCentavos: numero(x.valor_centavos),
         parcelasMaxSemJuros: numero(x.parcelas_max_sem_juros) || 1,
+        sobMedida: x.sob_medida === true,
+        taxaCentavos: numero(x.taxa_centavos),
       };
     }),
     condicoes: lista(r.condicoes).map((c) => {

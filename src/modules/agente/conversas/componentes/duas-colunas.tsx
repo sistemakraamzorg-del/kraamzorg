@@ -38,9 +38,12 @@ export function DuasColunasConversas({
       <div className={cn("lg:flex lg:min-h-0 lg:flex-col", aberta && "hidden")}>
         {lista}
       </div>
+      {/* lg:pt-[42px]: a busca, a data e o Copiloto flutuam no alto à
+          direita (AcoesTopo, casca-app); sem esse respiro eles cobrem o
+          nome da família e o Freio da conversa aberta. */}
       <div
         className={cn(
-          "lg:static lg:z-auto lg:flex lg:min-h-0 lg:flex-col lg:bg-transparent",
+          "lg:static lg:z-auto lg:flex lg:min-h-0 lg:flex-col lg:bg-transparent lg:pt-[42px]",
           aberta
             ? "bg-fundo fixed inset-0 z-[var(--z-folha)] flex flex-col"
             : "hidden",

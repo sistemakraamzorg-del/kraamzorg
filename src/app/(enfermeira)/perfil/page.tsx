@@ -31,6 +31,7 @@ import { AvisosNoAparelho } from "@/modules/operacao/instalacao/avisos-no-aparel
 import { BotaoSairPortal } from "@/modules/operacao/portal/componentes/botao-sair-portal";
 import { IndicadorPortal } from "@/modules/operacao/portal/componentes/indicador-portal";
 import { diaEmFrase } from "@/modules/operacao/portal/textos";
+import { BotaoFazerTour } from "@/modules/tour/botao-fazer-tour";
 
 export const metadata: Metadata = { title: "Perfil · Kraamzorg OS" };
 
@@ -64,7 +65,11 @@ function Secao({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className="flex flex-col gap-3">
+    <section
+      aria-labelledby={id}
+      className="flex flex-col gap-3"
+      data-tour={`/perfil:${id.replace(/^p-/, "")}`}
+    >
       <TituloSecao id={id} icone={icone} tom={tom} titulo={titulo} />
       <div className={cn("rounded-3 flex flex-col gap-2 p-3", FUNDO[tom])}>
         {children}
@@ -83,11 +88,17 @@ const DIAS_CURTOS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"] as const;
  */
 export default async function PaginaPerfil() {
   const sessao = await exigirSessao("/perfil");
-  const { portal } = await obterRepositorios();
+  const { portal, equipe } = await obterRepositorios();
   const [perfil, familias] = await Promise.all([
     portal.obterPerfil(),
     portal.listarFamilias(),
   ]);
+  const comArquivo = perfil.profissional.id
+    ? await equipe
+        .arquivosDocumentos(perfil.profissional.id)
+        .then((r) => r.documentos)
+        .catch(() => [] as string[])
+    : [];
   const hoje = hojeEmBrasilia();
   const dias = Array.from({ length: 7 }, (_, i) => somarDias(hoje, i));
   const visitasDoDia = (dia: string) =>
@@ -249,9 +260,21 @@ export default async function PaginaPerfil() {
                         : "sem validade"}
                     </span>
                   </span>
-                  <Selo variante={VARIANTE_SITUACAO[d.situacao]}>
-                    {ROTULO_SITUACAO_DOCUMENTO[d.situacao]}
-                  </Selo>
+                  <span className="flex flex-wrap items-center gap-3">
+                    <Selo variante={VARIANTE_SITUACAO[d.situacao]}>
+                      {ROTULO_SITUACAO_DOCUMENTO[d.situacao]}
+                    </Selo>
+                    {comArquivo.includes(d.id) ? (
+                      <a
+                        href={`/api/documentos-equipe/${d.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-apoio text-texto min-h-toque inline-flex items-center font-semibold underline underline-offset-4"
+                      >
+                        Abrir o arquivo
+                      </a>
+                    ) : null}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -278,7 +301,11 @@ export default async function PaginaPerfil() {
           </Secao>
         ) : null}
 
-        <section aria-labelledby="p-mais" className="flex flex-col gap-3">
+        <section
+          aria-labelledby="p-mais"
+          className="flex flex-col gap-3"
+          data-tour="/perfil:atalhos"
+        >
           <TituloSecao
             id="p-mais"
             icone={<House />}
@@ -292,6 +319,13 @@ export default async function PaginaPerfil() {
               tom="areia"
               titulo="Ver as ofertas"
               apoio="Convites da coordenação para acompanhar uma família, para aceitar ou recusar."
+            />
+            <ItemBloco
+              href="/minhas-avaliacoes"
+              icone={<UserRound />}
+              tom="areia"
+              titulo="Ver as minhas avaliações"
+              apoio="A média e o que as famílias escreveram na pesquisa, sem o nome delas."
             />
             <ItemBloco
               href="/treinamentos"
@@ -314,6 +348,7 @@ export default async function PaginaPerfil() {
               titulo="Ver como instalar"
               apoio="Instalado, o aplicativo abre o Hoje mesmo sem sinal e guarda o que você registrar."
             />
+            <BotaoFazerTour variante="bloco" />
           </ListaBlocos>
         </section>
 

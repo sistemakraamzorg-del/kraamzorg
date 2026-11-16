@@ -64,7 +64,7 @@ test("marcar a partir do pedido de conversa move o P1 para Sessão agendada", as
   expect(errosDaPagina, errosDaPagina.join("\n")).toEqual([]);
   await expect(
     page.getByText(
-      "Conversa marcada. A família passou para Sessão agendada no pipeline e o lembrete da véspera já está nas tarefas.",
+      "Conversa marcada. A família passou para Sessão agendada em Vendas e o lembrete da véspera já está nas tarefas.",
     ),
   ).toBeVisible();
   await expect(

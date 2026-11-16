@@ -18,6 +18,8 @@ const FRASES: Record<string, string> = {
     "Esta família está em estado sensível. Nada é marcado nem oferecido até a coordenação liberar.",
   sem_consulta:
     "Esta família ainda não tem consulta pré-natal. Ela nasce quando o pagamento é confirmado.",
+  consulta_ainda_nao_passou:
+    "Só dá para marcar como não realizada uma consulta agendada cujo horário já passou.",
   consulta_ja_realizada:
     "A entrevista desta família já foi concluída. Abra a entrevista para ver as respostas.",
   consulta_encerrada:
@@ -72,13 +74,13 @@ export function fraseErroOperacao(erro: unknown, acao: string): string {
   if (codigo && FRASES[codigo]) return FRASES[codigo];
   if (erro instanceof ErroRepositorio) {
     if (erro.codigo === "sem_permissao") {
-      return "O banco recusou: confira o seu papel e, se precisar, o código do aplicativo (MFA), e tente de novo.";
+      return "Seu acesso não permite fazer isso. Se deveria permitir, entre de novo com o código do aplicativo de verificação e tente outra vez.";
     }
     if (erro.codigo === "nao_encontrado") {
       return "Esse registro não está mais disponível. Atualize a tela.";
     }
     if (erro.codigo === "funcao_pendente") {
-      return "O banco ainda não tem essa função. Avise a equipe técnica; nada foi alterado.";
+      return "Esta ação ainda não está disponível no sistema. Nada foi alterado; avise a equipe técnica.";
     }
   }
   return `Não foi possível ${acao} agora. Nada foi alterado; tente de novo em instantes.`;

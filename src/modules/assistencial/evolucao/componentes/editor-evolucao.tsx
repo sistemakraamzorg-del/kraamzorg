@@ -43,6 +43,8 @@ interface Props {
   /** Caminho do PDF (com ?previa=1 quando ainda não foi enviado). */
   caminhoPdf: string;
   demonstracao: boolean;
+  /** Nenhum dia da família tem checklist registrado (a evolução nasce vazia). */
+  semChecklist?: boolean;
 }
 
 /**
@@ -86,6 +88,7 @@ export function EditorEvolucao({
   ehCoordenacao,
   caminhoPdf,
   demonstracao,
+  semChecklist = false,
 }: Props) {
   const [estadoSalvar, salvar, salvando] = useActionState(
     acaoSalvarEvolucao,
@@ -171,7 +174,7 @@ export function EditorEvolucao({
       {pontos.length > 0 ? (
         <FaixaAlerta
           variante="prioritario"
-          titulo="Falta corrigir antes de seguir"
+          titulo="Ainda falta antes de seguir"
           meta="Enquanto houver pontos aqui, o documento não vai para a revisão nem para a aprovação."
         >
           <ul className="list-disc pl-5">
@@ -197,14 +200,22 @@ export function EditorEvolucao({
           {completar.length > 0 ? (
             <section
               aria-labelledby="grupo-completar"
-              className="rounded-3 bg-superficie shadow-1 flex flex-col gap-5 p-5"
+              className="rounded-3 border-linha bg-superficie shadow-1 flex flex-col gap-5 border p-5"
             >
               <TituloSecao
                 id="grupo-completar"
                 icone={<ClipboardPen />}
                 tom="areia"
-                titulo="O que o checklist não registra"
-                texto="Estes dados não vieram do checklist nem do cadastro. Preencha com o que você viu no período."
+                titulo={
+                  semChecklist
+                    ? "O que o checklist ainda não trouxe"
+                    : "O que o checklist não registra"
+                }
+                texto={
+                  semChecklist
+                    ? "Estes dados costumam vir do checklist da enfermeira, que ainda não foi registrado. O ideal é ela preencher as visitas antes. Se precisar seguir agora, preencha com o que você viu no período."
+                    : "Estes dados não vieram do checklist nem do cadastro. Preencha com o que você viu no período."
+                }
               />
               {completar.map((campo) => (
                 <CampoEvolucao
@@ -219,7 +230,7 @@ export function EditorEvolucao({
 
           <section
             aria-labelledby="grupo-julgamento"
-            className="rounded-3 bg-superficie shadow-1 flex flex-col gap-5 p-5"
+            className="rounded-3 border-linha bg-superficie shadow-1 flex flex-col gap-5 border p-5"
           >
             <TituloSecao
               id="grupo-julgamento"
@@ -268,7 +279,7 @@ export function EditorEvolucao({
 
       <section
         aria-labelledby="grupo-acoes"
-        className="rounded-3 bg-dourado-claro flex flex-col gap-4 p-5"
+        className="rounded-3 border-linha bg-superficie flex flex-col gap-4 border p-5"
       >
         <TituloSecao
           id="grupo-acoes"
@@ -378,7 +389,7 @@ export function EditorEvolucao({
       </section>
 
       {conteudo ? (
-        <details className="rounded-3 bg-areia-clara p-5" open>
+        <details className="rounded-3 border-linha bg-creme-2 border p-5" open>
           <summary className="font-titulo text-2 text-texto min-h-toque cursor-pointer font-medium">
             Como o médico vai ler
           </summary>

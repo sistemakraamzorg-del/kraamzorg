@@ -1,5 +1,7 @@
 import { CabecalhoTela } from "@/components/shell/cabecalho-tela";
+import { Kpi } from "@/components/mockup";
 import { AbasPilula } from "@/components/ui/abas-pilula";
+import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import {
@@ -32,17 +34,39 @@ export async function PaginaDeAlertas({
       : "enfermeira";
 
   const { assistencial } = await obterRepositorios();
-  const [alertas, telefone] = await Promise.all([
-    assistencial.listarAlertas(situacao),
-    assistencial.telefoneSupervisao(),
-  ]);
-
   const t = textosAlertas[papel];
+  let alertas: Awaited<ReturnType<typeof assistencial.listarAlertas>>;
+  let telefone: string;
+  try {
+    // O telefone só liga o botão de ligar: a falha dele não esconde a lista.
+    [alertas, telefone] = await Promise.all([
+      assistencial.listarAlertas(situacao),
+      assistencial.telefoneCoordenacao().catch(() => ""),
+    ]);
+  } catch (erro) {
+    console.error(
+      "[tela-erro] alertas clínicos",
+      erro instanceof Error ? erro.message : erro,
+    );
+    return (
+      <div className="flex flex-col gap-6 pb-8">
+        <CabecalhoTela titulo={t.titulo} subtitulo={t.subtitulo} />
+        <FaixaAlerta
+          variante="erro"
+          titulo="Os alertas clínicos não abriram agora"
+        >
+          Nada foi alterado. Confira a conexão e recarregue a página.
+        </FaixaAlerta>
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col gap-6 pb-8">
+    <div className="flex flex-col gap-3.5 pb-8">
       <CabecalhoTela titulo={t.titulo} subtitulo={t.subtitulo} />
       <AbasPilula
         rotulo={textosAlertas.abas.rotulo}
+        idTour={`${caminho}:abas`}
         ativa={situacao}
         className="self-start"
         abas={(["abertos", "fechados"] as const).map((s) => ({
@@ -51,10 +75,49 @@ export async function PaginaDeAlertas({
           href: s === "abertos" ? caminho : `${caminho}?situacao=${s}`,
         }))}
       />
+      {alertas.length > 0 ? (
+        <div
+          data-tour={`${caminho}:numeros`}
+          className="grid grid-cols-1 gap-3.5 sm:grid-cols-3"
+        >
+          <Kpi
+            rotulo={
+              situacao === "abertos" ? "Alertas abertos" : "Alertas fechados"
+            }
+            valor={alertas.length}
+          />
+          <Kpi
+            rotulo="Imediatos"
+            valor={alertas.filter((a) => a.severidade === "imediato").length}
+            delta="pedem a conduta na hora"
+            tomDelta="alerta"
+          />
+          <Kpi
+            rotulo="Com registro completo"
+            valor={
+              alertas.filter(
+                (a) =>
+                  a.sinalIdentificado &&
+                  a.acionadoEm &&
+                  a.orientacaoMedica &&
+                  a.condutaAdotada,
+              ).length
+            }
+            delta="os quatro campos preenchidos"
+            tomDelta="ok"
+          />
+        </div>
+      ) : null}
       {alertas.length === 0 ? (
         <VazioDosAlertas situacao={situacao} />
       ) : (
-        <ListaDeAlertas alertas={alertas} telefone={telefone} papel={papel} />
+        <div data-tour={`${caminho}:lista`}>
+          <ListaDeAlertas
+            alertas={alertas}
+            telefone={telefone}
+            papel={papel}
+          />
+        </div>
       )}
     </div>
   );

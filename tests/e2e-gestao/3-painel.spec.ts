@@ -18,7 +18,7 @@ test.describe("painel executivo", () => {
     await entrarComo(page, "Diretoria");
     await page.goto("/painel");
     await expect(
-      page.getByRole("heading", { level: 1, name: "Painel executivo" }),
+      page.getByRole("heading", { level: 1, name: "Resultados" }),
     ).toBeVisible();
 
     await expect(
@@ -88,7 +88,7 @@ test.describe("painel executivo", () => {
       .first()
       .click();
     await expect(
-      page.getByRole("heading", { level: 1, name: "Painel executivo" }),
+      page.getByRole("heading", { level: 1, name: "Resultados" }),
     ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "As metas do mês" }),

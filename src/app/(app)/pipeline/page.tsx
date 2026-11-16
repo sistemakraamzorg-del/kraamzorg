@@ -8,16 +8,47 @@ import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import type { ClassificacaoLead, NumeroPipeline } from "@/lib/dados/tipos";
+import { Nota } from "@/components/mockup";
+import { GraficosPipeline } from "@/modules/crm/pipeline/componentes/graficos-pipeline";
+import { ListaPipeline } from "@/modules/crm/pipeline/componentes/lista-pipeline";
+import { TabelaPipeline } from "@/modules/crm/pipeline/componentes/tabela-pipeline";
+import {
+  VISOES,
+  colunaValida,
+  consultaDaTela,
+  montarLinhas,
+  ordenarLinhas,
+  visaoValida,
+} from "@/modules/crm/pipeline/visoes";
+import { localidade } from "@/lib/formatacao";
 import { FiltrosPipeline } from "@/modules/crm/pipeline/componentes/filtros-pipeline";
 import { FormularioLead } from "@/modules/crm/pipeline/componentes/formulario-lead";
 import { QuadroPipeline } from "@/modules/crm/pipeline/componentes/quadro-pipeline";
-import { listarPipelineTela } from "@/modules/crm/pipeline/dados";
+import { GraficosSomenteLeitura } from "@/modules/crm/pipeline/componentes/graficos-somente-leitura";
+import { FiltrosSomenteLeitura } from "@/modules/crm/pipeline/componentes/filtros-somente-leitura";
+import { QuadroSomenteLeitura } from "@/modules/crm/pipeline/componentes/quadro-somente-leitura";
+import {
+  listarAtendimentoTela,
+  listarPipelineTela,
+  listarPosVendaTela,
+} from "@/modules/crm/pipeline/dados";
+import {
+  ORDEM_P3,
+  ORDEM_P4,
+  ROTULO_ESTADO_ACOMPANHAMENTO,
+  ROTULO_ESTAGIO_P4,
+} from "@/modules/crm/pipeline/estagios";
+import type {
+  AbaPipeline,
+  CartaoSomenteLeitura,
+} from "@/modules/crm/pipeline/somente-leitura";
+import { situacaoSessaoValida } from "@/modules/crm/pipeline/sessao-nao-realizada";
 import type {
   CartaoPipelineTela,
   FiltroPipelineTela,
 } from "@/modules/crm/pipeline/tipos";
 
-export const metadata: Metadata = { title: "Pipeline · Kraamzorg OS" };
+export const metadata: Metadata = { title: "Vendas · Kraamzorg OS" };
 
 type Pesquisa = Record<string, string | string[] | undefined>;
 
@@ -48,9 +79,22 @@ export default async function PaginaPipeline({
 }) {
   const sessao = await exigirSessao("/pipeline");
   const pesquisa = await searchParams;
-  const pipeline: NumeroPipeline = texto(pesquisa, "pipeline") === "2" ? 2 : 1;
+  const bruto = texto(pesquisa, "pipeline");
+  const aba: AbaPipeline =
+    bruto === "2" ? 2 : bruto === "3" ? 3 : bruto === "4" ? 4 : 1;
+  // Kanban, Lista ou Tabela (item 49): só nas abas 1 e 2; a escolha fica na URL.
+  const visao = aba <= 2 ? visaoValida(texto(pesquisa, "visao")) : "kanban";
+  const ordem = colunaValida(texto(pesquisa, "ordem"));
+  const direcao = texto(pesquisa, "dir") === "desc" ? "desc" : "asc";
+  // As abas 3 e 4 só leem; o filtro e os gráficos de 1 e 2 usam 1 ou 2.
+  const pipeline: NumeroPipeline = aba === 2 ? 2 : 1;
   const podeCadastrar =
     sessao.papeis.includes("comercial") || sessao.papeis.includes("diretoria");
+
+  const situacaoSessao =
+    pipeline === 1
+      ? situacaoSessaoValida(texto(pesquisa, "situacaoSessao"))
+      : undefined;
 
   const filtro: FiltroPipelineTela = {
     pipeline,
@@ -61,6 +105,7 @@ export default async function PaginaPipeline({
     minhas: texto(pesquisa, "minhas") === "1",
     semanasMin: numero(pesquisa, "semanasMin"),
     semanasMax: numero(pesquisa, "semanasMax"),
+    situacaoSessao,
   };
 
   let cartoes: CartaoPipelineTela[] = [];
@@ -71,21 +116,55 @@ export default async function PaginaPipeline({
       >["configuracoes"]["listarRegioes"]
     >
   > = [];
+  let leitura: CartaoSomenteLeitura[] = [];
+  const nomesResponsaveis = new Map<string, string>();
+  let posVendaRestrito = false;
   let falhou = false;
   try {
-    const { configuracoes } = await obterRepositorios();
-    [cartoes, regioes] = await Promise.all([
-      listarPipelineTela(filtro),
-      configuracoes.listarRegioes(),
-    ]);
+    const { configuracoes, usuarios } = await obterRepositorios();
+    if (aba <= 2) {
+      if (visao !== "kanban") {
+        // Nome do responsável só para a Lista e a Tabela; sem permissão de listar, a coluna fica em branco.
+        try {
+          for (const u of await usuarios.listarUsuarios())
+            nomesResponsaveis.set(u.id, u.nome);
+        } catch {
+          /* coluna Responsável sem nomes */
+        }
+        if (sessao.usuarioId && !nomesResponsaveis.has(sessao.usuarioId))
+          nomesResponsaveis.set(sessao.usuarioId, "Você");
+      }
+      [cartoes, regioes] = await Promise.all([
+        listarPipelineTela(filtro),
+        configuracoes.listarRegioes(),
+      ]);
+    } else if (aba === 3) {
+      const regiaoId = texto(pesquisa, "regiaoId");
+      [leitura, regioes] = await Promise.all([
+        listarAtendimentoTela({ regiaoId, busca: filtro.busca }),
+        configuracoes.listarRegioes(),
+      ]);
+    } else {
+      const r = await listarPosVendaTela(filtro.busca);
+      leitura = r.cartoes;
+      posVendaRestrito = r.restrito;
+    }
   } catch {
     falhou = true;
   }
+  const colunasLeitura =
+    aba === 3
+      ? ORDEM_P3.map((e) => ({
+          estagio: e,
+          rotulo: ROTULO_ESTADO_ACOMPANHAMENTO[e],
+        }))
+      : ORDEM_P4.map((e) => ({ estagio: e, rotulo: ROTULO_ESTAGIO_P4[e] }));
 
   return (
     <>
       <CabecalhoTela
-        titulo="Pipeline"
+        titulo="Vendas"
+        subtitulo="Cada família que chegou, na etapa da venda em que está. Toque no cartão para abrir a ficha."
         lateral={
           <>
             <Botao
@@ -94,63 +173,158 @@ export default async function PaginaPipeline({
               tamanho="compacto"
               iconeEsquerda={<Users aria-hidden="true" className="size-4" />}
             >
-              <Link href="/pipeline/duplicatas">Duplicatas</Link>
+              <Link href="/pipeline/duplicatas">Cadastros repetidos</Link>
             </Botao>
-            {podeCadastrar && pipeline === 1 ? <FormularioLead /> : null}
+            {podeCadastrar && aba === 1 ? (
+              <div data-tour="/pipeline:cadastrar">
+                <FormularioLead />
+              </div>
+            ) : null}
           </>
         }
       />
 
       {/* Abas em pílula (DESIGN.md, 2.9): as duas etapas do funil. */}
       <AbasPilula
-        rotulo="Pipelines"
-        ativa={String(pipeline)}
+        rotulo="Etapas da venda"
+        idTour="/pipeline:quadros"
+        ativa={String(aba)}
         larga="celular"
-        className="mt-2"
+        // No celular, 2 por linha: as quatro etapas ficam à vista, sem rolar.
+        className="tablet:inline-flex mt-1 grid grid-cols-2"
         abas={[
           {
             valor: "1",
-            rotulo: "Entrada e qualificação",
-            href: "/pipeline?pipeline=1",
+            rotulo: "1 · Entrada e qualificação",
+            href: `/pipeline?pipeline=1${visao === "kanban" ? "" : `&visao=${visao}`}`,
           },
           {
             valor: "2",
-            rotulo: "Venda e pré-atendimento",
-            href: "/pipeline?pipeline=2",
+            rotulo: "2 · Venda e pré-atendimento",
+            href: `/pipeline?pipeline=2${visao === "kanban" ? "" : `&visao=${visao}`}`,
+          },
+          {
+            valor: "3",
+            rotulo: "3 · Atendimento",
+            href: "/pipeline?pipeline=3",
+          },
+          {
+            valor: "4",
+            rotulo: "4 · Pós-venda",
+            href: "/pipeline?pipeline=4",
           },
         ]}
       />
 
-      <div className="pt-4">
-        <FiltrosPipeline
-          pipeline={pipeline}
-          regioes={regioes}
-          valores={{
-            busca: filtro.busca,
-            regiaoId: filtro.regiaoId,
-            classificacao: filtro.classificacao,
-            minhas: filtro.minhas,
-            semanasMin: texto(pesquisa, "semanasMin"),
-            semanasMax: texto(pesquisa, "semanasMax"),
-          }}
+      {aba <= 2 ? (
+        <AbasPilula
+          rotulo="Como ver as famílias"
+          ativa={visao}
+          className="mt-2"
+          abas={VISOES.map((v) => ({
+            valor: v.valor,
+            rotulo: v.rotulo,
+            // Troca só a visão; etapa e filtros ficam, a ordem volta ao padrão.
+            href: `/pipeline?${consultaDaTela(pesquisa, { visao: v.valor === "kanban" ? null : v.valor, ordem: null, dir: null })}`,
+          }))}
         />
+      ) : null}
+
+      <div className="pt-2" data-tour="/pipeline:filtros">
+        {aba <= 2 ? (
+          <FiltrosPipeline
+            pipeline={pipeline}
+            regioes={regioes}
+            valores={{
+              busca: filtro.busca,
+              regiaoId: filtro.regiaoId,
+              classificacao: filtro.classificacao,
+              minhas: filtro.minhas,
+              semanasMin: texto(pesquisa, "semanasMin"),
+              semanasMax: texto(pesquisa, "semanasMax"),
+              situacaoSessao,
+              visao: visao === "kanban" ? undefined : visao,
+            }}
+          />
+        ) : (
+          <FiltrosSomenteLeitura
+            pipeline={aba as 3 | 4}
+            regioes={aba === 3 ? regioes : undefined}
+            busca={filtro.busca}
+            regiaoId={texto(pesquisa, "regiaoId")}
+          />
+        )}
       </div>
 
       <div className="pt-2">
         {falhou ? (
           <FaixaAlerta
             variante="erro"
-            titulo="Não foi possível carregar o pipeline agora"
+            titulo="Não foi possível carregar as vendas agora"
           >
             Confira a conexão e recarregue a página. Se continuar, avise a
             equipe técnica.
           </FaixaAlerta>
+        ) : aba >= 3 ? (
+          posVendaRestrito ? (
+            <FaixaAlerta variante="info" titulo="Pós-venda é da coordenação">
+              Esta aba aparece para a coordenação e a diretoria. Peça a elas o
+              andamento das pesquisas.
+            </FaixaAlerta>
+          ) : (
+            <>
+              <QuadroSomenteLeitura
+                key={aba}
+                colunas={colunasLeitura}
+                cartoes={leitura}
+                nomeAba={aba === 3 ? "atendimento" : "pós-venda"}
+              />
+              <GraficosSomenteLeitura
+                colunas={colunasLeitura}
+                cartoes={leitura}
+                comClassificacao={aba === 4}
+              />
+            </>
+          )
+        ) : visao !== "kanban" ? (
+          (() => {
+            const linhas = ordenarLinhas(
+              montarLinhas(pipeline, cartoes, nomesResponsaveis, localidade),
+              visao === "lista" ? "etapa" : ordem,
+              visao === "lista" ? "asc" : direcao,
+            );
+            return visao === "lista" ? (
+              <ListaPipeline linhas={linhas} />
+            ) : (
+              <TabelaPipeline
+                linhas={linhas}
+                ordem={ordem}
+                direcao={direcao}
+                pesquisa={pesquisa}
+              />
+            );
+          })()
         ) : (
-          <QuadroPipeline
-            pipeline={pipeline}
-            cartoes={cartoes}
-            papeis={sessao.papeis}
-          />
+          <>
+            <div data-tour="/pipeline:colunas">
+              <QuadroPipeline
+                pipeline={pipeline}
+                cartoes={cartoes}
+                papeis={sessao.papeis}
+              />
+            </div>
+            <GraficosPipeline cartoes={cartoes} pipeline={pipeline} />
+            {pipeline === 1 ? (
+              <>
+                <Nota className="mt-4">
+                  <b className="font-semibold">Coluna Nutrição.</b> Aqui ficam
+                  as famílias que ainda estão grávidas e não fecharam. A
+                  mensagem de acompanhamento sai conforme a semana da gestação e
+                  muda sozinha quando a data prevista do parto é corrigida.
+                </Nota>
+              </>
+            ) : null}
+          </>
         )}
       </div>
     </>

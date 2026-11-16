@@ -37,7 +37,7 @@ test("lista por situação, com filtro, e é acessível", async ({ page }) => {
   await semViolacaoGrave(page);
 });
 
-test("Assumir conversa pausa a Isadora e mostra 'Devolver agora'", async ({
+test("Assumir conversa tira a Isadora e mostra 'Devolver à Isadora'", async ({
   page,
 }, info) => {
   const familia = porProjeto(
@@ -57,10 +57,11 @@ test("Assumir conversa pausa a Isadora e mostra 'Devolver agora'", async ({
   await conversa.getByRole("button", { name: "Assumir conversa" }).click();
 
   await expect(
-    conversa.getByText("Isadora pausada nesta conversa"),
+    // Auditoria 2, item 40: assumiu, a Isadora sai de vez.
+    conversa.getByText("A Isadora saiu desta conversa."),
   ).toBeVisible();
   await expect(
-    conversa.getByRole("button", { name: "Devolver agora" }),
+    conversa.getByRole("button", { name: "Devolver à Isadora" }),
   ).toBeVisible();
 });
 

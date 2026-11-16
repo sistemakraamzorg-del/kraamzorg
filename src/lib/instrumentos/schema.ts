@@ -344,6 +344,25 @@ export const catalogoAlertas = z.object({
 export type CatalogoAlertas = z.infer<typeof catalogoAlertas>;
 
 // ---------------------------------------------------------------------------
+// Seções da ficha (só arranjo de tela)
+// ---------------------------------------------------------------------------
+
+/**
+ * Seção da ficha de visita (reunião de 15/10): onde cada bloco aparece na
+ * tela. `abertura` fica acima, `bloco` vira uma aba (um aberto por vez) e
+ * `encerramento` fica abaixo. Só arranja blocos que já existem: campo
+ * nenhum nasce, some ou muda de nome aqui. A distribuição é da Edilaine
+ * (docs/aceite/mapeamento-ficha-visita.md), por isso mora na definição.
+ */
+export const secao = z.object({
+  id: idTecnico,
+  titulo: z.string().min(1),
+  lugar: z.enum(["abertura", "bloco", "encerramento"]),
+  blocos: z.array(idBloco).min(1),
+});
+export type Secao = z.infer<typeof secao>;
+
+// ---------------------------------------------------------------------------
 // Definição do instrumento
 // ---------------------------------------------------------------------------
 
@@ -357,6 +376,8 @@ const definicaoBase = z.object({
   /** Campos preenchidos uma vez por acompanhamento (PRD 9.2, cabeçalho). */
   cabecalho: z.array(bloco).optional(),
   blocos: z.array(bloco).min(1),
+  /** Arranjo da ficha em seções (DOC 2). Sem ele, cada bloco é uma aba. */
+  secoes: z.array(secao).optional(),
   catalogo_alertas: catalogoAlertas.optional(),
 });
 
@@ -434,6 +455,21 @@ export const definicaoInstrumento = definicaoBase.superRefine((def, ctx) => {
       }
     }
   };
+  // Seção só cita bloco que existe, e cada bloco fica em uma seção só.
+  const jaArranjado = new Set<string>();
+  for (const s of def.secoes ?? []) {
+    for (const id of s.blocos) {
+      if (!def.blocos.some((b) => b.id === id) || jaArranjado.has(id)) {
+        ctx.addIssue({
+          code: "custom",
+          message: `seção ${s.id} cita bloco inexistente ou repetido: ${id}`,
+          path: ["secoes"],
+        });
+      }
+      jaArranjado.add(id);
+    }
+  }
+
   for (const b of todos) {
     conferir(b.aparece_se, b.id);
     for (const c of b.campos) {

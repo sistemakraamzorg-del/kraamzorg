@@ -1,3 +1,4 @@
+import { textoLimpoDeCodigos } from "@/lib/formatacao/texto-interno";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { Selo } from "@/components/ui/selo";
@@ -33,13 +34,13 @@ function AvisoAjustesDaIsadora() {
   return (
     <FaixaAlerta
       variante="info"
-      titulo="Os ajustes da Isadora ficam com a equipe de implantação"
+      titulo="Os ajustes da Isadora ficam com a equipe técnica"
       className="mb-4"
     >
-      Quando ela responde, a lista de teste, as pausas, a retomada e a agenda da
-      Edilaine são feitos fora do aplicativo, para nenhuma mudança por engano
-      chegar às famílias. Para pedir uma alteração, fale com a equipe de
-      implantação.
+      Os horários em que ela responde, os números de teste, as pausas, a
+      retomada e a agenda da Edilaine são ajustados fora do sistema, para
+      nenhuma mudança por engano chegar às famílias. Para pedir uma alteração,
+      fale com a equipe técnica.
     </FaixaAlerta>
   );
 }
@@ -60,7 +61,7 @@ export async function SecaoParametros() {
         <AvisoAjustesDaIsadora />
         <EstadoVazio
           titulo="Nenhum parâmetro visível"
-          texto="Parâmetros aparecem aqui só para a diretoria. Se você é da diretoria e a lista está vazia, confira a sessão e o MFA."
+          texto="Os ajustes aparecem aqui só para a diretoria. Se você é da diretoria e a lista está vazia, saia e entre de novo com o código do aplicativo de verificação."
         />
       </>
     );
@@ -98,7 +99,7 @@ export async function SecaoParametros() {
                 </span>
                 {parametro.descricao ? (
                   <span className="text-apoio text-texto-2 font-normal">
-                    {parametro.descricao}
+                    {textoLimpoDeCodigos(parametro.descricao)}
                   </span>
                 ) : null}
               </span>

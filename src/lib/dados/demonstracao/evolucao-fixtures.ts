@@ -108,6 +108,10 @@ export interface LojaEvolucao {
   relatorios: RelatorioDemo[];
   textos: Record<string, string>;
   textosEmail: { assunto: string; corpo: string };
+  /** [15/10] Textos de encaminhamento (mesmos da 0052, provisórios). */
+  textosCompartilhar: Record<"puerperal" | "neonatal", string>;
+  /** [15/10] Links curtos gerados (só na memória da demonstração). */
+  linksEvolucao: { token: string; relatorioId: string; expiraEm: string }[];
   emailConfig: { tratamento?: string; coordenacao?: string; contato?: string };
   funcoes: Record<string, string>;
   orientacoesRotulos: Record<string, string>;
@@ -151,7 +155,23 @@ interface CasoDemo {
   /** Plano: 6 ou 12 dias, 3 ou 6 horas por dia. */
   dias: number;
   horas: number;
+  /** Registros sem nenhum campo do DOC 2 (o que um dado de teste antigo deixava): a evolução nasce vazia. */
+  semChecklist?: boolean;
+  /** Blocos do checklist que ninguém marcou em dia nenhum (cobertura parcial). */
+  blocosEmBranco?: string[];
 }
+
+/** Texto validado na ata de 15/10 (o mesmo da migration 0061), com variáveis. */
+const TEXTO_ENCAMINHAMENTO_MEDICO = [
+  "Olá, Dr(a). {medico}.",
+  "Me chamo {enfermeira} e sou enfermeira da Kraamzorg Brasil.",
+  "A Kraamzorg oferece acompanhamento domiciliar especializado à mãe, ao recém-nascido e à família nos primeiros dias após a alta hospitalar, promovendo a continuidade da assistência no período pós-parto.",
+  "Encaminho aqui o link com o relatório de evolução da paciente {paciente} e do recém-nascido {bebe}, referente ao acompanhamento realizado por nossa equipe.",
+  "Link: {link}",
+  "Fico à disposição para quaisquer esclarecimentos e agradeço pela parceria no cuidado à família, combinado?",
+  "Muito obrigada!",
+  "Obs.: Se desejar conhecer mais sobre o nosso modelo de assistência, será um prazer ter você nos acompanhando pelo Instagram: instagram.com/kraamzorgbrasil",
+].join("\n\n");
 
 /** Variação de poucos minutos na chegada e na saída, para a tabela não parecer carimbada. */
 const ATRASO_CHEGADA = [4, -3, 0, 7, 2, -1, 5, 0, -2, 3, 1, 6];
@@ -257,7 +277,7 @@ function registroDoDia(
   if (caso.comLesao && dia >= 2 && dia <= 4) {
     dados["2.7"] = {
       lesao_mamilar: "esquerda",
-      nts: 3,
+      nts_esquerda: 3,
       interrupcao_adequada_succao: true,
     };
   }
@@ -310,6 +330,16 @@ function registroDoDia(
   return dados;
 }
 
+/** Tira do registro os blocos que o caso deixa em branco. */
+function semBlocos(
+  dados: Record<string, unknown>,
+  blocos: string[] = [],
+): Record<string, unknown> {
+  const copia = { ...dados };
+  for (const bloco of blocos) delete copia[bloco];
+  return copia;
+}
+
 export function criarLojaEvolucao(): LojaEvolucao {
   const hoje = dataBrasilia(0);
   const casos: CasoDemo[] = [
@@ -353,6 +383,28 @@ export function criarLojaEvolucao(): LojaEvolucao {
       dias: 12,
       horas: 6,
     },
+    {
+      n: 5,
+      familia: "Família Teste Violeta",
+      gemelar: false,
+      concluidoHa: 0,
+      comContatos: true,
+      comLesao: false,
+      dias: 6,
+      horas: 3,
+      semChecklist: true,
+    },
+    {
+      n: 6,
+      familia: "Família Teste Jasmim",
+      gemelar: false,
+      concluidoHa: 0,
+      comContatos: true,
+      comLesao: true,
+      dias: 6,
+      horas: 3,
+      blocosEmBranco: ["2.9", "2.10", "2.11", "2.12", "6", "7"],
+    },
   ];
   const profissional = {
     id: id(500, 1),
@@ -374,6 +426,11 @@ export function criarLojaEvolucao(): LojaEvolucao {
     visitas: [],
     relatorios: [],
     textos: { ...TEXTOS_PADRAO_EVOLUCAO },
+    textosCompartilhar: {
+      puerperal: TEXTO_ENCAMINHAMENTO_MEDICO,
+      neonatal: TEXTO_ENCAMINHAMENTO_MEDICO,
+    },
+    linksEvolucao: [],
     textosEmail: {
       assunto: "Evolução de enfermagem · Kraamzorg Brasil",
       corpo:
@@ -470,9 +527,15 @@ export function criarLojaEvolucao(): LojaEvolucao {
         checkinEm: instanteBrasilia(data, chegada),
         checkoutEm: instanteBrasilia(data, saida),
         estado: "ficha_entregue",
-        dados: registroDoDia(dia, data, chegada, bebeIds, caso, caso.n === 1),
-        resumoDescritivo:
-          dia === dias
+        dados: caso.semChecklist
+          ? {}
+          : semBlocos(
+              registroDoDia(dia, data, chegada, bebeIds, caso, caso.n === 1),
+              caso.blocosEmBranco,
+            ),
+        resumoDescritivo: caso.semChecklist
+          ? null
+          : dia === dias
             ? "Último dia: família segura na rotina, orientações de alta revisadas."
             : `Dia ${dia}: família bem, rotina combinada para o próximo encontro.`,
         assinadoEm: instanteBrasilia(data, somarMinutos(saida, 10)),

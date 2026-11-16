@@ -200,3 +200,92 @@ describe("dividirPrimeiraFrase", () => {
     expect(dividirPrimeiraFrase("Valor de R$ 4.200 hoje.").resto).toBe("");
   });
 });
+
+describe("ficha de pedido (0051)", () => {
+  const ficha = (): Valores => ({
+    ...valoresCompletos(),
+    "ficha.estadoCivil": "casada",
+    "ficha.profissao": "Arquiteta",
+    "ficha.dpp": "10/12/2026",
+    "ficha.pacoteVersaoId": "96100000-0000-4000-8000-000000000001",
+    "ficha.formaPagamento": "pix",
+  });
+  const contexto = { pedePagador: false, hoje: HOJE, temFicha: true };
+
+  it("acrescenta a etapa de pacote e pagamento antes do pagador", () => {
+    expect(etapasDoFormulario(true, true)).toEqual([
+      "voce",
+      "endereco",
+      "pacote",
+      "pagador",
+      "final",
+    ]);
+    expect(etapasDoFormulario(false)).toEqual(["voce", "endereco", "final"]);
+  });
+
+  it("pede estado civil, profissão e DPP em Sobre você", () => {
+    const v = ficha();
+    v["ficha.estadoCivil"] = "noiva";
+    v["ficha.profissao"] = " ";
+    v["ficha.dpp"] = "01/01/2020";
+    expect(validarEtapa("voce", v, contexto)).toEqual({
+      "ficha.estadoCivil": ERROS.estadoCivil,
+      "ficha.profissao": ERROS.profissao,
+      "ficha.dpp": ERROS.dppFora,
+    });
+    expect(validarEtapa("voce", ficha(), contexto)).toEqual({});
+    expect(
+      validarEtapa("voce", valoresCompletos(), {
+        ...contexto,
+        temFicha: false,
+      }),
+    ).toEqual({});
+  });
+
+  it("DPP vale de hoje menos 60 a hoje mais 300 dias", () => {
+    const v = ficha();
+    v["ficha.dpp"] = "30/07/2026";
+    expect(validarEtapa("voce", v, contexto)["ficha.dpp"]).toBe(ERROS.dppFora);
+    v["ficha.dpp"] = "31/07/2026";
+    expect(validarEtapa("voce", v, contexto)["ficha.dpp"]).toBeUndefined();
+    v["ficha.dpp"] = "26/07/2027";
+    expect(validarEtapa("voce", v, contexto)["ficha.dpp"]).toBeUndefined();
+    v["ficha.dpp"] = "27/07/2027";
+    expect(validarEtapa("voce", v, contexto)["ficha.dpp"]).toBe(ERROS.dppFora);
+  });
+
+  it("pacote e forma são obrigatórios", () => {
+    const v = ficha();
+    v["ficha.pacoteVersaoId"] = "";
+    v["ficha.formaPagamento"] = "boleto";
+    expect(validarEtapa("pacote", v, contexto)).toEqual({
+      "ficha.pacoteVersaoId": ERROS.pacote,
+      "ficha.formaPagamento": ERROS.formaPagamento,
+    });
+  });
+
+  it("monta a ficha no formato do banco e volta à etapa certa nos erros do servidor", () => {
+    const dados = montarDados(ficha(), { ...contexto, termoVersao: "1" });
+    expect(dados.ficha).toEqual({
+      estadoCivil: "casada",
+      profissao: "Arquiteta",
+      dpp: "2026-12-10",
+      pacoteVersaoId: "96100000-0000-4000-8000-000000000001",
+      formaPagamento: "pix",
+    });
+    expect(
+      montarDados(valoresCompletos(), {
+        ...contexto,
+        temFicha: false,
+        termoVersao: "1",
+      }).ficha,
+    ).toBeNull();
+    const tela = errosDoServidor({
+      "ficha.forma_pagamento": "invalido",
+      "ficha.dpp": "invalido",
+    });
+    expect(tela["ficha.formaPagamento"]).toBe(ERROS.formaPagamento);
+    expect(etapaDoCampo("ficha.formaPagamento")).toBe("pacote");
+    expect(etapaDoCampo("ficha.dpp")).toBe("voce");
+  });
+});

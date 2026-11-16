@@ -8,6 +8,11 @@ import type {
   CanaisMarketing,
   CanalCaptacao,
   CategoriaManual,
+  ClassificacaoMedico,
+  LinkConferencia,
+  MedicoBase,
+  MedicoDaFamilia,
+  ResultadoBuscaMedicos,
   ConfigCopiloto,
   ContagensMarketing,
   ContatoEquipePortal,
@@ -16,6 +21,7 @@ import type {
   EquipeTarefas,
   EspecialidadeMedico,
   EstadoCandidata,
+  TipoAnexoCandidata,
   EstadoParceiro,
   ExportacaoMarketing,
   FamiliaAcessoPortal,
@@ -370,6 +376,61 @@ export function parceirosDoBanco(valor: Json): ListaParceiros {
       };
     }),
   };
+}
+
+// --- 0064 · base de médicos -------------------------------------------------------
+
+export function buscaMedicosDoBanco(valor: Json): ResultadoBuscaMedicos {
+  const r = objeto(valor);
+  const conferencia: Record<string, LinkConferencia> = {};
+  for (const [uf, link] of Object.entries(objeto(r.conferencia))) {
+    const l = objeto(link);
+    const url = texto(l.url);
+    if (url?.startsWith("https://")) {
+      conferencia[uf] = { rotulo: textoOuVazio(l.rotulo), url };
+    }
+  }
+  return {
+    conferencia,
+    itens: lista(r.itens).map((x): MedicoBase => {
+      const m = objeto(x);
+      return {
+        medicoId: String(m.medico_id),
+        nome: String(m.nome),
+        especialidade: String(m.especialidade) as EspecialidadeMedico,
+        classificacao: String(m.classificacao) as ClassificacaoMedico,
+        crm: texto(m.crm),
+        crmUf: texto(m.crm_uf),
+        hospital: texto(m.hospital),
+        telefoneE164: texto(m.telefone_e164),
+        email: texto(m.email),
+        familias: numero(m.familias),
+      };
+    }),
+  };
+}
+
+export function medicosDaFamiliaDoBanco(valor: Json): MedicoDaFamilia[] {
+  return lista(valor).map((x): MedicoDaFamilia => {
+    const m = objeto(x);
+    const b = m.base ? objeto(m.base) : null;
+    return {
+      id: String(m.id),
+      especialidade: String(m.especialidade) as EspecialidadeMedico,
+      nome: String(m.nome),
+      telefoneE164: texto(m.telefone_e164),
+      email: texto(m.email),
+      hospital: texto(m.hospital),
+      base: b
+        ? {
+            medicoId: String(b.medico_id),
+            classificacao: String(b.classificacao) as ClassificacaoMedico,
+            crm: texto(b.crm),
+            crmUf: texto(b.crm_uf),
+          }
+        : null,
+    };
+  });
 }
 
 export function relatorioIndicacoesDoBanco(valor: Json): RelatorioIndicacoes {
@@ -778,9 +839,68 @@ export function criarRelacaoSupabase({ cliente }: ContextoSupabase): RelacaoRepo
         );
       },
     },
+    medicos: {
+      async buscar(termo, classificacao) {
+        return buscaMedicosDoBanco(
+          await rpc("medicos_buscar", {
+            termo: textoOuNulo(termo),
+            classificacao: classificacao ?? null,
+          }),
+        );
+      },
+      async salvar(p) {
+        const r = objeto(
+          await rpc("medico_salvar", {
+            medico_id: uuidOuNulo(p.medicoId),
+            nome: p.nome,
+            especialidade: p.especialidade,
+            classificacao: p.classificacao,
+            crm: textoOuNulo(p.crm),
+            crm_uf: textoOuNulo(p.crmUf),
+            telefone: textoOuNulo(p.telefone),
+            email: textoOuNulo(p.email),
+            hospital: textoOuNulo(p.hospital),
+          }),
+        );
+        return String(r.medico_id);
+      },
+      async ligarFamilia(familiaId, medicoId, especialidade, origem) {
+        await rpc("medico_ligar_familia", {
+          familia_id: familiaId,
+          medico_id: medicoId,
+          especialidade: especialidade ?? null,
+          origem,
+        });
+      },
+      async daFamilia(familiaId) {
+        return medicosDaFamiliaDoBanco(await rpc("familia_medicos", { familia_id: familiaId }));
+      },
+    },
     tarefasEquipe: {
       async visao() {
         return tarefasEquipeDoBanco(await rpc("tarefas_por_equipe"));
+      },
+      async criar(p) {
+        const r = objeto(
+          await rpc("tarefa_criar", {
+            titulo: p.titulo,
+            responsavel_id: uuidOuNulo(p.responsavelId),
+            papel_responsavel: uuidOuNulo(p.papelResponsavel),
+            familia_id: uuidOuNulo(p.familiaId),
+            vence_em: uuidOuNulo(p.venceEm),
+            prioridade: p.prioridade ?? "normal",
+          }),
+        );
+        return String(r.tarefa_id);
+      },
+      async mudarEstado(tarefaId, status) {
+        await rpc("tarefa_mudar_estado", { tarefa_id: tarefaId, status });
+      },
+      async atribuir(tarefaId, responsavelId) {
+        await rpc("tarefa_atribuir", {
+          tarefa_id: tarefaId,
+          responsavel_id: responsavelId,
+        });
       },
     },
     manuais: {
@@ -867,6 +987,38 @@ export function criarRelacaoSupabase({ cliente }: ContextoSupabase): RelacaoRepo
       },
       async mudarEstado(candidataId, estado) {
         await rpc("talento_estado", { candidata_id: candidataId, estado });
+      },
+      async anexos(candidataId) {
+        const r = objeto(await rpc("talento_anexos", { candidata_id: candidataId }));
+        return {
+          maxBytes: typeof r.max_bytes === "number" ? r.max_bytes : null,
+          maxArquivos: typeof r.max_arquivos === "number" ? r.max_arquivos : null,
+          itens: lista(r.itens).map((x) => {
+            const a = objeto(x);
+            return {
+              id: String(a.id),
+              tipo: String(a.tipo) as TipoAnexoCandidata,
+              tamanhoBytes: numero(a.tamanho_bytes),
+              origem: a.origem === "pagina_publica" ? "pagina_publica" : "coordenacao",
+              criadoEm: String(a.criado_em),
+            };
+          }),
+        };
+      },
+      async anexar(p) {
+        const r = objeto(
+          await rpc("talento_anexar", {
+            candidata_id: p.candidataId,
+            tipo: p.tipo,
+            caminho: p.caminho,
+            tamanho_bytes: p.tamanhoBytes,
+          }),
+        );
+        return String(r.id);
+      },
+      async caminhoAnexo(anexoId) {
+        const r = objeto(await rpc("talento_anexo_caminho", { anexo_id: anexoId }));
+        return String(r.caminho);
       },
       async avaliar(p) {
         return avaliacaoDoBanco(

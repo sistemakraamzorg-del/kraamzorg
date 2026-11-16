@@ -14,6 +14,7 @@ export type EtapaContrato =
   | "sem_formulario"
   | "aguardando_dados"
   | "formulario_vencido"
+  | "aguardando_aprovacao"
   | "pronto_para_gerar"
   | "gerado"
   | "envio_em_andamento"
@@ -79,10 +80,49 @@ export interface SituacaoContrato {
   sensivel: boolean;
 }
 
+/** Qual dos modelos da Kraamzorg o contrato usa (contrato.modelo). */
+export type TipoModeloContrato = "padrao" | "gemelar" | "extensao";
+
+/** Forma de pagamento escolhida na ficha de pedido (contrato.forma_pagamento). */
+export type FormaPagamento = "pix" | "cartao";
+
+export type EstadoCivil =
+  "solteira" | "casada" | "uniao_estavel" | "divorciada" | "separada" | "viuva";
+
+/** Rótulos do estado civil: microcopy de campo, como ROTULOS do contrato. */
+export const ROTULO_ESTADO_CIVIL: Record<EstadoCivil, string> = {
+  solteira: "Solteira",
+  casada: "Casada",
+  uniao_estavel: "União estável",
+  divorciada: "Divorciada",
+  separada: "Separada judicialmente",
+  viuva: "Viúva",
+};
+
+/**
+ * Parágrafo ou item do modelo. "modelos" restringe a padrao, gemelar ou
+ * extensao (nulo = todos); "condicoesEspeciais" só entra quando o contrato
+ * tem condição especial.
+ */
+export interface TrechoModelo {
+  texto: string;
+  modelos: TipoModeloContrato[] | null;
+  condicoesEspeciais: boolean;
+}
+
+export interface GrupoModelo {
+  titulo: string;
+  itens: string[];
+}
+
 /** Cláusula do modelo de contrato (parametro.contrato_modelo). */
 export interface ClausulaModelo {
   titulo: string;
   texto: string;
+  paragrafos?: TrechoModelo[];
+  itens?: TrechoModelo[];
+  paragrafosFinais?: TrechoModelo[];
+  grupos?: GrupoModelo[];
   comFrentes?: boolean;
   valores?: boolean;
   somentePresente?: boolean;
@@ -93,6 +133,7 @@ export interface ModeloContrato {
   aprovado: boolean;
   titulo: string;
   avisoRascunho: string | null;
+  preambulo: string | null;
   profissional: string;
   partes: {
     contratada: string;
@@ -109,6 +150,8 @@ export interface ModeloContrato {
     forma: string;
     formaUmaVez: string;
     formaParcelada: string;
+    formaPix: string;
+    formaCartao: string;
   };
   clausulas: ClausulaModelo[];
   assinaturas: string;
@@ -120,6 +163,9 @@ export interface DadosKraamzorgContrato {
   razaoSocial: string;
   documento: string;
   endereco: string;
+  /** Preenchidos à mão em homologação; CPF e RG nunca no repositório. */
+  representanteNome: string;
+  representanteDocumento: string;
 }
 
 export interface PessoaDoContrato {
@@ -137,6 +183,11 @@ export interface DadosParaContrato {
     variante: VarianteContrato;
     conta: ContaProposta;
     parcelasMaxSemJuros: number;
+    modelo?: TipoModeloContrato;
+    formaPagamento?: FormaPagamento | null;
+    condicoesEspeciais?: string | null;
+    /** [0065] Texto que substitui o corpo de uma cláusula, pelo título, só neste contrato. */
+    clausulasAlteradas?: Record<string, string>;
   };
   pacote: {
     nome: string;
@@ -146,7 +197,11 @@ export interface DadosParaContrato {
     horasPorVisita: number;
   };
   familia: { id: string; enderecoAtendimento: EnderecoFormulario | null };
-  contratante: PessoaDoContrato & { dataNascimento: string };
+  contratante: PessoaDoContrato & {
+    dataNascimento: string;
+    estadoCivil?: EstadoCivil | null;
+    profissao?: string | null;
+  };
   pagador: PessoaDoContrato | null;
   testemunha: { nome: string; email: string | null } | null;
   modelo: ModeloContrato;
@@ -252,4 +307,132 @@ export interface PedidoBaixaManual {
   valorPagoCentavos: number;
   comprovantePath: string;
   motivo: string;
+}
+
+// --- Pedido de venda (ficha, 0051) ----------------------------------------------------
+
+export interface PedidoVenda {
+  familia: {
+    id: string;
+    nome: string;
+    dpp: string | null;
+    gemelar: boolean;
+    estadoSensivel: EstadoSensivel;
+    naoContatar: boolean;
+    cidade: { nome: string; uf: string; taxaCentavos: number } | null;
+  };
+  oportunidade: {
+    id: string;
+    estagioP1: string | null;
+    estagioP2: EstagioP2 | null;
+    paraQuem: string | null;
+  } | null;
+  pessoas: { id: string; nome: string; papel: string }[];
+  contrato: {
+    id: string;
+    status: string;
+    etapa: EtapaContrato;
+    ficha: boolean;
+    modelo: TipoModeloContrato | null;
+    formaPagamento: FormaPagamento | null;
+    condicoesEspeciais: string | null;
+    pacoteVersaoId: string;
+    conta: ContaProposta;
+    aprovadoEm: string | null;
+    aprovadoPorNome: string | null;
+    formulario: { situacao: string; expiraEm: string | null };
+    pdfGerado: boolean;
+    enviadoEm: string | null;
+    assinadoEm: string | null;
+  } | null;
+  /** A ficha recebida, com CPF e e-mail mascarados pelo banco. */
+  ficha: {
+    recebidaEm: string | null;
+    contratante: {
+      nome: string;
+      email: string | null;
+      cpf: string | null;
+      estadoCivil: EstadoCivil | null;
+      profissao: string | null;
+      cidade: string | null;
+      uf: string | null;
+    };
+    pagador: { nome: string; email: string | null } | null;
+  } | null;
+  cobranca: {
+    id: string;
+    status: string;
+    valorCentavos: number;
+    temLink: boolean;
+    pagoEm: string | null;
+    metodo: string | null;
+  } | null;
+  pacotes: {
+    pacoteVersaoId: string;
+    nome: string;
+    dias: number;
+    gemelar: boolean;
+    horasPorVisita: number;
+    valorCentavos: number;
+    parcelasMaxSemJuros: number;
+    taxaCentavos: number;
+  }[];
+  pixDescontoPct: number;
+  sensivel: boolean;
+}
+
+export interface PedidoLinkFicha {
+  oportunidadeId: string;
+  paraQuem: "propria" | "presente";
+  pagadorPessoaId: string | null;
+  pagadorNome: string | null;
+  gestanteNome: string | null;
+}
+
+export interface RevisaoPedido {
+  contratoId: string;
+  pacoteVersaoId: string;
+  formaPagamento: FormaPagamento;
+  modelo: TipoModeloContrato;
+  taxaCentavos: number;
+  /** Nulo: o desconto da regra (Pix). */
+  descontoCentavos: number | null;
+  condicoesEspeciais: string | null;
+  motivo: string;
+}
+
+/** Uma cláusula do modelo na tela do pedido (0065): o texto do modelo e o trocado, se houver. */
+export interface ClausulaDoPedido {
+  titulo: string;
+  /** Corpo da cláusula no modelo, com as variáveis ({total}...) e parágrafos separados por linha em branco. */
+  textoModelo: string;
+  textoAlterado: string | null;
+  /** Bloco de valores (pacote, taxa, total): calculado, fica fora do texto editável. */
+  comValores: boolean;
+}
+
+/** api.clausulas_do_pedido: cláusulas do contrato e se a diretoria pode trocar o texto agora. */
+export interface ClausulasDoPedido {
+  contratoId: string;
+  versaoModelo: string;
+  /** Ficha recebida, antes do contrato e da cobrança. */
+  editavel: boolean;
+  /** Só a diretoria troca texto de cláusula. */
+  podeAlterar: boolean;
+  maxCaracteres: number;
+  clausulas: ClausulaDoPedido[];
+}
+
+export interface AlteracaoClausula {
+  contratoId: string;
+  titulo: string;
+  /** Nulo ou vazio: volta ao texto do modelo. */
+  texto: string | null;
+  motivo: string;
+}
+
+/** Cobrança do pedido (api.pedido_cobranca): dados do link e se ele já existe. */
+export interface CobrancaPedido extends DadosLinkPagamento {
+  status: string;
+  temLink: boolean;
 }

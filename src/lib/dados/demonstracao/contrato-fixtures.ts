@@ -4,111 +4,238 @@ import type { CobrancaDemo, ContratoDemo } from "./venda";
 
 /**
  * Dados fictícios do contrato e da cobrança no modo demonstração (P31 e
- * P32), copiados de supabase/seed.sql: os parâmetros de contrato_modelo,
- * contrato_kraamzorg e cobranca, e os textos link_pagamento e
+ * P32), copiados de supabase/seed.sql (contrato_kraamzorg e cobranca) e da
+ * migration 0051 (contrato_modelo), e os textos link_pagamento e
  * pagamento_confirmado(_34s). O teste contrato.test.ts confere que
  * continuam iguais ao seed. Nenhum nome, CPF ou telefone real.
  */
 
 export const PARAMETROS_CONTRATO: Record<string, Json> = {
+  // cópias da migration 0051 (o teste confere)
+  ficha_pedido: { pix_desconto_pct: 5 },
+  // cópia da migration 0065 (o teste confere)
+  contrato_clausulas: { max_caracteres: 6000 },
   contrato_modelo: {
-    versao: "C-11 provisório",
+    versao: "Kraamzorg 2026-10-27",
     aprovado: false,
-    titulo: "Contrato de prestação de serviços de cuidado domiciliar pós-parto",
+    titulo:
+      "Contrato de prestação de serviços de assistência domiciliar pós-natal",
     aviso_rascunho:
-      "Modelo provisório, ainda sem a revisão do jurídico e da Kraamzorg.",
-    profissional: "enfermeira obstétrica ou neonatal",
+      "Modelo adaptado dos contratos da Kraamzorg, ainda sem a leitura final da diretoria.",
+    profissional: "enfermeira neonatal ou obstétrica",
     partes: {
       contratada: "CONTRATADA",
       contratante: "CONTRATANTE",
       pagador: "PAGADOR(A)",
       testemunha: "TESTEMUNHA",
     },
-    frentes: [
-      "A mãe: presença atenta à recuperação física e ao bem-estar emocional, com espaço para tirar as dúvidas do dia a dia.",
-      "O bebê: acompanhamento próximo da rotina, do sono, da alimentação e dos cuidados diários.",
-      "A amamentação: apoio técnico e humano, todos os dias, sem imposição.",
-      "A família: orientação ao parceiro e a quem estiver ajudando, para que ninguém aprenda essa fase sozinho.",
-    ],
+    preambulo:
+      "As partes resolvem celebrar o presente Contrato de Prestação de Serviços de Assistência Domiciliar Pós-Natal, que se regerá pelas cláusulas e condições a seguir.",
+    frentes: [],
     valores: {
       pacote: "Valor do pacote",
       desconto: "Desconto",
       taxa: "Taxa de deslocamento",
       total: "Total",
       forma: "Forma de pagamento",
-      forma_uma_vez:
-        "Pix ou cartão à vista, pelo link de pagamento enviado depois da assinatura.",
+      forma_uma_vez: "À vista, pelo link de pagamento, na data da assinatura.",
       forma_parcelada:
-        "Pix ou cartão em até {parcelas} vezes sem juros, pelo link de pagamento enviado depois da assinatura.",
+        "Em até {parcelas} vezes sem juros, pelo link de pagamento, na data da assinatura.",
+      forma_pix: "Pix à vista, pelo link de pagamento, na data da assinatura.",
+      forma_cartao:
+        "Cartão de crédito em até {parcelas} vezes sem juros, pelo link de pagamento, na data da assinatura.",
     },
     clausulas: [
       {
-        titulo: "1. Objeto",
+        titulo: "Cláusula primeira. Objeto",
         texto:
-          "A CONTRATADA presta à CONTRATANTE o serviço de cuidado domiciliar pós-parto, no pacote {pacote}, por meio de {profissional} da equipe da Kraamzorg, no endereço de atendimento informado pela CONTRATANTE.",
+          "O presente contrato tem por objeto a prestação de serviços de assistência domiciliar pós-natal, a serem realizados pela CONTRATADA por meio de {profissional} devidamente capacitada, por ela indicada, no domicílio da CONTRATANTE, nos primeiros dias subsequentes ao parto, conforme protocolo previamente contratado (vide Anexo I).",
+        paragrafos: [
+          {
+            texto:
+              "Parágrafo primeiro. Os serviços compreendem, de forma não exaustiva, a realização de cuidados assistenciais à CONTRATANTE e ao recém-nascido, incluindo o monitoramento de sinais vitais básicos, apoio e orientação à amamentação e alimentação do bebê, instruções quanto aos cuidados gerais com o recém-nascido, auxílio na adaptação da rotina familiar ao período pós-parto e laserterapia na puérpera.",
+            modelos: ["padrao", "extensao"],
+          },
+          {
+            texto:
+              "Parágrafo primeiro. Os serviços compreendem, de forma não exaustiva, a realização de cuidados assistenciais à CONTRATANTE e aos recém-nascidos, incluindo o monitoramento de sinais vitais básicos, apoio e orientação à amamentação e alimentação dos bebês, instruções quanto aos cuidados gerais com os recém-nascidos, auxílio na adaptação da rotina familiar ao período pós-parto e laserterapia na puérpera.",
+            modelos: ["gemelar"],
+          },
+          "Parágrafo segundo. Os serviços prestados não possuem natureza médica, não substituem a atuação de médicos, obstetras ou pediatras, e não incluem diagnósticos, prescrição de medicamentos ou procedimentos clínicos invasivos.",
+          "Parágrafo terceiro. A atuação da CONTRATADA limita-se ao escopo assistencial e educativo, devendo a CONTRATANTE manter acompanhamento médico regular sempre que necessário, e sempre seguir as recomendações dos profissionais médicos que acompanham o seu desenvolvimento e gestação.",
+        ],
       },
       {
-        titulo: "2. Como o cuidado acontece",
-        texto:
-          "São {dias} dias de visita, com {horas_por_visita} horas por visita, num total de {horas_totais} horas de cuidado. Cada visita cuida de quatro frentes ao mesmo tempo, com uma coordenação só:",
-        com_frentes: true,
+        titulo: "Cláusula segunda. Execução dos serviços",
+        texto: "",
+        paragrafos: [
+          {
+            texto:
+              "Os serviços serão prestados por profissionais indicados pela CONTRATADA, devidamente capacitados, observando-se os protocolos assistenciais institucionais da Kraamzorg Brasil e protocolos internacionais de cuidados, padrões técnicos e boas práticas aplicáveis à assistência domiciliar pós-natal. A atuação das enfermeiras acontece de maneira integrada e complementar aos profissionais médicos que acompanham a mãe e o bebê, sem substituí-los.",
+            modelos: ["padrao", "extensao"],
+          },
+          {
+            texto:
+              "Os serviços serão prestados por profissionais indicados pela CONTRATADA, devidamente capacitados, observando-se os protocolos assistenciais institucionais da Kraamzorg Brasil e protocolos internacionais de cuidados, padrões técnicos e boas práticas aplicáveis à assistência domiciliar pós-natal. A atuação das enfermeiras acontece de maneira integrada e complementar aos profissionais médicos que acompanham a mãe e os bebês, sem substituí-los.",
+            modelos: ["gemelar"],
+          },
+          "Parágrafo primeiro. A prestação dos serviços ocorrerá exclusivamente no domicílio da CONTRATANTE, pelo período previamente contratado, conforme cronograma e carga horária definidos no ato da contratação.",
+          "Parágrafo segundo. A CONTRATADA poderá, em circunstâncias excepcionais, e mediante justificativa e aviso prévio, substituir o profissional designado, garantindo a continuidade e a qualidade do atendimento, sem prejuízo à CONTRATANTE, sendo que prioritariamente, os atendimentos serão realizados durante todo o período do contrato pela mesma profissional.",
+        ],
       },
       {
-        titulo: "3. Pré-natal online",
-        texto:
-          "O pacote inclui uma consulta de pré-natal online, na qual a equipe e a família montam juntas o plano de cuidado.",
+        titulo:
+          "Cláusula terceira. Obrigações da CONTRATADA, prestadora de serviços",
+        texto: "Constituem obrigações da CONTRATADA:",
+        itens: [
+          "Prestar os serviços com zelo, ética, diligência e observância às boas práticas assistenciais;",
+          "Disponibilizar profissionais capacitados e orientados quanto aos protocolos de atendimento;",
+          "Zelar pela postura profissional, respeito, discrição e conduta adequada no ambiente domiciliar;",
+          "Prestar esclarecimentos à CONTRATANTE sobre os serviços realizados, sempre que solicitado;",
+          "Manter sigilo absoluto sobre todas as informações pessoais, familiares e de saúde da CONTRATANTE;",
+          "Cumprir integralmente a legislação aplicável, inclusive o Código de Defesa do Consumidor e a LGPD.",
+        ],
       },
       {
-        titulo: "4. Início do atendimento",
+        titulo: "Cláusula quarta. Obrigações da CONTRATANTE",
         texto:
-          "O atendimento começa a partir da alta hospitalar, e não do nascimento. A data provável do parto é uma estimativa e não define o início. A data de início é combinada com a família quando a alta acontece.",
+          "Constituem obrigações da CONTRATANTE, no âmbito do presente contrato:",
+        itens: [
+          {
+            texto:
+              "Fornecer informações verdadeiras e relevantes sobre sua condição de saúde e do recém-nascido, devendo notificar à empresa CONTRATADA no dia do nascimento do bebê, inclusive com a provável data de alta, para que o início da prestação de serviços ocorra no dia subsequente ao da alta hospitalar;",
+            modelos: ["padrao", "extensao"],
+          },
+          {
+            texto:
+              "Fornecer informações verdadeiras e relevantes sobre sua condição de saúde e dos recém-nascidos, devendo notificar à empresa CONTRATADA no dia do nascimento dos bebês, inclusive com a provável data de alta, para que o início da prestação de serviços ocorra no dia subsequente ao da alta hospitalar;",
+            modelos: ["gemelar"],
+          },
+          "Permitir o acesso do profissional ao domicílio nos horários previamente acordados, conforme o protocolo do Anexo I;",
+          "Respeitar as orientações assistenciais fornecidas pela CONTRATADA;",
+          "Comunicar previamente qualquer intercorrência que possa impactar a execução dos serviços;",
+          "Efetuar o pagamento do valor contratado, na forma e prazo ajustados.",
+        ],
+        paragrafos_finais: [
+          "Parágrafo primeiro. A informação do nascimento por parte da CONTRATANTE no exato dia do nascimento é o ato que garante o início da prestação de serviços no primeiro dia subsequente ao da alta hospitalar, caso essa informação não seja enviada à CONTRATADA, esta não está obrigada e não será penalizada, caso não seja possível iniciar os serviços na data acordada.",
+        ],
       },
       {
-        titulo: "5. Valor e pagamento",
+        titulo: "Cláusula quinta. Do valor e da forma de pagamento",
         valores: true,
-        texto: "O valor do contrato e a forma de pagamento são os abaixo.",
+        texto: "",
+        paragrafos: [
+          {
+            texto:
+              "Pelos serviços objeto deste contrato, a CONTRATANTE pagará à CONTRATADA o valor total de {total_extenso}, correspondente ao protocolo de {dias_extenso} dias consecutivos de atendimento, com atendimento diário de {horas_por_visita_hm} + 1 teleconsulta de pré-natal, onde será realizado alinhamento de expectativas e elaboração de um plano de cuidados pós-parto para a família.",
+            modelos: ["padrao", "gemelar"],
+          },
+          {
+            texto:
+              "Pelos serviços objeto deste contrato, a CONTRATANTE pagará à CONTRATADA o valor total de {total_extenso}, correspondente à extensão de mais {dias_extenso} dias consecutivos de atendimento, com atendimento diário de {horas_por_visita_hm}.",
+            modelos: ["extensao"],
+          },
+          "Parágrafo primeiro. O pagamento será efetuado pela CONTRATANTE na data de assinatura do presente contrato, através de link de pagamento, valendo o recibo de pagamento como comprovante.",
+          "Parágrafo segundo. Em caso de desistência por parte da CONTRATANTE após o início dos serviços, não haverá devolução dos valores já pagos, vez que a agenda das profissionais é reservada com antecedência, já em caso de desistência antes do início da prestação de serviços, serão restituídos à CONTRATANTE 50% do valor efetivamente pago.",
+          {
+            texto:
+              "Parágrafo terceiro. Condições especiais desta contratação: {condicoes_especiais}",
+            condicoes_especiais: true,
+          },
+        ],
       },
       {
-        titulo: "5. Pagamento",
+        titulo: "Cláusula quinta. Do pagamento",
         somente_presente: true,
         texto:
           "O pagamento deste contrato é feito por {pagador}, que presenteia a CONTRATANTE. Os valores são tratados entre a CONTRATADA e quem paga e não constam neste documento.",
+        paragrafos: [
+          "Parágrafo único. Em caso de desistência após o início dos serviços, não haverá devolução dos valores já pagos, vez que a agenda das profissionais é reservada com antecedência, já em caso de desistência antes do início da prestação de serviços, serão restituídos a quem pagou 50% do valor efetivamente pago.",
+        ],
       },
       {
-        titulo: "6. Compromissos da CONTRATADA",
+        titulo: "Cláusula sexta. Confidencialidade e proteção das informações",
         texto:
-          "Prestar o cuidado com a mesma enfermeira do primeiro ao último dia, sempre que possível, seguindo o protocolo da coordenação de enfermagem, e acionar a rede médica indicada quando houver sinal de alerta.",
+          "As partes comprometem-se a respeitar integralmente a confidencialidade das informações trocadas, especialmente dados pessoais e dados sensíveis, nos termos da Lei nº 13.709/2018 (LGPD).",
+        paragrafos: [
+          "Parágrafo primeiro. A CONTRATADA utilizará os dados da CONTRATANTE exclusivamente para a execução dos serviços contratados.",
+          "Parágrafo segundo. É vedada qualquer divulgação de informações ou imagens da CONTRATANTE sem autorização expressa e específica.",
+        ],
       },
       {
-        titulo: "7. Compromissos da CONTRATANTE",
+        titulo: "Cláusula sétima. Da responsabilidade",
         texto:
-          "Informar com verdade os dados de saúde e do endereço de atendimento, garantir um adulto de referência na casa durante as visitas e avisar a equipe, com antecedência, se precisar remarcar uma visita.",
+          "A CONTRATADA responde pela adequada prestação dos serviços nos limites do objeto contratual, não se responsabilizando por:",
+        itens: [
+          "intercorrências decorrentes de omissão de informações relevantes pela CONTRATANTE;",
+          "descumprimento de orientações assistenciais;",
+          "eventos decorrentes de condições clínicas que demandem intervenção médica especializada.",
+        ],
+        paragrafos_finais: [
+          "Fica eleito o Foro da Comarca de São Paulo/SP, com renúncia expressa a qualquer outro, por mais privilegiado que seja, para dirimir quaisquer dúvidas, controvérsias ou litígios oriundos deste contrato, inclusive aqueles decorrentes de sua interpretação, execução, inadimplemento, rescisão ou validade.",
+        ],
       },
       {
-        titulo: "8. Dados pessoais e sigilo",
-        texto:
-          "Os dados pessoais e de saúde da CONTRATANTE e do bebê são tratados com sigilo, apenas para prestar o cuidado contratado, conforme a Lei Geral de Proteção de Dados, e ficam acessíveis só à equipe que precisa deles.",
-      },
-      {
-        titulo: "9. Cancelamento e devolução",
-        texto:
-          "Cancelamento, remarcação e devolução seguem a política da Kraamzorg vigente na data da assinatura, entregue à CONTRATANTE junto com este contrato. Texto a definir com a diretoria e o jurídico.",
-      },
-      {
-        titulo: "10. Foro",
-        texto:
-          "As partes elegem o foro do domicílio da CONTRATANTE para resolver qualquer questão deste contrato. Texto a confirmar com o jurídico.",
+        titulo: "Anexo I. Protocolo de serviços",
+        texto: "",
+        grupos: [
+          {
+            titulo: "Para a mãe",
+            itens: [
+              "exame das mamas e consultoria de amamentação;",
+              "recuperação física e cuidados pós-parto;",
+              "acompanhamento da involução uterina;",
+              "avaliação da cicatrização e dos sangramentos;",
+              "bem-estar emocional e escuta;",
+              "apoio para redução de inseguranças e sobrecarga;",
+              "esclarecimento das dúvidas do dia a dia.",
+            ],
+          },
+          {
+            titulo: "Para o bebê",
+            itens: [
+              "acompanhamento do peso, sinais vitais e curva de adaptação;",
+              "observação de icterícia, hidratação e eliminações;",
+              "higiene e curativo do umbigo;",
+              "apoio no banho diário;",
+              "identificação precoce de sinais de alerta;",
+              "orientação sobre o choro e as necessidades do bebê;",
+              "orientação sobre rotina de sono e alimentação.",
+            ],
+          },
+          {
+            titulo: "Para a amamentação",
+            itens: [
+              "laserterapia mamilar, se houver indicação;",
+              "acompanhamento da pega e da posição;",
+              "ajustes práticos para o conforto da mãe e do bebê;",
+              "apoio respeitoso e estímulo à continuidade do aleitamento.",
+            ],
+          },
+          {
+            titulo: "Para a família",
+            itens: [
+              "orientação ao pai e à rede de apoio;",
+              "alinhamento de expectativas, papéis e funções;",
+              "inclusão do acompanhante nos cuidados;",
+              "redução de informações conflitantes;",
+              "organização da rotina doméstica;",
+              "educação prática baseada em evidências.",
+            ],
+          },
+        ],
       },
     ],
     assinaturas:
-      "Assinam este contrato, por meio da plataforma de assinatura eletrônica Autentique, a CONTRATANTE e a CONTRATADA e, como testemunha, quando houver, a pessoa indicada pela CONTRATANTE.",
+      "Por estarem justas e acordadas, as partes assinam este instrumento por meio da plataforma de assinatura eletrônica Autentique, com a testemunha indicada pela CONTRATANTE, quando houver.",
   },
   contrato_kraamzorg: {
     signatario_nome: "Representante Kraamzorg de Teste",
     signatario_email: "assinatura.kraamzorg@exemplo.invalid",
-    razao_social: "Kraamzorg Brasil",
-    documento: "CNPJ a confirmar no cadastro da empresa",
-    endereco: "Endereço a confirmar no cadastro da empresa",
+    razao_social: "KRAAMZORG BRASIL LTDA",
+    documento: "CNPJ 65.294.246/0001-69",
+    endereco:
+      "Rua Doutor Fadlo Haidar, 75, Sala 66, Vila Olímpia, São Paulo/SP, CEP 04545-050",
   },
   cobranca: {
     vencimento_dias: 3,
@@ -123,7 +250,7 @@ export const MENSAGENS_COBRANCA: { chave: string; texto: string }[] = [
   {
     chave: "link_pagamento",
     texto:
-      "Contrato assinado, obrigado! Aqui está o link de pagamento: {link}. Dá para pagar no cartão em até 3x sem juros ou no Pix.",
+      "Contrato assinado, obrigado! Aqui está o link de pagamento: {link}. Dá para pagar no cartão em até 4x sem juros ou no Pix.",
   },
   {
     chave: "pagamento_confirmado",

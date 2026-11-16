@@ -113,6 +113,8 @@ export interface LojaEquipe {
 
 const CHAVE_GLOBAL = "__kraamzorgLojaEquipe";
 
+const TAMANHO_MAXIMO_ANEXO_DEMO = 3_145_728;
+
 export function criarLojaEquipe(agora = Date.now()): LojaEquipe {
   const hoje = hojeEmBrasilia(new Date(agora));
   return {
@@ -167,6 +169,9 @@ function recusar(codigo: string, detalhe = ""): never {
     `demonstração: equipe:${codigo} ${detalhe}`.trim(),
   );
 }
+
+/** Papéis de quem pode ter cadastro de profissional (0057). */
+const PAPEIS_DE_VISITA: Papel[] = ["enfermeira", "coordenacao"];
 
 function semPermissao(motivo: string): never {
   throw new ErroRepositorio("sem_permissao", `demonstração: ${motivo}`);
@@ -329,6 +334,22 @@ export function criarEquipeDemonstracao(
   contexto: ContextoEquipeDemonstracao,
 ): EquipeRepositorio {
   const { tem, bloqueadoPorMfa } = criarContexto(contexto);
+
+  /** Coordenação e diretoria leem qualquer ficha; a enfermeira só a dela (0063). */
+  function leituraDoDocumento(profissionalId: string): LojaEquipe {
+    const l = obterLojaEquipe();
+    const propria = l.profissionais.some(
+      (p) => p.id === profissionalId && p.usuarioId === contexto.usuarioId,
+    );
+    if (
+      !contexto.usuarioId ||
+      bloqueadoPorMfa() ||
+      !(tem("coordenacao", "diretoria") || (tem("enfermeira") && propria))
+    ) {
+      semPermissao("documento da equipe");
+    }
+    return l;
+  }
 
   function exigirCoordenacao(): LojaEquipe {
     if (
@@ -862,9 +883,25 @@ export function criarEquipeDemonstracao(
       ) {
         recusar("usuario_ja_vinculado");
       }
+      // Regras do vínculo da 0057 (api.salvar_profissional)
+      if (pedido.usuarioId) {
+        const login = obterLoja().usuarios.find(
+          (u) => u.id === pedido.usuarioId,
+        );
+        if (!login) recusar("usuario_inexistente");
+        if (!login.papeis.some((p) => PAPEIS_DE_VISITA.includes(p)))
+          recusar("usuario_sem_papel_de_visita");
+      }
       const existente = pedido.id
         ? l.profissionais.find((p) => p.id === pedido.id)
         : undefined;
+      if (
+        existente?.usuarioId &&
+        existente.usuarioId !== (pedido.usuarioId ?? null) &&
+        !tem("diretoria")
+      ) {
+        recusar("troca_de_login_so_diretoria");
+      }
       const campos = {
         usuarioId: pedido.usuarioId ?? null,
         nome,
@@ -886,6 +923,21 @@ export function criarEquipeDemonstracao(
       const nova: ProfissionalDemo = { id: proximoId(l, 30), ...campos };
       l.profissionais.push(nova);
       return { id: nova.id, nova: true };
+    },
+
+    async listarLoginsVinculaveis(profissionalId) {
+      const l = exigirCoordenacao();
+      return obterLoja()
+        .usuarios.filter(
+          (u) =>
+            u.ativo &&
+            u.papeis.some((p) => PAPEIS_DE_VISITA.includes(p)) &&
+            !l.profissionais.some(
+              (p) => p.usuarioId === u.id && p.id !== profissionalId,
+            ),
+        )
+        .map((u) => ({ usuarioId: u.id, nome: u.nome }))
+        .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
     },
 
     async salvarDocumento(pedido) {
@@ -914,6 +966,37 @@ export function criarEquipeDemonstracao(
       };
       l.documentos.push(novo);
       return { id: novo.id };
+    },
+
+    async arquivosDocumentos(profissionalId) {
+      const l = leituraDoDocumento(profissionalId);
+      return {
+        maxBytes: TAMANHO_MAXIMO_ANEXO_DEMO,
+        documentos: l.documentos
+          .filter((d) => d.profissionalId === profissionalId && d.arquivoPath)
+          .map((d) => d.id),
+      };
+    },
+
+    async anexarDocumento(documentoId, caminho) {
+      const l = exigirCoordenacao();
+      const d = l.documentos.find((x) => x.id === documentoId);
+      if (!d) recusar("documento_inexistente");
+      if (
+        !caminho.startsWith(`profissionais/${d.profissionalId}/documentos/${d.id}-`)
+      )
+        recusar("caminho_invalido");
+      const anterior = d.arquivoPath ?? null;
+      d.arquivoPath = caminho;
+      return { caminhoAnterior: anterior };
+    },
+
+    async caminhoDocumento(documentoId) {
+      const d = obterLojaEquipe().documentos.find((x) => x.id === documentoId);
+      if (!d) recusar("documento_inexistente");
+      leituraDoDocumento(d.profissionalId);
+      if (!d.arquivoPath) recusar("sem_arquivo");
+      return d.arquivoPath;
     },
 
     async salvarBloqueio(pedido) {

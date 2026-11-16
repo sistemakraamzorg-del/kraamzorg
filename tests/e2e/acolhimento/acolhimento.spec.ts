@@ -89,16 +89,18 @@ test("Início abre pelo dia, com a frase de estado em vez da palavra da aba (DES
   await expect(
     page.getByRole("heading", {
       level: 1,
-      name: /^(Domingo|Segunda|Terça|Quarta|Quinta|Sexta|Sábado), \d{2}\/\d{2}$/,
+      name: "Início",
     }),
   ).toBeVisible();
+  // A saudação do dia fica no parágrafo logo abaixo do título.
+  await expect(page.getByText(/^(Bom dia|Boa tarde|Boa noite), /)).toBeVisible();
   // A frase de estado é um parágrafo; o trio de cartões-resumo logo abaixo
   // (direção "Colo", v4.4) também junta "transferências" e "atrasada" no
   // texto do bloco, então o seletor olha só o parágrafo da frase.
   await expect(
-    page.locator("p").filter({
-      hasText: /transferências?.*(vencem? hoje|atrasadas?|nenhuma tarefa)/,
-    }),
+    page
+      .getByText(/transferências?.*(vencem? hoje|atrasadas?|nenhuma tarefa)/)
+      .first(),
   ).toBeVisible();
   await expect(page).toHaveTitle(/^Início/);
   await semRolagemLateral(page);
@@ -115,39 +117,33 @@ test("pipeline no celular: página sem rolagem lateral, busca à vista e filtros
   await expect(page.getByRole("searchbox", { name: "Buscar" })).toBeVisible();
   await expect(page.getByLabel("Região")).toBeHidden();
   await page.getByRole("button", { name: /^Filtros/ }).click();
-  const folha = page.getByRole("dialog", { name: "Filtrar o pipeline" });
+  const folha = page.getByRole("dialog", { name: "Filtrar as vendas" });
   await expect(folha.getByLabel("Região")).toBeVisible();
   await expect(
     folha.getByRole("button", { name: "Mostrar famílias" }),
   ).toBeVisible();
 });
 
-test("tela sem módulo diz o que a pessoa vai ter, sem ler a especificação (DESIGN.md 11.7)", async ({
+test("nenhum início fica em construção: o financeiro já tem o resumo do dia (DESIGN.md 11.7)", async ({
   page,
 }) => {
-  // /hoje virou tela de verdade no P38, /notas no P43 e /financeiro no P46;
-  // o início da coordenação e da diretoria, no polimento da direção Colo. O
-  // início do financeiro segue sem módulo até o P46 receber o resumo do dia.
+  // Todos os módulos têm tela; o componente de "em construção" ficou sem uso.
+  // O início do financeiro agora mostra cobranças e recebimentos.
   await entrarComo(page, "Financeiro");
   await page.goto("/inicio");
 
   await expect(
-    page.getByRole("heading", {
-      level: 2,
-      name: "Esta parte ainda está em construção.",
-    }),
+    page.getByRole("heading", { level: 1, name: "Início" }),
   ).toBeVisible();
-  await expect(page.getByText(/aparecer aqui|régua de dias/)).toHaveCount(0);
-  await expect(
-    page.getByText(/Aqui você vai ver o que pede atenção no financeiro/),
-  ).toBeVisible();
+  await expect(page.getByText(/em construção/)).toHaveCount(0);
+  await expect(page.getByText(/cobranças? vencidas?/).first()).toBeVisible();
 });
 
 test("números do mês em frase, uma linha por métrica, com a meta ao lado (DESIGN.md 11.10)", async ({
   page,
 }) => {
   await entrarComo(page, "Diretoria");
-  await page.goto("/agente");
+  await page.goto("/agente?aba=metricas");
 
   const lista = page.getByRole("list", { name: "Números do mês da Isadora" });
   await expect(lista).toBeVisible();

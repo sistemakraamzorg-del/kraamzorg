@@ -699,9 +699,9 @@ export function criarAssistencialDemonstracao(
       });
     },
 
-    async telefoneSupervisao() {
+    async telefoneCoordenacao() {
       exigirSessao("enfermeira", "coordenacao", "diretoria");
-      return loja().parametros.supervisaoTelefone;
+      return loja().parametros.coordenacaoTelefone;
     },
 
     async situacaoContatoMedico(familiaId) {

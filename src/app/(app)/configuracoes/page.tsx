@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Card, CardBody, Eyebrow, Nota } from "@/components/mockup";
 import { CabecalhoTela } from "@/components/shell/cabecalho-tela";
 import { ChaveDeCasa } from "@/components/ilustracoes";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
@@ -32,6 +34,25 @@ const ABAS_COORDENACAO: AbaConfiguracoes[] = [
   { chave: "termos-alerta", rotulo: "Termos de alerta" },
 ];
 
+/** Os três blocos de atalho do mockup, apontando para as abas que já existem. */
+const ATALHOS: { titulo: string; texto: string; abas: string[] }[] = [
+  {
+    titulo: "Catálogo",
+    texto: "Pacotes e versões de preço, condições de pagamento.",
+    abas: ["pacotes", "condicoes"],
+  },
+  {
+    titulo: "Operação",
+    texto: "Cidades e regiões atendidas e a régua de contato.",
+    abas: ["regioes", "regua"],
+  },
+  {
+    titulo: "Agente e segurança",
+    texto: "Mensagens da família e termos que disparam alerta.",
+    abas: ["mensagens", "termos-alerta"],
+  },
+];
+
 const BLOCO_TABELA =
   "min-[720px]:rounded-3 min-[720px]:bg-superficie min-[720px]:shadow-1 min-[720px]:p-4 lg:p-5";
 
@@ -62,8 +83,27 @@ export default async function PaginaConfiguracoes({
     ? abaPedida!
     : abas[0]!.chave;
 
+  // Item 7: a proposta manda para cá e o link leva de volta. Só caminho interno de proposta.
+  const voltarPedido = (await searchParams).voltar;
+  const voltarPara = Array.isArray(voltarPedido)
+    ? voltarPedido[0]
+    : voltarPedido;
+  const voltarProposta =
+    voltarPara &&
+    /^\/familias\/[0-9a-f-]{36}\/proposta$/.test(voltarPara)
+      ? voltarPara
+      : null;
+
   return (
     <>
+      {voltarProposta && vePreco ? (
+        <Link
+          href={voltarProposta}
+          className="text-apoio text-texto-2 hover:text-texto min-h-toque -ml-1 inline-flex items-center gap-1.5 pt-2 font-medium no-underline"
+        >
+          Voltar para a proposta
+        </Link>
+      ) : null}
       <CabecalhoTela
         titulo="Configurações"
         subtitulo={
@@ -72,12 +112,16 @@ export default async function PaginaConfiguracoes({
             : "Os termos que disparam alerta ou bloqueio para a equipe de saúde."
         }
       />
-      <div className="mt-4">
+      <Nota className="mt-3.5">
+        <b>Tudo nesta tela a própria Kraamzorg pode mudar,</b> sem pedir nada à
+        equipe técnica.
+      </Nota>
+      <div className="mt-3.5">
         <AbasConfiguracoes abas={abas} ativa={aba} />
       </div>
       {/* Tela densa (DESIGN.md, 2: Restrained): as tabelas moram num bloco
           branco no computador; no celular cada linha já vira um cartão. */}
-      <div className="pt-6">
+      <div className="pt-3.5">
         {aba === "parametros" && vePreco ? (
           <div className={BLOCO_TABELA}>
             <SecaoParametros />
@@ -101,11 +145,36 @@ export default async function PaginaConfiguracoes({
         ) : (
           <EstadoVazio
             ilustracao={<ChaveDeCasa tamanho={104} />}
-            titulo="Esta seção não está disponível para o seu papel"
+            titulo="Esta seção não faz parte da sua função"
             texto="Volte para os termos de alerta ou fale com a diretoria se precisar de mais acesso."
           />
         )}
       </div>
+      {vePreco ? (
+        <div className="mt-3.5 grid grid-cols-1 gap-3.5 lg:grid-cols-3">
+          {ATALHOS.map((a) => (
+            <Card key={a.titulo}>
+              <CardBody>
+                <Eyebrow>{a.titulo}</Eyebrow>
+                <p className="mt-[7px] text-[11.5px] leading-[1.7]">
+                  {a.texto}
+                </p>
+                <div className="mt-2 flex flex-wrap gap-x-3">
+                  {a.abas.map((chave) => (
+                    <Link
+                      key={chave}
+                      href={`/configuracoes?aba=${chave}`}
+                      className="text-dourado-texto inline-flex min-h-11 items-center text-[12.5px] font-medium underline underline-offset-2 lg:min-h-8"
+                    >
+                      {ABAS_DIRETORIA.find((x) => x.chave === chave)?.rotulo}
+                    </Link>
+                  ))}
+                </div>
+              </CardBody>
+            </Card>
+          ))}
+        </div>
+      ) : null}
     </>
   );
 }

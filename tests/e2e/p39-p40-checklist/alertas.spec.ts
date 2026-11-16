@@ -31,7 +31,7 @@ test.describe("Alertas clínicos", () => {
       "Acionar supervisão médica imediatamente e orientar a família a procurar emergência pediátrica.",
     );
     await expect(
-      alerta.getByRole("link", { name: "Ligar para a supervisão" }),
+      alerta.getByRole("link", { name: "Ligar para a coordenação clínica" }),
     ).toBeVisible();
     await expect(
       alerta.getByRole("button", { name: "Registrar acionamento" }),
@@ -51,7 +51,7 @@ test.describe("Alertas clínicos", () => {
     const alerta = page.getByRole("article", { name: /^RN-08, / });
     await expect(alerta).toBeVisible();
     await expect(
-      alerta.getByText("Você acompanha este alerta em leitura."),
+      alerta.getByText(/Você acompanha este alerta sem editar\./),
     ).toBeVisible();
     await expect(alerta.getByRole("button")).toHaveCount(0);
   });
@@ -83,7 +83,7 @@ test.describe("Alertas clínicos", () => {
 
     const alerta = page.getByRole("article", { name: /^RN-08, / });
     await expect(alerta).toBeVisible();
-    await expect(alerta).toContainText("Para fechar falta:");
+    await expect(alerta).toContainText("Para fechar, ainda falta registrar:");
     const fechar = alerta.getByRole("button", { name: "Fechar o alerta" });
     await expect(fechar).toBeDisabled();
 
@@ -96,7 +96,7 @@ test.describe("Alertas clínicos", () => {
 
     // Faltam a orientação médica e a conduta: continua sem fechar.
     await expect(page.getByRole("article", { name: /^RN-08, / })).toContainText(
-      "Para fechar falta: orientação médica recebida",
+      "Para fechar, ainda falta registrar: orientação médica recebida",
     );
     await expect(
       page
@@ -138,8 +138,7 @@ test.describe("Janelas de apoio (DOC 4)", () => {
   }) => {
     await entrarComo(page, "Enfermeira");
     await page.goto(`/visita/${idVisita(4)}`);
-    await page.getByRole("button", { name: /Ver todas as etapas/ }).click();
-    await page.getByRole("button", { name: /Mamas e amamentação/ }).click();
+    await page.getByRole("tab", { name: /Amamentação/ }).click();
 
     await page.getByRole("button", { name: /Consultar: Escala LATCH/ }).click();
     const latch = page.getByRole("dialog");

@@ -133,18 +133,6 @@ describe("CartaoTransferencia (P27 item 2)", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("pausa vencida com a transferência aberta aparece em vermelho (PRD 11.7)", () => {
-    render(
-      <CartaoTransferencia
-        transferencia={transferencia({ pausaVenceu: true })}
-        agora={AGORA}
-      />,
-    );
-    expect(
-      screen.getByText("A Isadora voltou a responder"),
-    ).toBeInTheDocument();
-  });
-
   it("assumida por quem vê: diz 'Você assumiu' com a hora", () => {
     render(
       <CartaoTransferencia

@@ -6,12 +6,15 @@ import type {
   Assinante,
   CobrancaDoContrato,
   DadosParaContrato,
+  EstadoCivil,
   EtapaContrato,
   PessoaDoContrato,
   ReservaEnvioContrato,
   SituacaoContrato,
 } from "../tipos-contrato";
+import { ROTULO_ESTADO_CIVIL } from "../tipos-contrato";
 import {
+  clausulasAlteradasDoBanco,
   enderecoDoBanco,
   kraamzorgDoBanco,
   modeloDoBanco,
@@ -105,6 +108,12 @@ export function situacaoDoBanco(valor: Json): SituacaoContrato {
   };
 }
 
+function estadoCivilDoBanco(v: Json | undefined): EstadoCivil | null {
+  return typeof v === "string" && v in ROTULO_ESTADO_CIVIL
+    ? (v as EstadoCivil)
+    : null;
+}
+
 function pessoaDoBanco(valor: Json | undefined): PessoaDoContrato {
   const p = objeto(valor);
   return {
@@ -129,6 +138,14 @@ export function dadosParaContratoDoBanco(valor: Json): DadosParaContrato {
       variante: k.variante === "presente" ? "presente" : "completa",
       conta: contaDoBanco(k.conta),
       parcelasMaxSemJuros: numero(k.parcelas_max_sem_juros) || 1,
+      modelo:
+        k.modelo === "gemelar" || k.modelo === "extensao" ? k.modelo : "padrao",
+      formaPagamento:
+        k.forma_pagamento === "pix" || k.forma_pagamento === "cartao"
+          ? k.forma_pagamento
+          : null,
+      condicoesEspeciais: texto(k.condicoes_especiais),
+      clausulasAlteradas: clausulasAlteradasDoBanco(k.clausulas_alteradas),
     },
     pacote: {
       nome: String(pa.nome ?? ""),
@@ -146,6 +163,8 @@ export function dadosParaContratoDoBanco(valor: Json): DadosParaContrato {
     contratante: {
       ...contratante,
       dataNascimento: contratante.dataNascimento ?? "",
+      estadoCivil: estadoCivilDoBanco(objeto(r.contratante).estado_civil),
+      profissao: texto(objeto(r.contratante).profissao),
     },
     pagador: r.pagador ? pessoaDoBanco(r.pagador) : null,
     testemunha: t

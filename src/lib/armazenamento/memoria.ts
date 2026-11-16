@@ -37,6 +37,11 @@ export function criarArmazenamentoMemoria(): ArmazenamentoPrivado {
       arquivos.set(caminho, { bytes: new Uint8Array(conteudo), contentType });
     },
 
+    async remover(caminho) {
+      if (!caminhoValido(caminho)) return;
+      mapa().delete(caminho);
+    },
+
     async ler(caminho) {
       if (!caminhoValido(caminho)) return null;
       return mapa().get(caminho)?.bytes ?? null;

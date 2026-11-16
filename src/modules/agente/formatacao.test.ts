@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  pausaVenceuComTransferenciaAberta,
   primeiroNome,
   quandoRecebida,
   quemConduzAConversa,
@@ -145,53 +144,33 @@ describe("primeiroNome", () => {
   });
 });
 
-describe("pausaVenceuComTransferenciaAberta (PRD 11.7, faixa vermelha)", () => {
+describe("situacaoDaConversa com transferência aberta (0053, A-01)", () => {
   const agora = new Date("2026-09-24T15:00:00.000Z");
+  const base = {
+    classificacao: "lead" as const,
+    agenteEncerradoEm: null,
+    agentePausadoAte: "2026-09-24T14:00:00.000Z",
+  };
 
-  it("pausa vencida com transferência aberta: vermelho", () => {
+  it("pausa vencida com transferência aberta continua pausada", () => {
     expect(
-      pausaVenceuComTransferenciaAberta(
-        {
-          agentePausadoAte: "2026-09-24T14:00:00.000Z",
-          agenteEncerradoEm: null,
-        },
-        true,
-        agora,
-      ),
-    ).toBe(true);
+      situacaoDaConversa({ ...base, transferenciaAbertaId: "h1" }, agora),
+    ).toBe("pausada");
   });
 
-  it("pausa ainda valendo, sem transferência ou em humano_comercial: nada", () => {
+  it("pausa vencida sem transferência volta para a Isadora", () => {
     expect(
-      pausaVenceuComTransferenciaAberta(
-        {
-          agentePausadoAte: "2026-09-24T16:00:00.000Z",
-          agenteEncerradoEm: null,
-        },
-        true,
+      situacaoDaConversa({ ...base, transferenciaAbertaId: null }, agora),
+    ).toBe("isadora");
+  });
+
+  it("devolvida à Isadora (sem pausa) responde mesmo com transferência", () => {
+    expect(
+      situacaoDaConversa(
+        { ...base, agentePausadoAte: null, transferenciaAbertaId: "h1" },
         agora,
       ),
-    ).toBe(false);
-    expect(
-      pausaVenceuComTransferenciaAberta(
-        {
-          agentePausadoAte: "2026-09-24T14:00:00.000Z",
-          agenteEncerradoEm: null,
-        },
-        false,
-        agora,
-      ),
-    ).toBe(false);
-    expect(
-      pausaVenceuComTransferenciaAberta(
-        {
-          agentePausadoAte: "2026-09-24T14:00:00.000Z",
-          agenteEncerradoEm: "2026-09-24T13:00:00.000Z",
-        },
-        true,
-        agora,
-      ),
-    ).toBe(false);
+    ).toBe("isadora");
   });
 });
 

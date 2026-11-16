@@ -5,16 +5,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
-  ArrowRight,
   Baby,
-  BookOpen,
+  Check,
   CircleCheck,
   ClipboardList,
   Droplet,
   House,
   PenLine,
-  Sprout,
-  Thermometer,
   TriangleAlert,
   UserRound,
 } from "lucide-react";
@@ -93,11 +90,16 @@ import { VisaoDosDados } from "../componentes/visao-dos-dados";
 import type { AlertaNaTela } from "../tipos";
 import { acaoAcionarFreioDoChecklist } from "./acoes";
 import { textos } from "./textos";
+import { FaixaHorario } from "./faixa-horario";
+import { Card, CardBody, CardHead } from "@/components/mockup";
+import { LinhaEvolucao } from "./linha-evolucao";
 import { useChecklist, type Aparelho } from "./use-checklist";
 
 /**
- * Checklist diário (DOC 2) na casa da família (P39, fluxos.md fluxo A):
- * oito etapas, uma por tela, um toque por pergunta, cada resposta gravada
+ * Checklist diário (DOC 2) na casa da família (P39; ficha da reunião de
+ * 15/10): abertura no alto, três blocos de navegação livre (um aberto por
+ * vez) e encerramento embaixo, na ordem que a definição do instrumento
+ * manda. Um toque por pergunta, cada resposta gravada
  * no aparelho na mesma hora, sem conexão como estado normal. Nada vem
  * marcado. O alerta clínico dispara no campo, no próprio aparelho, e a
  * faixa mostra a conduta aprovada. O registro se assina uma vez, no
@@ -108,6 +110,11 @@ export interface TelaChecklistProps {
   usuarioId: string;
   /** Para onde o botão de voltar leva ("/hoje" para a enfermeira). */
   voltarPara: string;
+  /**
+   * Fim do checklist já feito: a grade com todos os dias e todas as marcações
+   * (`DiaADia`), montada no servidor e só exibida na visão do registro assinado.
+   */
+  fimDoChecklist?: React.ReactNode;
   /** Injetáveis (teste); em uso normal são os do aparelho. */
   aparelho?: Aparelho;
   agora?: () => Date;
@@ -142,6 +149,7 @@ function ChecklistComInstrumento({
   checklist,
   usuarioId,
   voltarPara,
+  fimDoChecklist,
   aparelho,
   agora = () => new Date(),
 }: TelaChecklistProps) {
@@ -168,6 +176,7 @@ function ChecklistComInstrumento({
         c={c}
         voltarPara={voltarPara}
         usuarioId={usuarioId}
+        fimDoChecklist={fimDoChecklist}
       />
     );
   }
@@ -224,14 +233,11 @@ const ICONE_DA_ETAPA: Record<
   string,
   React.ComponentType<{ className?: string }>
 > = {
-  chegada: House,
+  abertura: House,
   puerpera: UserRound,
-  sinais_vitais: Thermometer,
-  mamas: Droplet,
-  bebe: Baby,
-  orientacoes: BookOpen,
-  emocional: Sprout,
-  resumo: PenLine,
+  recem_nascido: Baby,
+  amamentacao: Droplet,
+  encerramento: PenLine,
 };
 
 /**
@@ -463,12 +469,43 @@ function Edicao({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [definicao, rascunho.respostas, checklist.ultimoDia],
   );
-  const indice = Math.min(Math.max(rascunho.etapa, 0), etapas.length - 1);
-  const etapa = etapas[indice]!;
-  const ehResumo = etapa.id === "resumo";
+  const abas = etapas.filter((e) => e.lugar === "bloco");
+  const aberturas = etapas.filter((e) => e.lugar === "abertura");
+  const encerramentos = etapas.filter((e) => e.lugar === "encerramento");
+  // O aparelho guarda o bloco aberto; abertura e encerramento não são abas.
+  const salva = etapas[rascunho.etapa];
+  const etapa =
+    salva?.lugar === "bloco" ? salva : (abas[0] ?? encerramentos[0]!);
+  const indice = etapas.indexOf(etapa);
 
   const [bebeAtivo, definirBebeAtivo] = React.useState(c.bebes[0]?.id);
   const [listaAberta, definirListaAberta] = React.useState(false);
+  // A abertura trava depois de preenchida: quem volta à visita já a
+  // encontra fechada; "Alterar a abertura" reabre.
+  const [aberturaAberta, definirAberturaAberta] = React.useState(() =>
+    etapas
+      .filter((e) => e.lugar === "abertura")
+      .some((e) =>
+        e.blocosDaDefinicao.some((bloco) =>
+          bloco.campos.some(
+            (campo) =>
+              campo.tipo !== "automatico" &&
+              campoVisivel(campo, {
+                definicao,
+                respostas: rascunho.respostas,
+                contexto,
+              }) &&
+              !estaRespondido(
+                campo,
+                lerValor(rascunho.respostas, {
+                  bloco: bloco.id,
+                  campo: campo.id,
+                }),
+              ),
+          ),
+        ),
+      ),
+  );
   const [sinaisAberto, definirSinaisAberto] = React.useState(false);
   const [alertaAberto, definirAlertaAberto] =
     React.useState<AlertaNaTela | null>(null);
@@ -485,8 +522,13 @@ function Edicao({
     string | null
   >(null);
   const tituloRef = React.useRef<HTMLHeadingElement>(null);
+  const primeiraVez = React.useRef(true);
 
   React.useEffect(() => {
+    if (primeiraVez.current) {
+      primeiraVez.current = false;
+      return;
+    }
     tituloRef.current?.focus();
   }, [indice]);
 
@@ -513,8 +555,10 @@ function Edicao({
 
   const doc4 = checklist.instrumentoDoc4;
   const apoiosDoCampo = (bloco: string, campo: string): Bloco[] =>
-    (doc4?.blocos ?? []).filter(
-      (b) => b.apoia_campo?.split(":")[1] === `${bloco}.${campo}`,
+    (doc4?.blocos ?? []).filter((b) =>
+      (b.apoia_campo?.split(":")[1] ?? "")
+        .split(",")
+        .includes(`${bloco}.${campo}`),
     );
 
   const nomesDeOutras: string[] = []; // o aparelho guarda só as famílias do dia (P38)
@@ -551,6 +595,18 @@ function Edicao({
     );
   }
 
+  /** Copia a hora da chegada para o campo "Horário" (escondido), sem digitar. */
+  const copiarChegada = React.useCallback(
+    (hora: string) => {
+      const alvo = { bloco: "1", campo: "horario" };
+      if (lerValor(rascunho.respostas, alvo) !== hora) {
+        c.aoMudarCampo(alvo, hora, true);
+      }
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rascunho.respostas, c.aoMudarCampo],
+  );
+
   function renderCampo(bloco: Bloco, campo: Campo, bebe?: string) {
     const endereco: EnderecoCampo = { bloco: bloco.id, campo: campo.id, bebe };
     const ambiente = {
@@ -560,6 +616,8 @@ function Edicao({
       bebe,
     };
     if (!campoVisivel(campo, ambiente)) return null;
+    // O horário de chegada é um só: o da faixa "Chegada" (visita.checkin_em).
+    if (bloco.id === "1" && campo.id === "horario") return null;
     const caminho = `${bloco.id}.${campo.id}`;
     const doCampo = semRegistro.filter(
       (a) => a.campo === caminho && (a.bebeId ?? undefined) === bebe,
@@ -604,7 +662,7 @@ function Edicao({
           <FaixaDoAlerta
             key={a.chave}
             alerta={a}
-            telefone={checklist.parametros.supervisaoTelefone}
+            telefone={checklist.parametros.coordenacaoTelefone}
             semSinal={!c.online}
             aoRegistrar={definirAlertaAberto}
             anunciar={i === 0}
@@ -647,44 +705,67 @@ function Edicao({
     );
   }
 
-  function conteudoDaEtapa() {
-    if (etapa.porBebe) {
+  /**
+   * Os blocos de uma parte da visita. Os blocos por bebê ficam sob a aba
+   * do bebê (gêmeos), com a curva de peso; os demais vêm depois, uma vez.
+   */
+  function conteudoDe(e: EtapaMontada) {
+    const doBebe = e.blocosDaDefinicao.filter((b) => b.repete_por_bebe);
+    const comuns = e.blocosDaDefinicao.filter(
+      (b) => !b.repete_por_bebe && b.id !== "assinatura",
+    );
+    let porBebe: React.ReactNode = null;
+    if (doBebe.length > 0) {
       if (semBebe) {
-        return (
+        porBebe = (
           <EstadoVazio
             nivelTitulo="h3"
             titulo={textos.semBebeTitulo}
             texto={textos.semBebeTexto}
           />
         );
-      }
-      const ativo = c.bebes.find((b) => b.id === bebeAtivo) ?? c.bebes[0]!;
-      return (
-        <div className="flex flex-col gap-6">
-          {c.bebes.length > 1 ? (
-            <AbasPilula
-              rotulo={textos.abasBebes}
-              ativa={ativo.id}
-              aoEscolher={definirBebeAtivo}
-              abas={c.bebes.map((b) => ({ valor: b.id, rotulo: b.rotulo }))}
-              className="self-start"
+      } else {
+        const ativo = c.bebes.find((b) => b.id === bebeAtivo) ?? c.bebes[0]!;
+        porBebe = (
+          <div className="flex flex-col gap-6">
+            {c.bebes.length > 1 ? (
+              <AbasPilula
+                rotulo={textos.abasBebes}
+                ativa={ativo.id}
+                aoEscolher={definirBebeAtivo}
+                abas={c.bebes.map((b) => ({ valor: b.id, rotulo: b.rotulo }))}
+                className="self-start"
+              />
+            ) : (
+              <p className="text-apoio text-texto-2">{ativo.rotulo}</p>
+            )}
+            {doBebe.map((b) => renderBloco(b, ativo.id))}
+            <CurvaDePeso
+              curva={curvaDoBebe(checklist, ativo.id, rascunho.respostas)}
             />
-          ) : (
-            <p className="text-apoio text-texto-2">{ativo.rotulo}</p>
-          )}
-          {etapa.blocosDaDefinicao.map((b) => renderBloco(b, ativo.id))}
-          <CurvaDePeso
-            curva={curvaDoBebe(checklist, ativo.id, rascunho.respostas)}
-          />
-        </div>
-      );
+          </div>
+        );
+      }
     }
     return (
       <div className="flex flex-col gap-8">
-        {etapa.blocosDaDefinicao
-          .filter((b) => b.id !== "assinatura")
-          .map((b) => renderBloco(b))}
+        {porBebe}
+        {comuns.map((b) => renderBloco(b))}
       </div>
+    );
+  }
+
+  /** Vai para uma parte: o bloco abre na aba; abertura e encerramento rolam até lá. */
+  function irPara(i: number) {
+    const alvo = etapas[i];
+    if (!alvo) return;
+    if (alvo.lugar === "bloco") c.irParaEtapa(i);
+    if (alvo.lugar === "abertura") definirAberturaAberta(true);
+    const id = alvo.lugar === "bloco" ? "secao-abas" : `secao-${alvo.id}`;
+    requestAnimationFrame(() =>
+      document
+        .getElementById(id)
+        ?.scrollIntoView({ behavior: "smooth", block: "start" }),
     );
   }
 
@@ -798,7 +879,7 @@ function Edicao({
           <button
             type="button"
             onClick={() => definirListaAberta(true)}
-            aria-label={textos.verEtapas(indice + 1, etapas.length)}
+            aria-label={textos.verEtapas}
             className="rounded-pilula bg-superficie shadow-1 min-h-toque hover:bg-areia-clara ease-estado inline-flex shrink-0 items-center gap-2 py-1 pr-4 pl-1 transition-colors duration-140"
           >
             <AnelProgresso segmentos={segmentos} tamanho={36} espessura={4} />
@@ -809,7 +890,20 @@ function Edicao({
         </div>
       </header>
 
+      <FaixaHorario
+        visita={checklist.visita}
+        banco={c.aparelho?.banco ?? null}
+        usuarioId={usuarioId}
+        parte="chegada"
+        aoSaberChegada={copiarChegada}
+      />
       <AvisoSemSinal c={c} />
+      <div className="mt-3">
+        <LinhaEvolucao
+          diaAtual={checklist.visita.diaNumero}
+          diasContratados={checklist.diasContratados}
+        />
+      </div>
       {freioAtivo ? (
         <FaixaAlerta variante="sensivel" titulo={textos.freio} className="mt-3">
           {freioAvisoAberto === "ok"
@@ -842,107 +936,206 @@ function Edicao({
       <h1 className="sr-only">
         {textos.paginaTitulo(checklist.visita.diaNumero)}
       </h1>
-      <div className="mt-3 flex flex-col gap-4">
-        {/* Bloco da etapa (DESIGN.md, 2.5): o agora em dourado-claro, em
-            forma colo, com o assunto no tile e a barra das perguntas. */}
-        <section
-          aria-labelledby="titulo-etapa"
-          className={cn(
-            "flex flex-col gap-4 px-5 pt-5",
-            semTom
-              ? "rounded-3 bg-superficie border-linha border pb-5"
-              : "rounded-colo bg-dourado-claro pb-11",
-          )}
-        >
-          <div className="flex items-start gap-4">
-            <TileIcone
-              tom={semTom ? "branco" : "dourado"}
-              forma="quadrado"
-              tamanho="g"
-              className={semTom ? "border-linha border" : undefined}
+      <div className="mt-3 flex flex-col gap-6">
+        {aberturas.map((e) => {
+          const IconeAbertura = ICONE_DA_ETAPA[e.id] ?? ClipboardList;
+          const completa = estadosDasEtapas[etapas.indexOf(e)] === "completa";
+          return (
+            <section
+              key={e.id}
+              id={`secao-${e.id}`}
+              aria-labelledby={`titulo-${e.id}`}
+              className="rounded-3 border-linha bg-superficie flex scroll-mt-28 flex-col gap-4 border p-5"
             >
-              <IconeEtapa />
-            </TileIcone>
-            <div className="min-w-0 flex-1">
-              <p className="text-apoio text-texto-2 font-medium">
-                {textos.etapa(indice + 1, etapas.length)}
-              </p>
-              <h2
-                id="titulo-etapa"
-                ref={tituloRef}
-                tabIndex={-1}
-                className="font-titulo text-display text-texto outline-none"
-              >
-                {etapa.rotulo}
-              </h2>
-            </div>
-            {daVisita.total > 0 ? (
-              <div className="flex shrink-0 flex-col items-center gap-1">
-                {/* O anel encaixado num disco branco: a trilha neutra e o
-                    dourado da etapa atual aparecem sobre o branco, não
-                    sobre o dourado do bloco. */}
-                <span className="rounded-pilula bg-superficie p-1.5">
-                  <AnelProgresso
-                    segmentos={segmentos}
-                    tamanho={80}
-                    espessura={7}
-                    centro={
-                      <span className="font-titulo text-numero-sm text-texto font-medium tabular-nums">
-                        {pctVisita}
-                        <span className="text-apoio">%</span>
-                      </span>
-                    }
-                  />
-                </span>
-                <span className="text-mini text-texto font-medium">
-                  <span className="sr-only">
-                    {textos.visitaRespondida(pctVisita)}
-                  </span>
-                  <span aria-hidden="true">{textos.daVisita}</span>
-                </span>
+              <div className="flex items-center gap-3">
+                <TileIcone
+                  tom={semTom ? "branco" : "areia"}
+                  forma="quadrado"
+                  tamanho="p"
+                  className={semTom ? "border-linha border" : undefined}
+                >
+                  <IconeAbertura />
+                </TileIcone>
+                <h2
+                  id={`titulo-${e.id}`}
+                  className="font-titulo text-2 text-texto min-w-0 flex-1 font-medium"
+                >
+                  {e.rotulo}
+                </h2>
+                {completa ? (
+                  <Selo variante="sucesso">{textos.abertura.registrada}</Selo>
+                ) : null}
               </div>
-            ) : null}
-          </div>
-          {!ehResumo && contagem.total > 0 ? (
-            <BarraProgresso
-              valor={contagem.respondidas}
-              total={contagem.total}
-              trilha={semTom ? "neutra" : "dourada"}
-              texto={textos.respondidasNaEtapa(
-                contagem.respondidas,
-                contagem.total,
+              {aberturaAberta ? (
+                <>
+                  {conteudoDe(e)}
+                  {completa ? (
+                    <Botao
+                      variante="secundario"
+                      onClick={() => definirAberturaAberta(false)}
+                    >
+                      {textos.abertura.fechar}
+                    </Botao>
+                  ) : null}
+                </>
+              ) : (
+                <>
+                  <p className="text-corpo text-texto-2">
+                    {textos.abertura.travada}
+                  </p>
+                  <Botao
+                    variante="secundario"
+                    onClick={() => definirAberturaAberta(true)}
+                  >
+                    {textos.abertura.alterar}
+                  </Botao>
+                </>
               )}
-              textoCompleta={textos.etapaRespondida}
+            </section>
+          );
+        })}
+
+        {etapa.lugar === "bloco" ? (
+          <div id="secao-abas" className="flex scroll-mt-28 flex-col gap-4">
+            <AbasPilula
+              rotulo={textos.abasRotulo}
+              ativa={etapa.id}
+              larga
+              aoEscolher={(id) =>
+                c.irParaEtapa(etapas.findIndex((e) => e.id === id))
+              }
+              abas={abas.map((e) => ({
+                valor: e.id,
+                rotulo: (
+                  <>
+                    {e.rotulo}
+                    {estadosDasEtapas[etapas.indexOf(e)] === "completa" ? (
+                      <Check className="size-4 shrink-0" aria-hidden="true" />
+                    ) : null}
+                  </>
+                ),
+              }))}
             />
-          ) : null}
-        </section>
-
-        {conteudoDaEtapa()}
-
-        {ehResumo ? (
-          <ResumoEAssinatura
-            checklist={checklist}
-            c={c}
-            usuarioId={usuarioId}
-            etapas={etapas}
-            pendencias={pendencias}
-            aguardando={aguardando}
-            campoDe={campoDe}
-            semRegistro={semRegistro}
-            irParaEtapa={c.irParaEtapa}
-            semBebe={semBebe}
-            aoAssinar={() => definirAssinarAberto(true)}
-            renderBloco={renderBloco}
-            comemorar={!semTom && alertas.length === 0}
-          />
+            {/* Bloco da etapa (DESIGN.md, 2.5): o agora em dourado-claro, em
+              forma colo, com o assunto no tile e a barra das perguntas. */}
+            <section
+              aria-labelledby="titulo-etapa"
+              className={cn(
+                "flex flex-col gap-4 px-5 pt-5",
+                semTom
+                  ? "rounded-3 bg-superficie border-linha border pb-5"
+                  : "rounded-3 border-linha bg-superficie shadow-1 border pb-5",
+              )}
+            >
+              <div className="flex items-start gap-4">
+                <TileIcone
+                  tom={semTom ? "branco" : "dourado"}
+                  forma="quadrado"
+                  tamanho="g"
+                  className={semTom ? "border-linha border" : undefined}
+                >
+                  <IconeEtapa />
+                </TileIcone>
+                <div className="min-w-0 flex-1">
+                  <p className="text-apoio text-texto-2 font-medium">
+                    {textos.blocoAberto}
+                  </p>
+                  <h2
+                    id="titulo-etapa"
+                    ref={tituloRef}
+                    tabIndex={-1}
+                    className="font-titulo text-display text-texto outline-none"
+                  >
+                    {etapa.rotulo}
+                  </h2>
+                </div>
+                {daVisita.total > 0 ? (
+                  <div className="flex shrink-0 flex-col items-center gap-1">
+                    {/* O anel encaixado num disco branco: a trilha neutra e o
+                      dourado da etapa atual aparecem sobre o branco, não
+                      sobre o dourado do bloco. */}
+                    <span className="rounded-pilula bg-superficie p-1.5">
+                      <AnelProgresso
+                        segmentos={segmentos}
+                        tamanho={80}
+                        espessura={7}
+                        centro={
+                          <span className="font-titulo text-numero-sm text-texto font-medium tabular-nums">
+                            {pctVisita}
+                            <span className="text-apoio">%</span>
+                          </span>
+                        }
+                      />
+                    </span>
+                    <span className="text-mini text-texto font-medium">
+                      <span className="sr-only">
+                        {textos.visitaRespondida(pctVisita)}
+                      </span>
+                      <span aria-hidden="true">{textos.daVisita}</span>
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+              {contagem.total > 0 ? (
+                <BarraProgresso
+                  valor={contagem.respondidas}
+                  total={contagem.total}
+                  trilha={semTom ? "neutra" : "dourada"}
+                  texto={textos.respondidasNaEtapa(
+                    contagem.respondidas,
+                    contagem.total,
+                  )}
+                  textoCompleta={textos.etapaRespondida}
+                />
+              ) : null}
+            </section>
+            {conteudoDe(etapa)}
+          </div>
         ) : null}
+
+        {encerramentos.map((e) => (
+          <section
+            key={e.id}
+            id={`secao-${e.id}`}
+            aria-labelledby={`titulo-${e.id}`}
+            className="flex scroll-mt-28 flex-col gap-6"
+          >
+            <h2
+              id={`titulo-${e.id}`}
+              className="font-titulo text-display text-texto"
+            >
+              {e.rotulo}
+            </h2>
+            {conteudoDe(e)}
+            <FaixaHorario
+              visita={checklist.visita}
+              banco={c.aparelho?.banco ?? null}
+              usuarioId={usuarioId}
+              parte="saida"
+            />
+            <ResumoEAssinatura
+              checklist={checklist}
+              c={c}
+              usuarioId={usuarioId}
+              etapas={etapas}
+              pendencias={pendencias}
+              aguardando={aguardando}
+              campoDe={campoDe}
+              semRegistro={semRegistro}
+              irParaEtapa={irPara}
+              semBebe={semBebe}
+              aoAssinar={() => definirAssinarAberto(true)}
+              renderBloco={renderBloco}
+              comemorar={!semTom && alertas.length === 0}
+            />
+          </section>
+        ))}
       </div>
 
-      {/* Barra de ação, na zona do polegar (DESIGN.md, 2.9). Dentro do
-          checklist a navegação em pílula se esconde [polimento] e a barra
-          desce para o lugar dela; o espaço que ela ocupa fica reservado no
-          fim da página (pb do contêiner), para o último cartão aparecer
-          inteiro acima dela. */}
+      {/* Barra de ação, na zona do polegar (DESIGN.md, 2.9). A navegação
+          entre os blocos é livre, pelas abas; aqui fica só o registro de
+          sinal sem campo. O espaço que ela ocupa fica reservado no fim da
+          página (pb do contêiner). */}
       <div
         className="fixed inset-x-0 z-[var(--z-barra)] px-3"
         style={{
@@ -959,24 +1152,6 @@ function Edicao({
             <TriangleAlert className="size-[18px]" aria-hidden="true" />
             {textos.registrarOutroSinal}
           </Botao>
-          <div className="grid grid-cols-2 gap-2">
-            <Botao
-              variante="secundario"
-              disabled={indice === 0}
-              onClick={() => c.irParaEtapa(indice - 1)}
-            >
-              <ArrowLeft className="size-[18px]" aria-hidden="true" />
-              {textos.voltar}
-            </Botao>
-            {!ehResumo ? (
-              <Botao onClick={() => c.irParaEtapa(indice + 1)}>
-                {textos.proximaEtapa}
-                <ArrowRight className="size-[18px]" aria-hidden="true" />
-              </Botao>
-            ) : (
-              <span />
-            )}
-          </div>
         </div>
       </div>
 
@@ -997,8 +1172,8 @@ function Edicao({
                     type="button"
                     aria-current={i === indice ? "step" : undefined}
                     onClick={() => {
-                      c.irParaEtapa(i);
                       definirListaAberta(false);
+                      irPara(i);
                     }}
                     className={cn(
                       "rounded-2 min-h-toque ease-estado flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors duration-140",
@@ -1089,7 +1264,7 @@ function Edicao({
         aberto={sinaisAberto}
         aoFechar={() => definirSinaisAberto(false)}
         ativo={checklist.parametros.seletorSinaisAtivo}
-        telefone={checklist.parametros.supervisaoTelefone}
+        telefone={checklist.parametros.coordenacaoTelefone}
         sinais={seletorSinais}
         bebes={c.bebes}
         familiaSensivel={sensivel}
@@ -1471,11 +1646,13 @@ function VisaoAssinada({
   c,
   voltarPara,
   usuarioId,
+  fimDoChecklist,
 }: {
   checklist: ChecklistVisita;
   c: Controle;
   voltarPara: string;
   usuarioId: string;
+  fimDoChecklist?: React.ReactNode;
 }) {
   const router = useRouter();
   const registro = checklist.registro!;
@@ -1560,6 +1737,16 @@ function VisaoAssinada({
         </div>
       </header>
       <AvisoSemSinal c={c} />
+      <FaixaHorario
+        visita={checklist.visita}
+        banco={c.aparelho?.banco ?? null}
+        usuarioId={usuarioId}
+        somenteLeitura
+      />
+      <LinhaEvolucao
+        diaAtual={checklist.visita.diaNumero}
+        diasContratados={checklist.diasContratados}
+      />
 
       <FaixaAlerta
         variante="sucesso"
@@ -1584,7 +1771,7 @@ function VisaoAssinada({
 
       <section
         aria-labelledby="resumo-lido"
-        className="rounded-3 bg-superficie shadow-1 flex flex-col gap-2 p-4"
+        className="rounded-3 border-linha bg-superficie shadow-1 flex flex-col gap-2 border p-4"
       >
         <h2 id="resumo-lido" className="text-3 text-texto font-semibold">
           {textos.leitura.resumoDescritivo}
@@ -1665,6 +1852,19 @@ function VisaoAssinada({
         )}
       </section>
 
+      <Card>
+        <CardHead titulo={textos.regrasRegistro.titulo} />
+        <CardBody className="py-3">
+          <ul className="divide-fio-3 divide-y text-[11.5px] leading-[1.75]">
+            {textos.regrasRegistro.itens.map(([destaque, texto]) => (
+              <li key={destaque} className="py-1.5">
+                <b>{destaque}</b> {texto}
+              </li>
+            ))}
+          </ul>
+        </CardBody>
+      </Card>
+
       <GravadorAudio
         visitaId={checklist.visita.id}
         usuarioId={usuarioId}
@@ -1674,6 +1874,8 @@ function VisaoAssinada({
         armazem={c.aparelho?.armazem}
         somenteLeitura
       />
+
+      {fimDoChecklist}
 
       <Dialogo open={adendoAberto} onOpenChange={definirAdendoAberto}>
         <DialogoConteudo

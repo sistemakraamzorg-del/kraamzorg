@@ -144,11 +144,6 @@ export const DESTINO_DO_PAPEL: Partial<Record<Papel, DestinoHandoff>> = {
 /** Transferência com a hora de abertura, para desenhar a régua de SLA. */
 export interface TransferenciaTela extends Transferencia {
   motivoRotulo: string;
-  /**
-   * PRD 11.7: a pausa da conversa venceu com a transferência ainda aberta,
-   * e a Isadora voltou a responder. A fila mostra em vermelho.
-   */
-  pausaVenceu?: boolean;
 }
 
 // --- Base de conhecimento (item 4) -----------------------------------------

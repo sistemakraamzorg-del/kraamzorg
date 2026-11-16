@@ -47,11 +47,11 @@ export function FormularioLead() {
           tamanho="compacto"
           iconeEsquerda={<UserPlus aria-hidden="true" className="size-4" />}
         >
-          Cadastrar lead
+          Cadastrar família
         </Botao>
       </DialogoGatilho>
       <DialogoConteudo
-        titulo="Cadastrar lead"
+        titulo="Cadastrar família"
         descricao="Família, contato e origem. A oportunidade nasce em Novo."
         rotuloFechar="Fechar sem cadastrar"
       >

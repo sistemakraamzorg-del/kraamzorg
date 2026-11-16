@@ -167,6 +167,31 @@ describe("lista de notas", () => {
       codigo: "sem_permissao",
     });
   });
+
+  it("a contadora (Auditoria 2 item 51) emite sem ver a família: só o tomador", async () => {
+    await entrar("Perfil Teste Contadora", "aal1");
+    const { notas: semMfa } = await obterRepositorios();
+    await expect(semMfa.listar()).rejects.toMatchObject({
+      codigo: "sem_permissao",
+    });
+
+    await entrar("Perfil Teste Contadora");
+    const { notas } = await obterRepositorios();
+    const lista = await notas.listar();
+    expect(lista.notas.length).toBeGreaterThan(0);
+    for (const n of lista.notas) {
+      expect(n.familiaNome).toBeNull();
+      expect(n.familiaId).toBeNull();
+      expect(n.contratoId).toBeNull();
+    }
+    expect(lista.notas.find((n) => n.id === COM_ERRO)?.tomadorNome).toBe(
+      "Paulo Teste Pagador",
+    );
+    const dados = await notas.dadosEmissao(PENDENTE);
+    expect(dados.familiaId).toBeNull();
+    expect(dados.tomador.cpf).toMatch(/^\d{11}$/);
+    expect(dados.cobrancaId).toBeTruthy();
+  });
 });
 
 describe("emissão pelo provedor: erro mostra o motivo e permite reenviar", () => {

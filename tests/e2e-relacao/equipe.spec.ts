@@ -23,7 +23,7 @@ test("parceiros: o aviso da vedação ética fica no topo e não há campo de va
   await expect(
     page.getByText("Parceria não tem contrapartida financeira"),
   ).toBeVisible();
-  await expect(page.getByText(/não paga nem oferece comissão/)).toBeVisible();
+  await expect(page.getByText(/não paga comissão nem qualquer contrapartida financeira/)).toBeVisible();
   await expect(page.getByLabel(/valor|comissão|desconto/i)).toHaveCount(0);
   await semRolagemLateral(page);
   await semViolacaoGrave(page);
@@ -43,7 +43,7 @@ test("indicação de médico entra no relatório por médico e na origem do mark
 
   await page.goto("/parceiros");
   await expect(
-    page.getByRole("table", { name: "Indicações por médico parceiro" }),
+    page.getByRole("table", { name: "Médicos parceiros, com indicações e contratos" }),
   ).toContainText("Dra. Teste Obstetra");
 
   await entrarComo(page, "Diretoria");
@@ -89,23 +89,37 @@ test("tarefas por equipe: coordenação vê, comercial não", async ({ page }) =
   await entrarComo(page, "Coordenação");
   await page.goto("/tarefas-equipe");
   await expect(
-    page.getByRole("heading", { level: 1, name: "Tarefas por equipe" }),
+    page.getByRole("heading", { level: 1, name: "Tarefas da equipe" }),
   ).toBeVisible();
-  // Quadro com uma coluna por equipe e, dentro, um bloco por pessoa
-  // (refeito em 30/09; antes, tabelas de números).
+  // Revisão 2: Kanban por estado (A fazer, Em andamento, Concluída) com filtro
+  // por equipe, e a visão em Lista.
   const quadro = page.getByRole("region", {
-    name: "Tarefas abertas por equipe",
-  });
-  await expect(quadro).toBeVisible();
-  const comercial = quadro.getByRole("region", {
-    name: "Comercial",
+    name: "Tarefas por equipe",
     exact: true,
   });
-  await expect(comercial).toContainText(/abertas?/);
+  await expect(quadro).toBeVisible();
+  await expect(quadro).toContainText(/tarefas? abertas? em \d+ equipes?/);
   await expect(
-    comercial.getByRole("heading", { level: 3, name: /Sem responsável/ }),
+    quadro.getByRole("region", { name: "A fazer", exact: true }),
   ).toBeVisible();
-  await expect(comercial.getByText(/^(Até|Venceu em) /).first()).toBeVisible();
+  await expect(quadro.getByText(/^(Até|Venceu em) /).first()).toBeVisible();
+
+  // O filtro por equipe aperta o botão e deixa só as tarefas dela.
+  const filtro = quadro.getByRole("group", { name: "Filtrar por equipe" });
+  await filtro.getByRole("button", { name: "Coordenação", exact: true }).click();
+  await expect(
+    filtro.getByRole("button", { name: "Coordenação", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    quadro.getByRole("button", { name: /^Ver detalhes: Retomar a conversa/ }),
+  ).toHaveCount(0);
+
+  // A visão em Lista mostra as mesmas tarefas em linhas.
+  await page.getByRole("tab", { name: "Lista" }).click();
+  await expect(page.getByRole("tab", { name: "Lista" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
   await semRolagemLateral(page);
   await semViolacaoGrave(page);
 
@@ -171,9 +185,9 @@ test("banco de talentos: entrevista com o roteiro de 26 perguntas e 10 critério
   await expect(page.getByText("Página de candidatura desligada")).toBeVisible();
   await semRolagemLateral(page);
 
+  // O funil de seleção virou colunas por etapa; cada candidata é um link.
   await page
-    .getByRole("table", { name: "Candidatas" })
-    .getByRole("link")
+    .getByRole("link", { name: /^Candidata Teste/ })
     .first()
     .click();
   await page.waitForURL(/\/talentos\/[0-9a-f-]+$/);
