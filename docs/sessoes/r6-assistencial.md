@@ -106,3 +106,22 @@ Roteiro manual, `pnpm dev:demo`:
 4. Entrar como diretoria: a evolução abre só para leitura e os áudios tocam. Vale para atendimento concluído, que é o que a lista de Evoluções mostra.
 5. Voltar como enfermeira: na lista, o documento aparece "Aprovada, pode enviar ao médico" e o Compartilhar relatório funciona.
 6. Celular (390 px): conferir que o bloco de áudios quebra a linha em vez de rolar de lado. **Não foi visto em navegador nesta sessão** (o combinado era não subir o app); o bloco usa as mesmas classes da lista de áudios da ficha da visita.
+
+## Retomada e fechamento (16/11/2026)
+
+A frente foi retomada depois de uma pausa. O que estava sem commit (o botão Transcrever continuar no áudio parado em transcrição, mais as arestas acima) foi terminado, ganhou teste e entrou em commit próprio.
+
+Conferido no código antes de fechar:
+
+- Ouvir funciona para coordenação e diretoria no banco de verdade: `api.audio_da_visita_para_ouvir` (0023) aceita os dois papéis sem exigir que sejam a profissional da visita. A 0074 não precisou mexer nela.
+- A 0074 troca os corpos mais recentes: `api.enviar_evolucao_para_revisao` e `api.pdf_evolucao` só existiam na 0024; `api.aprovar_evolucao` teve a última versão na 0052. Nenhuma migration de 0053 a 0070 redefine as três.
+- Nenhum valor novo de enum: `mensagem_modelo.canal` já aceita `outro`, `destinatario` já aceita `equipe`, e `notificacao.canais` é texto livre (`push` e `whatsapp_interno` já são usados na 0023 e na 0028).
+- A demonstração aceita pedir a transcrição de novo a partir de "transcrevendo", igual ao banco.
+
+Resultado dos testes nesta retomada:
+
+- `pnpm typecheck`: sem erro.
+- `pnpm lint`: 0 erros, 2 avisos antigos em arquivos que esta frente não tocou (`evolucao/rotina.test.ts` e `operacao/equipe/acoes.ts`).
+- `pnpm vitest run src/modules/assistencial/evolucao src/modules/tour`: 12 arquivos, 148 testes, todos passaram.
+- Suíte inteira (`pnpm test -- --maxWorkers=2`), com as outras frentes rodando ao mesmo tempo e a carga da máquina acima de 200: primeira rodada com 9 arquivos e 24 testes falhando, segunda com 5 arquivos e 6 testes falhando, todos por tempo esgotado (5 s) e nenhum em arquivo desta frente. Os cinco arquivos (`tarefas/page.test.tsx`, `design-system/page.test.tsx`, `instrumentos/formulario-instrumento.test.tsx`, `lib/pdf/contrato.test.ts`, `crm/contrato/acoes.test.ts`) passam sozinhos: 69 de 69. Vale rodar a suíte inteira de novo com a máquina livre.
+- Observação: o que vem depois de `pnpm test --` chega ao vitest depois de um `--` literal e não é lido como opção. O `--maxWorkers=2` do combinado provavelmente não está valendo; `pnpm vitest run --maxWorkers=2` aplica de fato.
