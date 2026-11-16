@@ -989,10 +989,10 @@ export function criarOperacaoDemonstracao(
       c.versao += 1;
       fecharTarefas(l, f.id, "agendar_prenatal");
       if (f.dataNascimento === null) {
-        avancarP2(f, "consulta_realizada");
-        if (designada(l, f.id, "titular"))
-          avancarP2(f, "aguardando_nascimento");
-        else
+        // [v4.8] 0071b: segue até a espera do nascimento com ou sem titular
+        // (antes do nascimento não há titular, D-25)
+        avancarP2(f, "aguardando_nascimento");
+        if (!designada(l, f.id, "titular"))
           tarefa(
             l,
             f.id,

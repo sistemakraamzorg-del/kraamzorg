@@ -6,10 +6,10 @@ import { FolhaLupa } from "@/components/ilustracoes";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import type { Papel } from "@/lib/auth/papeis";
-import type { NumeroPipeline } from "@/lib/dados/tipos";
+import type { EstagioP2, NumeroPipeline } from "@/lib/dados/tipos";
 import { acaoTransicionar } from "../acoes";
 import { estadoInicialPipeline } from "../estado-acoes";
-import { rotuloColuna } from "../colunas";
+import { etapaDentroDaColuna, rotuloColuna } from "../colunas";
 import type { ColunaConfig } from "../colunas";
 import { ORDEM_P1, ORDEM_P2, rotuloEstagio } from "../estagios";
 import { ROTULO_COLUNA_SESSAO_NAO_REALIZADA } from "../sessao-nao-realizada";
@@ -65,6 +65,8 @@ export function QuadroPipeline({
   const [arrastando, definirArrastando] = React.useState<{
     id: string;
     origem: Estagio;
+    /** Estágio antes da intercorrência, quando a linha do tempo conta. */
+    anterior: Estagio | null;
   } | null>(null);
   const [alvo, definirAlvo] = React.useState<GrupoQuadro["estagio"] | null>(
     null,
@@ -149,11 +151,20 @@ export function QuadroPipeline({
     if (!em) return;
     const cartao = efetivos.find((c) => c.oportunidadeId === em.id);
     if (!cartao) return;
-    const decisao = decidirSoltarNaColuna(pipeline, em.origem, destino);
+    const decisao = decidirSoltarNaColuna(
+      pipeline,
+      em.origem,
+      destino,
+      em.anterior,
+    );
     if (decisao.tipo === "nada") return;
     if (decisao.tipo === "recusado") {
       definirAviso(
-        "Esse passo não existe a partir desse estágio. A família ficou onde estava.",
+        decisao.motivo === "volta_intercorrencia"
+          ? em.anterior
+            ? `A família só volta da intercorrência para a etapa em que estava antes: ${rotuloEstagio(pipeline, em.anterior as never)}. Ela ficou onde estava.`
+            : "A família só volta da intercorrência para a etapa em que estava antes. Abra o menu Mover para no cartão e escolha essa etapa. Ela ficou onde estava."
+          : "Esse passo não existe a partir desse estágio. A família ficou onde estava.",
       );
       return;
     }
@@ -220,8 +231,12 @@ export function QuadroPipeline({
             !virtual &&
             arrastando !== null &&
             !daPropriaColuna &&
-            decidirSoltarNaColuna(pipeline, arrastando.origem, grupo.estagios)
-              .tipo !== "recusado";
+            decidirSoltarNaColuna(
+              pipeline,
+              arrastando.origem,
+              grupo.estagios,
+              arrastando.anterior,
+            ).tipo !== "recusado";
           const n = grupo.cartoes.length;
           const recolhida =
             pipeline === 2 &&
@@ -314,6 +329,7 @@ export function QuadroPipeline({
                       definirArrastando({
                         id: cartao.oportunidadeId,
                         origem: cartao[campo] as Estagio,
+                        anterior: cartao.estagioAnterior ?? null,
                       });
                     }}
                     onDragEnd={() => {
@@ -330,6 +346,15 @@ export function QuadroPipeline({
                       cartao={cartao}
                       pipeline={pipeline}
                       papeis={papeis}
+                      etapaNaColuna={
+                        pipeline === 2
+                          ? etapaDentroDaColuna(
+                              cartao.estagioP2,
+                              grupo.estagios as readonly EstagioP2[],
+                              grupo.rotulo,
+                            )
+                          : null
+                      }
                       aoAbrir={() => definirDetalheId(cartao.oportunidadeId)}
                     />
                   </div>

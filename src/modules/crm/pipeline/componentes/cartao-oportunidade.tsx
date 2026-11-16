@@ -56,11 +56,19 @@ export function CartaoOportunidadePipeline({
   cartao,
   pipeline,
   papeis,
+  etapaNaColuna = null,
   aoAbrir,
 }: {
   cartao: CartaoPipelineTela;
   pipeline: NumeroPipeline;
   papeis: readonly Papel[];
+  /**
+   * Nome do estágio do cartão quando a coluna junta vários e ele não é o que
+   * dá nome a ela (`etapaDentroDaColuna`). Aparece quando o cartão não tem as
+   * etiquetas dos fatos: quem não lê contrato e cobrança vê em que etapa a
+   * família está, sem abrir os detalhes.
+   */
+  etapaNaColuna?: string | null;
   /** Abre o painel de detalhes (clique no cartão ou Enter no nome). */
   aoAbrir?: () => void;
 }) {
@@ -75,8 +83,14 @@ export function CartaoOportunidadePipeline({
   const fechado = pipeline === 2 && depoisDoFechamento(cartao.estagioP2);
   // Depois do nascimento registrado a idade gestacional sai; a linha 2
   // continua dizendo "Nasceu em 16/08".
+  // Só o texto em semanas vai para o selo de idade gestacional: depois de 42
+  // semanas sem nascimento o texto vira "DPP passou há N dias", que não é
+  // idade gestacional e continua na linha 2.
   const igDestaque =
-    fechado && !sensivel && !cartao.dataNascimento
+    fechado &&
+    !sensivel &&
+    !cartao.dataNascimento &&
+    /^\d+s/.test(cartao.idadeGestacional ?? "")
       ? cartao.idadeGestacional
       : null;
   const semanas = !sensivel && !igDestaque ? cartao.idadeGestacional : null;
@@ -109,7 +123,9 @@ export function CartaoOportunidadePipeline({
                 ],
               variante: "neutro",
             } as const)
-          : pipeline === 1 &&
+          : etapaNaColuna && etiquetas.length === 0
+            ? ({ texto: etapaNaColuna, variante: "neutro" } as const)
+            : pipeline === 1 &&
               cartao.pdfEnviadoEm &&
               ESTAGIOS_ENTRADA.includes(cartao.estagioP1 ?? "")
             ? ({ texto: "Apresentação enviada", variante: "neutro" } as const)

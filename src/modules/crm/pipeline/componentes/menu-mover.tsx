@@ -17,6 +17,7 @@ import { estadoInicialPipeline } from "../estado-acoes";
 import type { CartaoPipelineTela } from "../tipos";
 import { FolhaPerda } from "./folha-perda";
 import { FolhaSaidaIntercorrencia } from "./folha-saida-intercorrencia";
+import { ehVoltaDaIntercorrencia } from "./soltar";
 
 /**
  * "Mover para" (P15 item 2, protótipo `comercial-pipeline.html`). Só lista
@@ -46,7 +47,16 @@ export function MenuMover({
   const [erro, definirErro] = React.useState<string | null>(null);
 
   const estagioAtual = pipeline === 1 ? cartao.estagioP1 : cartao.estagioP2;
-  const destinos = destinosPermitidos(pipeline, estagioAtual);
+  // Saindo de intercorrência o banco só aceita a volta ao estágio anterior
+  // (0006): quando a linha do tempo conta qual é, as outras voltas saem do menu.
+  const anterior =
+    estagioAtual === "intercorrencia" ? (cartao.estagioAnterior ?? null) : null;
+  const destinos = destinosPermitidos(pipeline, estagioAtual).filter(
+    (d) =>
+      !anterior ||
+      d.estagio === anterior ||
+      !ehVoltaDaIntercorrencia(pipeline, d.estagio),
+  );
 
   if (destinos.length === 0) return null;
 

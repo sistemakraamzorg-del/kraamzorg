@@ -45,10 +45,7 @@
   },
   {
     "chave": "agente_whitelist",
-    "valor": [
-      "+5511900000001",
-      "+5511900000002"
-    ],
+    "valor": ["+5511900000001", "+5511900000002"],
     "descricao": "Números autorizados no modo teste (PRD 11.7). Só dado sintético.",
     "restrito": true
   },
@@ -93,13 +90,7 @@
     "chave": "expediente_comercial",
     "valor": {
       "fim": "18:00",
-      "dias": [
-        "seg",
-        "ter",
-        "qua",
-        "qui",
-        "sex"
-      ],
+      "dias": ["seg", "ter", "qua", "qui", "sex"],
       "fuso": "America/Sao_Paulo",
       "inicio": "09:00"
     },

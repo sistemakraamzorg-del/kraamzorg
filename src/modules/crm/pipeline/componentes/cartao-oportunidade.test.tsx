@@ -143,4 +143,45 @@ describe("CartaoOportunidadePipeline depois da Revisão 2 (R6, ações 7, 8 e 9)
     expect(screen.queryByText("Assinatura pendente")).toBeNull();
     expect(screen.getByText("Em atenção")).toBeTruthy();
   });
+
+  it("sem as etiquetas dos fatos, o cartão da coluna agrupada mostra a própria etapa", () => {
+    render(
+      <CartaoOportunidadePipeline
+        cartao={base}
+        pipeline={2}
+        papeis={[]}
+        etapaNaColuna="Aguardando assinatura"
+      />,
+    );
+    expect(screen.getByText("Aguardando assinatura")).toBeTruthy();
+    expect(screen.queryByText(/pendente|confirmado/i)).toBeNull();
+  });
+
+  it("com as etiquetas dos fatos, a etapa não aparece de novo", () => {
+    const c = {
+      ...base,
+      pendencias: { contratoAssinado: true, pagamentoConfirmado: false },
+    };
+    render(
+      <CartaoOportunidadePipeline
+        cartao={c}
+        pipeline={2}
+        papeis={[]}
+        etapaNaColuna="Aguardando assinatura"
+      />,
+    );
+    expect(screen.queryByText("Aguardando assinatura")).toBeNull();
+    expect(screen.getByText("Contrato assinado")).toBeTruthy();
+  });
+
+  it("DPP passada sem nascimento não entra no selo de idade gestacional", () => {
+    const c = {
+      ...base,
+      estagioP2: "consulta_realizada" as const,
+      idadeGestacional: "DPP passou há 6 dias",
+    };
+    render(<CartaoOportunidadePipeline cartao={c} pipeline={2} papeis={[]} />);
+    expect(screen.getByText("DPP passou há 6 dias")).toBeTruthy();
+    expect(screen.queryByTitle(/Idade gestacional/)).toBeNull();
+  });
 });

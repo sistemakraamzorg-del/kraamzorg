@@ -14,7 +14,7 @@
 --      oportunidade; pipeline_pendencias devolve só os dois booleanos, para
 --      comercial, financeiro e diretoria em AAL2.
 begin;
-select plan(34);
+select plan(35);
 
 insert into auth.users (id, email) values
   ('a7100000-0000-4000-8000-000000000001', 'coordenacao.p71@exemplo.invalid'),
@@ -201,6 +201,13 @@ select is((select count(*)::integer from evento_familia where familia_id = teste
 -- caminho antigo: designada antes do parto
 select is(privado.op_avancar_p2(testes.p71_id('e', 4), 'aguardando_nascimento', 'teste'), 'aguardando_nascimento',
   'caminho antigo: de enfermeira_designada, antes do parto, segue para aguardando_nascimento');
+
+-- consulta concluída chega a aguardando_nascimento sem titular (o caso de
+-- ponta a ponta está no 021); guarda contra uma migration posterior que
+-- recrie a função a partir do corpo antigo
+select ok(pg_get_functiondef('api.prenatal_concluir(uuid)'::regprocedure)
+            like $l$%'aguardando_nascimento', 'Consulta pré-natal realizada')%$l$,
+  'api.prenatal_concluir leva o P2 a aguardando_nascimento sem depender de titular');
 
 
 -- =============================================================================

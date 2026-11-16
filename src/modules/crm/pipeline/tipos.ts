@@ -39,6 +39,12 @@ export interface CartaoPipelineTela extends CartaoOportunidade {
    * o papel não lê contrato e cobrança (PRD 13): o cartão fica sem etiqueta.
    */
   pendencias: PendenciasVenda | null;
+  /**
+   * Só para quem está em intercorrência no pipeline 2: o estágio em que a
+   * família estava antes da pausa, lido da linha do tempo. O banco só aceita
+   * a volta para ele (0006). Ausente ou nulo: a tela não sabe e não chuta.
+   */
+  estagioAnterior?: EstagioP2 | null;
 }
 
 export interface ColunaPipeline {

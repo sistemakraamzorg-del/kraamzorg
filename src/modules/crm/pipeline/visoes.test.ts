@@ -160,8 +160,66 @@ describe("visões do pipeline", () => {
       normalizarColunasP2(COLUNAS_P2_PADRAO),
     );
     expect(com!.etiqueta).toBe("Contrato assinado · Pagamento pendente");
-    // sem leitura de contrato e cobrança: em branco, nunca pelo estágio
-    expect(sem2!.etiqueta).toBe("");
+    // sem leitura de contrato e cobrança: o nome do estágio, nunca um fato deduzido dele
+    expect(sem2!.etiqueta).toBe("Aguardando assinatura");
+  });
+
+  it("do fechamento em diante Lista e Tabela não mostram quente, morno ou frio", () => {
+    const linhas = montarLinhas(
+      2,
+      [
+        cartao({
+          oportunidadeId: "a",
+          pipeline: 2,
+          estagioP2: "pagamento_confirmado",
+          classificacao: "quente",
+        }),
+        cartao({
+          oportunidadeId: "b",
+          pipeline: 2,
+          estagioP2: "aguardando_consulta_prenatal",
+          classificacao: "frio",
+        }),
+        cartao({
+          oportunidadeId: "c",
+          pipeline: 2,
+          estagioP2: "intercorrencia",
+          classificacao: "morno",
+        }),
+      ],
+      new Map(),
+      sem,
+      normalizarColunasP2(null),
+    );
+    expect(linhas.find((l) => l.oportunidadeId === "a")?.etiqueta).toBe("");
+    expect(linhas.find((l) => l.oportunidadeId === "b")?.etiqueta).toBe("");
+    // desvio fica como estava
+    expect(linhas.find((l) => l.oportunidadeId === "c")?.etiqueta).toBe("Morno");
+  });
+
+  it("sem as etiquetas dos fatos, a coluna agrupada diz em que estágio a família está", () => {
+    const linhas = montarLinhas(
+      2,
+      [
+        cartao({ oportunidadeId: "a", pipeline: 2, estagioP2: "cobranca_gerada" }),
+        cartao({ oportunidadeId: "b", pipeline: 2, estagioP2: "aguardando_alta" }),
+        cartao({
+          oportunidadeId: "c",
+          pipeline: 2,
+          estagioP2: "enfermeira_designada",
+        }),
+      ],
+      new Map(),
+      sem,
+      normalizarColunasP2(null),
+    );
+    expect(linhas.find((l) => l.oportunidadeId === "a")?.etiqueta).toBe(
+      "Cobrança gerada",
+    );
+    expect(linhas.find((l) => l.oportunidadeId === "b")?.etiqueta).toBe(
+      "Aguardando alta",
+    );
+    expect(linhas.find((l) => l.oportunidadeId === "c")?.etiqueta).toBe("");
   });
 
   it("troca de visão mantém os filtros e tira a ordem", () => {

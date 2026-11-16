@@ -7,6 +7,7 @@ import { obterRepositorios } from "@/lib/dados/fabrica";
 import { modoDados } from "@/lib/dados/modo";
 import type {
   CartaoOportunidade,
+  EstagioP2,
   MotivoPerda,
   NumeroPipeline,
 } from "@/lib/dados/tipos";
@@ -22,7 +23,8 @@ import {
   temPendenciaDeVenda,
 } from "./colunas";
 import type { ColunaConfig, PendenciasVenda } from "./colunas";
-import { ROTULO_MOTIVO_PERDA } from "./estagios";
+import { ORDEM_P2, ROTULO_MOTIVO_PERDA } from "./estagios";
+import { estagioAntesDaPausa } from "./componentes/soltar";
 import { cartaoDeAcompanhamento, cartaoDePosVenda } from "./somente-leitura";
 import type { CartaoSomenteLeitura } from "./somente-leitura";
 import type { ResumoPosVenda } from "@/lib/dados/tipos-ocorrencia";
@@ -113,15 +115,17 @@ async function pendenciasDasFamilias(
 ): Promise<Map<string, PendenciasVenda> | null> {
   if (familiaIds.length === 0) return new Map();
   try {
+    // Mesma regra de api.pipeline_pendencias, conferida antes de chamar:
+    // quem não lê contrato e cobrança nem vai ao banco para ser recusado.
+    const sessao = await obterSessao();
+    if (
+      !sessao ||
+      sessao.aal !== "aal2" ||
+      !sessao.papeis.some((p) => PAPEIS_VEEM_PENDENCIAS.includes(p))
+    )
+      return null;
     const mapa = new Map<string, PendenciasVenda>();
     if (modoDados() === "demonstracao") {
-      const sessao = await obterSessao();
-      if (
-        !sessao ||
-        sessao.aal !== "aal2" ||
-        !sessao.papeis.some((p) => PAPEIS_VEEM_PENDENCIAS.includes(p))
-      )
-        return null;
       const { obterLojaVenda } =
         await import("@/lib/dados/demonstracao/venda");
       const lv = obterLojaVenda();
@@ -154,6 +158,36 @@ async function pendenciasDasFamilias(
   } catch {
     return null;
   }
+}
+
+/**
+ * Estágio anterior de quem está em intercorrência no pipeline 2, pela linha
+ * do tempo (mesma leitura nas duas camadas de dados). É o que o banco aceita
+ * como volta (0006). Falha de leitura deixa sem resposta: a tela não chuta.
+ */
+async function estagiosAntesDaPausa(
+  cartoes: readonly CartaoOportunidade[],
+): Promise<Map<string, EstagioP2>> {
+  const mapa = new Map<string, EstagioP2>();
+  const emPausa = cartoes.filter((c) => c.estagioP2 === "intercorrencia");
+  if (emPausa.length === 0) return mapa;
+  const { ficha } = await obterRepositorios();
+  await Promise.all(
+    emPausa.map(async (c) => {
+      try {
+        const anterior = estagioAntesDaPausa(
+          await ficha.linhaDoTempo(c.familiaId),
+          "p2",
+          c.oportunidadeId,
+        );
+        if (anterior && (ORDEM_P2 as readonly string[]).includes(anterior))
+          mapa.set(c.oportunidadeId, anterior as EstagioP2);
+      } catch {
+        // sem linha do tempo, sem palpite
+      }
+    }),
+  );
+  return mapa;
 }
 
 /** Quem lê a agenda de sessões de venda (`api.sessoes_venda`, 0028). */
@@ -197,6 +231,8 @@ export async function listarPipelineTela(
             .map((c) => c.familiaId),
         )
       : null;
+  const anteriores =
+    filtro.pipeline === 2 ? await estagiosAntesDaPausa(cartoes) : null;
 
   return comSituacao
     .filter(
@@ -225,6 +261,7 @@ export async function listarPipelineTela(
               pagamentoConfirmado: false,
             })
           : null,
+      estagioAnterior: anteriores?.get(c.oportunidadeId) ?? null,
     }));
 }
 
@@ -233,7 +270,7 @@ function paraCartaoTela(
     situacaoSessao: CartaoPipelineTela["situacaoSessao"];
   },
   hoje: string,
-): Omit<CartaoPipelineTela, "pendencias"> {
+): Omit<CartaoPipelineTela, "pendencias" | "estagioAnterior"> {
   return {
     ...cartao,
     idadeGestacional: textoIdadeGestacional(

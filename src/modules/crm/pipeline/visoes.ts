@@ -1,5 +1,7 @@
 import type { NumeroPipeline } from "@/lib/dados/tipos";
 import {
+  depoisDoFechamento,
+  etapaDentroDaColuna,
   etiquetasDePendencia,
   indiceDaColuna,
   rotuloColuna,
@@ -123,8 +125,16 @@ export function montarLinhas(
             .join(" · ")
         : null;
     const sensivel = c.estadoSensivel !== "normal";
-    const classificacao = c.classificacao
-      ? ROTULO_CLASSIFICACAO[c.classificacao]
+    // Do fechamento em diante a nota do lead sai (PRD 7.2 [v4.8]): a
+    // classificação (quente, morno, frio) é a leitura dela.
+    const classificacao =
+      c.classificacao && !(pipeline === 2 && depoisDoFechamento(c.estagioP2))
+        ? ROTULO_CLASSIFICACAO[c.classificacao]
+        : null;
+    // Sem as etiquetas dos fatos, a coluna que junta estágios diz em qual
+    // deles a família está (o estágio como ele é, nunca um fato deduzido).
+    const etapaNaColuna = coluna
+      ? etapaDentroDaColuna(c.estagioP2, coluna.estagios, rotuloColuna(coluna))
       : null;
     return {
       oportunidadeId: c.oportunidadeId,
@@ -146,10 +156,10 @@ export function montarLinhas(
       etiqueta: sensivel
         ? ""
         : comPendencia
-          ? (etiquetaPendencia ?? "")
+          ? (etiquetaPendencia ?? etapaNaColuna ?? "")
           : etiquetaP2
             ? ROTULO_ETIQUETA[etiquetaP2]
-            : (classificacao ?? ""),
+            : (etapaNaColuna ?? classificacao ?? ""),
       responsavel: c.responsavelId ? (nomes.get(c.responsavelId) ?? "") : "",
       ultimaInteracao: c.atualizadoEm,
       proximaAcao: c.proximoContatoEm,

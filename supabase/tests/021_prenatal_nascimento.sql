@@ -20,7 +20,7 @@
 
 begin;
 
-select plan(273);
+select plan(274);
 
 -- -----------------------------------------------------------------------------
 -- 0. Preparação
@@ -452,7 +452,9 @@ select throws_ok($s$ select api.prenatal_concluir('c2100000-0000-4000-8000-00000
   'P0001', 'operacao:sem_consulta ', 'concluir consulta que não existe');
 select testes.encerrar();
 select is((testes.p21_coord(format($f$ select api.prenatal_concluir(%L) $f$, testes.p21_consulta(1))) ->> 'estagio_p2'),
-  'consulta_realizada', 'concluir leva o P2 a consulta_realizada');
+  'aguardando_nascimento', '0071b: concluir leva o P2 a aguardando_nascimento, sem depender de titular (PRD 7.2 [v4.8])');
+select is((select count(*)::integer from evento_familia where familia_id = testes.p21_id('c', 1) and tipo = 'estagio'
+            and dados ->> 'para' = 'consulta_realizada'), 1, 'a passagem por consulta_realizada está na linha do tempo');
 select results_eq(
   $$ select status::text, realizada_em is not null from consulta_prenatal where familia_id = testes.p21_id('c', 1) $$,
   $$ values ('realizada'::text, true) $$, 'consulta realizada');
@@ -652,17 +654,17 @@ select testes.encerrar();
 -- aceite: a enfermeira não anda o P2 (papel), o cron anda
 select is((testes.p21_responder(11, testes.p21_desig(1, 'titular'), true) ->> 'aceita')::boolean, true, 'a titular aceita');
 select is((select status::text from designacao where id = testes.p21_desig(1, 'titular')), 'aceita', 'designação aceita');
-select is((select estagio_p2::text from oportunidade where id = testes.p21_id('e', 1)), 'consulta_realizada',
-  'a enfermeira que aceita não tem papel para andar o P2: ele espera o cron');
+select is((select estagio_p2::text from oportunidade where id = testes.p21_id('e', 1)), 'aguardando_nascimento',
+  '0071b: o aceite da enfermeira não muda o P2, que já espera o nascimento');
 select is((select status::text from tarefa where familia_id = testes.p21_id('c', 1) and tipo = 'designar_profissional'), 'concluida',
   'titular aceita conclui a tarefa de designar');
 select testes.autenticar_authenticated(testes.p21_user(11), 'aal2');
 select is((select count(*)::integer from privado.familias_atribuidas() f where f = testes.p21_id('c', 1)), 1,
   'depois do aceite, a família é dela (privado.familias_atribuidas)');
 select testes.encerrar();
-select is((privado.processar_designacoes() ->> 'avancos')::integer >= 1, true, 'o cron processa as designações');
+select ok(privado.processar_designacoes() ? 'avancos', 'o cron processa as designações');
 select is((select estagio_p2::text from oportunidade where id = testes.p21_id('e', 1)), 'aguardando_nascimento',
-  'consulta realizada mais titular aceita: o P2 vai a aguardando_nascimento');
+  'depois do cron o P2 continua em aguardando_nascimento');
 select is((select count(*)::integer from evento_familia where familia_id = testes.p21_id('c', 1) and tipo = 'estagio'
             and dados ->> 'para' = 'enfermeira_designada'), 0,
   '0071b: antes do parto o P2 não passa mais por enfermeira_designada (PRD 7.2 [v4.8])');

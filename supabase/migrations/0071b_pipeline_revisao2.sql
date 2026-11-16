@@ -12,7 +12,9 @@
 --      enfermeira_designada antes do parto e, depois do parto, segue dela
 --      direto para a alta, sem voltar para trás.
 --   3. privado.avancar_designacao: titular designada depois do nascimento
---      leva o P2 de bebe_nasceu a enfermeira_designada.
+--      leva o P2 de bebe_nasceu a enfermeira_designada. api.prenatal_concluir
+--      leva o P2 até aguardando_nascimento sem depender de titular (antes do
+--      nascimento não há titular, D-25).
 --   4. Funções que listam os estágios pagos à mão ganham o estágio novo:
 --      alerta das 34 semanas, alertas de DPP, resumo da coordenação, radar e
 --      o estado da conversa para a Isadora (cliente que já contratou). O
@@ -183,6 +185,31 @@ begin
 end;
 $$;
 comment on function privado.avancar_designacao(uuid) is '[P36, 0071b] Depois que a titular é designada: antes do parto, consulta realizada mais titular levam o P2 a aguardando_nascimento; depois do nascimento registrado, o P2 vai de bebe_nasceu a enfermeira_designada (PRD 7.2 [v4.8]); alta já registrada gera as visitas. Sempre por privado.transicionar. Sem grant.';
+
+
+-- Consulta concluída leva o P2 até aguardando_nascimento, com ou sem titular.
+-- Antes da Revisão 2 esse passo esperava a titular aceitar; com a designação
+-- só depois do nascimento (D-25) ninguém mais o pedia, e a família ficava em
+-- consulta_realizada até o parto. op_avancar_p2 passa por consulta_realizada
+-- no caminho, então a linha do tempo continua com os dois passos.
+-- Remendo no corpo vivo, como na seção 4: se outra migration recriar
+-- api.prenatal_concluir depois desta, rode esta de novo.
+do $remendo$
+declare
+  c_ancora constant text := $a$'consulta_realizada', 'Consulta pré-natal realizada')$a$;
+  c_novo   constant text := $a$'aguardando_nascimento', 'Consulta pré-natal realizada')$a$;
+  v_def text := pg_catalog.pg_get_functiondef('api.prenatal_concluir(uuid)'::regprocedure);
+begin
+  if pg_catalog.strpos(v_def, c_novo) > 0 then
+    return;
+  end if;
+  if pg_catalog.strpos(v_def, c_ancora) = 0 then
+    raise exception '0071b: api.prenatal_concluir não avança mais o P2 para consulta_realizada; leve o P2 a aguardando_nascimento à mão';
+  end if;
+  execute pg_catalog.replace(v_def, c_ancora, c_novo);
+end
+$remendo$;
+comment on function api.prenatal_concluir(uuid) is '[P35 itens 2 e 5, 0071b] Conclui a entrevista do DOC 1: coordenação ou diretoria, AAL2. Confere os obrigatórios sem condição da definição, marca realizada, conclui a tarefa agendar_prenatal e leva o P2 a aguardando_nascimento, passando por consulta_prenatal_agendada (se nunca foi marcada) e por consulta_realizada, com ou sem titular (PRD 7.2 [v4.8]). Família que já teve o parto não anda no P2.';
 
 
 -- =============================================================================

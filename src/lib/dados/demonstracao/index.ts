@@ -140,6 +140,7 @@ export function criarRepositoriosDemonstracao(
     tipo: string,
     titulo: string,
     restrito: boolean,
+    dados: Json = {},
   ) {
     l.eventos.push({
       id: l.proximoEvento++,
@@ -148,7 +149,7 @@ export function criarRepositoriosDemonstracao(
       titulo,
       restrito,
       criadoEm: new Date().toISOString(),
-      dados: {},
+      dados,
     });
   }
 
@@ -320,6 +321,13 @@ export function criarRepositoriosDemonstracao(
         "estagio",
         `Estágio mudou para ${pedido.para}`,
         false,
+        // como privado.transicionar: a volta da intercorrência lê o "de" daqui
+        {
+          maquina: pedido.maquina,
+          entidade_id: pedido.entidadeId,
+          de,
+          para: pedido.para,
+        },
       );
       void usuarioId;
       return {

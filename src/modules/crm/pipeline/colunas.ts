@@ -164,6 +164,22 @@ export function normalizarColunasP2(valor: unknown): ColunaConfig[] {
   return colunas;
 }
 
+/**
+ * Nome do próprio estágio, para o cartão que está numa coluna que junta
+ * vários e cujo estágio não é o que dá nome à coluna ("Aguardando alta"
+ * dentro de "Enfermeira designada"). É o estágio como ele é, que quem vê o
+ * quadro já lê; nunca um fato deduzido dele. Coluna de um estágio só: nulo.
+ */
+export function etapaDentroDaColuna(
+  estagio: EstagioP2 | null,
+  estagiosDaColuna: readonly EstagioP2[],
+  rotuloDaColuna: string,
+): string | null {
+  if (!estagio || estagiosDaColuna.length < 2) return null;
+  const rotulo = ROTULO_ESTAGIO_P2[estagio];
+  return rotulo === rotuloDaColuna ? null : rotulo;
+}
+
 /** Posição da coluna do estágio (para ordenar Lista e Tabela como o Kanban). */
 export function indiceDaColuna(
   colunas: readonly ColunaConfig[],
