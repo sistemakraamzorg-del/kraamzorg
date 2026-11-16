@@ -18,9 +18,12 @@ import {
   textoIdadeGestacional,
 } from "./idade-gestacional";
 import {
-  CHAVE_PIPELINE_COLUNAS,
-  normalizarColunasP2,
+  aparaNomes,
+  CHAVE_PIPELINE_COLUNAS_ROTULO_MAX,
+  normalizarColunas,
   temPendenciaDeVenda,
+  universoDoPipeline,
+  validarColunas,
 } from "./colunas";
 import type { ColunaConfig, PendenciasVenda } from "./colunas";
 import { ORDEM_P2, ROTULO_MOTIVO_PERDA } from "./estagios";
@@ -85,29 +88,99 @@ const PAPEIS_VEEM_PENDENCIAS: readonly Papel[] = [
 ];
 
 /**
- * Colunas do quadro de vendas (PRD 7.2 [v4.8]), já consertadas por
- * `normalizarColunasP2`. A tabela `parametro` é só da diretoria, então a
- * leitura vai por `api.pipeline_colunas`. Qualquer falha devolve o padrão: o
- * quadro nunca deixa de abrir por causa da configuração.
+ * Colunas de um quadro de vendas (PRD 7.1 e 7.2 [v4.8, R6c]), já consertadas
+ * por `normalizarColunas`. A tabela `parametro` é só da diretoria, então a
+ * leitura vai por `api.pipeline_colunas` (quadro 2) e `api.pipeline_colunas_p1`
+ * (quadro 1). Qualquer falha devolve o padrão: o quadro nunca deixa de abrir
+ * por causa da configuração.
  */
-export async function lerColunasPipeline(): Promise<ColunaConfig[]> {
+export async function lerColunasPipeline(
+  pipeline: NumeroPipeline = 2,
+): Promise<ColunaConfig[]> {
+  const universo = universoDoPipeline(pipeline);
   try {
     if (modoDados() === "demonstracao") {
       const sessao = await obterSessao();
       if (!sessao?.papeis.some((p) => PAPEIS_VEEM_COLUNAS.includes(p)))
-        return normalizarColunasP2(null);
+        return normalizarColunas(null, universo);
       const { obterLoja } = await import("@/lib/dados/demonstracao/loja");
-      return normalizarColunasP2(
-        obterLoja().parametros.find((p) => p.chave === CHAVE_PIPELINE_COLUNAS)
-          ?.valor,
+      return normalizarColunas(
+        obterLoja().parametros.find((p) => p.chave === universo.chave)?.valor,
+        universo,
       );
     }
     const cliente = await criarClienteServidor();
-    const { data, error } = await cliente.schema("api").rpc("pipeline_colunas");
-    return normalizarColunasP2(error ? null : data);
+    const { data, error } = await cliente
+      .schema("api")
+      .rpc(pipeline === 1 ? "pipeline_colunas_p1" : "pipeline_colunas");
+    return normalizarColunas(error ? null : data, universo);
   } catch {
-    return normalizarColunasP2(null);
+    return normalizarColunas(null, universo);
   }
+}
+
+/**
+ * Tamanho máximo do nome de uma coluna (`parametro.pipeline_colunas_rotulo_max`,
+ * só a diretoria lê). Nulo quando não dá para ler: a tela não corta nada e o
+ * banco confere de qualquer jeito.
+ */
+export async function lerRotuloMaxColunas(): Promise<number | null> {
+  try {
+    const { configuracoes } = await obterRepositorios();
+    const valor = (await configuracoes.listarParametros()).find(
+      (p) => p.chave === CHAVE_PIPELINE_COLUNAS_ROTULO_MAX,
+    )?.valor;
+    return typeof valor === "number" && Number.isFinite(valor) ? valor : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Grava as colunas de um quadro (só a diretoria; a action confere o papel).
+ * A tela confere o valor com `validarColunas` e o banco confere de novo em
+ * `api.salvar_pipeline_colunas` (0085), que também confere o papel e o MFA. Na
+ * demonstração a escrita é a do parâmetro, com o histórico dele. Devolve o
+ * texto do problema, ou nulo se gravou.
+ */
+export async function gravarColunasPipeline(
+  pipeline: NumeroPipeline,
+  colunas: unknown,
+): Promise<string | null> {
+  const universo = universoDoPipeline(pipeline);
+  if (Array.isArray(colunas)) colunas = aparaNomes(colunas);
+  const problema = validarColunas(
+    colunas,
+    universo,
+    await lerRotuloMaxColunas(),
+  );
+  if (problema) return problema;
+  if (modoDados() === "demonstracao") {
+    const { obterRepositorioModulo } =
+      await import("@/modules/configuracoes/dados");
+    const repositorio = await obterRepositorioModulo();
+    const { configuracoes } = await obterRepositorios();
+    const existe = (await configuracoes.listarParametros()).some(
+      (p) => p.chave === universo.chave,
+    );
+    if (existe) {
+      await repositorio.atualizarParametro(universo.chave, colunas as never);
+    } else {
+      await repositorio.criarParametro(
+        universo.chave,
+        colunas as never,
+        "Colunas do quadro de entrada (pipeline 1), na ordem em que aparecem (PRD 7.1). A diretoria edita em Configurações, Colunas de vendas.",
+      );
+    }
+    return null;
+  }
+  const cliente = await criarClienteServidor();
+  const { error } = await cliente.schema("api").rpc("salvar_pipeline_colunas", {
+    p_pipeline: pipeline,
+    p_colunas: colunas as never,
+  });
+  if (error) throw traduzirErroBanco(error, "gravar as colunas do quadro");
+  return null;
 }
 
 /**
@@ -132,8 +205,7 @@ async function pendenciasDasFamilias(
       return null;
     const mapa = new Map<string, PendenciasVenda>();
     if (modoDados() === "demonstracao") {
-      const { obterLojaVenda } =
-        await import("@/lib/dados/demonstracao/venda");
+      const { obterLojaVenda } = await import("@/lib/dados/demonstracao/venda");
       const lv = obterLojaVenda();
       for (const familiaId of familiaIds) {
         // o contrato mais recente que não foi cancelado, como no banco

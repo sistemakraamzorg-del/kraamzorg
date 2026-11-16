@@ -80,15 +80,19 @@ const ROTULO_CLASSIFICACAO = {
 
 /**
  * Posição da etapa; a coluna virtual de sessão não realizada fica logo depois
- * de "sessao_venda_agendada". No pipeline 2, com as colunas de exibição, vale
- * a posição da coluna (a mesma ordem do Kanban, PRD 7.2 [v4.8]).
+ * da coluna de "sessao_venda_agendada". Com as colunas de exibição (os dois
+ * quadros), vale a posição da coluna: a mesma ordem do Kanban (PRD 7.2 [v4.8, R6c]).
  */
 function posicaoDaEtapa(
   pipeline: NumeroPipeline,
   c: CartaoPipelineTela,
   colunas?: readonly ColunaConfig[],
 ): number {
-  if (pipeline === 2 && colunas) return indiceDaColuna(colunas, c.estagioP2);
+  if (colunas) {
+    if (pipeline === 1 && c.situacaoSessao !== null)
+      return indiceDaColuna(colunas, "sessao_venda_agendada") + 0.5;
+    return indiceDaColuna(colunas, pipeline === 1 ? c.estagioP1 : c.estagioP2);
+  }
   const ordem: readonly string[] = pipeline === 1 ? ORDEM_P1 : ORDEM_P2;
   const estagio = pipeline === 1 ? c.estagioP1 : c.estagioP2;
   if (pipeline === 1 && c.situacaoSessao !== null) {
@@ -102,15 +106,16 @@ export function montarLinhas(
   cartoes: readonly CartaoPipelineTela[],
   nomes: ReadonlyMap<string, string>,
   localidade: (bairro: string | null, cidade: string | null) => string | null,
-  /** Colunas de exibição do pipeline 2; sem elas, uma etapa por estágio. */
+  /** Colunas de exibição do quadro; sem elas, uma etapa por estágio. */
   colunas?: readonly ColunaConfig[],
 ): LinhaPipeline[] {
   return cartoes.map((c) => {
     const estagio = pipeline === 1 ? c.estagioP1 : c.estagioP2;
-    const coluna =
-      pipeline === 2 && colunas
-        ? colunas[indiceDaColuna(colunas, c.estagioP2)]
-        : undefined;
+    const coluna = colunas
+      ? colunas[
+          indiceDaColuna(colunas, pipeline === 1 ? c.estagioP1 : c.estagioP2)
+        ]
+      : undefined;
     // Entre o contrato e a venda realizada, a etiqueta vem dos fatos
     // (assinatura e pagamento), nunca do estágio; sem leitura, fica em branco.
     const comPendencia = pipeline === 2 && temPendenciaDeVenda(c.estagioP2);
@@ -134,7 +139,7 @@ export function montarLinhas(
     // Sem as etiquetas dos fatos, a coluna que junta estágios diz em qual
     // deles a família está (o estágio como ele é, nunca um fato deduzido).
     const etapaNaColuna = coluna
-      ? etapaDentroDaColuna(c.estagioP2, coluna.estagios, rotuloColuna(coluna))
+      ? etapaDentroDaColuna(estagio, coluna.estagios, rotuloColuna(coluna))
       : null;
     return {
       oportunidadeId: c.oportunidadeId,
@@ -159,7 +164,10 @@ export function montarLinhas(
           ? (etiquetaPendencia ?? etapaNaColuna ?? "")
           : etiquetaP2
             ? ROTULO_ETIQUETA[etiquetaP2]
-            : (etapaNaColuna ?? classificacao ?? ""),
+            : pipeline === 1
+              ? // quadro de entrada: a nota continua, e a etapa dentro da coluna vem antes dela
+                [etapaNaColuna, classificacao].filter(Boolean).join(" · ")
+              : (etapaNaColuna ?? classificacao ?? ""),
       responsavel: c.responsavelId ? (nomes.get(c.responsavelId) ?? "") : "",
       ultimaInteracao: c.atualizadoEm,
       proximaAcao: c.proximoContatoEm,

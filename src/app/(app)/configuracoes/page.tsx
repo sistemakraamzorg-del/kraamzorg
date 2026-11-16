@@ -118,7 +118,7 @@ export default async function PaginaConfiguracoes({
         titulo="Configurações"
         subtitulo={
           vePreco
-            ? "Parâmetros, preços, regiões, condições comerciais, mensagens, termos de alerta, a régua de contato e as colunas do quadro de vendas."
+            ? "Parâmetros, preços, regiões, condições comerciais, mensagens, termos de alerta, a régua de contato e as colunas dos quadros de vendas."
             : "Os termos que disparam alerta ou bloqueio para a equipe de saúde."
         }
       />

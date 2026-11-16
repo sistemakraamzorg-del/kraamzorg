@@ -281,7 +281,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
       "Abra um cartão para ver a ficha da família",
     ],
     ondeFica:
-      "As abas dos quatro quadros ficam no alto, a busca e os filtros logo abaixo e as colunas das etapas em seguida. No menu, a tela se chama Vendas.",
+      "As abas dos quatro quadros ficam no alto, a busca e os filtros logo abaixo e as colunas das etapas em seguida. A diretoria junta, separa e renomeia as colunas em Configurações. No menu, a tela se chama Vendas.",
     dica: "Quente, morno e frio dizem o quanto a família está perto de decidir.",
     detalhes: [
       {
@@ -467,7 +467,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   "/configuracoes": {
     titulo: "Configurações",
     serve:
-      "Onde a empresa ajusta as próprias regras sem mexer no sistema: pacotes e preços, regiões, condições de pagamento, mensagens, termos de alerta e a régua de contato.",
+      "Onde a empresa ajusta as próprias regras sem mexer no sistema: pacotes e preços, regiões, pagamento, mensagens, termos de alerta, régua de contato e colunas dos quadros de vendas.",
     fazer: [
       "Escolha o assunto nas abas do alto",
       "Crie uma nova versão de preço com a data de início",

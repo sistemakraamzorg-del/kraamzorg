@@ -1,6 +1,13 @@
 import type { Papel } from "@/lib/auth/papeis";
 import { obterLoja } from "@/lib/dados/demonstracao/loja";
 import { ErroRepositorio } from "@/lib/dados/erros";
+import {
+  CHAVE_PIPELINE_COLUNAS,
+  CHAVE_PIPELINE_COLUNAS_P1,
+  CHAVE_PIPELINE_COLUNAS_ROTULO_MAX,
+  universoDoPipeline,
+  validarColunas,
+} from "@/modules/crm/pipeline/colunas";
 import { MENSAGENS_REGUA_SEED } from "./fixtures";
 import { obterLojaConfiguracoes } from "./loja";
 import type { ConfiguracoesModuloRepositorio } from "./repositorio";
@@ -63,6 +70,25 @@ function garantirMensagensRegua(): void {
   }
 }
 
+/**
+ * Espelha o gatilho `validar_colunas` do banco (0085): o valor de
+ * pipeline_colunas e pipeline_colunas_p1 só grava se for partição do enum,
+ * também quando a diretoria edita pela aba Parâmetros.
+ */
+function conferirColunasDoQuadro(chave: string, valor: unknown): void {
+  if (chave !== CHAVE_PIPELINE_COLUNAS && chave !== CHAVE_PIPELINE_COLUNAS_P1)
+    return;
+  const max = obterLoja().parametros.find(
+    (p) => p.chave === CHAVE_PIPELINE_COLUNAS_ROTULO_MAX,
+  )?.valor;
+  const problema = validarColunas(
+    valor,
+    universoDoPipeline(chave === CHAVE_PIPELINE_COLUNAS_P1 ? 1 : 2),
+    typeof max === "number" && Number.isFinite(max) ? max : null,
+  );
+  if (problema) throw new ErroRepositorio("recusado", problema);
+}
+
 export function criarConfiguracoesModuloDemonstracao(
   contexto: ContextoModulo,
 ): ConfiguracoesModuloRepositorio {
@@ -89,6 +115,7 @@ export function criarConfiguracoesModuloDemonstracao(
           `demonstração: parâmetro ${chave}`,
         );
       }
+      conferirColunasDoQuadro(chave, valor);
       const antes = parametro.valor;
       parametro.valor = valor;
       parametro.atualizadoEm = new Date().toISOString();
@@ -116,6 +143,7 @@ export function criarConfiguracoesModuloDemonstracao(
           `demonstração: parâmetro ${chave} já existe`,
         );
       }
+      conferirColunasDoQuadro(chave, valor);
       const agora = new Date().toISOString();
       loja.parametros.push({ chave, valor, descricao, atualizadoEm: agora });
       const modulo = lojaModulo();

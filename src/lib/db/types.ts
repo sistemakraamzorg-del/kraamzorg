@@ -677,6 +677,7 @@ export type Database = {
         Returns: Json;
       };
       pipeline_colunas: { Args: never; Returns: Json };
+      pipeline_colunas_p1: { Args: never; Returns: Json };
       pipeline_pendencias: {
         Args: { familias: string[] };
         Returns: {
@@ -1085,6 +1086,10 @@ export type Database = {
           p_variaveis: string[];
         };
         Returns: string;
+      };
+      salvar_pipeline_colunas: {
+        Args: { p_colunas: Json; p_pipeline: number };
+        Returns: undefined;
       };
       salvar_profissional: {
         Args: {

@@ -65,6 +65,20 @@ describe("parâmetros: só a diretoria, com histórico", () => {
     ).rejects.toMatchObject({ codigo: "sem_permissao" });
   });
 
+
+  it("recusa pela aba Parâmetros colunas que deixam etapa fora, como o gatilho do banco", async () => {
+    const diretoria = repoDiretoria();
+    await expect(
+      diretoria.atualizarParametro("pipeline_colunas", [
+        { estagios: ["ganho", null], visivel: true },
+      ] as never),
+    ).rejects.toMatchObject({ codigo: "recusado" });
+    await expect(
+      diretoria.atualizarParametro("pipeline_colunas", [
+        { estagios: ["ganho"], visivel: true },
+      ] as never),
+    ).rejects.toBeInstanceOf(ErroRepositorio);
+  });
   it("a diretoria atualiza um parâmetro e o histórico registra antes e depois", async () => {
     const diretoria = repoDiretoria();
     await diretoria.atualizarParametro("freio_desfazer_segundos", 20);
