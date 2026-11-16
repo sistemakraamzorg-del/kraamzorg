@@ -69,6 +69,23 @@ describe("AudiosDoAtendimento", () => {
     expect(screen.queryByText(/desligada por enquanto/)).toBeNull();
   });
 
+  it("áudio parado em transcrição continua com o botão, para pedir de novo", () => {
+    const base = dados({ transcricaoAtiva: true });
+    render(
+      <AudiosDoAtendimento
+        dados={{
+          ...base,
+          audios: [{ ...base.audios[0]!, status: "transcrevendo" }],
+        }}
+        podeTranscrever
+      />,
+    );
+    expect(screen.getByText(/Se demorar, peça de novo/)).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Transcrever" })).toHaveLength(
+      1,
+    );
+  });
+
   it("sem áudio nenhum, diz isso em vez de mostrar lista vazia", () => {
     render(
       <AudiosDoAtendimento

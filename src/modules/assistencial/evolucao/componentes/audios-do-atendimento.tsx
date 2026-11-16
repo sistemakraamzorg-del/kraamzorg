@@ -23,7 +23,7 @@ import { acaoTranscreverAudio } from "../final-acoes";
  */
 const SITUACAO_TRANSCRICAO: Record<AudioDoAtendimento["status"], string> = {
   pendente: "Ainda sem transcrição.",
-  transcrevendo: "Transcrição em andamento.",
+  transcrevendo: "Transcrição em andamento. Se demorar, peça de novo.",
   transcrito: "Transcrição vazia.",
   erro: "A transcrição não saiu. Você pode tentar de novo.",
 };
@@ -148,7 +148,7 @@ export function AudiosDoAtendimento({
                     <p className="text-apoio text-texto-2">
                       {SITUACAO_TRANSCRICAO[audio.status]}
                     </p>
-                    {podeTranscrever && audio.status !== "transcrevendo" ? (
+                    {podeTranscrever ? (
                       <Botao
                         variante="secundario"
                         tamanho="compacto"

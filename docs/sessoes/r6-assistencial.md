@@ -66,6 +66,8 @@ pgTAP: `supabase/tests/074_evolucao_avisos_audio.sql`, **escrito, não rodado**.
 ## O que ficou de fora e por quê
 
 - **Atalho na ficha do cliente para os áudios.** O PRD 6.5 diz que coordenação e diretoria escutam "pela ficha do cliente e pelas evoluções". Entrou nas evoluções. A ficha do cliente (`src/app/(app)/familias/[id]`) é de outra frente e hoje não tem o id do acompanhamento nem atalho para a evolução; ficou como pendência.
+- **Áudio de atendimento ainda em curso.** A lista de Evoluções (`api.evolucoes`) só traz atendimento concluído. Enquanto o atendimento está em curso, o bloco "Áudios do atendimento" já responde pelo endereço da evolução, mas nenhuma tela leva até ele: o áudio do dia se ouve pela tela da visita. O atalho na ficha do cliente resolve os dois casos de uma vez.
+- **Duas arestas pequenas.** (1) A lista de áudios segue o acesso da evolução (enfermeira com a família atribuída), e ouvir segue o da visita (a profissional daquela visita): uma colega atribuída à mesma família vê o item e recebe "não foi possível abrir o áudio" ao tocar em Ouvir. (2) Áudio que ficou em "transcrevendo" por queda do servidor no meio do pedido continua com o botão Transcrever, para pedir de novo.
 - **Central de notificações na tela (sino).** A notificação "no app" é gravada em `notificacao`, mas nenhuma casca monta a central ainda (`src/modules/mensageria/notificacoes/central.ts` diz isso). A enfermeira vê o resultado pelo selo do documento e pelo aviso no aparelho. Montar o sino é da frente de notificações.
 - **Aviso no aparelho para a coordenação inteira.** O despacho de push pede uma pessoa como destino; para o papel `coordenacao` o canal fica gravado na notificação e sai quando existir o despacho geral.
 - **Rodar pgTAP, Playwright e build.** Fora do combinado desta etapa.
@@ -101,6 +103,6 @@ Roteiro manual, `pnpm dev:demo`:
 1. Entrar como enfermeira, abrir Evoluções, a primeira família, a evolução da mãe. Escrever, tocar em "Salvar e entregar para aprovação": a frase diz que a coordenação foi avisada. O link do PDF não aparece; a tela diz que o PDF sai depois da aprovação. Abrir `.../pdf` e `.../pdf?previa=1` na mão: resposta 409.
 2. Entrar como coordenação, abrir a mesma evolução, tocar em Aprovar: a frase diz que a enfermeira foi avisada. "Ver o PDF" passa a aparecer e abre.
 3. Na mesma tela, bloco "Áudios do atendimento": dois áudios, Dia 1 e Dia 2, com Ouvir. Embaixo, a frase de que a transcrição está desligada. Não há botão Transcrever.
-4. Entrar como diretoria: a evolução abre só para leitura e os áudios tocam.
+4. Entrar como diretoria: a evolução abre só para leitura e os áudios tocam. Vale para atendimento concluído, que é o que a lista de Evoluções mostra.
 5. Voltar como enfermeira: na lista, o documento aparece "Aprovada, pode enviar ao médico" e o Compartilhar relatório funciona.
 6. Celular (390 px): conferir que o bloco de áudios quebra a linha em vez de rolar de lado. **Não foi visto em navegador nesta sessão** (o combinado era não subir o app); o bloco usa as mesmas classes da lista de áudios da ficha da visita.
