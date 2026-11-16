@@ -120,7 +120,7 @@ Frente `r6b-nomes-restantes`, a partir de `r6-ata-revisao2`. PRD sem mudança: D
 ### Decisões
 
 - Renomear o campo em vez de ensinar `nome` à regra central: a regra continua cega a campos genéricos, e o compilador acusa qualquer uso esquecido.
-- Título de tarefa já gravado com "Família X" no texto não é reescrito (é dado). No quadro, a linha com o nome da paciente aparece ao lado, porque o título não traz mais o mesmo nome.
+- Título com o nome de cadastro gravado no texto (revisão da ação 38): a regra central agora troca, no campo `titulo` de qualquer objeto com `familiaId`, o nome de cadastro (lido do `familiaNome`, `nomeFamilia` ou `nomeExibicao` do mesmo objeto, antes da troca) pelo nome da paciente. O dado gravado não muda; só a exibição. No quadro de equipes a linha auxiliar da paciente some quando o título já a traz.
 - Rótulos de coluna e de campo "Família" ficam como a R6 deixou; o que mudou é o valor.
 
 ### Testes
@@ -132,4 +132,4 @@ Frente `r6b-nomes-restantes`, a partir de `r6-ata-revisao2`. PRD sem mudança: D
 
 - Aplicar à mão a `0082` (qualquer momento depois da 0072b); `src/lib/db/types.ts` não muda (retorno continua `Json`).
 - Roteiro manual (demonstração, 390 px e computador): em Tarefas da equipe, a linha de cada tarefa e o painel "Família" mostram a paciente; em Radar e em Pré-natal, os cartões e o cronograma mostram a paciente, em ordem alfabética onde há ordenação.
-- Texto livre dentro de `titulo`, `corpo` e `resumo` de tarefa, notificação e evento ainda leva o nome de cadastro quando foi gravado assim.
+- Texto livre dentro de `corpo` e `resumo` (notificação, evento) ainda leva o nome de cadastro quando foi gravado assim; só `titulo` é trocado. Título de objeto sem `familiaId` e sem campo de nome ao lado também fica como gravado.

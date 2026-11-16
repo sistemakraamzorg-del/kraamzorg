@@ -126,14 +126,25 @@ describe("a regra do nome a exibir", () => {
       equipes: [],
       pessoas: [],
       tarefas: [
-        { id: "t-1", familia_id: F1, familia: "Família Teste Um" },
+        {
+          id: "t-1",
+          titulo: "Enviar o contrato para a Família Teste Um",
+          familia_id: F1,
+          familia: "Família Teste Um",
+        },
         { id: "t-2", familia_id: F2, familia: "Família Teste Dois" },
-        { id: "t-3" },
+        { id: "t-3", titulo: "Sem família" },
       ],
     });
-    expect(
-      comNomesAExibir(quadro, nomes).tarefas.map((t) => t.familiaNome),
-    ).toEqual(["Daniela Teste Um", "Família Teste Dois", null]);
+    const trocado = comNomesAExibir(quadro, nomes).tarefas;
+    expect(trocado.map((t) => t.familiaNome)).toEqual([
+      "Daniela Teste Um",
+      "Família Teste Dois",
+      null,
+    ]);
+    // o nome de cadastro gravado dentro do título também vira o da paciente
+    expect(trocado[0]!.titulo).toBe("Enviar o contrato para a Daniela Teste Um");
+    expect(trocado[2]!.titulo).toBe("Sem família");
 
     const consulta = consultaResumoDoBanco({
       consulta_id: "c-1",
@@ -406,6 +417,11 @@ describe("demonstração: o mesmo nome em toda tela", () => {
     for (const t of comFamilia) {
       const saida = quadro.tarefas.find((x) => x.id === t.id)!;
       expect(saida.familiaNome).toBe(esperado(t.familiaId!, t.familiaNome!));
+      expect(saida.titulo).toBe(
+        t.titulo
+          .split(t.familiaNome!)
+          .join(esperado(t.familiaId!, t.familiaNome!)),
+      );
     }
     expect(
       quadro.tarefas.some(
