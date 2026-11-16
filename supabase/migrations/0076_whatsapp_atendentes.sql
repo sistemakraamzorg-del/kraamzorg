@@ -250,6 +250,35 @@ create trigger conversa_limpar_atendente
   before update of agente_encerrado_em, agente_pausado_ate on public.conversa
   for each row execute function privado.conversa_limpar_atendente();
 
+-- Transferência nova conta como pausa valendo (0053) mesmo com a data da
+-- pausa já passada. As funções que abrem transferência mexem na pausa ou no
+-- modo antes, e o gatilho acima limpa a sobra; se agente_pausa_handoff_horas
+-- faltar, não há esse UPDATE. Aqui a sobra sai antes de a transferência
+-- existir, para a pessoa antiga não reaparecer como quem atende.
+create or replace function privado.handoff_limpar_atendente_vencido() returns trigger
+  language plpgsql
+  security definer
+  set search_path = ''
+  as $$
+begin
+  if new.conversa_id is not null then
+    update public.conversa c
+       set atendente_perfil_id = null
+     where c.id = new.conversa_id
+       and c.atendente_perfil_id is not null
+       and privado.isadora_conduz(c.id, c.agente_encerrado_em, c.agente_pausado_ate);
+  end if;
+  return new;
+end;
+$$;
+comment on function privado.handoff_limpar_atendente_vencido() is '[0076, D-29] Gatilho BEFORE INSERT de handoff: se a Isadora conduzia a conversa, a etiqueta que sobrou de uma pausa vencida é limpa antes de a transferência passar a segurar a pausa. Sem grant.';
+revoke execute on function privado.handoff_limpar_atendente_vencido() from public, anon, authenticated, service_role;
+
+drop trigger if exists handoff_limpar_atendente_vencido on public.handoff;
+create trigger handoff_limpar_atendente_vencido
+  before insert on public.handoff
+  for each row execute function privado.handoff_limpar_atendente_vencido();
+
 -- 7. Menção: passar a conversa a um colega ---------------------------------------
 
 create or replace function api.transferir_conversa(conversa_id uuid, para_perfil_id uuid, nota text default null)

@@ -21,7 +21,7 @@
 
 begin;
 
-select plan(48);
+select plan(49);
 
 insert into auth.users (id, email) values
   ('a7600000-0000-4000-8000-000000000001', 'comercial.p76@exemplo.invalid'),
@@ -277,10 +277,16 @@ select is((select atendente_perfil_id from conversa where id = 'e7600000-0000-40
 
 select ok(privado.isadora_conduz('e7600000-0000-4000-8000-000000000002', null, now() - interval '1 minute'),
   'pausa vencida sem transferência: a Isadora conduz');
+-- sobra de novo (a etiqueta gravada no mesmo UPDATE fica) e chega uma transferência
+update conversa set agente_pausado_ate = now() - interval '1 minute',
+                    atendente_perfil_id = 'a7600000-0000-4000-8000-000000000001'
+ where id = 'e7600000-0000-4000-8000-000000000002';
 insert into handoff (id, conversa_id, familia_id, motivo, destino, prioridade, resumo, status, sla_vence_em) values
   ('f7600000-0000-4000-8000-000000000002', 'e7600000-0000-4000-8000-000000000002',
    null, 'pediu_humano', 'comercial', 'alta',
    'Pedido sintético com pausa de data passada', 'aberto', now() + interval '1 hour');
+select is((select atendente_perfil_id from conversa where id = 'e7600000-0000-4000-8000-000000000002'), null,
+  'transferência nova não ressuscita a etiqueta que sobrou');
 select ok(not privado.isadora_conduz('e7600000-0000-4000-8000-000000000002', null, now() - interval '1 minute'),
   'com transferência aberta a pausa de data passada continua valendo (0053)');
 
