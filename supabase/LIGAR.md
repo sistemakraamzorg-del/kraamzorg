@@ -137,8 +137,9 @@ Cuidados:
   deixarem de bater com os novos. Troca só por decisão registrada.
 - `automacao_interno_token` é o mesmo valor que a rota
   `/api/interno/automacao` do app confere (variável de ambiente da Vercel no
-  mesmo ambiente). A rota ainda não existe no app (P20, parte de tela); o
-  nome da variável fica definido nessa sessão.
+  mesmo ambiente). **[v4.8]** A variável é `AUTOMACAO_INTERNO_TOKEN`, e a
+  primeira rota é `/api/interno/automacao/pesquisa` (envio automático da
+  pesquisa, migration 0078).
 
 ## 7. Revisão humana do SQL antes de cada `db push`
 

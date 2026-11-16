@@ -15,6 +15,15 @@ não desliga). O banco não tem onde guardar isso ainda, funciona de verdade em
 demonstração; em Supabase lê sempre o padrão (tudo ligado) e recusa gravar até existir
 coluna ou tabela.
 
-Sem componente de tela próprio: o sino da central mora no cabeçalho da casca
+**[v4.8] Áreas (PRD 6.7, migration 0078).** Além dos canais, cada pessoa liga e desliga as
+áreas de notificação que acompanha (`listarAreasNotificacao`, `definirAreaNotificacao`, tela
+`/mais/notificacoes`). A lista vem de `parametro.notificacao_areas`; a preferência mora em
+`notificacao_preferencia` (demonstração: em memória). `central.ts` lê por
+`api.minhas_notificacoes`, que já tira os avisos das áreas desligadas, e a rota
+`/api/interno/notificar` aceita `area` e pergunta ao banco se ela está ligada
+(`areaLigadaPara`). Alerta clínico, de saúde e de freio, aviso de prioridade máxima e aviso
+sem área nunca se desligam: o banco recusa e a tela não mostra o botão.
+
+Sem sino na casca ainda: o sino da central mora no cabeçalho da casca
 (`src/components/shell`, P10, fora das pastas deste módulo). As funções daqui já ficam
 prontas para quem montar esse componente importar.
