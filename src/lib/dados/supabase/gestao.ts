@@ -11,6 +11,7 @@ import type {
   GestaoRepositorio,
   Inadimplencia,
   Lancamentos,
+  MesCapacidade,
   ListaDespesas,
   NivelCapacidade,
   OrigemLead,
@@ -66,6 +67,18 @@ function semanaDoBanco(valor: Json): SemanaCapacidade {
   };
 }
 
+function mesDoBanco(valor: Json): MesCapacidade {
+  const x = obj(valor);
+  const nivel = texto(x.nivel);
+  return {
+    mes: txt(x.mes),
+    familiasEsperadas: num(x.familias_esperadas),
+    limiteFamilias: num(x.limite_familias),
+    ocupacaoPct: num(x.ocupacao_pct),
+    nivel: nivel === "acima" || nivel === "atencao" ? nivel : "folga",
+  };
+}
+
 export function capacidadeDoBanco(valor: Json): CapacidadeVisao {
   const r = obj(valor);
   const d = obj(r.distribuicao);
@@ -88,7 +101,10 @@ export function capacidadeDoBanco(valor: Json): CapacidadeVisao {
     limites: {
       alertaPct: num(lim.alerta_pct),
       sobrevendaProbPct: num(lim.sobrevenda_prob_pct),
+      familiasMes: numOuNulo(lim.familias_mes),
     },
+    // [0073] Antes da migration a função não devolve "meses": lista vazia.
+    meses: lista(r.meses).map(mesDoBanco),
     regioes: lista(r.regioes).map((g): RegiaoCapacidade => {
       const y = obj(g);
       return {

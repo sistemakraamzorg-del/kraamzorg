@@ -2,10 +2,12 @@ import { diferencaEmDias, inicioDaSemana, somarDias } from "@/lib/agenda/datas";
 import type {
   CoberturaBackup,
   FaixaNascimento,
+  MesCapacidade,
   NivelCapacidade,
   OrigemDistribuicao,
   SemanaCapacidade,
 } from "@/lib/dados/tipos-gestao";
+import { inicioDoMes, somarMeses } from "./financeiro";
 
 /**
  * Capacidade probabilística (P45, PRD 10.2, Fase 3): a mesma conta de
@@ -316,7 +318,9 @@ export function capacidadeSemanal(e: EntradaCapacidade): SemanaRegiao[] {
               familiasP90 + p.reservaProfissionais * p.visitasPorDia
             ? "sem_reserva"
             : "ok";
-      const ocupacao = arredondar((100 * a.dias) / (r.limiteFamilias * 7), 1);
+      // Ocupação é famílias da semana sobre o limite de famílias, o mesmo
+      // número em Início, Radar e Capacidade (0053, O-01; PRD 10.2 [v4.8]).
+      const ocupacao = arredondar((100 * a.fam) / r.limiteFamilias, 1);
       const nivel: NivelCapacidade =
         100 * excesso >= p.sobrevendaProbPct
           ? "sobrevenda"
@@ -340,4 +344,67 @@ export function capacidadeSemanal(e: EntradaCapacidade): SemanaRegiao[] {
     }
   }
   return saida;
+}
+
+export interface EntradaCapacidadeMensal {
+  contratos: ContratoCapacidade[];
+  dist: PesoDia[];
+  hoje: string;
+  /** Último dia do recorte; os meses vão do mês de hoje ao mês desse dia. */
+  ate: string;
+  deslocamentoInicio: number;
+  /** `parametro.capacidade_limite_familias_mes`; nulo ou zero, não há medida do mês. */
+  limiteFamiliasMes: number | null;
+  alertaPct: number;
+  /** Atendimentos já encerrados (não estão mais nos contratos): primeiro e último dia. */
+  encerrados?: { inicio: string; fim: string }[];
+}
+
+/**
+ * Capacidade por mês (PRD 3.4 e 10.2 [v4.8], reunião de 10/11): famílias
+ * esperadas em atendimento em cada mês, somando as praças, contra o limite
+ * mensal. A mesma conta de `api.capacidade` (0073): cada família soma a chance
+ * de ter pelo menos um dia de atendimento no mês (fato quando o início é
+ * conhecido). A semana continua a medida principal; esta é a segunda.
+ */
+export function capacidadeMensal(e: EntradaCapacidadeMensal): MesCapacidade[] {
+  const limite = e.limiteFamiliasMes;
+  if (limite === null || !(limite > 0)) return [];
+  const primeiro = inicioDoMes(e.hoje);
+  const ultimo = inicioDoMes(e.ate);
+  const periodos = [
+    ...cenarios(e.contratos, e.dist, e.hoje, e.deslocamentoInicio).map(
+      (cn) => ({
+        inicio: cn.inicio,
+        fim: somarDias(cn.inicio, Math.max(cn.dias, 1) - 1),
+        peso: cn.peso,
+      }),
+    ),
+    ...(e.encerrados ?? []).map((x) => ({ ...x, peso: 1 })),
+  ];
+  const saida: MesCapacidade[] = [];
+  for (let mes = primeiro; mes <= ultimo; mes = somarMeses(mes, 1)) {
+    const proximo = somarMeses(mes, 1);
+    const fam = periodos.reduce(
+      (soma, x) => (x.inicio < proximo && x.fim >= mes ? soma + x.peso : soma),
+      0,
+    );
+    const pct = (100 * fam) / limite;
+    saida.push({
+      mes,
+      familiasEsperadas: arredondar(fam, 2),
+      limiteFamilias: Math.round(limite),
+      ocupacaoPct: arredondar(pct, 1),
+      nivel: fam > limite ? "acima" : pct >= e.alertaPct ? "atencao" : "folga",
+    });
+  }
+  return saida;
+}
+
+/**
+ * Quantas famílias acendem o alerta: 80% de 5 são 4, 80% de 20 são 16 (PRD
+ * 3.4 [v4.8]). Sempre calculado do limite e do percentual, que são dado.
+ */
+export function familiasNoAlerta(limite: number, alertaPct: number): number {
+  return Math.ceil((limite * alertaPct) / 100 - 1e-9);
 }

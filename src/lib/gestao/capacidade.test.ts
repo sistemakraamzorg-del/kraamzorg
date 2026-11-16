@@ -5,9 +5,11 @@ import {
   PARAMETROS_GESTAO,
 } from "@/lib/dados/demonstracao/gestao-fixtures";
 import {
+  capacidadeMensal,
   capacidadeSemanal,
   cenarios,
   distribuicaoNascimento,
+  familiasNoAlerta,
   origemDistribuicao,
   poissonBinomial,
   type ContratoCapacidade,
@@ -223,7 +225,7 @@ describe("capacidade por semana com início conhecido", () => {
     expect(s).toMatchObject({
       familiasEsperadas: 4,
       familiasP90: 4,
-      ocupacaoPct: 114.3,
+      ocupacaoPct: 133.3,
       probExcessoPct: 100,
       nivel: "sobrevenda",
     });
@@ -235,7 +237,7 @@ describe("capacidade por semana com início conhecido", () => {
     );
     expect(s).toMatchObject({
       familiasEsperadas: 3,
-      ocupacaoPct: 85.7,
+      ocupacaoPct: 100,
       probExcessoPct: 0,
       nivel: "atencao",
     });
@@ -248,7 +250,7 @@ describe("capacidade por semana com início conhecido", () => {
     expect(s).toMatchObject({
       familiasEsperadas: 2,
       familiasP90: 2,
-      ocupacaoPct: 57.1,
+      ocupacaoPct: 66.7,
       profissionaisAtivas: 2,
       capacidadeEquipe: 4,
       cobertura: "ok",
@@ -256,21 +258,33 @@ describe("capacidade por semana com início conhecido", () => {
     });
   });
 
-  it("uma profissional de férias na semana: sem reserva de backup, atenção", () => {
-    const [s] = capacidadeSemanal(
-      entrada({
-        contratos: [1, 2].map((i) => contratoFato(i, REGIAO_A)),
-        profissionais: [
-          {
-            regioes: [REGIAO_A],
-            bloqueios: [{ inicio: "2031-03-03", fim: "2031-03-09" }],
-          },
-          { regioes: [REGIAO_A], bloqueios: [] },
-        ],
-      }),
-    );
+  // [v4.8] D-25: a reserva de backup saiu da conta (parâmetro zerado). A
+  // regra continua por dentro para a reversão não pedir código.
+  it("uma profissional de férias na semana: sem reserva na conta, a equipe cobre", () => {
+    const umaDeFerias = {
+      contratos: [1, 2].map((i) => contratoFato(i, REGIAO_A)),
+      profissionais: [
+        {
+          regioes: [REGIAO_A],
+          bloqueios: [{ inicio: "2031-03-03", fim: "2031-03-09" }],
+        },
+        { regioes: [REGIAO_A], bloqueios: [] },
+      ],
+    };
+    expect(parametros.reservaProfissionais).toBe(0);
+    const [s] = capacidadeSemanal(entrada(umaDeFerias));
     expect(s).toMatchObject({
       capacidadeEquipe: 2,
+      cobertura: "ok",
+      nivel: "folga",
+    });
+    const [comReserva] = capacidadeSemanal(
+      entrada({
+        ...umaDeFerias,
+        parametros: { ...parametros, reservaProfissionais: 1 },
+      }),
+    );
+    expect(comReserva).toMatchObject({
       cobertura: "sem_reserva",
       nivel: "atencao",
     });
@@ -355,7 +369,7 @@ describe("a probabilidade confere com a conta independente", () => {
     expect(semanas.some((s) => s.nivel === "sobrevenda")).toBe(true);
   });
 
-  it("um contrato só com a DPP distribui exatamente os seus dias pelas semanas", () => {
+  it("um contrato só com a DPP: a ocupação é famílias esperadas sobre o limite", () => {
     const semanas = capacidadeSemanal(
       entrada({
         contratos: [
@@ -372,11 +386,102 @@ describe("a probabilidade confere com a conta independente", () => {
         ate: "2031-12-31",
       }),
     );
-    const total = semanas.reduce(
-      (s, x) => s + x.ocupacaoPct * ((x.limiteFamilias * 7) / 100),
-      0,
-    );
-    expect(total).toBeCloseTo(6, 0);
+    // seis dias tocam uma ou duas semanas: a família soma entre 1 e 2 no recorte
+    const total = semanas.reduce((s, x) => s + x.familiasEsperadas, 0);
+    expect(total).toBeGreaterThanOrEqual(0.99);
+    expect(total).toBeLessThanOrEqual(2.01);
+    for (const x of semanas) {
+      expect(x.ocupacaoPct).toBeCloseTo(
+        (100 * x.familiasEsperadas) / x.limiteFamilias,
+        0,
+      );
+    }
     expect(semanas.every((x) => x.nivel !== "sobrevenda")).toBe(true);
+  });
+});
+
+// PRD 3.4 e 10.2 [v4.8] (reunião de 10/11): a segunda medida, por mês. Limite
+// e percentual vêm de parâmetro; aqui entram os valores da demonstração.
+describe("capacidade por mês", () => {
+  const limite = PARAMETROS_GESTAO.capacidadeLimiteFamiliasMes;
+  const alertaPct = PARAMETROS_GESTAO.capacidadeAlertaPct;
+  const mensal = (n: number, limiteFamiliasMes: number | null = limite) =>
+    capacidadeMensal({
+      contratos: Array.from({ length: n }, (_, i) => contratoFato(i, REGIAO_A)),
+      dist,
+      hoje: "2031-03-03",
+      ate: "2031-04-27",
+      deslocamentoInicio: 2,
+      limiteFamiliasMes,
+      alertaPct,
+    });
+
+  it("o alerta acende em 4 de 5 na semana e em 16 de 20 no mês", () => {
+    expect(familiasNoAlerta(5, 80)).toBe(4);
+    expect(familiasNoAlerta(20, 80)).toBe(16);
+    expect(familiasNoAlerta(3, 80)).toBe(3);
+  });
+
+  it("sem o limite mensal não há medida do mês", () => {
+    expect(mensal(3, null)).toEqual([]);
+    expect(mensal(3, 0)).toEqual([]);
+  });
+
+  it("traz um mês por mês do recorte, do mês de hoje em diante", () => {
+    expect(mensal(1).map((m) => m.mes)).toEqual(["2031-03-01", "2031-04-01"]);
+  });
+
+  it("abaixo do alerta é folga, a partir dele é atenção e acima do limite fica acima", () => {
+    const noAlerta = familiasNoAlerta(limite, alertaPct);
+    expect(mensal(noAlerta - 1)[0]).toMatchObject({ nivel: "folga" });
+    expect(mensal(noAlerta)[0]).toMatchObject({
+      familiasEsperadas: noAlerta,
+      limiteFamilias: limite,
+      ocupacaoPct: alertaPct,
+      nivel: "atencao",
+    });
+    expect(mensal(limite)[0]).toMatchObject({ nivel: "atencao" });
+    expect(mensal(limite + 1)[0]).toMatchObject({ nivel: "acima" });
+  });
+
+  it("conta a família em cada mês em que ela tem dia de atendimento", () => {
+    const meses = capacidadeMensal({
+      contratos: [
+        { ...contratoFato(1, REGIAO_A), inicioFato: "2031-03-29" },
+        contratoFato(2, REGIAO_A),
+      ],
+      dist,
+      hoje: "2031-03-03",
+      ate: "2031-04-27",
+      deslocamentoInicio: 2,
+      limiteFamiliasMes: limite,
+      alertaPct,
+      encerrados: [{ inicio: "2031-02-24", fim: "2031-03-01" }],
+    });
+    // março: as duas dos contratos e a que terminou no dia 1; abril: a que atravessa o mês
+    expect(meses.map((m) => m.familiasEsperadas)).toEqual([3, 1]);
+  });
+
+  it("só com a DPP, a família entra pela chance de estar em atendimento no mês", () => {
+    const [marco] = capacidadeMensal({
+      contratos: [
+        {
+          familiaId: "d1",
+          regiaoId: REGIAO_A,
+          dias: 6,
+          inicioFato: null,
+          dpp: "2031-03-31",
+          dataNascimento: null,
+        },
+      ],
+      dist,
+      hoje: "2031-03-03",
+      ate: "2031-03-30",
+      deslocamentoInicio: 2,
+      limiteFamiliasMes: limite,
+      alertaPct,
+    });
+    expect(marco?.familiasEsperadas).toBeGreaterThan(0);
+    expect(marco?.familiasEsperadas).toBeLessThan(1);
   });
 });

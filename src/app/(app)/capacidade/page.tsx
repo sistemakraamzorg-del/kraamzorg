@@ -12,9 +12,9 @@ import { fraseResumo } from "@/modules/operacao/capacidade/textos";
 export const metadata: Metadata = { title: "Capacidade · Kraamzorg OS" };
 
 /**
- * Capacidade das próximas semanas (P45, PRD 10.2 e 16.2): a ocupação, a chance
- * de sobrevenda e a cobertura de backup de cada região. Coordenação e
- * diretoria, em AAL2.
+ * Capacidade das próximas semanas (P45, PRD 10.2 e 16.2): a ocupação e a
+ * chance de sobrevenda de cada região por semana, e as famílias de cada mês
+ * contra o limite mensal (PRD 3.4 [v4.8]). Coordenação e diretoria, em AAL2.
  */
 export default async function PaginaCapacidade() {
   const usuario = await exigirSessao("/capacidade");
@@ -36,7 +36,7 @@ export default async function PaginaCapacidade() {
         subtitulo={
           tela?.situacao === "ok"
             ? fraseResumo(tela.visao)
-            : "Quantas famílias cada região atende nas próximas semanas, e se a equipe cobre o backup."
+            : "Quantas famílias cada região atende nas próximas semanas e em cada mês, e quando o alerta acende."
         }
       />
       <div className="pt-6">

@@ -1900,7 +1900,7 @@ insert into parametro (chave, valor, descricao) values
   ('capacidade_alerta_pct', '80',
    'PRD 3.4 e 10.2 [v4.8]: percentual da capacidade (semana e mês) a partir do qual a ocupação entra em atenção. Reunião de 10/11: 80%, ou 4 famílias na semana e 16 no mês.'),
   ('capacidade_limite_familias_mes', '20',
-   'PRD 3.4 [v4.8]: limite de famílias que começam o atendimento no mesmo mês, somando as praças. A semana continua a medida principal (regiao.limite_familias_semana). [confirmar: Leonardo e Edilaine, equipe de hoje ou projetada, C-42]'),
+   'PRD 3.4 [v4.8]: limite de famílias em atendimento no mesmo mês, somando as praças. A semana continua a medida principal (regiao.limite_familias_semana). [confirmar: Leonardo e Edilaine, equipe de hoje ou projetada, C-42]'),
   ('designacao_oferta_app_ativa', 'false',
    'PRD 6.5 [v4.8], D-25 e O-21: liga a oferta de acompanhamento com aceite pelo app. Falso: a designação é combinada fora do sistema e só registrada. [confirmar: Leonardo e Edilaine]'),
   ('designacao_exige_nascimento', 'true',

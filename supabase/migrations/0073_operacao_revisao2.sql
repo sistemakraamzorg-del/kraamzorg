@@ -56,7 +56,7 @@ update public.parametro p
 
 insert into public.parametro (chave, valor, descricao) values
   ('capacidade_limite_familias_mes', '20',
-   'PRD 3.4 [v4.8]: limite de famílias que começam o atendimento no mesmo mês, somando as praças. A semana continua a medida principal (regiao.limite_familias_semana). [confirmar: Leonardo e Edilaine, equipe de hoje ou projetada, C-42]'),
+   'PRD 3.4 [v4.8]: limite de famílias em atendimento no mesmo mês, somando as praças. A semana continua a medida principal (regiao.limite_familias_semana). [confirmar: Leonardo e Edilaine, equipe de hoje ou projetada, C-42]'),
   ('designacao_oferta_app_ativa', 'false',
    'PRD 6.5 [v4.8], D-25 e O-21: liga a oferta de acompanhamento com aceite pelo app. Falso: a designação é combinada fora do sistema e só registrada. [confirmar: Leonardo e Edilaine]'),
   ('designacao_exige_nascimento', 'true',
@@ -1006,22 +1006,24 @@ begin
     perform privado.gestao_recusar('semanas_invalidas');
   end if;
 
-  -- [0073] PRD 3.4 v4.8: a medida do mês. Famílias que começam o atendimento
-  -- em cada mês do recorte, somando as praças: fato quando o início é
-  -- conhecido, senão a chance de o início cair no mês (os mesmos cenários da
-  -- conta da semana). Quem começou e já terminou no mês também conta. Sem o
-  -- parâmetro do limite, a lista vem vazia e a tela mostra só a semana.
+  -- [0073] PRD 3.4 e 10.2 v4.8: a medida do mês. Famílias esperadas em
+  -- atendimento em cada mês do recorte, somando as praças: cada família soma
+  -- a chance de ter pelo menos um dia de atendimento no mês (fato quando o
+  -- início é conhecido; os mesmos cenários da conta da semana). Quem já
+  -- terminou o atendimento dentro do mês também conta. Sem o parâmetro do
+  -- limite, a lista vem vazia e a tela mostra só a semana.
   select case when pg_catalog.jsonb_typeof(p.valor) = 'number' then (p.valor #>> '{}')::numeric end
     into v_lim_mes
   from public.parametro p where p.chave = 'capacidade_limite_familias_mes';
   if v_lim_mes is not null and v_lim_mes > 0 then
-    with inicios as (
-      select cn.inicio, cn.peso from privado.capacidade_cenarios() cn
+    with periodos as (
+      select cn.inicio, (cn.inicio + greatest(coalesce(cn.dias, 1), 1) - 1) as fim, cn.peso
+      from privado.capacidade_cenarios() cn
       union all
-      select a.inicio_efetivo, 1::numeric
+      select a.inicio_efetivo, coalesce(a.encerramento, a.inicio_efetivo), 1::numeric
       from public.acompanhamento a
       where a.inicio_efetivo is not null
-        and a.inicio_efetivo >= privado.inicio_do_mes(v_hoje)
+        and coalesce(a.encerramento, a.inicio_efetivo) >= privado.inicio_do_mes(v_hoje)
         and a.estado in ('encerrado', 'interrompido_familia', 'interrompido_clinico')
     ),
     meses as (
@@ -1034,7 +1036,7 @@ begin
     por_mes as (
       select ms.mes, coalesce(sum(i.peso), 0) as fam
       from meses ms
-      left join inicios i on i.inicio >= ms.mes and i.inicio < (ms.mes + interval '1 month')::date
+      left join periodos i on i.inicio < (ms.mes + interval '1 month')::date and i.fim >= ms.mes
       group by ms.mes
     )
     select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
@@ -1088,4 +1090,4 @@ begin
     'alertas', v_alertas);
 end;
 $$;
-comment on function api.capacidade(integer) is '[P45] Capacidade das próximas semanas (padrão parametro.capacidade_semanas_painel = 8) por região: ocupação, famílias esperadas e no pior caso razoável (P90), probabilidade de passar do limite, equipe livre e cobertura, nível (folga, atencao, sobrevenda), a lista de alertas e a origem da distribuição do nascimento. [0073, PRD 3.4 v4.8] Mais "meses": famílias que começam o atendimento em cada mês do recorte, somando as praças, contra parametro.capacidade_limite_familias_mes, com nível folga, atencao (a partir de capacidade_alerta_pct) ou acima; e limites.familias_mes. Coordenação e diretoria, AAL2. Sem dado de família.';
+comment on function api.capacidade(integer) is '[P45] Capacidade das próximas semanas (padrão parametro.capacidade_semanas_painel = 8) por região: ocupação, famílias esperadas e no pior caso razoável (P90), probabilidade de passar do limite, equipe livre e cobertura, nível (folga, atencao, sobrevenda), a lista de alertas e a origem da distribuição do nascimento. [0073, PRD 3.4 v4.8] Mais "meses": famílias esperadas em atendimento em cada mês do recorte, somando as praças, contra parametro.capacidade_limite_familias_mes, com nível folga, atencao (a partir de capacidade_alerta_pct) ou acima; e limites.familias_mes. Coordenação e diretoria, AAL2. Sem dado de família.';

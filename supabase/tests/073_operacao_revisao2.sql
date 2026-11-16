@@ -301,7 +301,7 @@ select results_eq(
 -- a família da troca começou hoje (fato): com limite menor que 1, o mês passa do limite
 update parametro set valor = '0.5' where chave = 'capacidade_limite_familias_mes';
 select is((select testes.p73_coord($f$ select api.capacidade() $f$) -> 'meses' -> 0 ->> 'nivel'), 'acima',
-  'com mais famílias começando no mês do que o limite, o mês fica acima');
+  'com mais famílias em atendimento no mês do que o limite, o mês fica acima');
 delete from parametro where chave = 'capacidade_limite_familias_mes';
 select is((select jsonb_array_length(testes.p73_coord($f$ select api.capacidade() $f$) -> 'meses')), 0,
   'sem o parâmetro do limite mensal, a tela recebe só a semana e nada quebra');

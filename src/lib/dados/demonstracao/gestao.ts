@@ -2,6 +2,7 @@ import { exigeMfa, type Papel } from "@/lib/auth/papeis";
 import type { NivelAutenticacao } from "@/lib/auth/tipos";
 import { hojeEmBrasilia, inicioDaSemana, somarDias } from "@/lib/agenda/datas";
 import {
+  capacidadeMensal,
   capacidadeSemanal,
   distribuicaoNascimento,
   origemDistribuicao,
@@ -240,6 +241,10 @@ function despesasBase(l: LojaGestao): DespesaBase[] {
   }));
 }
 
+/** A mesma distribuição do nascimento para a semana e para o mês. */
+const distDaDemonstracao = () =>
+  distribuicaoNascimento(CONFIG_DISTRIBUICAO, []);
+
 function capacidadeDaLoja(l: LojaGestao, semanas: number): SemanaRegiao[] {
   const de = inicioDaSemana(l.hoje);
   return capacidadeSemanal({
@@ -249,7 +254,7 @@ function capacidadeDaLoja(l: LojaGestao, semanas: number): SemanaRegiao[] {
       regioes: p.regioes,
       bloqueios: p.bloqueios,
     })),
-    dist: distribuicaoNascimento(CONFIG_DISTRIBUICAO, []),
+    dist: distDaDemonstracao(),
     hoje: l.hoje,
     de,
     ate: somarDias(de, semanas * 7 - 1),
@@ -334,8 +339,18 @@ export function criarGestaoDemonstracao(
         limites: {
           alertaPct: PARAMETROS_GESTAO.capacidadeAlertaPct,
           sobrevendaProbPct: PARAMETROS_GESTAO.sobrevendaProbPct,
+          familiasMes: PARAMETROS_GESTAO.capacidadeLimiteFamiliasMes,
         },
         regioes,
+        meses: capacidadeMensal({
+          contratos: l.contratosCapacidade,
+          dist: distDaDemonstracao(),
+          hoje: l.hoje,
+          ate: somarDias(inicioDaSemana(l.hoje), n * 7 - 1),
+          deslocamentoInicio: CONFIG_DISTRIBUICAO.deslocamentoInicioDias,
+          limiteFamiliasMes: PARAMETROS_GESTAO.capacidadeLimiteFamiliasMes,
+          alertaPct: PARAMETROS_GESTAO.capacidadeAlertaPct,
+        }),
         alertas,
       };
       return visao;

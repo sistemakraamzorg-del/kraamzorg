@@ -722,7 +722,7 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
               href="/capacidade"
               className="text-tinta min-h-toque inline-flex items-center self-start text-[12.5px] font-semibold underline decoration-1 underline-offset-4"
             >
-              Ver a capacidade com a tabela e o backup
+              Ver a capacidade por semana e por mês
             </Link>
           </div>
         </CartaoGrafico>
@@ -736,7 +736,7 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
         <Grade colunas={2}>
           <CartaoGrafico titulo="NPS do mês" nota={`meta de ${p.metas.nps}`}>
             <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <span className="font-titulo text-[33px] leading-[1.1] font-light tracking-[-0.02em] tabular-nums break-words">
+              <span className="font-titulo text-[33px] leading-[1.1] font-light tracking-[-0.02em] break-words tabular-nums">
                 {e.nps === null ? semDado : e.nps}
               </span>
               {e.nps !== null && a?.experiencia.nps != null ? (

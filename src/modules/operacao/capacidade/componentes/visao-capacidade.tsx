@@ -14,16 +14,20 @@ import { Selo } from "@/components/ui/selo";
 import type {
   CapacidadeVisao,
   NivelCapacidade,
+  NivelMes,
 } from "@/lib/dados/tipos-gestao";
 import { formatarDecimal, formatarPct, dataCurta } from "@/lib/gestao/formato";
 import {
-  ROTULO_COBERTURA,
   ROTULO_NIVEL,
+  ROTULO_NIVEL_MES,
   faixaDaSemana,
   faixasDaDistribuicao,
+  familiasDoMes,
   notaDaDistribuicao,
+  notaDoAlerta,
   textoDoAlerta,
   tituloDoAlerta,
+  tituloDoMes,
 } from "../textos";
 
 const VARIANTE_SELO: Record<NivelCapacidade, "neutro" | "aviso" | "alerta"> = {
@@ -32,9 +36,17 @@ const VARIANTE_SELO: Record<NivelCapacidade, "neutro" | "aviso" | "alerta"> = {
   sobrevenda: "alerta",
 };
 
+const VARIANTE_SELO_MES: Record<NivelMes, "neutro" | "aviso" | "alerta"> = {
+  folga: "neutro",
+  atencao: "aviso",
+  acima: "alerta",
+};
+
 /**
- * Capacidade das próximas semanas (P45, PRD 10.2): por região, a ocupação, a
- * chance de passar do limite de famílias por semana e a cobertura de backup.
+ * Capacidade das próximas semanas (P45, PRD 10.2): por região, a ocupação e
+ * a chance de passar do limite de famílias por semana; e, somando as praças,
+ * as famílias de cada mês contra o limite mensal (PRD 3.4 [v4.8]). A semana
+ * é a medida principal. Sem enfermeira backup na tela (D-25).
  * O agente da Isadora nunca vê estes números: continua recebendo só
  * "disponível" ou "confirmar com a equipe".
  */
@@ -60,6 +72,55 @@ export function VisaoCapacidade({ visao }: { visao: CapacidadeVisao }) {
             ))}
           </ul>
         </Nota>
+      ) : null}
+
+      {visao.meses.length > 0 ? (
+        <Card aria-labelledby="cap-mes" role="region">
+          <CardHead
+            titulo={<span id="cap-mes">Famílias por mês</span>}
+            direita={
+              visao.limites.familiasMes
+                ? `Limite de ${visao.limites.familiasMes} famílias por mês, somando as regiões`
+                : undefined
+            }
+          />
+          <CardBody>
+            <ul className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+              {visao.meses.map((m) => (
+                <li key={m.mes} className="min-w-0">
+                  <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-xs">
+                    <span>{tituloDoMes(m)}</span>
+                    <span className="flex items-center gap-2">
+                      <Selo variante={VARIANTE_SELO_MES[m.nivel]}>
+                        {ROTULO_NIVEL_MES[m.nivel]}
+                      </Selo>
+                      <b>{familiasDoMes(m)}</b>
+                    </span>
+                  </div>
+                  <Barra
+                    valor={m.ocupacaoPct}
+                    tom={
+                      m.nivel === "acima"
+                        ? "alerta"
+                        : m.nivel === "atencao"
+                          ? "aviso"
+                          : "sucesso"
+                    }
+                    rotulo={`${tituloDoMes(m)}, ${familiasDoMes(m)}`}
+                  />
+                </li>
+              ))}
+            </ul>
+            <p className="text-tinta-50 mt-3 max-w-[68ch] text-[11.5px]">
+              {visao.limites.familiasMes
+                ? `${notaDoAlerta(visao.limites.familiasMes, visao.limites.alertaPct, "no mês")} `
+                : ""}
+              Conta cada família esperada em atendimento no mês. A semana
+              continua a medida principal, porque o que pesa é a concentração na
+              mesma semana.
+            </p>
+          </CardBody>
+        </Card>
       ) : null}
 
       {visao.regioes.length === 0 ? (
@@ -113,7 +174,7 @@ export function VisaoCapacidade({ visao }: { visao: CapacidadeVisao }) {
                     ))}
                   </ul>
                   <p className="text-tinta-50 mt-3 text-[11.5px]">
-                    {`Alerta a partir de ${formatarPct(visao.limites.alertaPct)}. Sobrevenda provável quando a chance de passar o limite chega a ${formatarPct(visao.limites.sobrevendaProbPct)}.`}
+                    {`${notaDoAlerta(r.limiteFamilias, visao.limites.alertaPct, "na semana")} Sobrevenda provável quando a chance de passar o limite chega a ${formatarPct(visao.limites.sobrevendaProbPct)}.`}
                   </p>
                 </div>
                 <VerComoTabela
@@ -142,7 +203,6 @@ export function VisaoCapacidade({ visao }: { visao: CapacidadeVisao }) {
                       rotulo: "Equipe atende",
                       numerica: true,
                     },
-                    { chave: "backup", rotulo: "Backup" },
                   ]}
                   linhas={r.semanas.map((s) => ({
                     id: `${r.regiaoId}-${s.semana}`,
@@ -157,8 +217,7 @@ export function VisaoCapacidade({ visao }: { visao: CapacidadeVisao }) {
                       esperadas: formatarDecimal(s.familiasEsperadas),
                       pior: String(s.familiasP90),
                       chance: formatarPct(s.probExcessoPct),
-                      equipe: `${s.capacidadeEquipe} ${s.capacidadeEquipe === 1 ? "família" : "famílias"}`,
-                      backup: ROTULO_COBERTURA[s.cobertura],
+                      equipe: `${s.capacidadeEquipe} ${s.capacidadeEquipe === 1 ? "família" : "famílias"}${s.cobertura === "insuficiente" ? ", abaixo do necessário" : ""}`,
                     },
                   }))}
                 />
