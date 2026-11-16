@@ -139,3 +139,16 @@ Roteiro manual, em demonstração (`pnpm dev:demo`):
 2. Detalhe da reunião: "Reagendar" abaixo do link da reunião; some em reunião realizada, cancelada ou com o freio.
 3. Agenda da Edilaine: os horários de hoje que ainda não passaram aparecem.
 4. Celular (390 px): o botão ocupa uma linha própria à direita, com área de toque de 44 px.
+
+## R6b (16/11): ação 11 fechada, nutrição para perdido
+
+Lacuna da lista: o lead em nutrição que conta que fechou com outra empresa só chegava a `perdido` por um desvio do marco (nutrição, `em_conversa_ia`, `perdido`), que deixava um estágio falso na linha do tempo, e a equipe não tinha o caminho: a máquina do pipeline 1 não tinha `nutricao` para `perdido`. Regra do PRD 7.1 e D-23: perdido é quando a paciente informa que fechou com outra empresa ou contratou outra solução (`motivo_perda = optou_outro_servico`).
+
+O que mudou:
+- PRD 7.1 (commit "R6b: PRD"): a transição `nutricao` para `perdido` entra no texto, manual pela equipe comercial e automática pelo marco `fechou_com_outro`.
+- Migration `0079_nutricao_para_perdido.sql`: a linha em `privado.transicao_permitida` (`p1`, `nutricao`, `perdido`, automática, papel mínimo `comercial`, como as linhas vizinhas de `qualificado` e `em_conversa_ia`) e `agente.registrar_marco` com o corpo vigente da 0075 inteiro; a única diferença é `fechou_com_outro` ir direto para `perdido`, sem passar por `em_conversa_ia`. Motivo, cancelamento dos retornos e da régua e marca `retornos_parados_em` iguais. Sem grant novo. A 0075 não foi editada.
+- Espelhos: `TRANSICOES_P1` em `estagios.ts` e `transicoes.json` da demonstração ganham a linha. O menu "Mover para" e o arrastar no quadro passam a oferecer "Perdido, com motivo" nos cartões de nutrição, sem código novo nos dois.
+- Tela: `FolhaPerda` recebe `estagioAtual`. Em nutrição, o motivo "Optou por outro serviço" já vem marcado e a descrição acrescenta que perdido é para quem fechou com outra empresa e que quem só quer pensar ou achou caro continua em Nutrição. Nos outros estágios a folha não mudou. É a mesma folha em 390 px e no computador (diálogo existente); sem tela nova, então o tour não mudou.
+- Testes: pgTAP novo `079_nutricao_para_perdido.sql` (24 asserções: a linha, papéis, sistema sem usuário, reabertura, marco direto sem `em_conversa_ia`, `atualizar_lead`, `qualificado` e `sem_interesse` sem mudança); contagem do p1 de 22 para 23 em `006_maquinas_estado.sql` e `015_crm_apoio.sql`; comentário do `075` atualizado; vitest em `estagios.test.ts` e `folha-perda.test.tsx`.
+
+Fica de fora: `sessao_venda_agendada` para `perdido` continua sem transição (quem já marcou a reunião e conta que fechou com outro vira aviso `transicao_recusada` no marco e a equipe move). Não é da ação 11; se a equipe quiser, é uma linha nova na máquina. O ADR 0003 ainda descreve `sem_interesse` como P1 para `perdido` (texto de antes da 0075); atualizar quando o arquivo ficar livre.

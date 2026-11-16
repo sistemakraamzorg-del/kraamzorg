@@ -30,13 +30,19 @@ export function FolhaPerda({
   oportunidadeId,
   pipeline,
   nomeFamilia,
+  estagioAtual,
 }: {
   aberta: boolean;
   aoFechar: () => void;
   oportunidadeId: string;
   pipeline: NumeroPipeline;
   nomeFamilia: string;
+  /** Estágio de onde a família sai. Em nutrição (P1), perdido é para quem
+   * fechou com outra empresa (PRD 7.1, D-23): o motivo já vem escolhido e a
+   * folha explica a diferença. */
+  estagioAtual?: string | null;
 }) {
+  const daNutricao = pipeline === 1 && estagioAtual === "nutricao";
   const [estado, acao, enviando] = useActionState(
     async (_anterior: typeof estadoInicialPipeline, formulario: FormData) => {
       const resultado = await acaoMarcarPerdido(
@@ -58,7 +64,11 @@ export function FolhaPerda({
     >
       <DialogoConteudo
         titulo={rotulo("marcarPerdido")}
-        descricao={`A ${nomeFamilia} sai de Vendas e para de receber as mensagens de acompanhamento. Se a família voltar a escrever, ela reabre em Em conversa.`}
+        descricao={`A ${nomeFamilia} sai de Vendas e para de receber as mensagens de acompanhamento. Se a família voltar a escrever, ela reabre em Em conversa.${
+          daNutricao
+            ? " Perdido é para quem contou que fechou com outra empresa ou contratou outra solução. Quem só quer pensar ou achou caro continua em Nutrição."
+            : ""
+        }`}
         rotuloFechar="Fechar sem marcar como perdido"
       >
         <form action={acao} className="flex flex-col gap-6">
@@ -67,6 +77,7 @@ export function FolhaPerda({
           <EscolhaUnica
             rotulo={rotulo("motivoPerda")}
             name="motivo"
+            valorPadrao={daNutricao ? "optou_outro_servico" : undefined}
             opcoes={MOTIVOS_PERDA.map((motivo) => ({
               valor: motivo,
               rotulo: ROTULO_MOTIVO_PERDA[motivo],

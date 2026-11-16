@@ -170,7 +170,7 @@ select ok((select bool_and(pode) from t15), 'comercial pode todas as saídas de 
 
 select testes.autenticar_authenticated('a1500000-0000-4000-8000-000000000001', 'aal1');
 select is((select count(*)::integer from api.transicoes_permitidas('p1')),
-  22, 'de nulo: todas as transições do p1');
+  23, 'de nulo: todas as transições do p1');
 select throws_ok($$ select * from api.transicoes_permitidas('p2', 'proposta_enviada') $$,
   '42501', null, 'p2 em aal1 é recusado (api.transicionar exige AAL2 no p2)');
 select throws_ok($$ select * from api.transicoes_permitidas('p9') $$,

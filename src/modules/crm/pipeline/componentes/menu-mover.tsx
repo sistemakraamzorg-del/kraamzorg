@@ -174,6 +174,7 @@ export function MenuMover({
           oportunidadeId={cartao.oportunidadeId}
           pipeline={pipeline}
           nomeFamilia={cartao.nomeFamilia}
+          estagioAtual={estagioAtual}
         />
         {saidaIntercorrencia ? (
           <FolhaSaidaIntercorrencia

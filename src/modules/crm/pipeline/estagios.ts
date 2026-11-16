@@ -213,6 +213,8 @@ const TRANSICOES_P1: readonly Transicao[] = [
     para: "sessao_venda_agendada",
     papelMinimo: "comercial",
   },
+  // 0079 (D-23): quem estava em nutrição e conta que fechou com outra empresa
+  { de: "nutricao", para: "perdido", papelMinimo: "comercial" },
   { de: "perdido", para: "em_conversa_ia", papelMinimo: "comercial" },
   { de: "nao_qualificado", para: "em_conversa_ia", papelMinimo: "comercial" },
   { de: "fora_de_cobertura", para: "em_conversa_ia", papelMinimo: "comercial" },

@@ -130,4 +130,56 @@ describe("FolhaPerda: motivo obrigatório, detalhe opcional (P15 item 2)", () =>
     expect(oportunidade?.estagioP1).toBe("perdido");
     expect(oportunidade?.motivoPerda).toBe("preco");
   });
+
+  it("a partir de nutrição, o motivo já vem como optou por outro serviço e a folha explica a diferença (0079, D-23)", async () => {
+    const usuario = userEvent.setup();
+    const cartoes = await listarPipelineTela({ pipeline: 1 });
+    const familia = cartoes.find((c) => c.estagioP1 === "nutricao");
+    expect(familia).toBeTruthy();
+    let fechou = false;
+
+    render(
+      <FolhaPerda
+        aberta
+        aoFechar={() => {
+          fechou = true;
+        }}
+        oportunidadeId={familia!.oportunidadeId}
+        pipeline={1}
+        nomeFamilia={familia!.nomeFamilia}
+        estagioAtual="nutricao"
+      />,
+    );
+
+    expect(
+      screen.getByText(/Quem só quer pensar ou achou caro continua em Nutrição/),
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText("Optou por outro serviço")).toBeChecked();
+
+    await usuario.click(
+      screen.getByRole("button", { name: "Marcar como perdido" }),
+    );
+
+    await waitFor(() => expect(fechou).toBe(true));
+    const oportunidade = obterLoja().oportunidades.find(
+      (o) => o.id === familia!.oportunidadeId,
+    );
+    expect(oportunidade?.estagioP1).toBe("perdido");
+    expect(oportunidade?.motivoPerda).toBe("optou_outro_servico");
+  });
+
+  it("de outro estágio, nada vem escolhido e o aviso da nutrição não aparece", () => {
+    render(
+      <FolhaPerda
+        aberta
+        aoFechar={() => {}}
+        oportunidadeId="qualquer"
+        pipeline={1}
+        nomeFamilia="Família Teste"
+        estagioAtual="qualificado"
+      />,
+    );
+    expect(screen.getByLabelText("Optou por outro serviço")).not.toBeChecked();
+    expect(screen.queryByText(/continua em Nutrição/)).toBeNull();
+  });
 });

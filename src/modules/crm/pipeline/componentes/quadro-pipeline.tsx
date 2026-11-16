@@ -377,6 +377,7 @@ export function QuadroPipeline({
           oportunidadeId={perda.oportunidadeId}
           pipeline={pipeline}
           nomeFamilia={perda.nomeFamilia}
+          estagioAtual={perda.estagioP1}
         />
       ) : null}
       {saida ? (

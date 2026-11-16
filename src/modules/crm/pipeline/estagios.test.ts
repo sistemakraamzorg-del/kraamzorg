@@ -22,6 +22,19 @@ describe("destinosPermitidos: espelha privado.transicao_permitida (PRD 7.1 e 7.2
     );
   });
 
+  it("de nutricao (P1): reentra, vai para sessão agendada e, desde a 0079, para perdido (D-23); nunca para nao_qualificado", () => {
+    const destinos = destinosPermitidos(1, "nutricao").map((d) => d.estagio);
+    expect(destinos.sort()).toEqual(
+      [
+        "em_conversa_ia",
+        "qualificado",
+        "sessao_venda_agendada",
+        "perdido",
+      ].sort(),
+    );
+    expect(destinos).not.toContain("nao_qualificado");
+  });
+
   it("sessao_venda_realizada não existe como origem em P1 (é o fim da linha principal)", () => {
     // sessao_venda_realizada só tem saída para o pipeline 2, que é outra máquina.
     expect(destinosPermitidos(1, "sessao_venda_realizada")).toEqual([]);

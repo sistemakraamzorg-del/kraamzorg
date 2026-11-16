@@ -207,7 +207,7 @@ insert into t_r select 'lead_6', agente.atualizar_lead(testes.r6_conv(6), '{"fec
 select ok((select r -> 'campos_gravados' ? 'fechou_com_outro' and r ->> 'estagio' = 'perdido' from t_r where chave = 'lead_6'),
   'atualizar_lead aceita a chave fechou_com_outro e leva a perdido');
 
--- a máquina (PRD 7.1) não tem nutricao para perdido: o marco passa por em_conversa_ia
+-- [0079] a máquina tem nutricao para perdido: o marco vai direto, sem passar por em_conversa_ia
 select results_eq(
   $$ select a ->> 'estagio', a ->> 'aviso' from agente.registrar_marco(testes.r6_conv(5), 'fechou_com_outro', null) a $$,
   $$ values ('perdido', null::text) $$,
