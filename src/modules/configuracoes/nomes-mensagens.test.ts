@@ -40,6 +40,7 @@ describe("nomeDaMensagem", () => {
       "pos_sessao_48h",
       "pagamento_confirmado_34s",
       "grupo_reuniao_agendada",
+      "coordenacao_reuniao_agendada",
       "instrucao_agenda_indisponivel",
       "captacao_verificacao_falhou",
       "portal_enfermeira_sem_designacao",

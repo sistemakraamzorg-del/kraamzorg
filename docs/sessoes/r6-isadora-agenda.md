@@ -76,7 +76,7 @@ O filtro de saúde continua antes de tudo no fluxo 3: nenhuma ligação do fluxo
 5. **Reimportar os fluxos 3 e 4** no n8n depois de aplicar a 0075 (`node n8n/build.mjs --env hml`). Ordem segura: migration primeiro. Com a migration aplicada e o fluxo antigo, a Isadora continua funcionando (a antecedência de 24 horas do fluxo antigo sempre cai no dia seguinte ou depois).
 6. **PRD 19.6**: a tabela de nós do fluxo 4 não lista "Aviso à Coordenadora" e "Ler Aviso à Coordenadora", e o Apêndice A não lista `agente.aviso_coordenacao_reuniao`. Não editei o PRD.
 7. **Os quatro pontos em que os sócios divergiram (O-23)**: a janela da agenda está em parâmetro (`agenda_antecedencia_dias`), mas o piso é 1; voltar a permitir o mesmo dia pela Isadora pede decisão e mudança da trava.
-8. **Arquivos compartilhados tocados**: `src/app/(app)/sessoes-venda/[id]/page.tsx` (um import e um bloco do botão), `src/app/(app)/sessoes-venda/page.tsx` (um import e um bloco na lista de próximas), `src/modules/tour/passos.ts` (uma frase), `tests/agente/lib/preparo.ts` (hora do lembrete do roteiro local), `supabase/tests/013_agente_parte1.sql` e `028_agenda_isadora.sql` (expectativas da regra nova). Não toquei em `seed.sql`, `types.ts`, `estagios.ts`, `navegacao` nem no PRD.
+8. **Arquivos compartilhados tocados**: `src/app/(app)/sessoes-venda/[id]/page.tsx` (um import e um bloco do botão), `src/app/(app)/sessoes-venda/page.tsx` (um import e um bloco na lista de próximas), `src/modules/tour/passos.ts` (uma frase), `tests/agente/lib/preparo.ts` (hora do lembrete do roteiro local), `supabase/tests/013_agente_parte1.sql` e `028_agenda_isadora.sql` (expectativas da regra nova). Também `src/modules/configuracoes/nomes-mensagens.ts` (uma entrada: o nome do aviso novo em Configurações, para não aparecer sem acento) e o teste dele. Não toquei em `seed.sql`, `types.ts`, `estagios.ts`, `navegacao` nem no PRD.
 
 ## Migrations
 
@@ -100,6 +100,7 @@ pnpm test -- --maxWorkers=2
 ```
 
 - pgTAP: `supabase/tests/075_agenda_dia_seguinte_nutricao.sql` (51 asserções) **escrito, não rodado**. `013_agente_parte1.sql` (lista de funções do `n8n_agente` e `sem_interesse`) e `028_agenda_isadora.sql` (parâmetros e a opção do limite, que dependia da hora do relógio) foram ajustados e também **não foram rodados**.
+- Suíte inteira (`pnpm test -- --maxWorkers=2`), em 16/11 com as outras frentes rodando na mesma máquina (carga acima de 80): os arquivos desta frente passam; as falhas são estouro do limite de 5 segundos em arquivos que esta frente não tocou (contrato, PDF, tarefas, instrumentos) e mudam de uma rodada para outra. Repetir com a máquina livre antes de juntar os branches.
 - Roteiro local da Isadora (`tests/agente/local`): **não rodado** (precisa do Postgres local). O preparo passou a usar 23:59 como hora do lembrete; C28 ("Sem interesse") não afirma estágio.
 
 Roteiro manual, em demonstração (`pnpm dev:demo`):

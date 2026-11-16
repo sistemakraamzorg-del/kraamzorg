@@ -35,6 +35,9 @@ const NOMES: Record<string, string> = {
   agenda_falha_evento: "Quando a agenda falha",
   condicao_depois_da_reuniao: "Condição de pagamento só depois da reunião",
   reuniao_remarcada: "Reunião remarcada",
+  // R6, ação 3 (PRD 23.3): aviso interno novo da agenda.
+  coordenacao_reuniao_agendada:
+    "Aviso à coordenadora: reunião marcada pela Isadora",
   lembrete_sessao: "Lembrete da reunião na véspera",
   nao_compareceu: "Quando a família não compareceu à reunião",
   pos_sessao_48h: "Retorno 48 horas depois da reunião",
