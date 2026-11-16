@@ -65,6 +65,34 @@ export default async function PaginaAgente({
   const aba: Aba = ABAS.find((a) => a === bruto) ?? "conversas";
   const pedida = Array.isArray(pesquisa.c) ? pesquisa.c[0] : pesquisa.c;
 
+  // [v4.8, ação 52] Nada aqui espera o que não precisa: a conversa pedida
+  // pela URL e os dados da aba saem junto com as duas listas, em vez de em
+  // fila depois delas. Cada consulta continua falhando sozinha.
+  const pedidaValida =
+    aba === "conversas" && pedida && z.uuid().safeParse(pedida).success
+      ? pedida
+      : null;
+  const detalhePedidoP = pedidaValida
+    ? obterConversaTela(pedidaValida).catch(() => null)
+    : null;
+  const metricasP =
+    aba === "metricas"
+      ? Promise.all([
+          (async () => {
+            const { desde, ate } = periodoPadrao();
+            return obterMetricasTela(desde, ate);
+          })().then(sucesso, falha),
+          obterLimiarAmostra().catch(() => null),
+        ])
+      : null;
+  const limitesP =
+    aba === "limites"
+      ? Promise.all([
+          obterRegraRetomadaTela().then(sucesso, falha),
+          obterBaseConhecimentoTela().then(sucesso, falha),
+        ])
+      : null;
+
   const [conversasR, filaR] = await Promise.all([
     listarConversasTela().then(
       (v) => sucesso<ConversaComPausa[]>(v),
@@ -91,26 +119,24 @@ export default async function PaginaAgente({
   let selecionadaId: string | null = null;
   let detalhe: ConversaDetalheTela | null = null;
   if (aba === "conversas" && recentes.length > 0) {
-    const valida =
-      pedida && z.uuid().safeParse(pedida).success
-        ? recentes.find((c) => c.id === pedida)
-        : undefined;
+    const valida = pedidaValida
+      ? recentes.find((c) => c.id === pedidaValida)
+      : undefined;
     selecionadaId = (valida ?? recentes[0])?.id ?? null;
+    // A conversa pedida já foi buscada junto com as listas; só a primeira da
+    // lista (sem pedido na URL, ou pedido fora das recentes) busca agora.
     if (selecionadaId)
-      detalhe = await obterConversaTela(selecionadaId).catch(() => null);
+      detalhe =
+        valida && detalhePedidoP
+          ? await detalhePedidoP
+          : await obterConversaTela(selecionadaId).catch(() => null);
   }
 
   let painel: React.ReactNode = null;
   let faltouAlgo = !conversasR.ok || !filaR.ok;
 
-  if (aba === "metricas") {
-    const [metricasR, limiar] = await Promise.all([
-      (async () => {
-        const { desde, ate } = periodoPadrao();
-        return obterMetricasTela(desde, ate);
-      })().then(sucesso, falha),
-      obterLimiarAmostra().catch(() => null),
-    ]);
+  if (metricasP) {
+    const [metricasR, limiar] = await metricasP;
     painel = (
       <AbaMetricas
         contadores={{
@@ -123,11 +149,8 @@ export default async function PaginaAgente({
         limiarAmostra={limiar}
       />
     );
-  } else if (aba === "limites") {
-    const [regraR, baseR] = await Promise.all([
-      obterRegraRetomadaTela().then(sucesso, falha),
-      obterBaseConhecimentoTela().then(sucesso, falha),
-    ]);
+  } else if (limitesP) {
+    const [regraR, baseR] = await limitesP;
     const vazio = (t: string) => (
       <p className="text-tinta-50 text-[12.5px]">{t}</p>
     );

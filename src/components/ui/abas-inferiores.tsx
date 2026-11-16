@@ -1,6 +1,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { IndicadorDoLink } from "./indicador-do-link";
 
 /**
  * Navegação inferior em pílula (DESIGN.md, 2.9; PRD 20.4; referência: a
@@ -88,6 +89,8 @@ export function AbasInferiores({
         >
           <span className="[&>svg]:size-[22px]">{item.icone}</span>
           <span className="max-w-full truncate">{item.rotulo}</span>
+          {/* [v4.8, ação 52] Retorno imediato do toque enquanto a tela carrega. */}
+          <IndicadorDoLink className="absolute top-1.5 right-[calc(50%-18px)]" />
           {item.contador ? (
             <span
               aria-hidden="true"

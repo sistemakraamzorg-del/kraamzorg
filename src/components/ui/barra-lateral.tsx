@@ -2,6 +2,7 @@ import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { IndicadorDoLink } from "./indicador-do-link";
 
 /**
  * Barra lateral no desenho do HTML da cliente (`.side`): coluna marinho de
@@ -126,6 +127,8 @@ export function BarraLateral({
                     >
                       {item.icone}
                       <span className="min-w-0 truncate">{item.rotulo}</span>
+                      {/* [v4.8, ação 52] Retorno imediato do clique enquanto a tela carrega. */}
+                      <IndicadorDoLink />
                       {item.contador ? (
                         <span
                           aria-hidden="true"
