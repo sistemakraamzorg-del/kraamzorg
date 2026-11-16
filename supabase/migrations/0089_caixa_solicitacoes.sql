@@ -30,8 +30,9 @@
 -- Quem muda o estado: só a diretoria (a Drop atende com esse papel). Quem
 -- abriu comenta e, se a solicitação estava resolvida, a reabre. A coordenação
 -- lê e comenta todas, sem mudar o estado; o comentário dela não conta como
--- resposta do suporte (respondida_por é só da diretoria). Enfermeira e contadora não usam a
--- caixa (sem o menu Mais). O que a reunião não fechou está no T-21.
+-- resposta do suporte (respondida_por é só da diretoria). Todos os papéis da
+-- equipe abrem e veem as próprias, enfermeira e contadora inclusive. O que a
+-- reunião não fechou está no T-21.
 --
 -- Título, descrição e comentários podem trazer o que a pessoa digitar: o texto
 -- passa por privado.mascarar_documentos (CPF e cartão) e as três colunas
@@ -368,8 +369,9 @@ declare
   v_cfg    jsonb;
   v_itens  jsonb;
   v_conta  jsonb;
+  v_total  integer;
 begin
-  perform privado.autorizar(array['comercial', 'financeiro', 'marketing', 'coordenacao', 'diretoria']::public.papel_usuario[], false);
+  perform privado.autorizar(array['comercial', 'financeiro', 'marketing', 'coordenacao', 'diretoria', 'enfermeira', 'contadora']::public.papel_usuario[], false);
   v_cfg := privado.solicitacao_config();
   v_max := privado.solicitacao_limite('lista_max');
   v_todas := privado.solicitacao_ve_todas();
@@ -381,6 +383,10 @@ begin
     into v_conta
     from public.solicitacao_suporte s
    where v_todas or s.aberta_por = v_uid;
+
+  v_total := case when p_estado is null
+                  then (v_conta ->> 'aberta')::integer + (v_conta ->> 'aguardando')::integer + (v_conta ->> 'resolvida')::integer
+                  else (v_conta ->> p_estado::text)::integer end;
 
   select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
            'id', x.id, 'titulo', x.titulo, 'estado', x.estado, 'prioridade', x.prioridade,
@@ -406,13 +412,14 @@ begin
     've_todas', v_todas,
     'pode_mudar_estado', privado.tem_papel('diretoria'),
     'contagem', v_conta,
+    'truncada', v_total > v_max,
     'itens', v_itens,
     'limites', pg_catalog.jsonb_build_object(
       'titulo_max', v_cfg -> 'titulo_max', 'descricao_max', v_cfg -> 'descricao_max',
       'comentario_max', v_cfg -> 'comentario_max', 'tela_max', v_cfg -> 'tela_max'));
 end;
 $$;
-comment on function api.solicitacoes_suporte(public.estado_solicitacao_suporte) is '[0089] Lista da caixa de solicitações, com a contagem por estado e os limites de tamanho. Diretoria e coordenação veem todas; comercial, financeiro e marketing só as que abriram. Sem a descrição. AAL pela regra do perfil.';
+comment on function api.solicitacoes_suporte(public.estado_solicitacao_suporte) is '[0089] Lista da caixa de solicitações, com a contagem por estado e os limites de tamanho. Diretoria e coordenação veem todas; os demais papéis só as que abriram. Sem a descrição. Devolve truncada=true quando o filtro tem mais itens que lista_max. AAL pela regra do perfil.';
 
 create or replace function api.solicitacao_suporte(p_id uuid) returns jsonb
   language plpgsql
@@ -427,7 +434,7 @@ declare
   v_hist  jsonb;
   v_dir   boolean;
 begin
-  perform privado.autorizar(array['comercial', 'financeiro', 'marketing', 'coordenacao', 'diretoria']::public.papel_usuario[], false);
+  perform privado.autorizar(array['comercial', 'financeiro', 'marketing', 'coordenacao', 'diretoria', 'enfermeira', 'contadora']::public.papel_usuario[], false);
   v_cfg := privado.solicitacao_config();
   select s.* into v_s from public.solicitacao_suporte s where s.id = p_id;
   if not found or not (privado.solicitacao_ve_todas() or v_s.aberta_por = v_uid) then
@@ -479,7 +486,7 @@ declare
   v_tela   text := nullif(pg_catalog.btrim(p_tela_origem), '');
   v_id     uuid;
 begin
-  perform privado.autorizar(array['comercial', 'financeiro', 'marketing', 'coordenacao', 'diretoria']::public.papel_usuario[], false);
+  perform privado.autorizar(array['comercial', 'financeiro', 'marketing', 'coordenacao', 'diretoria', 'enfermeira', 'contadora']::public.papel_usuario[], false);
   if privado.origem_atual() is null then
     perform pg_catalog.set_config('app.origem', 'app', true);
   end if;
@@ -500,7 +507,7 @@ begin
   return pg_catalog.jsonb_build_object('ok', true, 'id', v_id);
 end;
 $$;
-comment on function api.abrir_solicitacao_suporte(text, text, text, public.prioridade_solicitacao_suporte) is '[0089] Abre uma solicitação no estado aberta e avisa a diretoria. Comercial, financeiro, marketing, coordenação e diretoria. Título e descrição em branco ou acima do limite do parâmetro são recusados (solicitacao:titulo_vazio, titulo_grande, descricao_vazio, descricao_grande); a tela de origem é um caminho que começa com uma barra só (tela_invalida). CPF e cartão saem mascarados.';
+comment on function api.abrir_solicitacao_suporte(text, text, text, public.prioridade_solicitacao_suporte) is '[0089] Abre uma solicitação no estado aberta e avisa a diretoria. Todos os papéis da equipe. Título e descrição em branco ou acima do limite do parâmetro são recusados (solicitacao:titulo_vazio, titulo_grande, descricao_vazio, descricao_grande); a tela de origem é um caminho que começa com uma barra só (tela_invalida). CPF e cartão saem mascarados.';
 
 create or replace function api.comentar_solicitacao_suporte(p_id uuid, p_texto text) returns jsonb
   language plpgsql
@@ -513,7 +520,7 @@ declare
   v_s   public.solicitacao_suporte;
   v_t   text;
 begin
-  perform privado.autorizar(array['comercial', 'financeiro', 'marketing', 'coordenacao', 'diretoria']::public.papel_usuario[], false);
+  perform privado.autorizar(array['comercial', 'financeiro', 'marketing', 'coordenacao', 'diretoria', 'enfermeira', 'contadora']::public.papel_usuario[], false);
   if privado.origem_atual() is null then
     perform pg_catalog.set_config('app.origem', 'app', true);
   end if;
@@ -553,7 +560,7 @@ declare
   v_s   public.solicitacao_suporte;
   v_t   text := nullif(pg_catalog.btrim(p_texto), '');
 begin
-  perform privado.autorizar(array['comercial', 'financeiro', 'marketing', 'coordenacao', 'diretoria']::public.papel_usuario[], false);
+  perform privado.autorizar(array['comercial', 'financeiro', 'marketing', 'coordenacao', 'diretoria', 'enfermeira', 'contadora']::public.papel_usuario[], false);
   if privado.origem_atual() is null then
     perform pg_catalog.set_config('app.origem', 'app', true);
   end if;

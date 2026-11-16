@@ -45,6 +45,8 @@ export interface ListaSolicitacoes {
   /** Contagem do que a pessoa pode ver, sem o filtro de estado. */
   contagem: Record<EstadoSolicitacao, number>;
   itens: ResumoSolicitacao[];
+  /** O filtro tem mais solicitações do que a lista traz (as mais antigas ficam de fora). */
+  truncada: boolean;
   limites: LimitesSolicitacao;
 }
 

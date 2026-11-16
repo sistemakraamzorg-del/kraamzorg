@@ -27,7 +27,7 @@ Migration `0089_caixa_solicitacoes.sql` **escrita, aplicada só no banco local d
 | Quem muda o estado | Só a diretoria (a Drop atende como diretoria). Coordenação lê todas e comenta, sem mudar o estado. |
 | Quem abriu | Comenta e, se estava resolvida, reabre. Não encerra a própria. |
 | Sentido de "aguardando" | A vez de quem abriu responder (o suporte pediu um retorno). Nenhuma mudança automática de estado: nem comentar tira do "aguardando". |
-| Quem abre | Comercial, financeiro, marketing, coordenação e diretoria. Enfermeira e contadora não, porque a casca delas não tem o menu Mais. |
+| Quem abre | Todos os papéis da equipe, enfermeira e contadora inclusive (o pedido era "os outros papéis da equipe"). A enfermeira chega pelo item "Pedir ajuda ao suporte" do Perfil (rota em `ocultas`); a contadora ganhou a aba Mais, que só tem Notificações e Solicitações. |
 | Prioridade | Baixa, normal ou alta, escolhida por quem abre. |
 | Prazo de resposta | Nenhum. Sem alarme por tempo parado. |
 | Anexo | Nenhum, como pedido. |
@@ -58,6 +58,17 @@ Para ver na demonstração: entrar como diretoria (muda estado), como coordenaç
 
 - Aplicar a 0089 em homologação depois da revisão humana do SQL; rodar `pnpm db:types:local`.
 - Confirmar o T-21 com Leonardo, Edilaine e a Drop (quem muda o estado, sentido de "aguardando", prazo, enfermeira e contadora, anexo).
-- Se enfermeira e contadora precisarem abrir solicitação, é preciso dar a elas uma entrada de menu (as duas cascas não têm Mais) e acrescentar o papel na lista das cinco funções.
+- Confirmar com a Edilaine se a contadora aceita a aba Mais (Auditoria 2 item 51 pedia só Início e Notas) e ver a tela da caixa na casca do app aberta pela enfermeira (sem `next dev`, só conferida por leitura e teste).
 - A demonstração não mascara CPF e cartão no texto (o banco mascara): só exemplos fictícios.
 - O ID T-21 pode colidir com outra frente em paralelo: renumerar na junção, se for o caso.
+
+## Revisão do código (achados e correções)
+
+- **Enfermeira e contadora fora da caixa (importante, procedia).** As cinco funções de api, `PAPEIS_DA_CAIXA`, a navegação, o tour e os testes agora incluem os dois papéis. A RLS já deixava cada um ler as próprias (e já exigia AAL2 dos dois). Entrada: Perfil da enfermeira ganhou "Pedir ajuda ao suporte"; a contadora ganhou a aba Mais (`gruposDoMais` leva ao grupo Sistema). Verbete do tour com `ondeFica` próprio dos dois. PRD (commit "R6c: PRD"), ADR 0002 e T-21 ajustados, com [confirmar].
+- **Reabrir sem botão (menor, procedia).** A frase "Para comentar, reabra" só aparece para quem pode reabrir; a diretoria lê "mude o estado para aberta" e os demais "só quem abriu ou a diretoria pode reabrir".
+- **Mudar para o mesmo estado (menor, procedia).** A ação devolve `aviso` ("a solicitação já está neste estado, então nada foi registrado") e não limpa o campo. Quando grava, mostra "Pronto, registramos." e limpa só o comentário (o seletor segue no estado novo); o comentário também mostra a confirmação.
+- **Lista cortada em lista_max sem aviso (menor, procedia).** `api.solicitacoes_suporte` devolve `truncada`; a tela mostra uma nota e a demonstração corta no mesmo limite do parâmetro.
+- **Teste 066 (contadora).** A lista de funções que a contadora passa da checagem de papel ganhou as cinco da caixa.
+
+Testes: pgTAP 089 com 95 asserções (enfermeira e contadora abrem e leem só as próprias, recusa em AAL1, `truncada`), suíte pgTAP inteira (64 arquivos, 6036 asserções) verde no banco local 54366; vitest da frente e suíte inteira verdes. Migration 0089 continua só no banco local.
+

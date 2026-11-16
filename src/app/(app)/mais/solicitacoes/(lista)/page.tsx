@@ -87,6 +87,7 @@ export default async function PaginaSolicitacoes({
                 })),
               ]}
             />
+            {lista.truncada ? <Nota>{T.lista.truncada}</Nota> : null}
             {lista.itens.length === 0 ? (
               <EstadoVazio
                 titulo={T.vazio.titulo}

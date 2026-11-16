@@ -1,7 +1,7 @@
 -- 0089 (R6c, ação 59): caixa de solicitações do suporte. Estados, quem vê, quem
 -- muda o estado, histórico que só cresce, avisos sem o texto e auditoria.
 begin;
-select plan(88);
+select plan(95);
 
 insert into auth.users (id, email) values
   ('a8900000-0000-4000-8000-000000000001', 'comercial.p89@exemplo.invalid'),
@@ -69,13 +69,10 @@ select ok(
 -- Quem abre
 -- =============================================================================
 select testes.autenticar_authenticated('a8900000-0000-4000-8000-000000000007', 'aal2');
-select throws_ok($s$ select api.abrir_solicitacao_suporte('Título', 'Descrição') $s$, '42501', null,
-  'a enfermeira não usa a caixa');
-select throws_ok($s$ select api.solicitacoes_suporte() $s$, '42501', null, 'a enfermeira não lista');
+select lives_ok($s$ select api.solicitacoes_suporte() $s$, 'a enfermeira usa a caixa (lista vazia por enquanto)');
 reset role;
 select testes.autenticar_authenticated('a8900000-0000-4000-8000-000000000008', 'aal2');
-select throws_ok($s$ select api.abrir_solicitacao_suporte('Título', 'Descrição') $s$, '42501', null,
-  'a contadora não usa a caixa');
+select lives_ok($s$ select api.solicitacoes_suporte() $s$, 'a contadora usa a caixa (lista vazia por enquanto)');
 reset role;
 select testes.autenticar_authenticated('a8900000-0000-4000-8000-000000000003', 'aal1');
 select throws_ok($s$ select api.abrir_solicitacao_suporte('Título', 'Descrição') $s$, '42501', null,
@@ -301,6 +298,34 @@ select is((select count(*)::integer from log_auditoria
   1, 'a mudança de estado fica no log com quem mudou');
 
 -- =============================================================================
+-- Enfermeira e contadora abrem e veem só as próprias (T-21)
+-- =============================================================================
+select testes.autenticar_authenticated('a8900000-0000-4000-8000-000000000007', 'aal1');
+select throws_ok($s$ select api.abrir_solicitacao_suporte('Título', 'Descrição') $s$, '42501', null,
+  'a enfermeira sem MFA (aal1) é recusada, como nas demais telas');
+select testes.autenticar_authenticated('a8900000-0000-4000-8000-000000000007', 'aal2');
+select lives_ok($s$ select api.abrir_solicitacao_suporte('Pedido da enfermeira', 'Não consigo abrir o Hoje.') $s$,
+  'a enfermeira abre uma solicitação');
+select is(jsonb_array_length(api.solicitacoes_suporte() -> 'itens'), 1, 'a enfermeira vê só a própria');
+reset role;
+select testes.autenticar_authenticated('a8900000-0000-4000-8000-000000000008', 'aal2');
+select lives_ok($s$ select api.abrir_solicitacao_suporte('Pedido da contadora', 'Não acho a fila de notas.') $s$,
+  'a contadora abre uma solicitação');
+select is(jsonb_array_length(api.solicitacoes_suporte() -> 'itens'), 1, 'a contadora vê só a própria');
+reset role;
+
+-- A lista corta em lista_max e avisa que há mais (a contagem por estado vem completa)
+select testes.autenticar_authenticated('a8900000-0000-4000-8000-000000000006', 'aal2');
+select is((api.solicitacoes_suporte() ->> 'truncada')::boolean, false, 'com poucas solicitações a lista não é truncada');
+reset role;
+update parametro set valor = jsonb_set(valor, '{lista_max}', '1') where chave = 'solicitacoes_suporte';
+select testes.autenticar_authenticated('a8900000-0000-4000-8000-000000000006', 'aal2');
+select is((api.solicitacoes_suporte() ->> 'truncada')::boolean, true, 'passando de lista_max a lista avisa que foi truncada');
+select is(jsonb_array_length(api.solicitacoes_suporte() -> 'itens'), 1, 'e traz só lista_max itens');
+reset role;
+update parametro set valor = jsonb_set(valor, '{lista_max}', '100') where chave = 'solicitacoes_suporte';
+
+-- =============================================================================
 -- Parâmetro incompleto não grava nada
 -- =============================================================================
 update parametro set valor = valor - 'avisos' where chave = 'solicitacoes_suporte';
@@ -308,7 +333,7 @@ select testes.autenticar_authenticated('a8900000-0000-4000-8000-000000000001', '
 select throws_ok($s$ select api.abrir_solicitacao_suporte('Outra', 'Outra descrição') $s$, 'P0001', null,
   'sem o texto do aviso no parâmetro, a solicitação não é aberta');
 reset role;
-select is((select count(*)::integer from solicitacao_suporte), 2, 'o aborto desfez a gravação');
+select is((select count(*)::integer from solicitacao_suporte), 4, 'o aborto desfez a gravação');
 update parametro set valor = valor - 'titulo_max' where chave = 'solicitacoes_suporte';
 select testes.autenticar_authenticated('a8900000-0000-4000-8000-000000000001', 'aal1');
 select throws_ok($s$ select api.abrir_solicitacao_suporte('Outra', 'Outra descrição') $s$, 'P0001', null,

@@ -1122,6 +1122,14 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
       "Fica no menu, no grupo Sistema. O filtro de estado está no alto e cada solicitação abre com o histórico.",
     dica: "Não escreva nome de família nem dado de saúde na solicitação.",
     porPapel: {
+      enfermeira: {
+        ondeFica:
+          "Fica no seu Perfil, em Para o seu dia a dia, no item Pedir ajuda ao suporte. Você vê só as solicitações que abriu.",
+      },
+      contadora: {
+        ondeFica:
+          "Fica na aba Mais, no grupo Sistema. Você vê só as solicitações que abriu.",
+      },
       coordenacao: {
         serve:
           "As solicitações são os pedidos de ajuda ao suporte do sistema. Você vê as de todos e comenta em cada uma.",

@@ -43,6 +43,16 @@ function Erro({ texto }: { texto?: string }) {
   ) : null;
 }
 
+/** Retorno que não é erro: o que foi registrado, ou por que nada foi. */
+function Retorno({ estado }: { estado: EstadoAcaoSolicitacao }) {
+  const texto = estado.aviso ?? (estado.ok ? T.detalhe.salva : undefined);
+  return texto ? (
+    <p role="status" className="text-apoio text-texto-2">
+      {texto}
+    </p>
+  ) : null;
+}
+
 /** Abrir uma solicitação (Mais > Solicitações > Nova solicitação). */
 export function FormularioNovaSolicitacao({
   telas,
@@ -146,6 +156,7 @@ export function FormularioComentario({
         maxLength={limite}
       />
       <Erro texto={estado.erro} />
+      <Retorno estado={estado} />
       <div>
         <Botao
           type="submit"
@@ -174,8 +185,19 @@ export function FormularioEstado({
     mudarEstadoSolicitacaoAction,
     inicial,
   );
+  const formulario = useRef<HTMLFormElement>(null);
+  // Gravou: limpa só o comentário. O seletor segue no estado novo.
+  useEffect(() => {
+    if (!estado.ok) return;
+    const campo = formulario.current?.elements.namedItem("texto");
+    if (campo instanceof HTMLTextAreaElement) campo.value = "";
+  }, [estado]);
   return (
-    <form onSubmit={enviarSemLimpar(acao)} className="flex flex-col gap-3">
+    <form
+      ref={formulario}
+      onSubmit={enviarSemLimpar(acao)}
+      className="flex flex-col gap-3"
+    >
       <input type="hidden" name="id" value={id} />
       <CampoSelecao
         rotulo={T.detalhe.estado}
@@ -195,6 +217,7 @@ export function FormularioEstado({
         maxLength={limite}
       />
       <Erro texto={estado.erro} />
+      <Retorno estado={estado} />
       <div>
         <Botao
           type="submit"

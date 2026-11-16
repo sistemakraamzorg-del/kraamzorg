@@ -83,6 +83,7 @@ export function listaDoBanco(v: unknown): ListaSolicitacoes {
       resolvida: numero(c.resolvida),
     },
     itens: Array.isArray(o.itens) ? o.itens.map(resumoDoBanco) : [],
+    truncada: o.truncada === true,
     limites: limites(o.limites),
   };
 }

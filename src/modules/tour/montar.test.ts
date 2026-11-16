@@ -254,12 +254,10 @@ describe("passo da caixa de solicitações (R6c, ação 59)", () => {
     },
   );
 
-  it.each(["enfermeira", "contadora"] as const)(
-    "%s: o tour não tem o passo",
-    (papel) => {
-      expect(montarTour([papel]).some((p) => p.rota === "solicitacoes")).toBe(
-        false,
-      );
-    },
-  );
+  it("contadora: o passo vem no grupo Sistema, depois da aba Mais", () => {
+    const passo = montarTour(["contadora"]).find(
+      (p) => p.rota === "solicitacoes",
+    );
+    expect(passo?.grupo).toBe("Sistema");
+  });
 });

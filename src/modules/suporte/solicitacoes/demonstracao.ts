@@ -297,8 +297,9 @@ export function listarDemo(
     ]),
   ) as Record<EstadoSolicitacao, number>;
   const ordem = (r: Registro) => (r.estado === "resolvida" ? 1 : 0);
-  const itens = meus
-    .filter((r) => !estado || r.estado === estado)
+  const doFiltro = meus.filter((r) => !estado || r.estado === estado);
+  const listaMax = inteiro(config(), "lista_max");
+  const itens = doFiltro
     .sort(
       (x, y) =>
         ordem(x) - ordem(y) ||
@@ -306,12 +307,14 @@ export function listarDemo(
           PRIORIDADES_SOLICITACAO.indexOf(x.prioridade) ||
         y.atualizadoEm.localeCompare(x.atualizadoEm),
     )
+    .slice(0, listaMax)
     .map((r) => resumo(r, ctx));
   return {
     veTodas: veTodas(ctx.papeis),
     podeMudarEstado: ehQuemAtende(ctx.papeis),
     contagem,
     itens,
+    truncada: doFiltro.length > listaMax,
     limites,
   };
 }

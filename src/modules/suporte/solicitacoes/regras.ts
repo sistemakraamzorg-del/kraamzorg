@@ -11,13 +11,15 @@ import {
  * mesmo jeito, e a tela usa para saber o que oferecer.
  */
 
-/** Quem usa a caixa: o resto da equipe com o menu Mais. Enfermeira e contadora, não. */
+/** Quem usa a caixa: todos os papéis da equipe (enfermeira e contadora entram pelo perfil e pela aba Mais). */
 export const PAPEIS_DA_CAIXA: readonly Papel[] = [
   "comercial",
   "financeiro",
   "marketing",
   "coordenacao",
   "diretoria",
+  "enfermeira",
+  "contadora",
 ];
 
 export function usaACaixa(papeis: readonly Papel[]): boolean {

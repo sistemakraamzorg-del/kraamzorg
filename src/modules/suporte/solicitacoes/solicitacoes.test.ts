@@ -120,18 +120,18 @@ afterEach(() => {
 });
 
 describe("regras da caixa", () => {
-  it("só os papéis da equipe com o menu Mais usam a caixa", () => {
+  it("todos os papéis da equipe usam a caixa", () => {
     for (const p of [
       "comercial",
       "financeiro",
       "marketing",
       "coordenacao",
       "diretoria",
+      "enfermeira",
+      "contadora",
     ] as const) {
       expect(usaACaixa([p]), p).toBe(true);
     }
-    expect(usaACaixa(["enfermeira"])).toBe(false);
-    expect(usaACaixa(["contadora"])).toBe(false);
   });
 
   it("diretoria e coordenação veem todas; os outros só as que abriram", () => {
@@ -307,17 +307,37 @@ describe("demonstração: exemplos e visibilidade", () => {
     expect(so.contagem.aberta).toBe(1);
   });
 
-  it("não abre a solicitação de outra pessoa e enfermeira e contadora não usam a caixa", async () => {
+  it("não abre a solicitação de outra pessoa; enfermeira e contadora abrem e veem só as próprias", async () => {
     await logarComo("diretoria");
     const alheia = (await listarSolicitacoes()).itens.find((i) => !i.minha)!;
     await logarComo("marketing");
     expect(await obterSolicitacao(alheia.id)).toBeNull();
     for (const papel of ["enfermeira", "contadora"] as const) {
       await logarComo(papel);
-      await expect(listarSolicitacoes(), papel).rejects.toThrow(
-        "solicitacao:sem_permissao",
-      );
+      expect((await listarSolicitacoes()).itens, papel).toHaveLength(0);
+      expect(await obterSolicitacao(alheia.id), papel).toBeNull();
+      const { id } = await abrirSolicitacao({
+        titulo: "Pedido de ajuda",
+        descricao: "Não consigo abrir a tela.",
+        telaOrigem: null,
+        prioridade: "normal",
+      });
+      const lista = await listarSolicitacoes();
+      expect(lista.itens.map((i) => i.id), papel).toEqual([id]);
+      expect(lista.podeMudarEstado, papel).toBe(false);
     }
+  });
+
+  it("a lista corta em lista_max e avisa que é truncada", async () => {
+    await logarComo("diretoria");
+    expect((await listarSolicitacoes()).truncada).toBe(false);
+    definirParametro({ ...parametro(), lista_max: 1 });
+    const lista = await listarSolicitacoes();
+    expect(lista.truncada).toBe(true);
+    expect(lista.itens).toHaveLength(1);
+    expect(lista.contagem.aberta + lista.contagem.aguardando).toBeGreaterThan(
+      0,
+    );
   });
 });
 
@@ -476,6 +496,12 @@ describe("demonstração: abrir, comentar e mudar o estado", () => {
       alterado: false,
     });
     expect((await obterSolicitacao(minha.id))!.comentarios).toHaveLength(antes);
+    const igual = await mudarEstadoSolicitacaoAction(
+      {},
+      formulario({ id: minha.id, estado: "resolvida", texto: "Mais um." }),
+    );
+    expect(igual).toEqual({ aviso: TEXTOS_SOLICITACOES.detalhe.estadoIgual });
+    expect((await obterSolicitacao(minha.id))!.comentarios).toHaveLength(antes);
 
     // quem abriu é avisado e reabre
     await logarComo("comercial");
@@ -617,6 +643,7 @@ describe("leitura do que o banco devolve", () => {
   it("lista: confere campo a campo e cai no valor seguro", () => {
     const vazia = listaDoBanco(null);
     expect(vazia).toMatchObject({
+      truncada: false,
       veTodas: false,
       podeMudarEstado: false,
       itens: [],
@@ -625,6 +652,7 @@ describe("leitura do que o banco devolve", () => {
     const lista = listaDoBanco({
       ve_todas: true,
       pode_mudar_estado: true,
+      truncada: true,
       contagem: { aberta: 2, aguardando: 1, resolvida: 3 },
       limites: {
         titulo_max: 120,
@@ -647,6 +675,7 @@ describe("leitura do que o banco devolve", () => {
       ],
     });
     expect(lista.veTodas).toBe(true);
+    expect(lista.truncada).toBe(true);
     expect(lista.contagem.resolvida).toBe(3);
     expect(lista.limites.tituloMax).toBe(120);
     expect(lista.itens[0]).toMatchObject({

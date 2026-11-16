@@ -25,6 +25,8 @@ import {
  */
 export interface EstadoAcaoSolicitacao {
   erro?: string;
+  /** Pedido entendido, mas sem o que gravar (ex: o estado já era esse). */
+  aviso?: string;
   ok?: boolean;
 }
 
@@ -122,11 +124,12 @@ export async function mudarEstadoSolicitacaoAction(
   });
   if (!entrada.success) return { erro: TEXTOS_SOLICITACOES.erros.entrada };
   try {
-    await mudarEstadoSolicitacao(
+    const { alterado } = await mudarEstadoSolicitacao(
       entrada.data.id,
       entrada.data.estado,
       entrada.data.texto || null,
     );
+    if (!alterado) return { aviso: TEXTOS_SOLICITACOES.detalhe.estadoIgual };
   } catch (erro) {
     return { erro: frase(erro) };
   }

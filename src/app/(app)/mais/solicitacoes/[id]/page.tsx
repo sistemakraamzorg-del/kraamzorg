@@ -157,7 +157,13 @@ export default async function PaginaSolicitacao({
             </CardBody>
           </Card>
         ) : (
-          <p className="text-apoio text-texto-2">{T.detalhe.resolvidaAviso}</p>
+          <p className="text-apoio text-texto-2">
+            {detalhe.podeMudarEstado
+              ? T.detalhe.resolvidaDiretoria
+              : detalhe.podeReabrir
+                ? T.detalhe.resolvidaAviso
+                : T.detalhe.resolvidaSoReabre}
+          </p>
         )}
 
         {detalhe.podeMudarEstado ? (

@@ -31,6 +31,8 @@ export const TEXTOS_SOLICITACOES = {
     abrir: "Abrir",
     atualizada: "Atualizada em",
     suas: "Você vê só as solicitações que abriu.",
+    truncada:
+      "A lista mostra só as mais recentes. As mais antigas ficam de fora; filtre por estado para achar o que procura.",
     todas: "Você vê as solicitações de todos.",
   },
   formulario: {
@@ -61,6 +63,12 @@ export const TEXTOS_SOLICITACOES = {
     comentarEnviar: "Enviar comentário",
     comentarEnviando: "Enviando",
     resolvidaAviso: "Esta solicitação está resolvida. Para comentar, reabra.",
+    resolvidaDiretoria:
+      "Esta solicitação está resolvida. Para comentar, mude o estado para aberta.",
+    resolvidaSoReabre:
+      "Esta solicitação está resolvida. Só quem abriu ou a diretoria pode reabrir.",
+    estadoIgual:
+      "A solicitação já está neste estado, então nada foi registrado. Escolha outro estado para registrar a mudança.",
     estado: "Estado",
     estadoTexto: "Comentário junto com a mudança (opcional)",
     estadoEnviar: "Mudar o estado",

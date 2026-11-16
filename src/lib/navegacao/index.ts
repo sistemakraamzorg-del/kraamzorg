@@ -553,9 +553,13 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
   },
   // Auditoria 2 item 51: só a fila de notas e o guia de emissão (/notas/guia,
   // dentro de "notas"). Nada de família, conversa ou financeiro geral.
+  // [v4.8, R6c] A aba Mais leva à caixa de solicitações (T-21).
   contadora: {
-    abas: ["inicio", "notas"],
-    grupos: [{ titulo: "Gestão", itens: ["inicio", "notas"] }],
+    abas: ["inicio", "notas", "mais"],
+    grupos: [
+      { titulo: "Gestão", itens: ["inicio", "notas"] },
+      { titulo: "Sistema", itens: ["solicitacoes"] },
+    ],
     inicio: "inicio",
   },
   enfermeira: {
@@ -567,6 +571,7 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
       "minhasAvaliacoes",
       "treinamentos",
       "manuais",
+      "solicitacoes",
     ],
     inicio: "hoje",
   },
