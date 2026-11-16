@@ -210,7 +210,7 @@ Ação 34 da ata, a parte que a R6 deixou de fora: o áudio de fechamento ficar 
 
 ### Testes
 
-- vitest (arquivos tocados e vizinhos: `src/modules/assistencial/evolucao`, `src/lib/dados`, `src/modules/crm/ficha`, `src/modules/tour`): ver o resultado final abaixo.
+- vitest (arquivos tocados e vizinhos: `src/modules/assistencial/evolucao`, `src/lib/dados`, `src/modules/crm/ficha`, `src/modules/tour`): 44 arquivos, 570 testes passaram (inclui os novos de `r6-assistencial.test.ts` e `audios-do-atendimento.test.tsx`).
 - pgTAP: `supabase/tests/080_audios_da_familia.sql` (novo) mais a suíte inteira no banco local sem Docker (porta 54353).
 
 ### Pendências
@@ -219,3 +219,8 @@ Ação 34 da ata, a parte que a R6 deixou de fora: o áudio de fechamento ficar 
 - Prova com bucket real, em homologação: gravar um áudio como enfermeira e ouvir pela ficha como coordenação e como diretoria.
 - Conferir em navegador a aba em 390 px (não foi aberto navegador nesta sessão, por combinado).
 
+Resultado:
+
+- `pnpm typecheck`: sem erro. `pnpm lint`: 0 erros, os mesmos 2 avisos antigos.
+- Suíte inteira (`pnpm vitest run --maxWorkers=2`), com a máquina em carga 42 por causa das outras frentes: 283 arquivos, 3980 testes passaram e 2 arquivos falharam só por tempo esgotado de 5 s (`formulario-instrumento.test.tsx` e `crm/contrato/acoes.test.ts`); rodados sozinhos, 37 de 37 passaram.
+- pgTAP, banco local sem Docker, `pg_prove` em `supabase/tests/*.sql`: 64 arquivos, 5929 testes, todos passaram (inclui 080, 074, 007, 053 e 066). A 0080 foi aplicada duas vezes sem erro.
