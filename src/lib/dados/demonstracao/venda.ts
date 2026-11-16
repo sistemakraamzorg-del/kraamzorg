@@ -16,6 +16,7 @@ import type {
   DadosFormularioContrato,
   OrigemAgendamento,
   EnderecoFormulario,
+  OrigemTranscricao,
   ParaQuem,
   Proposta,
   ResumoSessao,
@@ -84,6 +85,8 @@ interface GravacaoDemo {
   consentimentoVersao: string | null;
   consentimentoEm: string | null;
   transcricao: string | null;
+  /** [R6d] Ausente com texto vale colada (como no banco antes da 0091). */
+  transcricaoOrigem?: OrigemTranscricao | null;
   resumo: ResumoSessao | null;
 }
 
@@ -1045,20 +1048,31 @@ export function criarVendaDemonstracao(
     async obterGravacao(sessaoId) {
       autorizar(["comercial", "coordenacao", "diretoria"], true);
       const lv = obterLojaVenda();
-      sessaoParaGravacao(lv, sessaoId);
+      const sessao = sessaoParaGravacao(lv, sessaoId);
       const g = lv.gravacoes[sessaoId];
       if (!g) return null;
+      // Espelho de api.sessao_venda_gravacao (0091): na demonstração a reunião
+      // da Isadora é a que tem evento no Google.
+      const googleAtiva =
+        obterLoja().parametros.find(
+          (p) => p.chave === "transcricao_google_ativa",
+        )?.valor === true;
       return {
         sessaoId,
         consentimento: g.consentimento,
         consentimentoVersao: g.consentimentoVersao,
         consentimentoEm: g.consentimentoEm,
         transcricao: g.transcricao,
+        transcricaoOrigem: g.transcricao
+          ? (g.transcricaoOrigem ?? "colada")
+          : null,
+        transcricaoChegaSozinha:
+          googleAtiva && sessao.agendadaPor === "isadora",
         resumo: g.resumo,
       };
     },
 
-    async registrarGravacao(sessaoId, consentimento, transcricao) {
+    async registrarGravacao(sessaoId, consentimento, transcricao, origem) {
       autorizar(["comercial", "coordenacao", "diretoria"], true);
       const lv = obterLojaVenda();
       const sessao = sessaoParaGravacao(lv, sessaoId);
@@ -1095,6 +1109,13 @@ export function criarVendaDemonstracao(
           ? atual.consentimentoEm
           : new Date().toISOString(),
         transcricao: texto ?? atual?.transcricao ?? null,
+        // a origem só muda quando o texto muda (o que veio do Google fica)
+        transcricaoOrigem:
+          texto && texto !== atual?.transcricao
+            ? origem === "arquivo"
+              ? "arquivo"
+              : "colada"
+            : (atual?.transcricaoOrigem ?? null),
         resumo:
           texto && texto !== atual?.transcricao
             ? null
