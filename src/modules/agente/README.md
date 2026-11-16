@@ -24,6 +24,10 @@ conteúdo). Documentação completa da sessão: `docs/sessoes/p27-agente.md`.
   ainda não escrita (0012 a 0014, `rpcPendente`).
 - `loja-extra.ts`: loja em memória do modo demonstração só para o que a
   loja da fundação (`src/lib/dados/demonstracao/loja.ts`) não guarda.
+- `atendimento.ts` e `atendimento-regras.ts` (R6, PRD 6.4 [v4.8], D-29): um
+  número, vários atendentes. A etiqueta de quem atende, a transferência por
+  menção e o autor de cada resposta. Leitura e escrita só por funções de
+  `api` (migration 0076); as regras puras ficam no segundo arquivo.
 - `acoes.ts` / `admin-acoes.ts`: Server Actions das telas.
 - `conversas/`, `conversa-detalhe/`, `transferencias/`, `regras-retomada/`,
   `modo/`, `base-conhecimento/`, `metricas/`: um subdomínio por tela ou

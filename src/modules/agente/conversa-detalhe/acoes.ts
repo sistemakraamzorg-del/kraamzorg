@@ -2,20 +2,80 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import type { EstadoEnvioConversa } from "../estado-acoes";
+import type { EstadoAcaoAgente, EstadoEnvioConversa } from "../estado-acoes";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { ErroRepositorio } from "@/lib/dados/erros";
-import { criarMensageiro } from "@/lib/messaging";
+import { modoDados } from "@/lib/dados/modo";
+import { criarMensageiro, type ResultadoEnvio } from "@/lib/messaging";
+import { criarMensageiroCloudApiDoApp } from "@/modules/mensageria/cloud-api";
 import { criarVerificadorFreio } from "@/modules/mensageria/tarefas/verificador-freio";
+import {
+  obterAtendimentoGeral,
+  obterDestinoResposta,
+  transferirConversa,
+} from "../atendimento";
+import type { CanalResposta } from "../tipos";
 import { registrarEnvioConversa } from "./registrar-envio";
 
+const ERRO_GENERICO =
+  "Não foi possível enviar agora. Tente de novo em instantes.";
+
 /**
- * "Enviar" pelo app (C2, decisão pendente do cliente em `fluxos.md`,
- * item 3: `comercial_resposta_no_app`). Sai pelo adaptador de mensageria
- * (`src/lib/messaging`, PRD 4.1 D-08), que confere o freio antes. Com o
- * canal `manual`, devolve o link para a pessoa enviar do aparelho e não
- * grava nada; com um canal de API, grava a mensagem enviada. Qual canal
- * atende o número da Kraamzorg é a decisão T-01 (PRD 4.1), ainda aberta.
+ * Envia pelo canal de `parametro.conversa_resposta_canal`. Toda mensagem do
+ * app para a família passa pelo adaptador e pelo freio (CLAUDE.md). Na
+ * demonstração não existe provedor: o freio é conferido e o envio é
+ * simulado, para a tela mostrar a resposta com o nome de quem escreveu.
+ */
+async function enviarPeloCanal(
+  canal: Exclude<CanalResposta, "manual">,
+  pedido: {
+    familiaId: string;
+    telefoneE164: string;
+    texto: string;
+    ultimaEntradaEm: string | null;
+  },
+): Promise<ResultadoEnvio> {
+  const verificar = criarVerificadorFreio();
+  if (modoDados() === "demonstracao") {
+    const freio = await verificar({
+      familiaId: pedido.familiaId,
+      categoria: "conteudo",
+      canal,
+    });
+    return freio.pode
+      ? { ok: true, canal, modo: "enviado", texto: pedido.texto }
+      : { ok: false, motivo: freio.motivo };
+  }
+  const mensageiro =
+    canal === "cloud_api"
+      ? await criarMensageiroCloudApiDoApp()
+      : criarMensageiro("uazapi");
+  return mensageiro.enviar(
+    {
+      familiaId: pedido.familiaId,
+      categoria: "conteudo",
+      destinatario: "familia",
+      telefoneOuJid: pedido.telefoneE164,
+      texto: pedido.texto,
+      ultimaMensagemFamiliaEm: pedido.ultimaEntradaEm,
+    },
+    verificar,
+  );
+}
+
+/**
+ * "Enviar" pelo app (C2; PRD 6.4 [v4.8], D-29: a equipe responde pelo
+ * sistema). Sai pelo adaptador de mensageria (`src/lib/messaging`, PRD 4.1
+ * D-08), que confere o freio antes. O canal vem de
+ * `parametro.conversa_resposta_canal`: com `manual`, devolve o link para a
+ * pessoa enviar do aparelho e não grava nada; com `uazapi` ou `cloud_api`,
+ * a mensagem sai pelo número da Kraamzorg e fica gravada com quem escreveu,
+ * e só em conversa que a equipe já assumiu.
+ * O nome de quem escreveu aparece só na tela da equipe: o texto que a
+ * família recebe sai como foi digitado, sem assinatura (C-44).
+ *
+ * O telefone e a família são lidos no servidor, pelo id da conversa, e
+ * nunca do formulário.
  */
 export async function acaoEnviarMensagemConversa(
   _anterior: EstadoEnvioConversa,
@@ -26,16 +86,10 @@ export async function acaoEnviarMensagemConversa(
   const dados = z
     .object({
       conversaId: z.string().min(1),
-      familiaId: z.string().min(1).nullable(),
-      telefoneE164: z
-        .string()
-        .min(1, "Esta conversa não tem telefone cadastrado."),
       texto: z.string().trim().min(1, "Escreva alguma coisa antes de enviar."),
     })
     .safeParse({
       conversaId: formulario.get("conversaId"),
-      familiaId: formulario.get("familiaId") || null,
-      telefoneE164: formulario.get("telefoneE164"),
       texto: formulario.get("texto"),
     });
   if (!dados.success) {
@@ -44,55 +98,179 @@ export async function acaoEnviarMensagemConversa(
         dados.error.issues[0]?.message ?? "Confira os dados e tente de novo.",
     };
   }
+  const { conversaId, texto } = dados.data;
 
-  // Toda mensagem do app para a família passa pelo adaptador e pelo freio
-  // (CLAUDE.md). Sem família ligada não há freio para conferir, então o
-  // app não envia: a resposta segue pelo WhatsApp do aparelho.
-  if (!dados.data.familiaId) {
+  let resultado: ResultadoEnvio;
+  try {
+    const [destino, atendimento] = await Promise.all([
+      obterDestinoResposta(conversaId),
+      obterAtendimentoGeral(),
+    ]);
+    if (!destino) {
+      return {
+        erro: "Essa conversa não está mais disponível. Atualize a tela.",
+      };
+    }
+    if (!destino.telefoneE164) {
+      return { erro: "Esta conversa não tem telefone cadastrado." };
+    }
+    // Sem família ligada não há freio para conferir, então o app não envia:
+    // a resposta segue pelo WhatsApp do aparelho.
+    if (!destino.familiaId) {
+      return {
+        erro: "Esta conversa ainda não está ligada a uma família. Responda pelo botão Abrir no WhatsApp.",
+      };
+    }
+
+    const canal = atendimento.config.canal;
+    // A tela esconde o campo com `comercial_resposta_no_app` desligado; o
+    // servidor confere de novo, para a ação chamada direto não enviar pelo
+    // número da Kraamzorg. O canal manual só monta o link do aparelho.
+    if (canal !== "manual" && !atendimento.config.respostaNoApp) {
+      return {
+        erro: "A resposta pelo sistema está desligada. Responda pelo botão Abrir no WhatsApp.",
+      };
+    }
+    // Pelo número da Kraamzorg só responde quem já assumiu: o envio do app
+    // não pausa a Isadora (o n8n descarta o eco), e ela responderia junto.
+    // Conferido antes de enviar, não no registro, que roda depois.
+    if (canal !== "manual" && !destino.assumida) {
+      return {
+        erro: "Assuma a conversa antes de responder por aqui, para a Isadora não responder junto. O botão Assumir conversa fica no topo.",
+      };
+    }
+    if (canal === "manual") {
+      resultado = await criarMensageiro("manual").enviar(
+        {
+          familiaId: destino.familiaId,
+          categoria: "conteudo",
+          destinatario: "familia",
+          telefoneOuJid: destino.telefoneE164,
+          texto,
+        },
+        criarVerificadorFreio(),
+      );
+    } else {
+      resultado = await enviarPeloCanal(canal, {
+        familiaId: destino.familiaId,
+        telefoneE164: destino.telefoneE164,
+        texto,
+        ultimaEntradaEm: destino.ultimaEntradaEm,
+      });
+    }
+  } catch {
+    return { erro: ERRO_GENERICO };
+  }
+
+  if (!resultado.ok) return { erro: resultado.motivo };
+  if (resultado.modo === "link") {
+    // Canal manual (PRD 4.1 D-08): o app só confere o freio e monta o
+    // link; quem envia é a pessoa, no WhatsApp do aparelho, e a mensagem
+    // volta para cá pelo número da Kraamzorg. Gravar aqui duplicaria o
+    // registro e diria que a família recebeu algo que ainda não saiu.
     return {
-      erro: "Esta conversa ainda não está ligada a uma família. Responda pelo botão Abrir no WhatsApp.",
+      sucesso:
+        "Pronto para enviar. Toque em Enviar no WhatsApp para a família receber.",
+      link: resultado.link,
+    };
+  }
+
+  // A mensagem já saiu. Se o registro falhar, não peça para tentar de novo:
+  // a família receberia duas vezes. Ela volta pelo número da Kraamzorg, sem
+  // o nome de quem escreveu.
+  try {
+    await registrarEnvioConversa(
+      conversaId,
+      resultado.texto,
+      resultado.idExterno,
+    );
+  } catch {
+    revalidatePath(`/conversas/${conversaId}`);
+    return {
+      sucesso:
+        "A mensagem saiu, mas não deu para registrar quem escreveu. Ela aparece na conversa como Equipe. Não envie de novo.",
+    };
+  }
+
+  revalidatePath(`/conversas/${conversaId}`);
+  revalidatePath("/conversas");
+  return { sucesso: `Enviado por ${sessao.nome.split(" ")[0]}.` };
+}
+
+/**
+ * "Marcar colega" (PRD 6.4 [v4.8], D-29): passa a conversa a outra pessoa da
+ * equipe. O colega é avisado no app e vira a etiqueta de quem atende; o
+ * recado é interno e nunca vai à família. Quem conduz (Isadora, pausa,
+ * equipe) não muda.
+ */
+export async function acaoTransferirConversa(
+  _anterior: EstadoAcaoAgente,
+  formulario: FormData,
+): Promise<EstadoAcaoAgente> {
+  await exigirSessao("/conversas");
+  const dados = z
+    .object({
+      conversaId: z.string().min(1, "Falta saber qual conversa é essa."),
+      paraPerfilId: z.string().min(1, "Escolha para quem passar a conversa."),
+      nota: z.string().trim().nullable(),
+    })
+    .safeParse({
+      conversaId: formulario.get("conversaId"),
+      paraPerfilId: formulario.get("paraPerfilId") ?? "",
+      nota: formulario.get("nota") ?? null,
+    });
+  if (!dados.success) {
+    return {
+      erro:
+        dados.error.issues[0]?.message ?? "Confira os dados e tente de novo.",
     };
   }
 
   try {
-    const mensageiro = criarMensageiro("manual");
-    const resultado = await mensageiro.enviar(
-      {
-        familiaId: dados.data.familiaId,
-        categoria: "conteudo",
-        destinatario: "familia",
-        telefoneOuJid: dados.data.telefoneE164,
-        texto: dados.data.texto,
-      },
-      criarVerificadorFreio(),
+    await transferirConversa(
+      dados.data.conversaId,
+      dados.data.paraPerfilId,
+      dados.data.nota,
     );
-    if (!resultado.ok) return { erro: resultado.motivo };
-    if (resultado.modo === "link") {
-      // Canal manual (PRD 4.1 D-08): o app só confere o freio e monta o
-      // link; quem envia é a pessoa, no WhatsApp do aparelho, e a mensagem
-      // volta para cá pelo número da Kraamzorg. Gravar aqui duplicaria o
-      // registro e diria que a família recebeu algo que ainda não saiu.
-      return {
-        sucesso:
-          "Pronto para enviar. Toque em Enviar no WhatsApp para a família receber.",
-        link: resultado.link,
-      };
-    }
-    await registrarEnvioConversa(dados.data.conversaId, dados.data.texto);
   } catch (erro) {
     if (erro instanceof ErroRepositorio) {
-      return {
-        erro:
-          erro.codigo === "indisponivel"
-            ? "Não saiu. A família não recebeu. Tente de novo ou abra no WhatsApp."
-            : "Não foi possível enviar agora. Tente de novo em instantes.",
-      };
+      if (erro.codigo === "sem_permissao") {
+        return {
+          erro: "Seu acesso não permite passar esta conversa. Se deveria permitir, entre de novo com o código do aplicativo de verificação e tente outra vez.",
+        };
+      }
+      if (erro.codigo === "nao_encontrado") {
+        return {
+          erro: "Essa conversa não está mais disponível. Atualize a tela.",
+        };
+      }
+      if (
+        erro.codigo === "recusado" &&
+        erro.message.includes("conversa_mencao_incompleto")
+      ) {
+        return {
+          erro: "Falta o texto do aviso de menção em Configurações. Nada foi alterado; avise a diretoria.",
+        };
+      }
+      if (erro.codigo === "recusado") {
+        return {
+          erro: "Não deu para passar a conversa a essa pessoa. Confira se ela ainda tem acesso às conversas e se o recado não ficou longo demais.",
+        };
+      }
+      if (erro.codigo === "funcao_pendente") {
+        return {
+          erro: "Esta ação ainda não está disponível no sistema. Nada foi alterado; avise a equipe técnica.",
+        };
+      }
     }
     return {
-      erro: "Não foi possível enviar agora. Tente de novo em instantes.",
+      erro: "Não foi possível passar a conversa agora. Tente de novo em instantes.",
     };
   }
 
+  revalidatePath("/conversas");
   revalidatePath(`/conversas/${dados.data.conversaId}`);
-  return { sucesso: `Enviado por ${sessao.nome.split(" ")[0]}.` };
+  return {
+    sucesso: "Conversa passada. A pessoa marcada foi avisada no sistema.",
+  };
 }

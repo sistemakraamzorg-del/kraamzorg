@@ -21,6 +21,7 @@ import { LinhaLista } from "./linha-lista";
 const ROTULO_FILTRO: Record<FiltroLista, string> = {
   ...TITULO_FILTRO,
   esperando: "Esperando alguém",
+  comigo: "Comigo",
   isadora: "Com a Isadora",
 };
 
@@ -34,6 +35,11 @@ const VAZIO: Record<FiltroLista, { titulo: string; texto: string }> = {
     titulo: "Ninguém esperando agora",
     texto:
       "A Isadora continua a triagem e avisa aqui quando alguém quiser contratar, marcar a conversa ou falar com uma pessoa.",
+  },
+  comigo: {
+    titulo: "Nenhuma conversa com você agora",
+    texto:
+      "Quando você assumir uma conversa ou um colega marcar você, ela aparece aqui.",
   },
   isadora: {
     titulo: "Nenhuma conversa com a Isadora agora",

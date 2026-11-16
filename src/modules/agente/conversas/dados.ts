@@ -1,7 +1,10 @@
 import "server-only";
+import { obterSessao } from "@/lib/auth/sessao";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import { modoDados } from "@/lib/dados/modo";
 import type { FiltroConversas } from "@/lib/dados/tipos";
+import { obterAtendimentoGeral } from "../atendimento";
+import { montarAtendente } from "../atendimento-regras";
 import { paraConversaComPausa } from "../formatacao";
 import { pausaMotivoDemonstracao, resumoConversasReais } from "../repositorio";
 import { ROTULO_MOTIVO_HANDOFF } from "../tipos";
@@ -19,10 +22,14 @@ export async function listarConversasTela(
   agora: Date = new Date(),
 ): Promise<ConversaComPausa[]> {
   const { agente, familias } = await obterRepositorios();
-  const [conversas, transferenciasAbertas] = await Promise.all([
-    agente.listarConversas({ limite: 200 }),
-    agente.listarTransferencias({ status: ["aberto", "assumido"] }),
-  ]);
+  const [conversas, transferenciasAbertas, atendimento, sessao] =
+    await Promise.all([
+      agente.listarConversas({ limite: 200 }),
+      agente.listarTransferencias({ status: ["aberto", "assumido"] }),
+      // [v4.8, D-29] a etiqueta de quem atende cada conversa.
+      obterAtendimentoGeral(),
+      obterSessao(),
+    ]);
 
   // Freio da família dona de cada conversa (PRD 8.3): a lista não pode
   // convidar ninguém a assumir ou pausar a Isadora numa família em
@@ -108,8 +115,8 @@ export async function listarConversasTela(
       ]),
   );
 
-  return conversas.map((c, i) =>
-    paraConversaComPausa(
+  return conversas.map((c, i) => ({
+    ...paraConversaComPausa(
       c,
       motivos[c.id] ?? null,
       previas[i] ?? null,
@@ -119,7 +126,12 @@ export async function listarConversasTela(
         ? (estadoSensivelPorFamilia.get(c.familiaId) ?? "normal")
         : "normal",
     ),
-  );
+    atendente: montarAtendente(
+      atendimento.porConversa[c.id],
+      atendimento.pessoas,
+      sessao?.usuarioId ?? null,
+    ),
+  }));
 }
 
 export type { FiltroConversas };

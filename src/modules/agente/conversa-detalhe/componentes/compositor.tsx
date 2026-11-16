@@ -17,7 +17,13 @@ export interface CompositorProps {
   nomeContato: string | null;
   /** `mensagem_modelo.formulario_contrato` e se já foi aprovado. */
   formularioContrato: { texto: string; aprovado: boolean } | null;
+  /**
+   * A resposta sai pelo número da Kraamzorg: `comercial_resposta_no_app`
+   * ligado e `conversa_resposta_canal` diferente de `manual`.
+   */
   comercialRespondeNoApp: boolean;
+  /** A equipe já assumiu a conversa (a Isadora saiu). */
+  assumida: boolean;
   freioAtivo: boolean;
   /** Falso em conversa de não lead: nenhum atalho de texto comercial. */
   ofereceTextoComercial?: boolean;
@@ -32,7 +38,9 @@ function variaveisPendentes(texto: string): string[] {
  * Compositor da conversa (protótipo `comercial-conversa.html`, C2): atalho
  * do formulário do contrato, "Abrir no WhatsApp" sempre disponível (a tela
  * está desenhada para as duas saídas, `fluxos.md` item 3) e "Enviar" pelo
- * app só quando `comercial_resposta_no_app` estiver ligado.
+ * app só quando `comercial_resposta_no_app` estiver ligado, o canal não for
+ * `manual` e a conversa já tiver sido assumida (o envio do app não pausa a
+ * Isadora; sem assumir, ela responderia junto).
  */
 export function Compositor({
   conversaId,
@@ -41,6 +49,7 @@ export function Compositor({
   nomeContato,
   formularioContrato,
   comercialRespondeNoApp,
+  assumida,
   freioAtivo,
   ofereceTextoComercial = true,
 }: CompositorProps) {
@@ -53,7 +62,8 @@ export function Compositor({
   const pendentes = useMemo(() => variaveisPendentes(texto), [texto]);
   // Sem família ligada não há freio para conferir (`pode_enviar_mensagem`
   // é por família): nesse caso a resposta é só pelo WhatsApp do aparelho.
-  const podeEnviarPeloApp = comercialRespondeNoApp && Boolean(familiaId);
+  const canalDoApp = comercialRespondeNoApp && Boolean(familiaId);
+  const podeEnviarPeloApp = canalDoApp && assumida;
 
   const linkWhatsApp = useMemo(
     () => (telefoneE164 ? montarLinkWhatsApp(telefoneE164, texto) : null),
@@ -79,9 +89,8 @@ export function Compositor({
       action={acaoEnviar}
       className="bg-superficie flex shrink-0 flex-col gap-2 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:px-4 lg:pb-4"
     >
+      {/* Só o id: o telefone e a família são lidos no servidor. */}
       <input type="hidden" name="conversaId" value={conversaId} />
-      <input type="hidden" name="familiaId" value={familiaId ?? ""} />
-      <input type="hidden" name="telefoneE164" value={telefoneE164} />
 
       {/* Com freio, nenhuma sugestão de texto comercial (fluxos.md, fluxo E, estados). */}
       {formularioContrato && !freioAtivo && ofereceTextoComercial ? (
@@ -209,9 +218,16 @@ export function Compositor({
         </p>
       ) : null}
 
+      {canalDoApp && !assumida ? (
+        <p className="text-apoio text-texto-2" role="note">
+          Para responder por aqui, assuma a conversa primeiro. Assim a Isadora
+          não responde junto.
+        </p>
+      ) : null}
+
       <p className="text-mini text-texto-2 max-tablet:hidden">
         {podeEnviarPeloApp
-          ? "Sai pelo número da Kraamzorg. O botão ao lado abre no WhatsApp do seu celular."
+          ? "Sai pelo número da Kraamzorg, sem assinatura. Seu nome aparece só para a equipe."
           : "A conversa segue no seu celular. As mensagens voltam para cá pelo número da Kraamzorg."}
       </p>
     </form>

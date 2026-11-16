@@ -1,5 +1,6 @@
-import { Bot, Mic, UserCheck } from "lucide-react";
+import { AtSign, Bot, Mic, UserCheck } from "lucide-react";
 import type { Mensagem } from "@/lib/dados/tipos";
+import type { ItemFio } from "../../tipos";
 import { cn } from "@/lib/utils";
 import { horaBrasilia } from "../../formatacao";
 import { rotuloDoDia } from "../../conversas/lista";
@@ -30,7 +31,38 @@ function TextoMidia({ tipo }: { tipo: string }) {
   );
 }
 
-function Bolha({ mensagem }: { mensagem: Mensagem }) {
+/**
+ * Passagem da conversa entre colegas (PRD 6.4 [v4.8], D-29): no meio do
+ * histórico, como os eventos do sistema. O recado é interno e nunca vai à
+ * família; por isso vem com o aviso escrito.
+ */
+function LinhaMencao({ texto, nota }: { texto: string; nota: string | null }) {
+  return (
+    <div className="rounded-2 bg-marinho-08 text-mini text-texto my-1 flex max-w-[85%] flex-col gap-1 self-center px-3 py-1.5 text-center">
+      <span className="inline-flex items-center justify-center gap-1.5 font-medium">
+        <AtSign aria-hidden="true" className="size-4" strokeWidth={1.75} />
+        {texto}
+      </span>
+      {nota ? (
+        <span className="text-texto-2 whitespace-pre-wrap">
+          <span className="font-semibold">
+            Recado interno, a família não vê:{" "}
+          </span>
+          {nota}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+function Bolha({
+  mensagem,
+  autorNome,
+}: {
+  mensagem: Mensagem;
+  /** Quem da equipe escreveu, quando a resposta saiu pelo sistema. */
+  autorNome?: string | null;
+}) {
   // Evento do sistema no meio da linha ("Transferida ao comercial às
   // 14:02."), `mensagem.tipo = 'sistema'` (0003).
   if (mensagem.tipo === "sistema") {
@@ -72,7 +104,8 @@ function Bolha({ mensagem }: { mensagem: Mensagem }) {
       ) : daEquipe ? (
         <span className="text-mini text-texto-inverso-2 flex items-center gap-1.5 font-semibold">
           <UserCheck aria-hidden="true" className="size-4" strokeWidth={1.75} />
-          Equipe
+          {/* Mensagem digitada no aparelho chega sem autor: "Equipe". */}
+          {autorNome ?? "Equipe"}
         </span>
       ) : null}
       {audioTranscrito ? (
@@ -106,18 +139,19 @@ function Bolha({ mensagem }: { mensagem: Mensagem }) {
  * "Conversa"): família à esquerda em branco; Isadora e resposta automática
  * à direita em areia, com o nome; pessoa da equipe à direita em marinho;
  * eventos do sistema no meio; um separador por dia ("Hoje", "Ontem" ou a
- * data). A tabela `mensagem` não guarda quem da equipe escreveu cada
- * mensagem (só `enviado_por = 'humano'`), então a bolha diz "Equipe" em
- * vez de adivinhar um nome.
+ * data). [v4.8, D-29] A resposta que saiu pelo sistema leva o nome de quem
+ * escreveu (`mensagem.enviada_por_perfil_id`); a digitada no aparelho chega
+ * sem autor e continua "Equipe". As passagens entre colegas entram no meio,
+ * na hora em que aconteceram. O nome aparece só aqui, para a equipe.
  */
 export function FioMensagens({
-  mensagens,
+  fio,
   agora = new Date(),
 }: {
-  mensagens: Mensagem[];
+  fio: ItemFio[];
   agora?: Date;
 }) {
-  if (mensagens.length === 0) {
+  if (fio.length === 0) {
     return (
       <p className="rounded-3 bg-areia-clara text-apoio text-texto-2 self-center p-5 text-center">
         Ainda não há mensagens registradas nesta conversa.
@@ -125,19 +159,19 @@ export function FioMensagens({
     );
   }
 
-  const comDia = mensagens.reduce<
-    { mensagem: Mensagem; dia: string; mostrarDia: boolean }[]
-  >((acumulado, mensagem) => {
-    const dia = rotuloDoDia(mensagem.enviadaEm, agora);
+  const comDia = fio.reduce<
+    { item: ItemFio; dia: string; mostrarDia: boolean }[]
+  >((acumulado, item) => {
+    const dia = rotuloDoDia(item.em, agora);
     const anterior = acumulado.at(-1)?.dia;
-    acumulado.push({ mensagem, dia, mostrarDia: dia !== anterior });
+    acumulado.push({ item, dia, mostrarDia: dia !== anterior });
     return acumulado;
   }, []);
 
   return (
     <ol aria-label="Mensagens" className="flex flex-col gap-2">
-      {comDia.map(({ mensagem, dia, mostrarDia }) => (
-        <li key={mensagem.id} className="flex flex-col gap-2">
+      {comDia.map(({ item, dia, mostrarDia }) => (
+        <li key={item.chave} className="flex flex-col gap-2">
           {mostrarDia ? (
             <span
               className={cn(
@@ -148,7 +182,11 @@ export function FioMensagens({
               {dia}
             </span>
           ) : null}
-          <Bolha mensagem={mensagem} />
+          {item.tipo === "mencao" ? (
+            <LinhaMencao texto={item.texto} nota={item.nota} />
+          ) : (
+            <Bolha mensagem={item.mensagem} autorNome={item.autorNome} />
+          )}
         </li>
       ))}
     </ol>

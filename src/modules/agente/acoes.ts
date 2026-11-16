@@ -6,9 +6,9 @@ import { z } from "zod";
 import type { EstadoAcaoAgente } from "./estado-acoes";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { ErroRepositorio } from "@/lib/dados/erros";
-import { obterRepositorios } from "@/lib/dados/fabrica";
 import {
   assumirConversa,
+  assumirTransferencia,
   marcarNaoLead,
   pausarConversa,
   reenviarNotificacaoHandoff,
@@ -74,8 +74,7 @@ export async function acaoAssumirTransferencia(
   const conversaId = String(formulario.get("conversaId") ?? "");
 
   try {
-    const { agente } = await obterRepositorios();
-    await agente.assumirTransferencia(id.data);
+    await assumirTransferencia(id.data);
   } catch (erro) {
     return { erro: mensagemErro(erro, "assumir a conversa") };
   }

@@ -27,10 +27,11 @@ import { FolhaReverterFreio } from "@/modules/crm/ficha/componentes/folha-revert
 import { estadoInicialFicha } from "@/modules/crm/ficha/estado-acoes";
 import { acaoMarcarNaoLead, acaoPausarConversa } from "../../acoes";
 import { estadoInicialAgente } from "../../estado-acoes";
+import { etiquetaVisivel } from "../../atendimento-regras";
 import { primeiroNome } from "../../formatacao";
 import { CLASSIFICACOES_NAO_LEAD } from "../../loja-extra";
 import { ROTULO_NAO_LEAD } from "../../tipos";
-import type { SituacaoConversa } from "../../tipos";
+import type { AtendenteConversa, SituacaoConversa } from "../../tipos";
 import { AvatarContato } from "../../conversas/componentes/avatar-contato";
 import { lerFiltro } from "../../conversas/lista";
 
@@ -52,9 +53,14 @@ const VARIANTE_SITUACAO: Record<
 function quemConduz(
   situacao: SituacaoConversa,
   motivoEncerramento: string | null | undefined,
+  atendente: AtendenteConversa | null | undefined,
 ): string {
   if (situacao === "isadora") return "Isadora conduz";
   if (situacao === "equipe") {
+    // [v4.8, D-29] Com etiqueta, o nome de quem atende no lugar de "Equipe".
+    if (etiquetaVisivel(situacao, atendente)) {
+      return atendente.souEu ? "Você atende" : `${atendente.nome} atende`;
+    }
     return motivoEncerramento === "reuniao_realizada"
       ? "Leonardo conduz"
       : "Equipe conduz";
@@ -85,6 +91,8 @@ export interface CabecalhoConversaProps {
   /** Quem conduz a conversa (Isadora, equipe, Leonardo). */
   situacao?: SituacaoConversa | null;
   motivoEncerramento?: string | null;
+  /** [v4.8, D-29] Etiqueta de quem atende, só para a equipe. */
+  atendente?: AtendenteConversa | null;
   /** Ações do menu de três pontos; sem isto, só "Ver ficha". */
   conversa?: {
     id: string;
@@ -112,6 +120,7 @@ export function CabecalhoConversa({
   lugar,
   situacao,
   motivoEncerramento,
+  atendente,
   conversa,
 }: CabecalhoConversaProps) {
   const router = useRouter();
@@ -226,7 +235,7 @@ export function CabecalhoConversa({
                 variante={VARIANTE_SITUACAO[situacao]}
                 icone={ICONE_SITUACAO[situacao]}
               >
-                {quemConduz(situacao, motivoEncerramento)}
+                {quemConduz(situacao, motivoEncerramento, atendente)}
               </Selo>
             ) : null}
             {!modoSensivel && ig ? (

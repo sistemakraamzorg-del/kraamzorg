@@ -6,7 +6,9 @@ import { ErroRepositorio, traduzirErroBanco } from "@/lib/dados/erros";
 import { modoDados } from "@/lib/dados/modo";
 import { rpcPendente } from "@/lib/dados/supabase/comum";
 import type { ClassificacaoContato, EnviadoPor } from "@/lib/dados/tipos";
+import { obterRepositorios } from "@/lib/dados/fabrica";
 import { obterLoja } from "@/lib/dados/demonstracao/loja";
+import { definirAtendenteDemonstracao } from "./atendimento";
 import { obterLojaExtra } from "./loja-extra";
 import type {
   ClassificacaoNaoLead,
@@ -165,6 +167,8 @@ export async function pausarConversa(conversaId: string): Promise<void> {
  */
 export async function assumirConversa(conversaId: string): Promise<void> {
   if (modoDados() === "demonstracao") {
+    const sessao = await obterSessao();
+    if (!sessao) throw new ErroRepositorio("sem_permissao", "sem sessão");
     const conversa = obterLoja().conversas.find((c) => c.id === conversaId);
     if (!conversa)
       throw new ErroRepositorio("nao_encontrado", "demonstração: conversa");
@@ -172,10 +176,30 @@ export async function assumirConversa(conversaId: string): Promise<void> {
       conversa.agenteEncerradoEm = new Date().toISOString();
       conversa.agenteEncerradoMotivo = "assumida_pela_equipe";
     }
+    // [v4.8, D-29] quem assume vira a etiqueta de quem atende.
+    definirAtendenteDemonstracao(conversaId, sessao.usuarioId);
     return;
   }
   const cliente = await criarClienteServidor();
   await rpcPendente(cliente, "assumir_conversa", { conversa_id: conversaId });
+}
+
+/**
+ * "Assumir conversa" de uma transferência aberta. No banco, o gatilho de
+ * `handoff` tira a Isadora e põe quem assumiu na etiqueta (0060 e 0076); a
+ * demonstração grava a etiqueta aqui.
+ */
+export async function assumirTransferencia(
+  transferenciaId: string,
+): Promise<void> {
+  const { agente } = await obterRepositorios();
+  await agente.assumirTransferencia(transferenciaId);
+  if (modoDados() === "demonstracao") {
+    const t = obterLoja().transferencias.find((x) => x.id === transferenciaId);
+    if (t?.conversaId && t.assumidoPor) {
+      definirAtendenteDemonstracao(t.conversaId, t.assumidoPor);
+    }
+  }
 }
 
 /** "Devolver agora" de uma pausa manual (lead ainda não qualificado). */
@@ -187,6 +211,10 @@ export async function retomarPausaManual(conversaId: string): Promise<void> {
       throw new ErroRepositorio("nao_encontrado", "demonstração: conversa");
     conversa.agentePausadoAte = null;
     delete obterLojaExtra().pausaMotivo[conversaId];
+    // Voltou à Isadora: a etiqueta sai (gatilho da 0076 no banco).
+    if (!conversa.agenteEncerradoEm) {
+      definirAtendenteDemonstracao(conversaId, null);
+    }
     return;
   }
   const cliente = await criarClienteServidor();
@@ -222,6 +250,10 @@ export async function retomarAgenteComercial(
     const agora = new Date();
     conversa.agenteEncerradoEm = null;
     conversa.agenteEncerradoMotivo = null;
+    // Voltou à Isadora: a etiqueta sai (gatilho da 0076 no banco).
+    if (!conversa.agentePausadoAte) {
+      definirAtendenteDemonstracao(conversaId, null);
+    }
     // "grava no log" (PROMPTS.md P27, aceite): na demonstração, o evento da
     // linha do tempo da família e o aviso do sistema no meio da conversa
     // (fluxos.md, fluxo E, "eventos do sistema no meio"). No banco real,

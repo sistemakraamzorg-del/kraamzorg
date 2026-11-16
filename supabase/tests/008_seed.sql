@@ -127,8 +127,8 @@ select is((select (valor #>> '{}')::integer from parametro where chave = 'acesso
   'acesso_enfermeira_pos_encerramento_dias: padrão 7');
 select is((select (valor #>> '{}')::integer from parametro where chave = 'freio_desfazer_segundos'), 10,
   'freio_desfazer_segundos: padrão 10 (O-07)');
-select is((select (valor #>> '{}')::boolean from parametro where chave = 'comercial_resposta_no_app'), false,
-  'comercial_resposta_no_app: padrão falso (C-19)');
+select is((select (valor #>> '{}')::boolean from parametro where chave = 'comercial_resposta_no_app'), true,
+  'comercial_resposta_no_app: padrão verdadeiro (D-29, C-19 resolvido em 10/11)');
 select is(
   (select valor from parametro where chave = 'retencao'),
   '{"chat_memoria_dias":180,"conversa_nao_cliente_meses":24,"log_ip_meses":12}'::jsonb,

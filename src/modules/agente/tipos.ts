@@ -3,6 +3,7 @@ import type {
   ClassificacaoContato,
   DestinoHandoff,
   EstadoSensivel,
+  Mensagem,
   MotivoHandoff,
   Prioridade,
   ResumoConversa,
@@ -66,7 +67,87 @@ export interface ConversaComPausa extends ResumoConversa {
    * `"normal"` quando a conversa não tem família (contato solto).
    */
   estadoSensivel: EstadoSensivel;
+  /**
+   * [v4.8, D-29] Etiqueta de quem está atendendo (`conversa.atendente_perfil_id`).
+   * Diz quem atende, não quem pode ler. `null` ou ausente: ninguém assumiu.
+   */
+  atendente?: AtendenteConversa | null;
 }
+
+// --- Um número, vários atendentes (PRD 6.4 [v4.8], D-29) --------------------
+
+/** Quem está na etiqueta da conversa. */
+export interface AtendenteConversa {
+  id: string;
+  nome: string;
+  /** A pessoa que está vendo a tela é quem atende. */
+  souEu: boolean;
+}
+
+/** Pessoa da equipe com papel que lê conversas (PRD 13). */
+export interface PessoaAtendimento {
+  id: string;
+  nome: string;
+  /** Perfil ativo: pode receber menção. */
+  podeAtender: boolean;
+}
+
+/** Canal da resposta escrita na conversa (`parametro.conversa_resposta_canal`). */
+export type CanalResposta = "manual" | "uazapi" | "cloud_api";
+
+export interface ConfigAtendimento {
+  /** `parametro.comercial_resposta_no_app`. */
+  respostaNoApp: boolean;
+  canal: CanalResposta;
+  /** `parametro.conversa_mencao.nota_max`; null sem limite configurado. */
+  notaMax: number | null;
+}
+
+/** Menção como o banco guarda (`privado.conversa_mencao`). */
+export interface MencaoBruta {
+  id: string;
+  porPerfilId: string | null;
+  dePerfilId: string | null;
+  paraPerfilId: string;
+  nota: string | null;
+  criadoEm: string;
+}
+
+/** O que a lista e a conversa leem de uma vez (`api.atendimento_conversas`). */
+export interface AtendimentoGeral {
+  config: ConfigAtendimento;
+  pessoas: PessoaAtendimento[];
+  /** conversaId -> perfil de quem atende. */
+  porConversa: Record<string, string>;
+}
+
+/** O que a conversa aberta lê (`api.atendimento_conversa`). */
+export interface AtendimentoDaConversa {
+  atendentePerfilId: string | null;
+  /** mensagemId -> perfil de quem escreveu a resposta pelo sistema. */
+  autores: Record<string, string>;
+  mencoes: MencaoBruta[];
+}
+
+/** Uma linha do histórico da conversa: mensagem ou passagem entre colegas. */
+export type ItemFio =
+  | {
+      tipo: "mensagem";
+      chave: string;
+      em: string;
+      mensagem: Mensagem;
+      /** Nome de quem da equipe escreveu; null vira "Equipe". */
+      autorNome: string | null;
+    }
+  | {
+      tipo: "mencao";
+      chave: string;
+      em: string;
+      /** "Fulana passou a conversa para Beltrana." */
+      texto: string;
+      /** Recado interno, nunca enviado à família. */
+      nota: string | null;
+    };
 
 /** Desfecho de "Marcar como resolvida" (fluxos.md, fluxo E). */
 export type DesfechoTransferencia =

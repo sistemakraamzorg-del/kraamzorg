@@ -1,8 +1,14 @@
 import { garantirDemonstracaoPermitida } from "@/lib/dados/modo";
-import { TRANSFERENCIAS } from "@/lib/dados/demonstracao/fixtures";
+import {
+  CONVERSAS,
+  ID_COMERCIAL,
+  MENSAGENS,
+  TRANSFERENCIAS,
+} from "@/lib/dados/demonstracao/fixtures";
 import type {
   ClassificacaoNaoLead,
   ItemBaseConhecimento,
+  MencaoBruta,
   UltimaIngestao,
 } from "./tipos";
 
@@ -27,6 +33,16 @@ export interface LojaAgenteExtra {
   desfecho: Record<string, string>;
   /** transferenciaId -> false quando o aviso ao grupo falhou (faixa vermelha). */
   notificacaoOk: Record<string, boolean>;
+  /**
+   * [v4.8, D-29] conversaId -> quem atende (`conversa.atendente_perfil_id`).
+   * `null` gravado de propósito: a conversa voltou à Isadora e a etiqueta
+   * saiu, mesmo que uma transferência antiga ainda diga quem assumiu.
+   */
+  atendente: Record<string, string | null>;
+  /** mensagemId -> quem escreveu (`mensagem.enviada_por_perfil_id`). */
+  autorMensagem: Record<string, string>;
+  /** Passagens entre colegas (`privado.conversa_mencao`). */
+  mencoes: (MencaoBruta & { conversaId: string })[];
 }
 
 const CHAVE_GLOBAL = "__kraamzorgLojaAgenteExtra";
@@ -100,6 +116,23 @@ function criarLojaExtra(agora = Date.now()): LojaAgenteExtra {
     },
     pausaMotivo: {},
     desfecho: {},
+    // A conversa que já nasce com a equipe tem etiqueta e autor nas
+    // respostas, para a demonstração mostrar os dois sem ninguém clicar.
+    atendente: Object.fromEntries(
+      CONVERSAS.filter((c) => c.encerradoMotivo).map((c) => [
+        c.id,
+        ID_COMERCIAL,
+      ]),
+    ),
+    autorMensagem: Object.fromEntries(
+      MENSAGENS.flatMap((m, i) =>
+        m.enviadoPor === "humano" &&
+        CONVERSAS.some((c) => c.id === m.conversaId && c.encerradoMotivo)
+          ? [[`msg-${i + 1}`, ID_COMERCIAL]]
+          : [],
+      ),
+    ),
+    mencoes: [],
     // Uma transferência nasce com o aviso ao grupo falhado (faixa vermelha,
     // protótipo `comercial-inicio.html`), para o estado ter exemplo na
     // demonstração. As demais seguem "notificacaoOk: true" (loja.ts).

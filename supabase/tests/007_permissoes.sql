@@ -359,6 +359,8 @@ insert into matriz values
   ('privado.conversa_origem',               '{}', 'nega'),
   ('privado.custo_canal',                   '{}', 'nega'),
   ('privado.copiloto_pergunta',             '{}', 'nega'),
+  -- 0076 (R6, ação 12): passagens de conversa entre colegas, só por função
+  ('privado.conversa_mencao',               '{}', 'nega'),
   ('privado.acesso_familia',                '{}', 'nega'),
   ('privado.profissional_portal',           '{}', 'nega'),
   ('privado.parceiro_medico',               '{}', 'nega'),
@@ -1078,7 +1080,10 @@ select set_eq(
             ('api.medicos_buscar'), ('api.medico_salvar'), ('api.medico_ligar_familia'), ('api.familia_medicos'),
             ('api.avaliacoes_enfermeira'), ('api.prenatal_marcar_nao_realizada'),
             -- R6, frente assistencial (0074)
-            ('api.audios_do_acompanhamento'), ('api.iniciar_transcricao_audio'), ('api.gravar_transcricao_audio') $$,
+            ('api.audios_do_acompanhamento'), ('api.iniciar_transcricao_audio'), ('api.gravar_transcricao_audio'),
+            -- 0076 (R6, ação 12): um número, vários atendentes
+            ('api.transferir_conversa'), ('api.registrar_resposta_conversa'),
+            ('api.atendimento_conversas'), ('api.atendimento_conversa') $$,
   'authenticated executa exatamente a lista do ADR 0002 seção 6');
 
 select is_empty(

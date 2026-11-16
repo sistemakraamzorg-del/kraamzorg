@@ -1,4 +1,5 @@
 import { formatarData } from "@/lib/formatacao";
+import { etiquetaVisivel } from "../atendimento-regras";
 import { estadoPrazo, horaBrasilia } from "../formatacao";
 import { MOTIVOS_SENSIVEIS } from "../tipos";
 import type {
@@ -24,7 +25,11 @@ import type {
  * (`handoff.conversa_id` nulo) entra como linha própria.
  */
 
-export type FiltroLista = "todas" | "esperando" | SituacaoConversa;
+/**
+ * "comigo" [v4.8, D-29]: as conversas em que a pessoa que está vendo é a
+ * etiqueta de quem atende, porque assumiu ou porque um colega a marcou.
+ */
+export type FiltroLista = "todas" | "esperando" | "comigo" | SituacaoConversa;
 
 /**
  * Transferências cuja última mensagem não vira prévia na lista: saúde,
@@ -42,6 +47,7 @@ export const MOTIVOS_SEM_PREVIA: readonly MotivoHandoff[] = [
 export const FILTROS_LISTA: readonly FiltroLista[] = [
   "todas",
   "esperando",
+  "comigo",
   "isadora",
   "equipe",
   "pausada",
@@ -175,6 +181,13 @@ export function montarLinhas(
 function combina(linha: LinhaLista, filtro: FiltroLista): boolean {
   if (filtro === "todas") return linha.tipo === "conversa";
   if (filtro === "esperando") return esperandoAlguem(linha.transferencia);
+  if (filtro === "comigo") {
+    return (
+      linha.tipo === "conversa" &&
+      etiquetaVisivel(linha.conversa.situacao, linha.conversa.atendente) &&
+      linha.conversa.atendente.souEu
+    );
+  }
   if (linha.tipo === "pedido") {
     // Pedido sem conversa já assumido: está com a equipe.
     return filtro === "equipe" && linha.transferencia.status === "assumido";

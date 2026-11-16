@@ -373,11 +373,11 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   "/conversas": {
     titulo: "Conversas",
     serve:
-      "As conversas de WhatsApp com as famílias, da Isadora e da equipe, num lugar só. A Isadora é a atendente virtual que faz o primeiro atendimento.",
+      "As conversas de WhatsApp com as famílias, num lugar só. A Isadora, atendente virtual, faz o primeiro atendimento; a equipe responde pelo mesmo número, cada pessoa com seu acesso.",
     fazer: [
       "Comece pelo filtro Esperando alguém",
       "Escolha uma conversa da lista para abrir",
-      "Responda no campo que fica embaixo da conversa",
+      "Responda embaixo da conversa ou passe a um colega em Marcar colega",
     ],
     ondeFica:
       "A busca e os filtros ficam no alto da lista; a conversa escolhida abre ao lado, com a transferência no topo quando houver.",
@@ -392,13 +392,13 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
         nome: "filtros",
         titulo: "Filtros",
         texto:
-          "Esperando alguém mostra quem precisa de resposta da equipe. Os outros separam as conversas da Isadora, da equipe, as pausadas e as com freio.",
+          "Esperando alguém mostra quem precisa de resposta. Comigo mostra o que você assumiu ou em que marcaram você. Os outros separam Isadora, equipe, pausadas e freio.",
       },
       {
         nome: "lista",
         titulo: "A lista de conversas",
         texto:
-          "Cada linha mostra a última mensagem e quem conduz. Toque para abrir a conversa e responder no campo de baixo.",
+          "Cada linha mostra a última mensagem, quem conduz e com quem da equipe a conversa está. Todos veem a conversa inteira. Toque para abrir e responder.",
       },
     ],
   },

@@ -1,4 +1,5 @@
 import "server-only";
+import { obterSessao } from "@/lib/auth/sessao";
 import { criarClienteServidor } from "@/lib/db/cliente-servidor";
 import { traduzirErroBanco } from "@/lib/dados/erros";
 import {
@@ -10,14 +11,22 @@ import { obterLoja } from "@/lib/dados/demonstracao/loja";
 import type { Mensagem } from "@/lib/dados/tipos";
 import { obterFichaTela } from "@/modules/crm/ficha/dados";
 import type { FichaTela } from "@/modules/crm/ficha/tipos";
-import { paraConversaComPausa } from "../formatacao";
 import {
-  pausaMotivoDemonstracao,
-  pausaMotivosReais,
-} from "../repositorio";
+  obterAtendimentoDaConversa,
+  obterAtendimentoGeral,
+} from "../atendimento";
+import {
+  colegasParaMencao,
+  montarAtendente,
+  montarFio,
+} from "../atendimento-regras";
+import { paraConversaComPausa } from "../formatacao";
+import { pausaMotivoDemonstracao, pausaMotivosReais } from "../repositorio";
 import type {
   ClassificacaoNaoLead,
   ConversaComPausa,
+  ItemFio,
+  PessoaAtendimento,
   TransferenciaTela,
 } from "../tipos";
 import { CHAVE_MENSAGEM_NAO_LEAD } from "../tipos";
@@ -26,6 +35,15 @@ import { listarFilaTela } from "../transferencias/dados";
 export interface ConversaDetalheTela {
   conversa: ConversaComPausa;
   mensagens: Mensagem[];
+  /**
+   * [v4.8, D-29] O histórico em ordem de tempo: cada mensagem com o nome de
+   * quem da equipe escreveu e as passagens entre colegas no meio.
+   */
+  fio: ItemFio[];
+  /** Quem pode ser marcado agora (ativo, lê conversas, não é quem vê nem quem atende). */
+  colegas: PessoaAtendimento[];
+  /** `parametro.conversa_mencao.nota_max`. */
+  notaMax: number | null;
   transferenciaAberta: TransferenciaTela | null;
   ficha: FichaTela | null;
   /** `mensagem_modelo.formulario_contrato`, com o status para a tela avisar rascunho. */
@@ -102,6 +120,9 @@ export async function obterConversaTela(
     transferencias,
     mensagemFormulario,
     parametroResposta,
+    atendimentoGeral,
+    atendimento,
+    sessao,
   ] = await Promise.all([
     obterConversaPorId(conversaId),
     agente.mensagensDaConversa(conversaId),
@@ -110,6 +131,9 @@ export async function obterConversaTela(
     listarFilaTela(),
     configuracoes.obterMensagemModelo("formulario_contrato"),
     configuracoes.lerParametro("comercial_resposta_no_app"),
+    obterAtendimentoGeral(),
+    obterAtendimentoDaConversa(conversaId),
+    obterSessao(),
   ]);
 
   if (!conversaBase) return null;
@@ -138,22 +162,39 @@ export async function obterConversaTela(
 
   const aberta: TransferenciaTela | null = transferenciaAberta;
 
+  const usuarioId = sessao?.usuarioId ?? null;
+  const atendente = montarAtendente(
+    atendimento.atendentePerfilId,
+    atendimentoGeral.pessoas,
+    usuarioId,
+  );
+
   return {
-    conversa: paraConversaComPausa(
-      { ...conversaBase, transferenciaAbertaId: aberta?.id ?? null },
-      pausaMotivo,
-      null,
-      new Date(),
-      aberta
-        ? {
-            motivo: aberta.motivo,
-            motivoRotulo: aberta.motivoRotulo,
-            prioridade: aberta.prioridade,
-            status: aberta.status,
-          }
-        : null,
-      fichaFamilia?.estadoSensivel ?? "normal",
+    fio: montarFio(mensagens, atendimento, atendimentoGeral.pessoas, usuarioId),
+    colegas: colegasParaMencao(
+      atendimentoGeral.pessoas,
+      usuarioId,
+      atendente?.id,
     ),
+    notaMax: atendimentoGeral.config.notaMax,
+    conversa: {
+      ...paraConversaComPausa(
+        { ...conversaBase, transferenciaAbertaId: aberta?.id ?? null },
+        pausaMotivo,
+        null,
+        new Date(),
+        aberta
+          ? {
+              motivo: aberta.motivo,
+              motivoRotulo: aberta.motivoRotulo,
+              prioridade: aberta.prioridade,
+              status: aberta.status,
+            }
+          : null,
+        fichaFamilia?.estadoSensivel ?? "normal",
+      ),
+      atendente,
+    },
     mensagens,
     transferenciaAberta: aberta,
     ficha: fichaFamilia,
@@ -163,10 +204,15 @@ export async function obterConversaTela(
           aprovado: mensagemFormulario.status === "aprovado",
         }
       : null,
-    // Hoje a RLS de `parametro` só deixa a diretoria ler; para o comercial
-    // vem null e a tela fica no padrão seguro ("Abrir no WhatsApp"), o
-    // mesmo do seed (pendência registrada no relatório da sessão).
-    comercialRespondeNoApp: parametroResposta?.valor === true,
+    // A RLS de `parametro` só deixa a diretoria ler; para o comercial e a
+    // coordenação o valor vem por `api.atendimento_conversas` (0076). Sem a
+    // função no banco, fica no padrão seguro ("Abrir no WhatsApp").
+    // No canal manual nada sai pelo sistema nem ganha autor: a tela mostra
+    // só "Abrir no WhatsApp", sem prometer envio pelo número da Kraamzorg.
+    comercialRespondeNoApp:
+      atendimentoGeral.config.canal !== "manual" &&
+      (atendimentoGeral.config.respostaNoApp ||
+        parametroResposta?.valor === true),
     textoNaoLead: modeloNaoLead?.texto ?? null,
   };
 }
