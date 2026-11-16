@@ -29,6 +29,10 @@ Camila, fechei os ajustes da ata da Revisão 2 (reunião de 10/11). Está tudo n
 • Balão do tour agora dá para arrastar (45).
 • Pesquisa de satisfação sai sozinha ao encerrar o atendimento, e o card mostra todas as respostas de cada paciente (47 e 48).
 
+*Pedidos da reunião que não estavam na ata*
+• Card de apresentação da enfermeira para mandar à família: foto, nome, formação e um texto curto, gerado no Radar quando a enfermeira é designada. A foto e o texto ficam no cadastro da equipe, onde agora dá para enviar a foto. A foto só entra no card se a enfermeira autorizou.
+• Transcrição do Google Meet chegando sozinha na reunião de orientação marcada pela Isadora, sem precisar colar. Fica desligada até a Kraamzorg ativar a transcrição no Meet e eu liberar a leitura no Google.
+
 *Extras que saíram junto*
 • Caixa de solicitações dentro do sistema, com aberta, aguardando e resolvida, para o suporte dos 30 dias (59).
 • Material de antes da reunião, em quatro partes, em texto, como rascunho para o Leonardo aprovar (21). Te mando o arquivo.
@@ -40,8 +44,9 @@ Camila, fechei os ajustes da ata da Revisão 2 (reunião de 10/11). Está tudo n
 3. Os dois confirmarem se a capacidade de 20 por mês conta a equipe de hoje ou com a enfermeira nova (29).
 4. Edilaine aprovar a versão nova da entrevista pré-natal, com obstetra, pediatra e "Outro" (42).
 5. Aprovação por escrito para ligar a transcrição e a extração por IA (16, 17 e 35).
-6. Ativar a transcrição do Gemini na conta Google da Kraamzorg (14) e mandar as planilhas de vendas, atendimentos e agendamentos (51).
-7. Confirmar quatro escolhas que eu fiz pelo caminho mais seguro, porque a ata não fechou:
+6. Ativar a transcrição do Gemini na conta Google da Kraamzorg (14), ligando "Transcrever a reunião" no Meet da conta que organiza as reuniões, e mandar as planilhas de vendas, atendimentos e agendamentos (51).
+7. Leonardo confirmar se o nome da enfermeira pode ir no card mesmo sem a autorização de nome dela (a foto já depende da autorização), e aprovar o título "Quem vai cuidar de vocês" e o texto padrão do card.
+8. Confirmar quatro escolhas que eu fiz pelo caminho mais seguro, porque a ata não fechou:
    • a coordenação vê só sim ou não de assinatura e pagamento, sem valor;
    • a coluna da tela é só de exibição, sem etapa nova no banco;
    • a DPP confirmada pela IA só atualiza a ficha se a Edilaine escolher;
