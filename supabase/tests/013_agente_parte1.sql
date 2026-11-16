@@ -131,7 +131,9 @@ select set_eq(
             ('sessoes_para_sincronizar'), ('sincronizar_reuniao'),
             -- 0025 (P18b): janela de 24 horas do follow-up; o Apêndice A do PRD
             -- ganha esta linha na próxima revisão do PRD
-            ('janela_followup') $$,
+            ('janela_followup'),
+            -- 0075 (Revisão 2, D-22): aviso à coordenadora da reunião confirmada
+            ('aviso_coordenacao_reuniao') $$,
   'n8n_agente executa exatamente as funções do Apêndice A');
 select is_empty(
   $$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -794,12 +796,12 @@ select ok((select sessao_interesse_em is not null from oportunidade where famili
 insert into automacao_execucao (automacao_id, familia_id, agendada_para, status, payload)
 values ('followup_d1', (select id from t_id where chave = 'fam_lia'), now(), 'agendada',
         '{"conversa_id":"e1300000-0000-4000-8000-000000000005"}');
-select is(agente.registrar_marco('e1300000-0000-4000-8000-000000000005', 'sem_interesse', null) ->> 'estagio', 'perdido',
-  'sem_interesse move o P1 para perdido');
+select is(agente.registrar_marco('e1300000-0000-4000-8000-000000000005', 'sem_interesse', null) ->> 'estagio', 'nutricao',
+  '[0075, D-23] sem_interesse move o P1 para nutricao, não para perdido');
 select results_eq(
   $$ select motivo_perda::text, proximo_contato_em from oportunidade where familia_id = (select id from t_id where chave = 'fam_lia') $$,
-  $$ values ('sem_interesse', null::date) $$,
-  'sem_interesse: motivo sem_interesse e retorno combinado cancelado');
+  $$ values (null::text, null::date) $$,
+  '[0075, D-23] sem_interesse: sem motivo de perda, e o retorno combinado é cancelado');
 select is((select status::text from automacao_execucao where familia_id = (select id from t_id where chave = 'fam_lia') and automacao_id = 'followup_d1'),
   'cancelada', 'sem_interesse cancela o follow-up agendado');
 
