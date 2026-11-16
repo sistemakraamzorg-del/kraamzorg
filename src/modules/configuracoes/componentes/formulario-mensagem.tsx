@@ -93,6 +93,22 @@ export function FormularioMensagem({
       >
         <form action={acao} className="mt-2 flex flex-col gap-4">
           <input type="hidden" name="chave" value={mensagem.chave} />
+          {/* [v4.8] Texto aprovado não fica travado, mas mudar tem efeito:
+              a tela diz qual, antes de a pessoa salvar (PRD 20, item 8). */}
+          {mensagem.status === "aprovado" ? (
+            <FaixaAlerta
+              variante="info"
+              titulo="Este texto está aprovado e em uso"
+            >
+              Ao salvar uma mudança, ele volta para rascunho e deixa de ser
+              enviado até alguém da diretoria aprovar de novo.
+            </FaixaAlerta>
+          ) : mensagem.status === "arquivado" ? (
+            <FaixaAlerta variante="info" titulo="Este texto está arquivado">
+              Ele não é enviado. Ao salvar, volta para rascunho e pode ser
+              aprovado de novo.
+            </FaixaAlerta>
+          ) : null}
           <div className="flex gap-3">
             <CampoSelecao
               rotulo="Canal"
