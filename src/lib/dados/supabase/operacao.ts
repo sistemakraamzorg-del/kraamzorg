@@ -30,6 +30,7 @@ import type {
   ResultadoResposta,
   ResultadoSalvarCampo,
   StatusConsulta,
+  TitularDoCard,
   VisitaDoAcompanhamento,
 } from "../tipos-operacao";
 import { rpcPendente, type ContextoSupabase } from "./comum";
@@ -531,6 +532,21 @@ export function criarOperacaoSupabase({
         familia_id: familiaId,
         previsao_alta: previsao,
       });
+    },
+
+    async titularDoCard(familiaId): Promise<TitularDoCard | null> {
+      const r = objeto(
+        await chamar("card_enfermeira", { familia_id: familiaId }),
+      );
+      if (!r.titular || typeof r.titular !== "object") return null;
+      const t = objeto(r.titular);
+      return {
+        profissionalId: String(t.profissional_id),
+        nome: String(t.nome ?? ""),
+        funcao: String(t.funcao ?? ""),
+        apresentacao: texto(t.apresentacao),
+        fotoPath: texto(t.foto_path),
+      };
     },
 
     async registrarAlta(pedido) {

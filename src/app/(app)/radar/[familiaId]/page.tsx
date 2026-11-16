@@ -55,6 +55,13 @@ import {
 import { BotaoArteBoasVindas } from "@/modules/crm/arte-boas-vindas/botao-arte";
 import { obterTextosArte } from "@/modules/crm/arte-boas-vindas/dados";
 import { obterFichaTela } from "@/modules/crm/ficha/dados";
+import { BotaoCardEnfermeira } from "@/modules/crm/card-enfermeira/botao-card";
+import { obterCardEnfermeira } from "@/modules/crm/card-enfermeira/dados";
+import {
+  ESTADOS_RADAR,
+  podeGerarCard,
+  type CardEnfermeira,
+} from "@/modules/crm/card-enfermeira/regras";
 
 // Título sem nome de família (DESIGN.md, microcopy 11).
 export const metadata: Metadata = { title: "Alocação · Kraamzorg OS" };
@@ -170,9 +177,11 @@ function LinhaDesignacao({ d }: { d: DesignacaoLinha }) {
 function BlocoDesignacao({
   familiaId,
   alocacao,
+  card,
 }: {
   familiaId: string;
   alocacao: AlocacaoFamilia;
+  card: CardEnfermeira | null;
 }) {
   const passo = passoDaDesignacao(alocacao);
   const atual = titularAtual(alocacao.designacoes);
@@ -195,6 +204,15 @@ function BlocoDesignacao({
         </h3>
         {atual ? <Selo variante="sucesso">Designada</Selo> : null}
       </div>
+      {atual && card ? (
+        <div className="flex flex-col gap-2">
+          <p className="text-corpo text-texto-2">
+            O card com a foto e a apresentação dela, para mandar à família no
+            WhatsApp.
+          </p>
+          <BotaoCardEnfermeira card={card} />
+        </div>
+      ) : null}
       {passo === "aguarda_nascimento" ? (
         <p className="text-corpo text-texto-2">
           A enfermeira é designada depois do nascimento. Registre o nascimento
@@ -252,7 +270,7 @@ export default async function PaginaAlocacao({
 }) {
   const { familiaId } = await params;
   if (!z.uuid().safeParse(familiaId).success) notFound();
-  await exigirSessao("/radar");
+  const sessao = await exigirSessao("/radar");
 
   let alocacao: AlocacaoFamilia | null = null;
   let erro: string | null = null;
@@ -298,6 +316,17 @@ export default async function PaginaAlocacao({
           obterFichaTela(familiaId).catch(() => null),
         ])
       : [null, null];
+  // Card da enfermeira (R6d): com a titular aceita, para quem registra a designação.
+  const card =
+    titularAtual(alocacao.designacoes) &&
+    podeGerarCard({
+      papeis: sessao.papeis,
+      aal: sessao.aal,
+      estadoSensivel: f.estadoSensivel,
+      estadosPermitidos: ESTADOS_RADAR,
+    })
+      ? await obterCardEnfermeira(familiaId)
+      : null;
   const periodoPadrao =
     f.periodoPreferido.find(
       (p): p is "manha" | "tarde" => p === "manha" || p === "tarde",
@@ -441,7 +470,11 @@ export default async function PaginaAlocacao({
               titulo="Enfermeira designada"
               texto="A conversa com a enfermeira acontece fora do sistema. Aqui fica o registro do que foi combinado, e a troca quando for preciso."
             />
-            <BlocoDesignacao familiaId={familiaId} alocacao={alocacao} />
+            <BlocoDesignacao
+              familiaId={familiaId}
+              alocacao={alocacao}
+              card={card}
+            />
           </section>
         ) : null}
 

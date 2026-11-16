@@ -214,6 +214,18 @@ export interface AlocacaoFamilia {
   tarefas: PendenciaOperacao[];
 }
 
+/**
+ * A titular aceita da família, para o card de apresentação enviado no
+ * WhatsApp (0090, R6d). `fotoPath` só vem quando ela autorizou a foto.
+ */
+export interface TitularDoCard {
+  profissionalId: string;
+  nome: string;
+  funcao: string;
+  apresentacao: string | null;
+  fotoPath: string | null;
+}
+
 export interface PedidoOferecer {
   familiaId: string;
   profissionalId: string;

@@ -389,6 +389,35 @@ export async function acaoRemoverBloqueio(
   return { sucesso: "Bloqueio removido." };
 }
 
+// --- Apresentação do card da enfermeira (0090, R6d) ------------------------------------
+
+/** Texto curto do card enviado à família. Vazio volta ao texto padrão. */
+export async function acaoSalvarApresentacao(
+  _anterior: EstadoAcaoEquipe,
+  formulario: FormData,
+): Promise<EstadoAcaoEquipe> {
+  await exigirSessao("/equipe");
+  const profissionalId = texto(formulario, "profissionalId");
+  const apresentacao = texto(formulario, "apresentacao");
+  if (!z.uuid().safeParse(profissionalId).success)
+    return { erro: "Não achamos esta profissional." };
+  try {
+    const { equipe } = await obterRepositorios();
+    await equipe.salvarApresentacao(profissionalId, apresentacao || null);
+  } catch (erro) {
+    return {
+      erro: fraseErroEquipe(erro, "salvar a apresentação"),
+      valores: { apresentacao },
+    };
+  }
+  revalidarEquipe(profissionalId);
+  return {
+    sucesso: apresentacao
+      ? "Apresentação salva. O card da enfermeira já usa este texto."
+      : "Apresentação apagada. O card volta ao texto padrão.",
+  };
+}
+
 // --- Reagendamento -------------------------------------------------------------------
 
 const esquemaReagendar = z.object({

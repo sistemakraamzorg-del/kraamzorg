@@ -279,6 +279,13 @@ export const MENSAGENS_MODELO: Omit<MensagemModelo, "aprovadoEm">[] = [
       ],
       ["arte_boas_vindas_marca", "Kraamzorg Brasil", "aprovado"],
       ["arte_boas_vindas_slogan", "Ao seu lado no pós-parto.", "aprovado"],
+      // Card da enfermeira (0090, R6d), em rascunho até a validação.
+      ["card_enfermeira_titulo", "Quem vai cuidar de vocês", "rascunho"],
+      [
+        "card_enfermeira_apresentacao_padrao",
+        "Ela faz parte da equipe da Kraamzorg e vai acompanhar vocês nos primeiros dias em casa, com cuidado, presença e acolhimento.",
+        "rascunho",
+      ],
     ] as const
   ).map(([chave, texto, status]) => ({
     chave,

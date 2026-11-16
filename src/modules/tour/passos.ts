@@ -615,7 +615,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
     ],
     ondeFica:
       "Cada família é uma linha, com uma faixa nas semanas em que o parto pode acontecer e a situação à direita. A ocupação por cidade vem logo abaixo.",
-    dica: "A data provável do parto é só uma estimativa: ela organiza a tela, mas não dispara nada sozinha.",
+    dica: "A data provável do parto é só uma estimativa: ela organiza a tela, mas não dispara nada sozinha. Com a titular registrada, a família ganha o botão Gerar card da enfermeira, para mandar a apresentação dela no WhatsApp.",
     detalhes: [
       {
         nome: "urgentes",

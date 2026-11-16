@@ -469,5 +469,26 @@ export function criarEquipeSupabase(contexto: ContextoSupabase): EquipeRepositor
         "api.remover_bloqueio_agenda",
       );
     },
+
+    async apresentacao(profissionalId) {
+      return (
+        exigir(
+          await api().rpc("apresentacao_profissional", {
+            profissional_id: profissionalId,
+          }),
+          "api.apresentacao_profissional",
+        ) ?? null
+      );
+    },
+
+    async salvarApresentacao(profissionalId, texto) {
+      exigir(
+        await api().rpc("salvar_apresentacao_profissional", {
+          profissional_id: profissionalId,
+          apresentacao: texto ?? (null as unknown as string),
+        }),
+        "api.salvar_apresentacao_profissional",
+      );
+    },
   };
 }

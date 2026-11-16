@@ -37,6 +37,12 @@ import {
 import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import { BotaoArteBoasVindas } from "@/modules/crm/arte-boas-vindas/botao-arte";
 import { obterTextosArte } from "@/modules/crm/arte-boas-vindas/dados";
+import { BotaoCardEnfermeira } from "@/modules/crm/card-enfermeira/botao-card";
+import { obterCardEnfermeira } from "@/modules/crm/card-enfermeira/dados";
+import {
+  ESTADOS_FICHA,
+  podeGerarCard,
+} from "@/modules/crm/card-enfermeira/regras";
 import { MedicosDaFamilia } from "@/modules/medicos/componentes/escolher-medico";
 import { AudiosDoAtendimento } from "@/modules/assistencial/evolucao/componentes/audios-do-atendimento";
 
@@ -118,6 +124,16 @@ export default async function PaginaFicha({
     (ficha.estadoSensivel === "normal" || ficha.estadoSensivel === "atencao")
       ? await obterTextosArte()
       : null;
+  // Card da enfermeira (R6d): só com a titular aceita; quem não lê a equipe
+  // (comercial, financeiro) não vê o botão.
+  const cardEnfermeira = podeGerarCard({
+    papeis: sessao.papeis,
+    aal: sessao.aal,
+    estadoSensivel: ficha.estadoSensivel,
+    estadosPermitidos: ESTADOS_FICHA,
+  })
+    ? await obterCardEnfermeira(id)
+    : null;
   const mae = ficha.pessoas.find((p) => p.papel === "mae");
   // Auditoria 2, item 45: médicos da família escolhidos da base única. A
   // função do banco pede AAL2; sem o código, o cartão só não aparece.
@@ -317,6 +333,9 @@ export default async function PaginaFicha({
                 gemeos={ficha.gemelar}
                 textos={textosArte}
               />
+            ) : null}
+            {cardEnfermeira ? (
+              <BotaoCardEnfermeira card={cardEnfermeira} />
             ) : null}
             <PainelEquipe />
             <PainelPessoas pessoas={ficha.pessoas} semTom={semTom} />

@@ -123,6 +123,7 @@ import type {
   ResultadoNascimento,
   ResultadoResposta,
   ResultadoSalvarCampo,
+  TitularDoCard,
 } from "./tipos-operacao";
 
 /**
@@ -347,6 +348,11 @@ export interface OperacaoRepositorio {
   registrarNascimento(pedido: PedidoNascimento): Promise<ResultadoNascimento>;
   registrarPrevisaoAlta(familiaId: string, previsao: string): Promise<void>;
   registrarAlta(pedido: PedidoAlta): Promise<ResultadoAlta>;
+  /**
+   * Card da enfermeira (0090, R6d): a titular aceita, ou null sem titular
+   * aceita ou com o freio puxado. Coordenação e diretoria.
+   */
+  titularDoCard(familiaId: string): Promise<TitularDoCard | null>;
 }
 
 /**
@@ -394,6 +400,13 @@ export interface EquipeRepositorio {
   ): Promise<LoginVinculavel[]>;
   salvarBloqueio(pedido: PedidoBloqueio): Promise<ResultadoBloqueio>;
   removerBloqueio(bloqueioId: string): Promise<void>;
+  /** Texto de apresentação do card da enfermeira (0090, R6d). */
+  apresentacao(profissionalId: string): Promise<string | null>;
+  /** Vazio limpa: o card volta ao texto padrão. */
+  salvarApresentacao(
+    profissionalId: string,
+    texto: string | null,
+  ): Promise<void>;
 }
 
 /**

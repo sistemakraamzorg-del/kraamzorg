@@ -21,8 +21,8 @@ import {
 } from "./desenho";
 
 // Cursiva livre (SIL OFL 1.1) no lugar da letra de assinatura do Canva. Só
-// esta tela carrega o arquivo.
-const cursiva = localFont({
+// esta tela (e o card da enfermeira) carrega o arquivo.
+export const cursiva = localFont({
   src: "../../../app/fonts/allison-latin-400-normal.woff2",
   weight: "400",
   display: "block",
@@ -34,7 +34,7 @@ const NOME_ARQUIVO = "boas-vindas-kraamzorg.png";
 
 type Imagem = HTMLImageElement;
 
-function carregarImagem(src: string): Promise<Imagem> {
+export function carregarImagem(src: string): Promise<Imagem> {
   return new Promise((resolver, rejeitar) => {
     const img = new Image();
     img.onload = () => resolver(img);
@@ -43,7 +43,7 @@ function carregarImagem(src: string): Promise<Imagem> {
   });
 }
 
-async function carregarFontes() {
+export async function carregarFontes() {
   await Promise.all([
     document.fonts.load(`300 60px ${jost.style.fontFamily}`),
     document.fonts.load(`400 28px ${inter.style.fontFamily}`),
