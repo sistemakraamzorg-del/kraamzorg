@@ -9,6 +9,9 @@
 // Entrada C ([agenda-edilaine]): webhook do servidor do app para a tela
 // "Agenda da Edilaine" (horários livres, marcar com Meet, desfazer); nós em
 // `fluxo-4-entrada-equipe.mjs`.
+// Entrada D ([R6d]): transcrição do Gemini (Google Meet) da sessão de
+// orientação, lida do anexo do evento e exportada pelo Drive; nós em
+// `fluxo-4-entrada-transcricao.mjs`. Desligada por parâmetro no banco.
 // Entrada B: a cada 30 minutos, compara as reuniões da Isadora dos próximos
 // dias com o calendário (evento movido atualiza a sessão; evento apagado
 // cancela a sessão e cria a tarefa da Edilaine). Não escreve à família.
@@ -34,6 +37,7 @@ import { idEstavel } from './lib/id-estavel.mjs';
 import { criarConstrutor, credencialDoConfig } from './lib/construtor.mjs';
 import { destinoUazapi, corpoEnvioTexto, CAMINHOS_UAZAPI } from './lib/uazapi.mjs';
 import { montarEntradaEquipe } from './fluxo-4-entrada-equipe.mjs';
+import { montarEntradaTranscricao } from './fluxo-4-entrada-transcricao.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const DIR_CODE = path.join(AQUI, 'code');
@@ -637,6 +641,9 @@ export function montarFluxo(config) {
 
   // Entrada C: agenda da equipe (tela do app)
   montarEntradaEquipe({ c, config, fluxoChave, noCalendario, calendarios, calendarioDaReuniao });
+
+  // Entrada D: transcrição do Google Meet (R6d)
+  montarEntradaTranscricao({ c, config, noCalendario, calendarioDaReuniao });
 
   // -------------------------------------------------------------------------
   // Conexões
