@@ -323,7 +323,8 @@ export interface LinkCompartilhado {
 
 /** Abertura do link curto pelo médico, sem sessão (public.evolucao_por_link). */
 export type AberturaLinkEvolucao =
-  { situacao: "valido"; pdfPath: string } | { situacao: "invalido" | "limite" };
+  | { situacao: "valido"; pdfPath: string }
+  | { situacao: "invalido" | "limite" };
 
 export interface LinkEvolucaoRepositorio {
   abrir(token: string, origem: string | null): Promise<AberturaLinkEvolucao>;

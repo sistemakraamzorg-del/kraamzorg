@@ -36,7 +36,7 @@ begin
   end if;
 
   perform privado.registrar_leitura('anexo_audio', p_familia_id::text,
-    pg_catalog.jsonb_build_object('funcao', 'assistencial.ler_audios_familia'));
+    pg_catalog.jsonb_build_object('funcao', 'assistencial.ler_audios_familia', 'familia_id', p_familia_id));
 
   select coalesce(pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
            'id', x.id, 'visita_id', vi.id, 'acompanhamento_id', a.id,

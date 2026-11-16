@@ -224,3 +224,10 @@ Resultado:
 - `pnpm typecheck`: sem erro. `pnpm lint`: 0 erros, os mesmos 2 avisos antigos.
 - Suíte inteira (`pnpm vitest run --maxWorkers=2`), com a máquina em carga 42 por causa das outras frentes: 283 arquivos, 3980 testes passaram e 2 arquivos falharam só por tempo esgotado de 5 s (`formulario-instrumento.test.tsx` e `crm/contrato/acoes.test.ts`); rodados sozinhos, 37 de 37 passaram.
 - pgTAP, banco local sem Docker, `pg_prove` em `supabase/tests/*.sql`: 64 arquivos, 5929 testes, todos passaram (inclui 080, 074, 007, 053 e 066). A 0080 foi aplicada duas vezes sem erro.
+
+### Revisão da ação 34 (16/11)
+
+- Procedeu: a formatação do tipo `AberturaLinkEvolucao` em `tipos-evolucao.ts` tinha mudado sem relação com a ação; voltou à forma anterior.
+- Observação aceita: o log da leitura da família grava `anexo_audio` com o id da família; agora o escopo também traz `familia_id`, para a linha não ser lida como id de acompanhamento (0080, `create or replace`, pgTAP refeito).
+- Não procedeu como defeito: `em_curso` conta `suspenso` e `intercorrencia` porque o atendimento ainda não foi concluído; só encerrado e as duas interrupções saem. O gate de AAL da aba fica na `page.tsx` e na função de banco (a função recusa sem AAL2, coberto no pgTAP); falta teste de página, não aberto aqui.
+- Rodado: `pnpm typecheck` limpo, `pnpm lint` sem erro (2 avisos antigos), `pnpm vitest run --maxWorkers=2` verde, pgTAP na porta 54353 (000_harness, 080, 007, 053, 066) verde.
