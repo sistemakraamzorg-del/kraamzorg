@@ -28,6 +28,19 @@ Pedido: dado dito na conversa de orientação não precisa ser perguntado de nov
 
 - Nada é gravado sem confirmação. A idade gestacional nunca é gravada. A extração continua desligada por `parametro.transcricao_extracao_ativa` até a aprovação escrita da controladora (L-06). `api.sugestoes_confirmadas_para_ficha` devolve lista vazia com a extração desligada.
 
+## Cuidados da entrevista ao preencher sozinha
+
+- O preenchimento ao abrir grava pela fila do aparelho com `salvarSemMarca`, método novo e só aditivo de `persistencia-prenatal.ts`: o campo preenchido **não** vira o ponto de retomada, porque a pessoa ainda não passou por ele.
+- A confirmada só sai da lista (`aplicada_em`) depois de a fila do aparelho aceitar a gravação. Se o aparelho não conseguir gravar, a sugestão volta na próxima abertura e o valor não aparece na tela como se estivesse salvo.
+- Abrir uma entrevista com confirmadas esperando já grava campos, então a consulta passa a constar como iniciada (`iniciada_em` é carimbada no primeiro campo salvo).
+- A pergunta da DPP da família vale enquanto está na tela: trocar de etapa antes de responder vale como "Manter a DPP atual" (a sugestão já está confirmada e o campo preenchido).
+- Os botões longos ("Confirmar e atualizar a DPP da família", "Atualizar a DPP da família") usam largura total e quebram de linha, para caber em 390 px.
+
+## Não verificado
+
+- Nenhuma tela foi aberta em navegador nem em 390 px nesta sessão (só testes de componente em jsdom). Fazer o roteiro manual abaixo antes de aceitar.
+- O recálculo depois de mudar a DPP (pontuação, radar, alerta das 34 semanas) está provado só por leitura das migrations e pelo gatilho `recalcular_score_update`; nenhum assert confere o efeito sobre o radar.
+
 ## Decisões
 
 1. **Só a DPP grava direto na família.** O pedido listava DPP, endereço e origem. Endereço e origem **não** gravam em `familia`:
@@ -44,7 +57,7 @@ Pedido: dado dito na conversa de orientação não precisa ser perguntado de nov
 ## O que ficou de fora
 
 - Gravar endereço e origem direto na família (decisão 1).
-- Segunda chance de atualizar a DPP da família depois de confirmar "só para a entrevista" na tela da conversa: a entrevista oferece a pergunta de novo apenas ao confirmar uma sugestão pendente. Quem confirmou na conversa e quiser mudar a DPP da família depois usa o cadastro como hoje.
+- Segunda chance de atualizar a DPP da família depois de "só para a entrevista" (tela da conversa) ou "Manter a DPP atual" (entrevista): **não há outro caminho na tela**. Nenhuma tela da equipe edita `familia.dpp` depois da criação do lead (só a ficha do pedido, preenchida pela família, e o agente gravam essa coluna). Se a equipe precisar corrigir a DPP depois, é pedido novo de tela [confirmar: Edilaine e Leonardo].
 - Ingestão automática do Drive ou do Gemini (PRD fase 2) e a simulação de entrevista (ação 18, da cliente).
 
 ## Pendências
@@ -53,14 +66,14 @@ Do Gabriel:
 
 - Revisar e aplicar `0087_extracao_confirmar_familia.sql` **depois** da 0077 (a 0087 recria funções dela). Rodar `supabase/tests/087_extracao_confirmar_familia.sql` junto com 003, 004, 007, 025, 053, 066 e 077 (rodados aqui, verdes).
 - Depois de aplicar, `pnpm db:types:local` e trocar os `rpcPendente` de `src/lib/dados/supabase/transcricao.ts`.
-- Arquivos compartilhados tocados, cada um em bloco próprio: `src/lib/dados/demonstracao/parametros.json`, `src/lib/dados/demonstracao/venda-fixtures.ts` (duas falas a mais na transcrição fictícia da Gruta), `src/modules/crm/sessao-venda/mensagens.ts`, `src/modules/crm/sessao-venda/estado-acoes.ts`, `src/modules/tour/passos.ts`, `src/app/(app)/prenatal/[familiaId]/page.tsx`, `src/app/(app)/sessoes-venda/[id]/page.tsx`, `supabase/tests/007_permissoes.sql` (lista de funções da seção 6), `docs/adr/0002-permissoes.md` (seção 11 nova e uma frase da seção 10) e `PRD.md` (commit separado "R6c: PRD").
+- Arquivos compartilhados tocados, cada um em bloco próprio: `src/lib/dados/demonstracao/parametros.json`, `src/lib/sync/persistencia-prenatal.ts` (método novo `salvarSemMarca`), `src/modules/crm/sessao-venda/dados.ts`, `src/lib/dados/demonstracao/venda-fixtures.ts` (duas falas a mais na transcrição fictícia da Gruta), `src/modules/crm/sessao-venda/mensagens.ts`, `src/modules/crm/sessao-venda/estado-acoes.ts`, `src/modules/tour/passos.ts`, `src/app/(app)/prenatal/[familiaId]/page.tsx`, `src/app/(app)/sessoes-venda/[id]/page.tsx`, `supabase/tests/007_permissoes.sql` (lista de funções da seção 6), `docs/adr/0002-permissoes.md` (seção 11 nova e uma frase da seção 10) e `PRD.md` (commit separado "R6c: PRD").
 - Se a outra frente mexer em `sessoes-venda/[id]/page.tsx` ou em `painel-sugestoes.tsx`, juntar à mão: aqui o ramo "fechada" da gravação virou um fragmento com o painel da coordenação e o painel do condutor ganhou `dppDaFamilia`.
 
 Da cliente e do jurídico (todas em `[confirmar]` no PRD, O-24):
 
 - [confirmar: Edilaine e Leonardo] a DPP confirmada deve atualizar a DPP da família? Hoje é por escolha de quem confirma, nunca automático.
 - [confirmar: Leonardo] endereço e origem devem gravar direto na família? Com que formato (endereço estruturado) e qual mapeamento de "como chegou" para a origem do lead?
-- [confirmar: Leonardo] o comercial que conduziu a conversa pode atualizar a DPP da família pela tela da conversa (hoje pode, como já pode digitar a DPP pelo cadastro).
+- [confirmar: Leonardo] o comercial que conduziu a conversa pode atualizar a DPP da família pela tela da conversa (no banco ele já tem `update (dpp)` em `familia` pela RLS, mas nenhuma tela dele edita a DPP hoje: esta seria a única).
 - [confirmar: Edilaine] quem decide quando a DPP da família muda depois de um alerta já disparado: `automacao_execucao` registra uma vez por família, então mudar a DPP não dispara o alerta de novo (é assim em todo outro caminho que muda a DPP).
 - L-06 segue aberto: a aprovação escrita da controladora para ligar `transcricao_extracao_ativa`.
 

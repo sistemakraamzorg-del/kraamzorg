@@ -75,6 +75,26 @@ export function SugestaoTranscricao({
   const podeAtualizarDpp =
     sugestao.destino === "familia_dpp" && dppAtual !== sugestao.valor;
 
+  // A pergunta só vale enquanto está na tela: se a pessoa muda de etapa antes
+  // de responder, vale "Manter a DPP atual" (a sugestão já está confirmada e o
+  // campo preenchido; sem isto o cartão voltaria pedindo uma decisão já tomada).
+  const aguardandoRef = React.useRef(false);
+  const saidaRef = React.useRef<() => void>(() => {});
+  React.useEffect(() => {
+    saidaRef.current = () => {
+      void avisarAplicada();
+      aoSair();
+    };
+  });
+  React.useEffect(
+    () => () => {
+      if (!aguardandoRef.current) return;
+      aguardandoRef.current = false;
+      saidaRef.current();
+    },
+    [],
+  );
+
   /** O campo já foi preenchido: avisa o banco, sem travar a tela se falhar. */
   async function avisarAplicada() {
     try {
@@ -87,6 +107,7 @@ export function SugestaoTranscricao({
   async function escolherDpp(atualizar: boolean) {
     if (atualizando) return;
     if (!atualizar) {
+      aguardandoRef.current = false;
       await avisarAplicada();
       aoSair();
       return;
@@ -102,6 +123,7 @@ export function SugestaoTranscricao({
         definirErro(resultado.erro);
         return;
       }
+      aguardandoRef.current = false;
       aoSair();
     } catch {
       definirErro(
@@ -125,6 +147,7 @@ export function SugestaoTranscricao({
       if (decisao === "confirmada") {
         aoConfirmar();
         if (podeAtualizarDpp) {
+          aguardandoRef.current = true;
           definirPerguntaDpp(true);
           return;
         }
@@ -166,6 +189,7 @@ export function SugestaoTranscricao({
             type="button"
             variante="secundario"
             tamanho="compacto"
+            largaTotal
             carregando={atualizando}
             rotuloCarregando="Atualizando"
             onClick={() => void escolherDpp(true)}

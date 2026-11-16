@@ -12,7 +12,8 @@ import {
  * na entrevista pré-natal quando ela é aberta, para a coordenação não
  * perguntar de novo. Só preenche campo que existe no DOC 1 e ainda está
  * vazio: resposta que alguém já deu nunca é sobrescrita. Quem chama grava
- * cada `gravar` pelo caminho de quem digita (fila do aparelho).
+ * cada `gravar` pelo caminho de quem digita (fila do aparelho) e só depois
+ * marca como aplicada a que de fato foi gravada.
  */
 export function preencherConfirmadas(
   definicao: DefinicaoInstrumento,
@@ -20,10 +21,10 @@ export function preencherConfirmadas(
   confirmadas: SugestaoConfirmada[],
 ): {
   respostas: RespostasFormulario;
-  gravar: { endereco: EnderecoCampo; valor: string }[];
+  gravar: { id: string; endereco: EnderecoCampo; valor: string }[];
 } {
   let atuais = respostas;
-  const gravar: { endereco: EnderecoCampo; valor: string }[] = [];
+  const gravar: { id: string; endereco: EnderecoCampo; valor: string }[] = [];
   for (const confirmada of confirmadas) {
     const [bloco, campo] = confirmada.campo.split(".");
     const existe = definicao.blocos.some(
@@ -37,7 +38,7 @@ export function preencherConfirmadas(
     const atual = lerValor(atuais, endereco);
     if (atual !== undefined && atual !== "") continue;
     atuais = comValor(atuais, endereco, confirmada.valor);
-    gravar.push({ endereco, valor: confirmada.valor });
+    gravar.push({ id: confirmada.id, endereco, valor: confirmada.valor });
   }
   return { respostas: atuais, gravar };
 }

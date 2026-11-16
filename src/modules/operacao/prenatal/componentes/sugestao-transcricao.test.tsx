@@ -44,7 +44,7 @@ function montar(
   const atualizarDpp = vi.fn(async () => ({ ok: true as const, mudou: true }));
   const aoConfirmar = vi.fn();
   const aoSair = vi.fn();
-  render(
+  const { unmount } = render(
     <SugestaoTranscricao
       sugestao={SUGESTAO}
       familiaId={FAMILIA}
@@ -56,7 +56,14 @@ function montar(
       {...extra}
     />,
   );
-  return { decidir, aoConfirmar, aoSair, marcarAplicada, atualizarDpp };
+  return {
+    decidir,
+    aoConfirmar,
+    aoSair,
+    marcarAplicada,
+    atualizarDpp,
+    unmount,
+  };
 }
 
 const COM_DESTINO: Partial<React.ComponentProps<typeof SugestaoTranscricao>> = {
@@ -155,6 +162,41 @@ describe("SugestaoTranscricao", () => {
       screen.getByRole("button", { name: "Manter a DPP atual" }),
     );
     expect(atualizarDpp).not.toHaveBeenCalled();
+    expect(marcarAplicada).toHaveBeenCalledTimes(1);
+    expect(aoSair).toHaveBeenCalledTimes(1);
+  });
+
+  it("mudar de etapa antes de responder vale como manter a DPP atual", async () => {
+    const usuario = userEvent.setup();
+    const { aoSair, atualizarDpp, marcarAplicada, unmount } = montar(
+      { ok: true },
+      COM_DESTINO,
+    );
+    await usuario.click(
+      screen.getByRole("button", { name: /^Confirmar Data provável do parto/ }),
+    );
+    expect(
+      screen.getByText("Atualizar também a DPP da família?"),
+    ).toBeInTheDocument();
+    unmount();
+    expect(atualizarDpp).not.toHaveBeenCalled();
+    expect(marcarAplicada).toHaveBeenCalledTimes(1);
+    expect(aoSair).toHaveBeenCalledTimes(1);
+  });
+
+  it("responder antes de sair não repete o aviso ao desmontar", async () => {
+    const usuario = userEvent.setup();
+    const { aoSair, marcarAplicada, unmount } = montar(
+      { ok: true },
+      COM_DESTINO,
+    );
+    await usuario.click(
+      screen.getByRole("button", { name: /^Confirmar Data provável do parto/ }),
+    );
+    await usuario.click(
+      screen.getByRole("button", { name: "Manter a DPP atual" }),
+    );
+    unmount();
     expect(marcarAplicada).toHaveBeenCalledTimes(1);
     expect(aoSair).toHaveBeenCalledTimes(1);
   });

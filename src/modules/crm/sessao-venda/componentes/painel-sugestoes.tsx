@@ -356,6 +356,7 @@ function ConfirmarNaConversa({
             type="button"
             variante="secundario"
             tamanho="compacto"
+            largaTotal
             disabled={ocupado}
             aria-label={`Confirmar ${rotulo} e atualizar a DPP da família`}
             onClick={() => aoConfirmar(true)}

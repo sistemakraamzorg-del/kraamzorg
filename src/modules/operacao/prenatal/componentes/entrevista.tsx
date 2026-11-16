@@ -143,22 +143,40 @@ export function Entrevista({
       let respostas = locais
         ? sobreporRascunhos(respostasServidor, locais.respostas)
         : respostasServidor;
-      // R6c: o que foi confirmado na conversa preenche só campo ainda vazio
-      const preenchidas = preencherConfirmadas(
-        definicao,
-        respostas,
-        sugestoesConfirmadas,
-      );
-      respostas = preenchidas.respostas;
-      for (const { endereco, valor } of preenchidas.gravar) {
-        void persistencia.salvarCampo(endereco, valor);
-      }
+      // R6c: o que foi confirmado na conversa preenche só campo ainda vazio,
+      // pela fila do aparelho e sem mexer na marca de onde a pessoa parou.
+      // Só o que foi gravado aparece na tela e só isso sai da lista: se o
+      // aparelho não conseguiu gravar, a sugestão volta na próxima abertura.
       if (sugestoesConfirmadas.length > 0) {
+        const plano = preencherConfirmadas(
+          definicao,
+          respostas,
+          sugestoesConfirmadas,
+        );
+        const resultados = await Promise.allSettled(
+          plano.gravar.map((g) =>
+            persistencia.salvarSemMarca(g.endereco, g.valor),
+          ),
+        );
+        if (cancelado) return;
+        const falhas = new Set(
+          plano.gravar
+            .filter((_, i) => resultados[i]?.status === "rejected")
+            .map((g) => g.id),
+        );
+        const gravadas = sugestoesConfirmadas.filter((c) => !falhas.has(c.id));
+        respostas = preencherConfirmadas(
+          definicao,
+          respostas,
+          gravadas,
+        ).respostas;
         // entrou no campo ou o campo já tinha resposta: não volta a aparecer
-        void acaoMarcarSugestoesAplicadas({
-          familiaId,
-          sugestaoIds: sugestoesConfirmadas.map((c) => c.id),
-        }).catch(() => undefined);
+        if (gravadas.length > 0) {
+          void acaoMarcarSugestoesAplicadas({
+            familiaId,
+            sugestaoIds: gravadas.map((c) => c.id),
+          }).catch(() => undefined);
+        }
       }
       definirPronto({
         respostas,
