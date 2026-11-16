@@ -137,7 +137,8 @@ describe("repositórios de demonstração (as mesmas interfaces, dados do seed)"
       sessaoDe("Perfil Teste Comercial", "aal1"),
     );
     const cartoes = await repos.familias.listarPipeline({ pipeline: 1 });
-    expect(cartoes.map((c) => c.nomeFamilia)).toContain("Família Teste Aurora");
+    // [v4.8] D-27: o cartão mostra o nome completo da paciente
+    expect(cartoes.map((c) => c.nomeFamilia)).toContain("Marina Teste Aurora");
     expect(cartoes.every((c) => c.pipeline === 1)).toBe(true);
     const contagem = await repos.familias.contarPorEstagio(1);
     expect(contagem.nutricao).toBe(1);
@@ -152,7 +153,7 @@ describe("repositórios de demonstração (as mesmas interfaces, dados do seed)"
       pipeline: 1,
       busca: "(11) 90000-0303",
     });
-    expect(cartoes.map((c) => c.nomeFamilia)).toEqual(["Família Teste Cedro"]);
+    expect(cartoes.map((c) => c.nomeFamilia)).toEqual(["Beatriz Teste Cedro"]);
   });
 
   it("transição permitida muda o estágio; a proibida é recusada como no banco", async () => {
@@ -333,9 +334,9 @@ describe("repositórios de demonstração (as mesmas interfaces, dados do seed)"
     const porTelefone = await comercial.familias.listarFamilias({
       busca: "(11) 90000-0308",
     });
-    expect(porTelefone.map((f) => f.nome)).toEqual(["Família Teste Gruta"]);
+    expect(porTelefone.map((f) => f.nome)).toEqual(["Juliana Teste Gruta"]);
     const porNome = await comercial.familias.listarFamilias({ busca: "gruta" });
-    expect(porNome.map((f) => f.nome)).toEqual(["Família Teste Gruta"]);
+    expect(porNome.map((f) => f.nome)).toEqual(["Juliana Teste Gruta"]);
   });
 
   it("conversas: filtro por família", async () => {

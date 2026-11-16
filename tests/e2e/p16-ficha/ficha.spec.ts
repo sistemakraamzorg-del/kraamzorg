@@ -9,18 +9,18 @@ import { abas } from "./apoio";
 /**
  * P16 item 1: resumo com as quatro datas (estimativa e fato), linha do
  * tempo, pessoas e a aba Comercial com os dados de contrato mascarados.
- * Família Teste Dália, a mesma do protótipo `comercial-ficha.html`.
+ * Fernanda Teste Dália, a mesma do protótipo `comercial-ficha.html`.
  */
 test("comercial abre a ficha pela lista de famílias e vê o resumo, a linha do tempo e as pessoas", async ({
   page,
 }) => {
   await entrarComo(page, "Comercial");
   await page.goto("/familias?busca=D%C3%A1lia");
-  await page.getByRole("link", { name: /Família Teste Dália/ }).click();
+  await page.getByRole("link", { name: /Fernanda Teste Dália/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
 
   await expect(
-    page.getByRole("heading", { level: 1, name: "Família Teste Dália" }),
+    page.getByRole("heading", { level: 1, name: "Fernanda Teste Dália" }),
   ).toBeVisible();
 
   // As quatro datas, sempre visíveis, com "estimativa" ou "fato". Busca
@@ -35,7 +35,7 @@ test("comercial abre a ficha pela lista de famílias e vê o resumo, a linha do 
   // O título da aba nunca leva o nome da família (DESIGN.md, microcopy 11).
   await expect(page).toHaveTitle(/^Ficha da família/);
 
-  // Linha do tempo (aba ativa por padrão): a Família Teste Dália não tem
+  // Linha do tempo (aba ativa por padrão): a Fernanda Teste Dália não tem
   // evento no seed, então o estado vazio ensina o que vai aparecer.
   await expect(page.getByText("Nenhum marco registrado ainda")).toBeVisible();
 
@@ -52,7 +52,7 @@ test("aba Comercial mostra os dados do contrato mascarados, e Mostrar exige o c�
 }) => {
   await entrarComo(page, "Comercial");
   await page.goto("/familias?busca=D%C3%A1lia");
-  await page.getByRole("link", { name: /Família Teste Dália/ }).click();
+  await page.getByRole("link", { name: /Fernanda Teste Dália/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
 
   await abas(page).getByRole("link", { name: "Comercial" }).click();
@@ -75,7 +75,7 @@ test("aba Conversas está em leitura, sem campo de enviar mensagem", async ({
 }) => {
   await entrarComo(page, "Comercial");
   await page.goto("/familias?busca=D%C3%A1lia");
-  await page.getByRole("link", { name: /Família Teste Dália/ }).click();
+  await page.getByRole("link", { name: /Fernanda Teste Dália/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
 
   await abas(page).getByRole("link", { name: "Conversas" }).click();

@@ -38,7 +38,7 @@ test("a coordenação vê as famílias agrupadas pela fase, com filtros em pílu
   );
 
   // A família em bloqueio não mostra estágio nem próximo passo comercial.
-  const bruma = page.getByRole("link", { name: /Família Teste Bruma/ });
+  const bruma = page.getByRole("link", { name: /Camila Teste Bruma/ });
   await expect(bruma).toContainText("Freio em bloqueio total");
   await expect(bruma).toContainText("Só contato humano, pelo nome.");
 
@@ -54,10 +54,10 @@ test("a busca filtra na hora e as etiquetas de motivo filtram pelo que está pen
 
   await page.getByRole("searchbox", { name: "Buscar" }).fill("jade");
   await expect(
-    page.getByRole("link", { name: /Família Teste Jade/ }),
+    page.getByRole("link", { name: /Camila Teste Jade/ }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: /Família Teste Aurora/ }),
+    page.getByRole("link", { name: /Marina Teste Aurora/ }),
   ).toHaveCount(0);
   // Nada foi para a URL: a busca por nome fica na tela.
   expect(new URL(page.url()).search).toBe("");
@@ -72,17 +72,17 @@ test("a busca filtra na hora e as etiquetas de motivo filtram pelo que está pen
   );
   await filtros.getByRole("button", { name: /^Aguardando pagamento/ }).click();
   await expect(
-    page.getByRole("link", { name: /Família Teste Horizonte/ }),
+    page.getByRole("link", { name: /Vanessa Teste Horizonte/ }),
   ).toContainText("Aguardando pagamento");
   await expect(
-    page.getByRole("link", { name: /Família Teste Gruta/ }),
+    page.getByRole("link", { name: /Juliana Teste Gruta/ }),
   ).toHaveCount(0);
 
   await filtros.getByRole("button", { name: /^Todas/ }).click();
   // A linha abre a ficha.
-  await page.getByRole("link", { name: /Família Teste Estrela/ }).click();
+  await page.getByRole("link", { name: /Patrícia Teste Estrela/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
   await expect(
-    page.getByRole("heading", { level: 1, name: "Família Teste Estrela" }),
+    page.getByRole("heading", { level: 1, name: "Patrícia Teste Estrela" }),
   ).toBeVisible();
 });

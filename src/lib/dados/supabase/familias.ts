@@ -12,6 +12,7 @@ import type {
   ResumoFamilia,
 } from "../tipos";
 import { exigir, limparBusca, type ContextoSupabase } from "./comum";
+import { familiasPeloNomeDaPaciente } from "./nomes-de-clientes";
 
 /**
  * Colunas de `familia` que todo papel com leitura recebe. Nunca `select *`:
@@ -59,6 +60,24 @@ export type LinhaFamilia = {
   regiao_id: string | null;
   cidade: { nome: string; uf: string } | null;
 };
+
+/**
+ * [v4.8] D-27: filtro de busca pelo nome que a tela mostra. Casa o nome de
+ * cadastro da família ou o nome da paciente (pessoa com papel `mae`). O
+ * texto já passou por `limparBusca`; as aspas saem para não fechar o valor
+ * no filtro `or` do PostgREST.
+ */
+async function filtroDeNome(
+  cliente: ContextoSupabase["cliente"],
+  termo: string,
+): Promise<string> {
+  const valor = termo.replace(/"/g, " ");
+  const ids = (await familiasPeloNomeDaPaciente(cliente, valor)).slice(0, 100);
+  const porCadastro = `nome_exibicao.ilike."%${valor}%"`;
+  return ids.length > 0
+    ? `${porCadastro},id.in.(${ids.join(",")})`
+    : porCadastro;
+}
 
 export function resumoDaLinha(linha: LinhaFamilia): ResumoFamilia {
   return {
@@ -180,9 +199,9 @@ export function criarFamiliasSupabase(
       if (filtro.classificacao)
         consulta = consulta.eq("classificacao", filtro.classificacao);
       if (filtro.busca && limparBusca(filtro.busca)) {
-        consulta = consulta.ilike(
-          "familia.nome_exibicao",
-          `%${limparBusca(filtro.busca)}%`,
+        consulta = consulta.or(
+          await filtroDeNome(cliente, limparBusca(filtro.busca)),
+          { referencedTable: "familia" },
         );
       }
 
@@ -216,9 +235,9 @@ export function criarFamiliasSupabase(
       if (filtro.regiaoId)
         consulta = consulta.eq("familia.regiao_id", filtro.regiaoId);
       if (filtro.busca && limparBusca(filtro.busca)) {
-        consulta = consulta.ilike(
-          "familia.nome_exibicao",
-          `%${limparBusca(filtro.busca)}%`,
+        consulta = consulta.or(
+          await filtroDeNome(cliente, limparBusca(filtro.busca)),
+          { referencedTable: "familia" },
         );
       }
       const linhas = exigir(
@@ -298,9 +317,8 @@ export function criarFamiliasSupabase(
         if (ids.length === 0) return [];
         consulta = consulta.in("id", ids);
       } else if (filtro.busca && limparBusca(filtro.busca)) {
-        consulta = consulta.ilike(
-          "nome_exibicao",
-          `%${limparBusca(filtro.busca)}%`,
+        consulta = consulta.or(
+          await filtroDeNome(cliente, limparBusca(filtro.busca)),
         );
       }
       const linhas = exigir(

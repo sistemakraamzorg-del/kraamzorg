@@ -15,7 +15,7 @@ test("comercial aciona o freio em um toque no celular e no computador, e o cabe�
   await entrarComo(page, "Comercial");
   await page.goto(`/familias?busca=${encodeURIComponent(familia)}`);
   await page
-    .getByRole("link", { name: new RegExp(`Família Teste ${familia}`) })
+    .getByRole("link", { name: new RegExp(`Teste ${familia}`) })
     .click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
 
@@ -43,7 +43,7 @@ test("quem acionou pode desfazer dentro do prazo, e o estado volta ao normal", a
 }) => {
   await entrarComo(page, "Comercial");
   await page.goto("/familias?busca=Jade");
-  await page.getByRole("link", { name: /Família Teste Jade/ }).click();
+  await page.getByRole("link", { name: /Camila Teste Jade/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
 
   await page.getByRole("button", { name: /^Freio: pausa na hora/ }).click();
@@ -61,7 +61,7 @@ test("comercial não vê a ação de reverter; coordenação reverte com justifi
 }) => {
   await entrarComo(page, "Comercial");
   await page.goto("/familias?busca=Lua");
-  await page.getByRole("link", { name: /Família Teste Lua/ }).click();
+  await page.getByRole("link", { name: /Larissa Teste Lua/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
   await page.getByRole("button", { name: /^Freio: pausa na hora/ }).click();
 
@@ -78,7 +78,7 @@ test("comercial não vê a ação de reverter; coordenação reverte com justifi
   await page.context().clearCookies();
   await entrarComo(page, /^Coordenação Perfil Teste/);
   await page.goto("/familias?busca=Lua");
-  await page.getByRole("link", { name: /Família Teste Lua/ }).click();
+  await page.getByRole("link", { name: /Larissa Teste Lua/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
 
   // A coordenação vê o evento restrito do freio na linha do tempo, com o

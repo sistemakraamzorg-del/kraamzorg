@@ -70,7 +70,7 @@ export default async function PaginaFamilias({
     <>
       <CabecalhoTela
         titulo="Clientes"
-        subtitulo="Busque pelo nome ou pelo telefone e abra a ficha da família. Cada ficha reúne a linha do tempo, o comercial e as conversas."
+        subtitulo="Busque pelo nome da paciente ou pelo telefone e abra a ficha da família. Cada ficha reúne a linha do tempo, o comercial e as conversas."
         lateral={
           <Botao
             asChild

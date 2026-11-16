@@ -30,6 +30,7 @@ import {
 import { criarPedidoDemonstracao } from "./pedido";
 import { criarOperacaoDemonstracao, obterLojaOperacao } from "./operacao";
 import { obterLojaRelacao } from "./relacao-loja";
+import { nomeDaPacienteDemonstracao } from "./nomes-de-clientes";
 import { criarAssistencialDemonstracao } from "./assistencial";
 import { criarEvolucaoDemonstracao } from "./evolucao";
 import { criarNotaDemonstracao } from "./nota";
@@ -40,6 +41,14 @@ import {
 import { criarGestaoDemonstracao } from "./gestao";
 import { criarRelacaoDemonstracao } from "./relacao";
 import { criarVendaDemonstracao, dadosContratoDemonstracao } from "./venda";
+
+/** [v4.8] D-27: a busca acha a família também pelo nome da paciente. */
+function pacienteCombina(familiaId: string, busca: string): boolean {
+  return (
+    nomeDaPacienteDemonstracao(familiaId)?.toLowerCase().includes(busca) ??
+    false
+  );
+}
 
 /**
  * Implementação de demonstração: as mesmas interfaces, sobre a loja em
@@ -209,6 +218,7 @@ export function criarRepositoriosDemonstracao(
           }
           if (!busca) return true;
           if (c.nomeFamilia.toLowerCase().includes(busca)) return true;
+          if (pacienteCombina(c.familiaId, busca)) return true;
           return Boolean(
             digitos &&
             digitos.length >= 4 &&
@@ -232,7 +242,12 @@ export function criarRepositoriosDemonstracao(
         );
         if (!f) return [];
         if (filtro.regiaoId && f.regiaoId !== filtro.regiaoId) return [];
-        if (busca && !f.nome.toLowerCase().includes(busca)) return [];
+        if (
+          busca &&
+          !f.nome.toLowerCase().includes(busca) &&
+          !pacienteCombina(f.id, busca)
+        )
+          return [];
         return [
           {
             acompanhamentoId: a.id,
@@ -280,7 +295,10 @@ export function criarRepositoriosDemonstracao(
         .filter((f) => !ids || ids.has(f.id))
         .filter(
           (f) =>
-            !busca || f.nome.toLowerCase().includes(busca) || porTelefone(f.id),
+            !busca ||
+            f.nome.toLowerCase().includes(busca) ||
+            pacienteCombina(f.id, busca) ||
+            porTelefone(f.id),
         )
         .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
         .slice(0, filtro.limite ?? 200)

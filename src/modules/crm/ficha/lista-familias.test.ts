@@ -188,6 +188,25 @@ describe("ordenarFamilias", () => {
     ]);
   });
 
+  // [v4.8] D-27 (ação 38): a lista chega com o nome completo da paciente e a
+  // ordem é alfabética por ele; com "Família" na frente tudo começava em F.
+  it("por nome: alfabética pelo nome da paciente, sem acento atrapalhar", () => {
+    const clientes = [
+      familia({ nome: "Marina Teste Um" }),
+      familia({ nome: "Família Teste Sem Mãe Cadastrada" }),
+      familia({ nome: "Daniela Teste Dois" }),
+      familia({ nome: "Ágata Teste Três" }),
+    ];
+    expect(ordenarFamilias(clientes, "nome").map((f) => f.nome)).toEqual([
+      "Ágata Teste Três",
+      "Daniela Teste Dois",
+      "Família Teste Sem Mãe Cadastrada",
+      "Marina Teste Um",
+    ]);
+    expect(combinaComBusca(clientes[2]!, "daniela")).toBe(true);
+    expect(combinaComBusca(clientes[0]!, "daniela")).toBe(false);
+  });
+
   it("por semanas: a mais perto da DPP primeiro, sem DPP no fim", () => {
     expect(ordenarFamilias(lista, "semanas").map((f) => f.nome)).toEqual([
       "Família Teste Acácia",

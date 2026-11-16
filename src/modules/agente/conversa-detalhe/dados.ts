@@ -1,7 +1,10 @@
 import "server-only";
 import { criarClienteServidor } from "@/lib/db/cliente-servidor";
 import { traduzirErroBanco } from "@/lib/dados/erros";
-import { obterRepositorios } from "@/lib/dados/fabrica";
+import {
+  exibirNomesDeClientes,
+  obterRepositorios,
+} from "@/lib/dados/fabrica";
 import { modoDados } from "@/lib/dados/modo";
 import { obterLoja } from "@/lib/dados/demonstracao/loja";
 import type { Mensagem } from "@/lib/dados/tipos";
@@ -32,7 +35,12 @@ export interface ConversaDetalheTela {
   textoNaoLead: string | null;
 }
 
+/** [v4.8] D-27: lê fora dos repositórios e aplica a mesma regra do nome a exibir. */
 async function obterConversaPorId(id: string) {
+  return exibirNomesDeClientes(await lerConversaPorId(id));
+}
+
+async function lerConversaPorId(id: string) {
   if (modoDados() === "demonstracao") {
     const l = obterLoja();
     const conversa = l.conversas.find((c) => c.id === id);
