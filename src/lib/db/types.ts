@@ -169,6 +169,10 @@ export type Database = {
         Args: { audio_id: string };
         Returns: Json;
       };
+      audios_da_familia: {
+        Args: { p_familia_id: string };
+        Returns: Json;
+      };
       audios_do_acompanhamento: {
         Args: { p_acompanhamento_id: string };
         Returns: Json;
