@@ -174,7 +174,8 @@ export default async function PaginaEntrevista({
         )}
 
         {/* R6 (ação 15): a transcrição de cada reunião, com as sugestões da extração. */}
-        {daTranscricao.disponivel ? (
+        {/* Consulta ainda sem data não tem reunião para transcrever. */}
+        {daTranscricao.disponivel && !semData ? (
           <Card id="transcricao">
             <CardHead titulo="Transcrição da consulta" />
             <CardBody>
