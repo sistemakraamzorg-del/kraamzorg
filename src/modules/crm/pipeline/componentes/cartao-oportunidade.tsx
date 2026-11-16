@@ -1,20 +1,32 @@
-import Link from "next/link";
-import { Clock, FileText, Hourglass, OctagonPause } from "lucide-react";
 import type { Papel } from "@/lib/auth/papeis";
-import { Cartao } from "@/components/ui/cartao";
-import { LinhaGestacao } from "@/components/ui/linha-gestacao";
 import { Selo } from "@/components/ui/selo";
 import { formatarData, localidade } from "@/lib/formatacao";
 import type { EstadoSensivel, NumeroPipeline } from "@/lib/dados/tipos";
-import { calcularIdadeGestacional, hojeBrasilia } from "../idade-gestacional";
+import { ROTULO_SITUACAO_SESSAO } from "../sessao-nao-realizada";
 import type { CartaoPipelineTela } from "../tipos";
+import { ROTULO_ORIGEM_LEAD } from "../estagios";
+import {
+  ROTULO_ETIQUETA,
+  etiquetaDoEstagio,
+} from "../../ficha/lista-familias";
+import { EXPLICA_CLASSIFICACAO } from "./detalhe-oportunidade";
 import { MenuMover } from "./menu-mover";
+import {
+  CLASSE_CARTAO,
+  CLASSE_RODAPE,
+  ETIQUETA_MIUDA,
+  PontuacaoCartao,
+} from "./visual-quadro";
 
+// Selo discreto: o freio não é etiqueta comercial (auditoria 2, item 16).
 const ROTULO_FREIO: Record<Exclude<EstadoSensivel, "normal">, string> = {
-  atencao: "Freio em atenção",
-  bloqueio_total: "Freio em bloqueio total",
-  encerrado_sensivel: "Encerrado em estado sensível",
+  atencao: "Em atenção",
+  bloqueio_total: "Em atenção",
+  encerrado_sensivel: "Encerrado",
 };
+
+/** "Apresentação enviada" só vale enquanto a família ainda está na entrada. */
+const ESTAGIOS_ENTRADA = ["novo", "em_conversa_ia", "qualificado"];
 
 /** "Neste estágio desde hoje" / "Neste estágio há 3 dias" (voz.md, seção 5). */
 function fraseNoEstagio(tempo: string): string {
@@ -23,26 +35,23 @@ function fraseNoEstagio(tempo: string): string {
     : `Neste estágio ${tempo.charAt(0).toLowerCase()}${tempo.slice(1)}`;
 }
 
-const ROTULO_CLASSIFICACAO = {
-  quente: "Quente",
-  morno: "Morno",
-  frio: "Frio",
-} as const;
-
 /**
- * Cartão da oportunidade (P15 item 3): nome, semanas calculadas, cidade,
- * tempo no estágio, próximo contato e sinais (apresentação enviada,
- * transferência aberta, estado sensível na cor própria). Protótipo
- * `comercial-pipeline.html`, classe `c3-cartao`.
+ * Cartão compacto da oportunidade (mockup `v-crm`): linha 1 nome e
+ * pontuação, linha 2 semanas e bairro, linha 3 selos (classificação,
+ * origem e uma só pendência). Tempo no estágio, próximo contato, DPP e as
+ * demais pendências ficam na dica de hover e no painel de detalhes.
  */
 export function CartaoOportunidadePipeline({
   cartao,
   pipeline,
   papeis,
+  aoAbrir,
 }: {
   cartao: CartaoPipelineTela;
   pipeline: NumeroPipeline;
   papeis: readonly Papel[];
+  /** Abre o painel de detalhes (clique no cartão ou Enter no nome). */
+  aoAbrir?: () => void;
 }) {
   const emFreio = cartao.estadoSensivel !== "normal";
   // Perda ou intercorrência (bloqueio total, encerrado sensível): sai a
@@ -51,113 +60,130 @@ export function CartaoOportunidadePipeline({
   const sensivel =
     cartao.estadoSensivel === "bloqueio_total" ||
     cartao.estadoSensivel === "encerrado_sensivel";
-  const ig =
-    !sensivel && cartao.dpp && !cartao.dataNascimento
-      ? calcularIdadeGestacional(cartao.dpp, hojeBrasilia())
+  const lugar = localidade(cartao.bairro, cartao.cidade);
+  const semanas = !sensivel ? cartao.idadeGestacional : null;
+
+  // Uma só pendência no cartão; o resto vai na dica e nos detalhes.
+  const pendencia =
+    cartao.estadoSensivel !== "normal"
+      ? ({
+          texto: ROTULO_FREIO[cartao.estadoSensivel],
+          variante: "sensivel",
+        } as const)
+      : cartao.transferenciaAberta
+        ? ({ texto: "Transferência aberta", variante: "aviso" } as const)
+        : pipeline === 2 && etiquetaDoEstagio(cartao.estagioP2, "atendimento")
+          ? ({
+              texto:
+                ROTULO_ETIQUETA[
+                  etiquetaDoEstagio(cartao.estagioP2, "atendimento")!
+                ],
+              variante: "neutro",
+            } as const)
+          : pipeline === 1 &&
+              cartao.pdfEnviadoEm &&
+              ESTAGIOS_ENTRADA.includes(cartao.estagioP1 ?? "")
+            ? ({ texto: "Apresentação enviada", variante: "neutro" } as const)
+            : null;
+
+  const origemTexto =
+    cartao.origem && cartao.origem !== "desconhecida"
+      ? ROTULO_ORIGEM_LEAD[cartao.origem]
       : null;
-  const dppTexto = cartao.dpp ? formatarData(cartao.dpp) : null;
+
+  const dica = [
+    fraseNoEstagio(cartao.tempoNoEstagio),
+    cartao.dpp && !sensivel
+      ? `DPP ${formatarData(cartao.dpp)} (estimativa)`
+      : null,
+    cartao.pdfEnviadoEm
+      ? `Apresentação enviada em ${formatarData(cartao.pdfEnviadoEm)}`
+      : null,
+    cartao.transferenciaAberta ? "Transferência aberta" : null,
+    emFreio
+      ? sensivel
+        ? "Nenhuma mensagem automática sai para esta família"
+        : "Conteúdo e marketing pausados; os avisos da operação continuam"
+      : cartao.proximoContatoEm
+        ? `Próximo contato em ${formatarData(cartao.proximoContatoEm)}`
+        : null,
+  ]
+    .filter(Boolean)
+    .join(". ");
 
   return (
-    <Cartao
-      // `areia` é a cor da família e da Isadora (cabeçalho, selo da
-      // conversa): o cartão com freio usa o ameixa lavado, como o
-      // protótipo, não areia (crítica do CRM, P1 item 9).
-      className={
-        emFreio ? "bg-sensivel-lavado border-sensivel-borda border" : undefined
-      }
+    <div
+      title={dica}
+      // Clique em área livre do cartão abre os detalhes; botões e menus
+      // dentro dele seguem com a própria ação. Teclado: botão do nome.
+      onClick={(e) => {
+        if (!(e.target as HTMLElement).closest("button, a, [role=menuitem]"))
+          aoAbrir?.();
+      }}
+      // O cartão com freio usa o ameixa lavado, nunca areia (areia é da
+      // família e da Isadora).
+      className={`${CLASSE_CARTAO} ${aoAbrir ? "cursor-pointer" : ""} ${
+        emFreio ? "bg-sensivel-lavado border-sensivel-borda" : ""
+      }`}
     >
-      <div className="flex flex-col gap-2">
-        <Link
-          href={`/familias/${cartao.familiaId}`}
-          className="font-titulo text-3 min-h-toque inline-flex items-center font-medium underline-offset-4 hover:underline"
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={aoAbrir}
+          aria-label={`Ver detalhes de ${cartao.nomeFamilia}`}
+          className="min-h-toque min-w-0 flex-1 truncate text-left text-[12.5px] font-semibold underline-offset-4 hover:underline lg:min-h-6"
         >
           {cartao.nomeFamilia}
-        </Link>
-        <p className="text-apoio text-texto-2 flex flex-wrap gap-x-3 gap-y-0.5">
-          {!sensivel && cartao.idadeGestacional ? (
-            <span
-              className="font-mono"
-              title={
-                cartao.dpp
-                  ? `Calculada da DPP ${formatarData(cartao.dpp)}`
-                  : undefined
-              }
-            >
-              {cartao.idadeGestacional}
-            </span>
-          ) : null}
-          {localidade(cartao.bairro, cartao.cidade) ? (
-            <span>{localidade(cartao.bairro, cartao.cidade)}</span>
-          ) : null}
-        </p>
-        {ig && ig.semanas <= 42 && dppTexto ? (
-          // Linha da família no tempo, fina e sem acento: nas listas o
-          // bloco atual fica em marinho cheio (DESIGN.md, 11.9).
-          <LinhaGestacao
-            semanas={ig.semanas}
-            dias={ig.dias}
-            dpp={dppTexto}
-            semLegenda
-            className="py-1"
+        </button>
+        <div className="relative flex-none">
+          <MenuMover
+            cartao={cartao}
+            pipeline={pipeline}
+            papeis={papeis}
+            compacto
           />
-        ) : null}
-        <p className="text-mini text-texto-2">
-          {fraseNoEstagio(cartao.tempoNoEstagio)}
-        </p>
-
-        <div className="flex flex-wrap gap-1.5">
-          {!sensivel && cartao.classificacao ? (
-            <Selo
-              variante={
-                cartao.classificacao === "quente" ? "destaque" : "neutro"
-              }
-            >
-              {ROTULO_CLASSIFICACAO[cartao.classificacao]}
-            </Selo>
-          ) : null}
-          {cartao.pdfEnviadoEm ? (
-            <Selo icone={<FileText aria-hidden="true" />}>
-              Apresentação enviada
-            </Selo>
-          ) : null}
-          {cartao.transferenciaAberta ? (
-            <Selo variante="aviso" icone={<Hourglass aria-hidden="true" />}>
-              Transferência aberta
-            </Selo>
-          ) : null}
-          {emFreio ? (
-            <Selo
-              variante="sensivel"
-              icone={<OctagonPause aria-hidden="true" />}
-            >
-              {cartao.estadoSensivel !== "normal"
-                ? ROTULO_FREIO[cartao.estadoSensivel]
-                : null}
-            </Selo>
-          ) : null}
-        </div>
-
-        {emFreio ? (
-          <p className="text-sensivel border-linha text-apoio flex items-start gap-2 border-t pt-2">
-            <OctagonPause
-              aria-hidden="true"
-              className="mt-0.5 size-4 shrink-0"
-            />
-            {sensivel
-              ? "Nenhuma mensagem automática sai para esta família."
-              : "Conteúdo e marketing pausados; os avisos da operação continuam."}
-          </p>
-        ) : cartao.proximoContatoEm ? (
-          <p className="border-linha text-apoio flex items-start gap-2 border-t pt-2">
-            <Clock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            Próximo contato em {formatarData(cartao.proximoContatoEm)}.
-          </p>
-        ) : null}
-
-        <div className="-ml-3">
-          <MenuMover cartao={cartao} pipeline={pipeline} papeis={papeis} />
         </div>
       </div>
-    </Cartao>
+      {semanas || lugar ? (
+        <p className="text-tinta-50 mt-[3px] flex flex-wrap gap-1.5 text-[11px]">
+          {semanas ? <span className="font-mono">{semanas}</span> : null}
+          {semanas && lugar ? <span aria-hidden="true">·</span> : null}
+          {lugar ? <span>{lugar}</span> : null}
+        </p>
+      ) : null}
+      {(!sensivel && cartao.score !== null) ||
+      cartao.situacaoSessao ||
+      origemTexto ||
+      pendencia ? (
+        <div className={CLASSE_RODAPE}>
+          {!sensivel && cartao.score !== null ? (
+            <PontuacaoCartao
+              valor={cartao.score}
+              classificacao={cartao.classificacao}
+              title={
+                cartao.classificacao
+                  ? `Pontuação ${cartao.score}. ${EXPLICA_CLASSIFICACAO[cartao.classificacao]}`
+                  : "Pontuação do lead"
+              }
+            />
+          ) : null}
+          {cartao.situacaoSessao ? (
+            <Selo variante="aviso" className={ETIQUETA_MIUDA}>
+              {ROTULO_SITUACAO_SESSAO[cartao.situacaoSessao]}
+            </Selo>
+          ) : null}
+          {origemTexto ? (
+            <Selo title="De onde veio esta família" className={ETIQUETA_MIUDA}>
+              {origemTexto}
+            </Selo>
+          ) : null}
+          {pendencia ? (
+            <Selo variante={pendencia.variante} className={ETIQUETA_MIUDA}>
+              {pendencia.texto}
+            </Selo>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
   );
 }

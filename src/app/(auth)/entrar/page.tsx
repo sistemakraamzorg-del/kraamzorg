@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Lock, UserRound } from "lucide-react";
+import { Lock, ShieldCheck, UserRound } from "lucide-react";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { TileIcone } from "@/components/ui/tile-icone";
 import { descreverPapeis } from "@/lib/auth/papeis";
@@ -33,9 +33,23 @@ export default async function PaginaEntrar({
 
   return (
     <>
-      <h1 className="font-titulo text-display text-texto font-normal">
-        Entrar
-      </h1>
+      <div className="flex flex-col gap-2">
+        <span className="bg-dourado-lavado text-dourado-texto rounded-pilula inline-flex w-fit items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold">
+          <ShieldCheck
+            aria-hidden="true"
+            className="size-4"
+            strokeWidth={1.75}
+          />
+          Verificação em duas etapas
+        </span>
+        <h1 className="font-titulo text-texto text-[29px] leading-tight font-light tracking-[-0.01em]">
+          Entrar no sistema
+        </h1>
+        <p className="text-tinta-50 text-[13px]">
+          Use o e-mail e a senha do seu acesso. Quem lida com dados de saúde
+          confirma também com o código do aplicativo.
+        </p>
+      </div>
       {aviso ? <FaixaAlerta variante="info" titulo={aviso} /> : null}
 
       {forma.tipo === "senha" ? (
@@ -69,7 +83,7 @@ export default async function PaginaEntrar({
                   ) : null}
                   <button
                     type="submit"
-                    className="rounded-3 bg-superficie shadow-1 hover:shadow-2 ease-estado min-h-toque-campo flex w-full items-center gap-3 px-3 py-3 text-left transition-[box-shadow,transform] duration-140 active:scale-[0.99]"
+                    className="rounded-3 shadow-1 hover:shadow-halo ease-estado min-h-toque-campo flex w-full items-center gap-3 bg-[image:var(--brilho-superficie)] px-3 py-3 text-left transition-[box-shadow,transform] duration-140 active:scale-[0.99]"
                   >
                     <TileIcone tom="argila" forma="quadrado">
                       <UserRound />
@@ -90,7 +104,7 @@ export default async function PaginaEntrar({
         </section>
       )}
 
-      <p className="text-apoio text-texto-2 flex items-start gap-2">
+      <p className="text-tinta-50 border-linha flex items-start gap-2 border-t pt-4 text-[11.5px] leading-[1.6]">
         <Lock
           aria-hidden="true"
           className="mt-0.5 size-4 shrink-0"

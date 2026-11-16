@@ -131,3 +131,64 @@ export function fraseEquipe(e: EquipeNoQuadro): string {
         : ` ${plural(e.resumo.concluidas7d, "concluída", "concluídas")} nos últimos 7 dias.`;
   return `${frase.charAt(0).toUpperCase()}${frase.slice(1)}.${concluidas}`;
 }
+
+// --- Filtro por pessoa e visão em lista (P51, pedido de 15/10) ----------------
+
+/** Valor da opção "Sem responsável" no filtro (não é um nome de pessoa). */
+export const SEM_RESPONSAVEL = "sem-responsavel";
+
+export interface OpcaoPessoa {
+  valor: string;
+  rotulo: string;
+}
+
+/**
+ * As pessoas que já aparecem nas tarefas, pelo nome, em ordem alfabética.
+ * "Sem responsável" entra só quando há tarefa sem dono. Nunca texto livre.
+ */
+export function opcoesPessoa(visao: VisaoTarefasEquipe): OpcaoPessoa[] {
+  const nomes = [
+    ...new Set(
+      visao.tarefas.map((t) => t.responsavel).filter((n): n is string => !!n),
+    ),
+  ].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const opcoes: OpcaoPessoa[] = nomes.map((nome) => ({
+    valor: nome,
+    rotulo: nome,
+  }));
+  if (visao.tarefas.some((t) => !t.responsavel)) {
+    opcoes.push({ valor: SEM_RESPONSAVEL, rotulo: "Sem responsável" });
+  }
+  return opcoes;
+}
+
+/**
+ * A visão só com as tarefas da pessoa escolhida. Com filtro, os resumos por
+ * equipe do banco saem de cena (são de todas as pessoas) e a contagem passa
+ * a vir das tarefas filtradas. Sem filtro, a visão volta como veio.
+ */
+export function filtrarPorPessoa(
+  visao: VisaoTarefasEquipe,
+  pessoa: string | null | undefined,
+): VisaoTarefasEquipe {
+  if (!pessoa) return visao;
+  const tarefas = visao.tarefas.filter((t) =>
+    pessoa === SEM_RESPONSAVEL ? !t.responsavel : t.responsavel === pessoa,
+  );
+  return { equipes: [], pessoas: visao.pessoas, tarefas };
+}
+
+/**
+ * Lista ordenada pelo prazo: o que venceu e o mais cedo primeiro, sem prazo
+ * por último. Empate: prioridade mais alta, depois o título.
+ */
+export function ordenarPorPrazo(tarefas: TarefaEquipe[]): TarefaEquipe[] {
+  return [...tarefas].sort((a, b) => {
+    const prazo = (a.venceEm ?? "9999").localeCompare(b.venceEm ?? "9999");
+    if (prazo !== 0) return prazo;
+    const prioridade =
+      ORDEM_PRIORIDADE[a.prioridade] - ORDEM_PRIORIDADE[b.prioridade];
+    if (prioridade !== 0) return prioridade;
+    return a.titulo.localeCompare(b.titulo, "pt-BR");
+  });
+}

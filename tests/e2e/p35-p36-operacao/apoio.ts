@@ -32,16 +32,27 @@ export function cartaoConsulta(page: Page, nome: string): Locator {
   });
 }
 
-/** O cartão do radar de uma família, pelo nome. */
+/**
+ * A linha da família nas listas do radar (grupos recolhíveis abaixo do
+ * cronograma), pelo nome. Abra os grupos antes com `abrirGruposDoRadar`.
+ */
 export function cartaoRadar(page: Page, nome: string): Locator {
-  return page.locator("[data-radar], [data-nasceu]", {
-    has: page.getByRole("heading", { name: nome }),
+  return page.locator("details > ul > li", { hasText: nome });
+}
+
+/** Abre os grupos recolhidos ("Nas próximas semanas") para ler as linhas. */
+export async function abrirGruposDoRadar(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    document.querySelectorAll("details").forEach((d) => {
+      d.open = true;
+    });
   });
 }
 
 /** Abre a alocação da família pelo radar (o id nunca é digitado no teste). */
 export async function abrirAlocacao(page: Page, nome: string): Promise<void> {
   await page.goto("/radar");
+  await abrirGruposDoRadar(page);
   const cartao = cartaoRadar(page, nome);
   await expect(cartao).toBeVisible();
   await cartao

@@ -2,12 +2,13 @@
 
 import { useActionState, useId } from "react";
 import { Botao } from "@/components/ui/botao";
+import { CampoArquivo } from "@/components/ui/campo-arquivo";
 import { CampoTexto } from "@/components/ui/campo-texto";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { Selo } from "@/components/ui/selo";
 import type { DocumentoProfissional } from "@/lib/dados/tipos-equipe";
 import { formatarData } from "@/lib/formatacao";
-import { acaoSalvarDocumento } from "../acoes";
+import { acaoAnexarDocumento, acaoSalvarDocumento } from "../acoes";
 import { estadoInicialEquipe } from "../estado-acoes";
 import { ROTULO_SITUACAO_DOCUMENTO } from "../textos";
 
@@ -29,10 +30,15 @@ export function SecaoDocumentos({
   profissionalId,
   documentos,
   tiposSugeridos,
+  comArquivo,
+  maxBytes,
 }: {
   profissionalId: string;
   documentos: DocumentoProfissional[];
   tiposSugeridos: string[];
+  /** Ids dos documentos que já têm arquivo anexado. */
+  comArquivo: string[];
+  maxBytes: number | null;
 }) {
   const [estado, acao, enviando] = useActionState(
     acaoSalvarDocumento,
@@ -64,9 +70,29 @@ export function SecaoDocumentos({
                     : "sem validade"}
                 </p>
               </div>
-              <Selo variante={VARIANTE_SITUACAO[d.situacao]}>
-                {ROTULO_SITUACAO_DOCUMENTO[d.situacao]}
-              </Selo>
+              <div className="flex flex-wrap items-center gap-3">
+                <Selo variante={VARIANTE_SITUACAO[d.situacao]}>
+                  {ROTULO_SITUACAO_DOCUMENTO[d.situacao]}
+                </Selo>
+                {comArquivo.includes(d.id) ? (
+                  <a
+                    href={`/api/documentos-equipe/${d.id}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-apoio text-texto min-h-toque inline-flex items-center font-semibold underline underline-offset-4"
+                  >
+                    Abrir o arquivo
+                  </a>
+                ) : (
+                  <span className="text-apoio text-texto-2">Sem arquivo</span>
+                )}
+              </div>
+              <AnexarArquivo
+                profissionalId={profissionalId}
+                documentoId={d.id}
+                maxBytes={maxBytes}
+                troca={comArquivo.includes(d.id)}
+              />
             </li>
           ))}
         </ul>
@@ -89,6 +115,7 @@ export function SecaoDocumentos({
             rotulo="Tipo"
             name="tipo"
             list={listaId}
+            defaultValue={estado.valores?.tipo}
             autoComplete="off"
             required
             erro={campos.tipo}
@@ -96,6 +123,7 @@ export function SecaoDocumentos({
           <CampoTexto
             rotulo="Número"
             name="numero"
+            defaultValue={estado.valores?.numero}
             autoComplete="off"
             opcional
           />
@@ -103,10 +131,18 @@ export function SecaoDocumentos({
             rotulo="Validade"
             name="validade"
             type="date"
+            defaultValue={estado.valores?.validade}
             opcional
             erro={campos.validade}
           />
         </div>
+        <CampoArquivo
+          rotulo="Arquivo do documento"
+          name="arquivo"
+          maxBytes={maxBytes}
+          erro={campos.arquivo}
+          opcional
+        />
         {estado.erro ? (
           <FaixaAlerta variante="erro" titulo={estado.erro} />
         ) : null}
@@ -125,5 +161,50 @@ export function SecaoDocumentos({
         </Botao>
       </form>
     </div>
+  );
+}
+
+/** Anexa ou troca o arquivo de um documento que já está na lista (0063). */
+function AnexarArquivo({
+  profissionalId,
+  documentoId,
+  maxBytes,
+  troca,
+}: {
+  profissionalId: string;
+  documentoId: string;
+  maxBytes: number | null;
+  troca: boolean;
+}) {
+  const [estado, acao, enviando] = useActionState(
+    acaoAnexarDocumento,
+    estadoInicialEquipe,
+  );
+  return (
+    <form action={acao} className="flex w-full flex-col gap-2">
+      <input type="hidden" name="profissionalId" value={profissionalId} />
+      <input type="hidden" name="documentoId" value={documentoId} />
+      <CampoArquivo
+        rotulo={troca ? "Trocar o arquivo" : "Anexar o arquivo"}
+        name="arquivo"
+        maxBytes={maxBytes}
+        erro={estado.campos?.arquivo}
+      />
+      {estado.sucesso ? (
+        <p role="status" className="text-apoio text-sucesso font-medium">
+          {estado.sucesso}
+        </p>
+      ) : null}
+      <Botao
+        type="submit"
+        variante="secundario"
+        tamanho="compacto"
+        carregando={enviando}
+        rotuloCarregando="Enviando"
+        className="self-start"
+      >
+        {troca ? "Trocar" : "Enviar"}
+      </Botao>
+    </form>
   );
 }

@@ -171,24 +171,40 @@ export function PainelNota({
           {fraseProximoPasso(nota.status, nota.emissaoAutomatica)}
         </p>
         <div className="flex flex-wrap gap-2">
-          <Botao
-            className="max-w-full text-balance whitespace-normal"
-            asChild
-            variante="secundario"
-            tamanho="compacto"
-          >
-            <Link href={`/cobrancas/${nota.cobrancaId}`}>Ver a cobrança</Link>
-          </Botao>
-          <Botao
-            className="max-w-full text-balance whitespace-normal"
-            asChild
-            variante="secundario"
-            tamanho="compacto"
-          >
-            <Link href={`/familias/${nota.familiaId}/contrato`}>
-              Ver o contrato
-            </Link>
-          </Botao>
+          {/* Sem família (só a contadora, 0066): ela não abre cobrança nem contrato. */}
+          {nota.familiaId ? (
+            <>
+              <Botao
+                className="max-w-full text-balance whitespace-normal"
+                asChild
+                variante="secundario"
+                tamanho="compacto"
+              >
+                <Link href={`/cobrancas/${nota.cobrancaId}`}>
+                  Ver a cobrança
+                </Link>
+              </Botao>
+              <Botao
+                className="max-w-full text-balance whitespace-normal"
+                asChild
+                variante="secundario"
+                tamanho="compacto"
+              >
+                <Link href={`/familias/${nota.familiaId}/contrato`}>
+                  Ver o contrato
+                </Link>
+              </Botao>
+            </>
+          ) : (
+            <Botao
+              className="max-w-full text-balance whitespace-normal"
+              asChild
+              variante="secundario"
+              tamanho="compacto"
+            >
+              <Link href="/notas/guia">Guia de emissão</Link>
+            </Botao>
+          )}
           {nota.temPdf ? (
             <Botao
               asChild
@@ -513,8 +529,8 @@ export function PainelNota({
             Só na demonstração
           </h2>
           <p className="text-apoio text-texto-2">
-            O provedor é de mentira. Ligue a emissão automática e combine uma
-            falha para ver o motivo e o reenvio.
+            Aqui o provedor da nota é simulado. Ligue a emissão automática e
+            combine uma falha para ver como aparecem o motivo e o reenvio.
           </p>
           <div className="flex flex-wrap gap-2">
             <Botao

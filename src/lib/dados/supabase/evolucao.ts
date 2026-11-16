@@ -343,5 +343,18 @@ export function criarEvolucaoSupabase(
       const r = objeto(await chamar("pdf_evolucao", { p_relatorio_id: relatorioId }));
       return String(r.pdf_path);
     },
+    async compartilhar(relatorioId, pdfPath) {
+      const r = objeto(
+        await chamar("compartilhar_evolucao", {
+          p_relatorio_id: relatorioId,
+          p_pdf_path: pdfPath,
+        }),
+      );
+      return {
+        token: String(r.token),
+        expiraEm: String(r.expira_em),
+        texto: texto(r.texto),
+      };
+    },
   };
 }

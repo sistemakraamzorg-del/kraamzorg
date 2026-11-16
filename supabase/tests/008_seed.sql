@@ -100,8 +100,8 @@ select ok(
 
 select is((select count(*)::integer from condicao_comercial), 2, 'duas condições comerciais (3x sem juros e Pix)');
 select is(
-  (select requer_aprovacao from condicao_comercial where nome = 'Pix à vista'), true,
-  'Pix exige aprovação registrada (C-04)');
+  (select requer_aprovacao from condicao_comercial where nome = 'Pix à vista'), false,
+  'Pix 5% automático, sem aprovação (C-04, Revisão 1)');
 
 
 -- =============================================================================
@@ -157,10 +157,11 @@ select ok((select valor from parametro where chave = 'deduplicacao') ?& array['l
 select ok((select count(*)::integer from mensagem_modelo) >= 80,
   'mensagem_modelo cobre o capítulo 23 inteiro e os textos padrão da evolução');
 select is(
-  (select count(*)::integer from mensagem_modelo where status = 'aprovado'), 3,
-  'só alerta_saude, perda e fallback_confirmar vêm aprovados no prompt v4.0 (PRD 6.8)');
+  (select count(*)::integer from mensagem_modelo
+     where status = 'aprovado' and chave not like 'arte\_boas\_vindas\_%'), 3,
+  'só alerta_saude, perda e fallback_confirmar vêm aprovados no prompt v4.0 (PRD 6.8); os textos da arte (0054, C-38) entram aprovados à parte');
 select is_empty(
-  $$ select chave from mensagem_modelo where status = 'aprovado'
+  $$ select chave from mensagem_modelo where status = 'aprovado' and chave not like 'arte\_boas\_vindas\_%'
        except select unnest(array['alerta_saude','perda','fallback_confirmar']) $$,
   'os três aprovados são exatamente os do prompt v4.0');
 select ok((select count(*)::integer from mensagem_modelo where chave like 'evo\_%') >= 25,
@@ -182,10 +183,10 @@ select is_empty(
   $$ select mensagem_chave from termo_alerta except select chave from mensagem_modelo $$,
   'aceite do P08: toda mensagem_chave de termo_alerta existe em mensagem_modelo');
 
-select is((select count(*)::integer from termo_alerta where ativo), 11,
-  'dez termos aprovados no onboarding mais "perdi um bebê" (v4.2, K-21), todos ativos');
-select is((select count(*)::integer from termo_alerta where not ativo), 9,
-  'nove sinônimos propostos, inativos até a Edilaine aprovar');
+select is((select count(*)::integer from termo_alerta where ativo), 20,
+  'dez termos aprovados no onboarding, "perdi um bebê" (v4.2, K-21) e os nove sinônimos da auditoria (A-03), todos ativos');
+select is((select count(*)::integer from termo_alerta where not ativo), 10,
+  'dez variações propostas, inativas até a Edilaine aprovar (A-06)');
 select is(
   (select array_agg(distinct acao order by acao) from termo_alerta where termo in ('perdi o bebê', 'perdi um bebê')),
   array['bloqueio_total']::acao_termo_alerta[],

@@ -77,7 +77,8 @@ describe("DOC 2, checklist diário (PRD 9.2)", () => {
       ["2.6", "EVN", "escala"],
       ["2.6", "Intervenções realizadas para dor", "texto"],
       ["2.7", "Apresenta lesão mamilar?", "opcao_unica"],
-      ["2.7", "Escore de trauma mamilar (NTS)", "escala"],
+      ["2.7", "Escore de trauma mamilar (NTS) mama direita", "escala"],
+      ["2.7", "Escore de trauma mamilar (NTS) mama esquerda", "escala"],
       ["2.7", "Interrupção adequada da sucção", "sim_nao"],
       ["2.8", "LATCH", "escala"],
       ["2.8", "Teste da linguinha", "opcao_unica"],
@@ -156,7 +157,7 @@ describe("DOC 2, checklist diário (PRD 9.2)", () => {
     const amamentacao = doc.blocos
       .filter((b) => /^2\.(5|6|7|8|9|10|11|12|13)$/.test(b.id))
       .flatMap((b) => b.campos.map((c) => `${b.id}.${c.id}`));
-    expect(amamentacao).toHaveLength(19);
+    expect(amamentacao).toHaveLength(20);
     expect(obrigatorios).toEqual([
       "1.data",
       "1.horario",

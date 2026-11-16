@@ -19,11 +19,15 @@ const EXTENSOES = [".ts", ".tsx", ".css"];
  * `docs/prototipo/assets/tokens.css` (comentário no topo de `globals.css`).
  * `tokens.test.ts` prova que os valores batem com a mesma fórmula; nenhum
  * componente de tela lê `lib/pdf/tokens.ts`.
+ * `modules/crm/arte-boas-vindas/desenho.ts` (C-38) é a terceira: desenha no
+ * canvas, que também não lê variável CSS, as cores do modelo do Canva da
+ * arte de boas-vindas, que não são da paleta do app.
  */
 const ARQUIVOS_PERMITIDOS = [
   join(RAIZ_SRC, "app", "globals.css"),
   join(RAIZ_SRC, "lib", "pdf", "tokens.ts"),
   join(RAIZ_SRC, "lib", "pdf", "tokens.test.ts"),
+  join(RAIZ_SRC, "modules", "crm", "arte-boas-vindas", "desenho.ts"),
 ];
 
 const PADRAO_HEX = /#[0-9a-fA-F]{3,8}\b/g;

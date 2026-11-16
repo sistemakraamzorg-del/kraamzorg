@@ -116,7 +116,7 @@ export default async function PaginaSessaoVenda({
         className="text-apoio text-texto-2 hover:text-texto min-h-toque -ml-1 inline-flex items-center gap-1.5 pt-2 font-medium no-underline"
       >
         <ArrowLeft aria-hidden="true" className="size-4" strokeWidth={1.75} />
-        Sessões de venda
+        Reuniões
       </Link>
 
       <div className="flex flex-col gap-6 pt-2">
@@ -386,7 +386,8 @@ export default async function PaginaSessaoVenda({
               ) : leitura.situacao === "mfa" ? (
                 <div className="flex flex-col gap-3">
                   <p className="text-corpo text-texto">
-                    A gravação pede o código do aplicativo (MFA) antes de abrir.
+                    A gravação pede o código do aplicativo de verificação antes
+                    de abrir.
                   </p>
                   <Botao
                     asChild

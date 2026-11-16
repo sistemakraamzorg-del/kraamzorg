@@ -91,9 +91,10 @@ enable_anonymous_sign_ins = false
 minimum_password_length = 12
 password_requirements = "lower_upper_letters_digits"
 
-# PRD 5.1 e 21.2: sessão de 8 horas.
+# Sessão de 30 dias (pedido do dono em 05/11; PRD 5.1 previa 8 h). O código
+# do MFA vale a sessão inteira, então ele só volta a cada 30 dias por aparelho.
 [auth.sessions]
-timebox = "8h"
+timebox = "720h"
 
 # PRD 5.1, 13 e 21.2: MFA TOTP. O AAL2 é exigido pelas políticas e pelas
 # funções api (privado.aal2), não por esta configuração.

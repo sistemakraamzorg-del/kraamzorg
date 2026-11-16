@@ -1,3 +1,4 @@
+import { textoLimpoDeCodigos } from "@/lib/formatacao/texto-interno";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { Selo } from "@/components/ui/selo";
 import { TabelaLista } from "@/components/ui/tabela-lista";
@@ -52,7 +53,7 @@ export async function SecaoCondicoes() {
                   </span>
                   {condicao.observacao ? (
                     <span className="text-apoio text-texto-2 font-normal">
-                      {condicao.observacao}
+                      {textoLimpoDeCodigos(condicao.observacao)}
                     </span>
                   ) : null}
                 </span>

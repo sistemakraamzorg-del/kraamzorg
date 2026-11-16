@@ -26,8 +26,8 @@ insert into parametro (chave, valor, descricao) values
    '{"ativo": true, "pergunta_max_caracteres": 500, "orcamento_mensal_centavos": 5000, "preco_entrada_centavos_por_milhao": 220, "preco_saida_centavos_por_milhao": 880, "termos_assistenciais": ["registro assistencial", "prontuario", "evolucao", "checklist", "peso do bebe", "alerta clinico", "ictericia", "amamentacao", "laserterapia", "sinais vitais", "pressao arterial", "temperatura", "saturacao", "loquios", "coto umbilical", "diagnostico", "medicacao", "sintoma", "adendo", "ficha de entrevista", "dados clinicos", "historico clinico", "intercorrencia", "ocorrencia clinica"]}',
    'P48, PRD 12 e 13: interruptor do copiloto interno (ele também só liga com a chave do modelo no servidor), tamanho máximo da pergunta, orçamento do mês e preço por milhão de tokens em centavos (valores de exemplo [confirmar: Leonardo, modelo e preço]) e os termos, sem acento e em minúsculas, que fazem o copiloto recusar a pergunta por ser assistencial. Lista provisória [confirmar: Edilaine].'),
   ('portal_familia',
-   '{"endereco": "https://app.exemplo.invalid/familia", "evolucoes_ativo": false, "link_janela_minutos": 60, "link_max_por_origem": 10, "link_max_por_email": 3, "contato_equipe": {"nome": "Equipe de teste da Kraamzorg", "telefone_e164": "+5511900000001", "horario": "Segunda a sexta, das 9h às 18h"}, "contato_sensivel": {"nome": "Contato de teste da coordenação", "telefone_e164": "+5511900000002", "funcao": "Coordenação de enfermagem"}}',
-   'P49, PRD 12 e 22.3 K-10: endereço do portal que o convite cita (fictício no seed), evoluções para a família desligadas até a Edilaine decidir o K-10, limite do pedido de link mágico (por origem e por e-mail, na janela), contato da equipe e a pessoa que a família em bloqueio_total ou encerrado_sensivel vê no lugar do portal [confirmar: Leonardo e Edilaine, quem].'),
+   '{"endereco": "https://app.exemplo.invalid/familia", "externo_ativo": false, "evolucoes_ativo": false, "link_janela_minutos": 60, "link_max_por_origem": 10, "link_max_por_email": 3, "contato_equipe": {"nome": "Equipe de teste da Kraamzorg", "telefone_e164": "+5511900000001", "horario": "Segunda a sexta, das 9h às 18h"}, "contato_sensivel": {"nome": "Contato de teste da coordenação", "telefone_e164": "+5511900000002", "funcao": "Coordenação de enfermagem"}}',
+   'P49, PRD 12 e 22.3 K-10: endereço do portal que o convite cita (fictício no seed), evoluções para a família desligadas até a Edilaine decidir o K-10, limite do pedido de link mágico (por origem e por e-mail, na janela), contato da equipe e a pessoa que a família em bloqueio_total ou encerrado_sensivel vê no lugar do portal [confirmar: Leonardo e Edilaine, quem]. Revisão 1 (reunião de 15/10): externo_ativo nasce falso e fecha o acesso externo ao portal (nenhum convite sai e nenhum link entra); a equipe continua vendo a prévia em /portal-familia. Ligar é trocar externo_ativo para verdadeiro [confirmar: Leonardo].'),
   ('indicacoes',
    '{"relacionamento_dias": 60}',
    'P50, PRD 12: dias entre um contato de relacionamento com o médico parceiro e o próximo. Só relacionamento institucional, nunca comissão [confirmar: Leonardo].'),
@@ -79,7 +79,10 @@ insert into parametro (chave, valor, descricao) values
        {"id": "c08", "nome": "Apresentação e postura"},
        {"id": "c09", "nome": "Identificação de situações de risco"},
        {"id": "c10", "nome": "Autonomia no domicílio"}]}',
-   'P51 item 3, PRD 12 e docs/referencia-materiais-clinicos.md seção 7: roteiro de seleção de enfermeiras com 26 perguntas em 5 blocos e 10 critérios de 1 a 5. A redação das perguntas é rascunho a partir do resumo do roteiro atual [confirmar: Edilaine]. O roteiro atual não tem peso por critério, nota de corte nem requisitos formais; se o cliente quiser, entram aqui.')
+   'P51 item 3, PRD 12 e docs/referencia-materiais-clinicos.md seção 7: roteiro de seleção de enfermeiras com 26 perguntas em 5 blocos e 10 critérios de 1 a 5. A redação das perguntas é rascunho a partir do resumo do roteiro atual [confirmar: Edilaine]. O roteiro atual não tem peso por critério, nota de corte nem requisitos formais; se o cliente quiser, entram aqui.'),
+  ('medicos_conferencia',
+   '{"SP": {"rotulo": "Conferir no Guia Médico do CREMESP", "url": "https://guiamedico.cremesp.org.br/"}, "outras": {"rotulo": "Conferir na busca de médicos do CFM", "url": "https://portal.cfm.org.br/busca-medicos/"}}',
+   'Auditoria 2, item 46 (0064): link de conferência do CRM aberto pela equipe numa aba nova. SP vai ao Guia Médico do CREMESP; as outras UFs, à busca do CFM. O sistema não consulta nem raspa esses sites.')
 on conflict (chave) do update set valor = excluded.valor, descricao = excluded.descricao;
 
 -- -----------------------------------------------------------------------------
@@ -228,9 +231,9 @@ insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, statu
   ('candidatura_erro', 'site', 'familia',
    'Não conseguimos receber a candidatura agora. Nada foi enviado. Tente de novo em instantes.', array[]::text[], 'rascunho'),
 
-  -- P50 · aviso da tela de parceiros médicos (para a equipe)
+  -- P50 · aviso da tela de parceiros médicos (para a equipe); 0064 (N-08) tirou "brinde"; 0069 aprova o texto em hml (o seed entra sempre como rascunho)
   ('parceiros_aviso_vedacao', 'site', 'equipe',
-   'Parceria com médicos é relacionamento institucional. A Kraamzorg não paga nem oferece comissão, desconto, brinde ou qualquer contrapartida financeira por indicação de paciente, porque a ética médica veda isso. Esta tela não tem campo de valor e não deve ganhar um. Texto a validar com o jurídico da Kraamzorg.',
+   'Parceria com médicos é relacionamento institucional. A Kraamzorg não paga comissão nem qualquer contrapartida financeira por indicação de paciente, porque a ética médica veda isso. Esta tela não tem campo de valor e não deve ganhar um.',
    array[]::text[], 'rascunho')
 on conflict (chave) do update
   set canal = excluded.canal, destinatario = excluded.destinatario, texto = excluded.texto,

@@ -3,6 +3,7 @@ import { garantirDemonstracaoPermitida } from "../modo";
 import type {
   AvaliacaoCandidata,
   CategoriaManual,
+  ClassificacaoMedico,
   EspecialidadeMedico,
   EstadoCandidata,
   EstadoParceiro,
@@ -433,6 +434,57 @@ const PARCEIROS: ParceiroDemo[] = [
   },
 ];
 
+// --- 0064 · base única de médicos -----------------------------------------------------
+
+export interface MedicoBaseDemo {
+  medicoId: string;
+  nome: string;
+  especialidade: EspecialidadeMedico;
+  classificacao: ClassificacaoMedico;
+  crm: string | null;
+  crmUf: string | null;
+  hospital: string | null;
+  telefoneE164: string | null;
+  email: string | null;
+}
+
+export interface MedicoFamiliaDemo {
+  id: string;
+  familiaId: string;
+  especialidade: EspecialidadeMedico;
+  nome: string;
+  telefoneE164: string | null;
+  email: string | null;
+  hospital: string | null;
+  baseId: string | null;
+}
+
+// Nomes e CRMs fictícios (CRM com zeros à frente, que não existe).
+const MEDICOS_ASSISTENTES: MedicoBaseDemo[] = [
+  {
+    medicoId: id(7, 11),
+    nome: "Dra. Teste Assistente Obstetra",
+    especialidade: "obstetra",
+    classificacao: "assistente",
+    crm: "0000123",
+    crmUf: "SP",
+    hospital: "Maternidade de Teste",
+    telefoneE164: "+5511900007011",
+    email: null,
+  },
+  {
+    medicoId: id(7, 12),
+    nome: "Dr. Teste Assistente Pediatra",
+    especialidade: "pediatra",
+    classificacao: "assistente",
+    crm: "0000456",
+    crmUf: "PR",
+    hospital: null,
+    telefoneE164: null,
+    email: "pediatra.assistente@exemplo.invalid",
+  },
+];
+
 const INDICACOES: IndicacaoDemo[] = [
   {
     id: id(8, 1),
@@ -479,6 +531,15 @@ export interface TrilhaDemo {
   manualIds: string[];
 }
 
+export interface AnexoCandidataDemo {
+  id: string;
+  tipo: "curriculo" | "diploma" | "outro";
+  caminho: string;
+  tamanhoBytes: number;
+  origem: "coordenacao" | "pagina_publica";
+  criadoEm: string;
+}
+
 export interface CandidataDemo {
   id: string;
   nome: string;
@@ -492,6 +553,7 @@ export interface CandidataDemo {
   observacoes: string | null;
   criadoEm: string;
   avaliacoes: (AvaliacaoCandidata & { candidataId: string })[];
+  anexos?: AnexoCandidataDemo[];
 }
 
 const MANUAIS: ManualDemo[] = [
@@ -609,6 +671,9 @@ export interface LojaRelacao {
   pessoasPortal: PessoaPortalDemo[];
   profissionaisPortal: ProfissionalPortalDemo[];
   parceiros: ParceiroDemo[];
+  /** Base única (0064): parceiros e assistentes, com CRM e classificação. */
+  medicosBase: MedicoBaseDemo[];
+  medicosFamilia: MedicoFamiliaDemo[];
   indicacoes: IndicacaoDemo[];
   tarefasParceiro: {
     id: string;
@@ -630,17 +695,39 @@ const CHAVE_GLOBAL = "__kraamzorgLojaRelacao";
 
 export function criarLojaRelacao(): LojaRelacao {
   const clonar = <T>(valor: T): T => structuredClone(valor);
+  const parametros = clonar(PARAMETROS_RELACAO);
+  // [Revisão 1] O acesso externo ao portal nasce fechado (0055). Só os testes de
+  // ponta a ponta da família sobem com ele aberto (KZ_PORTAL_EXTERNO_DEMO=1, em
+  // playwright.relacao.config.ts), porque a loja vive no processo do servidor.
+  if (process.env.KZ_PORTAL_EXTERNO_DEMO === "1") {
+    (parametros.portal_familia as Record<string, Json>).externo_ativo = true;
+  }
   return {
     canais: clonar(CANAIS),
     leads: clonar(LEADS),
     custos: clonar(CUSTOS),
     cobrancasAbertas: clonar(COBRANCAS_ABERTAS),
     perguntas: [],
-    parametros: clonar(PARAMETROS_RELACAO),
+    parametros,
     familiasPortal: clonar(FAMILIAS_PORTAL),
     pessoasPortal: clonar(PESSOAS_PORTAL),
     profissionaisPortal: clonar(PROFISSIONAIS_PORTAL),
     parceiros: clonar(PARCEIROS),
+    medicosBase: [
+      ...PARCEIROS.map((m): MedicoBaseDemo => ({
+        medicoId: m.medicoId,
+        nome: m.nome,
+        especialidade: m.especialidade,
+        classificacao: "parceiro",
+        crm: null,
+        crmUf: null,
+        hospital: m.hospital,
+        telefoneE164: m.telefoneE164,
+        email: m.email,
+      })),
+      ...clonar(MEDICOS_ASSISTENTES),
+    ],
+    medicosFamilia: [],
     indicacoes: clonar(INDICACOES),
     tarefasParceiro: [],
     manuais: clonar(MANUAIS),
@@ -665,6 +752,14 @@ export function reiniciarLojaRelacao(): LojaRelacao {
 }
 
 /** Id novo e fictício (contador da loja). */
+/** Limites do modo demonstração (no banco vêm de parametro.anexos_pessoas). */
+export const LIMITE_ANEXO_DEMO = {
+  maxBytes: 3_145_728,
+  candidataMaxArquivos: 10,
+  candidaturaMaxBytes: 1_572_864,
+  candidaturaMaxArquivos: 2,
+} as const;
+
 export function novoId(loja: LojaRelacao, grupo = 99): string {
   loja.proximoId += 1;
   return id(grupo, loja.proximoId);

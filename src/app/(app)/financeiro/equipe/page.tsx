@@ -45,6 +45,7 @@ export default async function PaginaEquipe({
   return (
     <>
       <CabecalhoTela
+        sobretitulo="Financeiro"
         titulo="Pagamento da equipe"
         subtitulo={
           tela?.situacao === "ok"
@@ -52,9 +53,11 @@ export default async function PaginaEquipe({
             : "O que cada profissional recebe pelas visitas, liberado depois do envio das evoluções."
         }
       />
-      <div className="flex flex-col gap-6 pt-6">
-        <NavegacaoFinanceiro atual="/financeiro/equipe" mes={mes} />
-        <SeletorMes mes={mes} hoje={hoje} caminho="/financeiro/equipe" />
+      <div className="flex flex-col gap-3.5 pt-6">
+        <div className="flex flex-wrap items-center gap-3">
+          <NavegacaoFinanceiro atual="/financeiro/equipe" mes={mes} />
+          <SeletorMes mes={mes} hoje={hoje} caminho="/financeiro/equipe" />
+        </div>
         {!tela ? (
           <FaixaAlerta variante="erro" titulo="Os pagamentos não abriram agora">
             Confira a conexão e recarregue a página. Nada foi alterado.
@@ -66,9 +69,9 @@ export default async function PaginaEquipe({
             situacao={tela.situacao}
             caminho="/financeiro/equipe"
             aalPossivel={usuario.aalPossivel}
-            motivoMfa="O pagamento da equipe é dado financeiro, por isso pede o código do aplicativo (MFA) antes de abrir."
+            motivoMfa="O pagamento da equipe é dado financeiro, por isso pede o código do aplicativo de verificação antes de abrir."
             motivoPapel="O pagamento da equipe é do financeiro e da diretoria. Cada enfermeira vê só o próprio."
-            tituloPapel="O pagamento da equipe não está com o seu papel"
+            tituloPapel="O pagamento da equipe não faz parte da sua função"
           />
         )}
       </div>

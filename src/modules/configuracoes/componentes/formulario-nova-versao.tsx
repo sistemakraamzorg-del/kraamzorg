@@ -27,7 +27,7 @@ const inicial: EstadoFormulario = {};
  * sozinho devolve a data em UTC: entre 21h e 23h59 de Brasília (UTC-3) já é
  * o dia seguinte em UTC, e a vigência inicial nasceria adiantada em um dia.
  */
-function hoje(): string {
+export function hoje(): string {
   const partes = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo",
     year: "numeric",

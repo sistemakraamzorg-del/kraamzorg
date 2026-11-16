@@ -92,7 +92,7 @@ describe("gerarEvolucaoPuerperal", () => {
     const autor = lerInfoPdf(resultado.buffer, "Author");
     const assunto = lerInfoPdf(resultado.buffer, "Subject");
 
-    expect(titulo).toBe("Evolução de Enfermagem Puerperal");
+    expect(titulo).toBe("Evolução final da puérpera");
     expect(autor).toBe("Kraamzorg Brasil");
     expect(textoBruto(resultado.buffer)).toContain("/Lang (pt-BR)");
     for (const valor of [titulo, autor, assunto]) {
@@ -245,7 +245,7 @@ describe("gerarEvolucaoNeonatal", () => {
     const titulo = lerInfoPdf(resultado.buffer, "Title");
     const autor = lerInfoPdf(resultado.buffer, "Author");
 
-    expect(titulo).toBe("Evolução de Enfermagem Neonatal");
+    expect(titulo).toBe("Evolução final do recém-nascido");
     expect(autor).toBe("Kraamzorg Brasil");
     expect(titulo).not.toMatch(/Aurora|Marina/);
     expect(autor).not.toMatch(/Aurora|Marina/);

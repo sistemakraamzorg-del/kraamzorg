@@ -15,14 +15,20 @@ test.describe("/design-system/instrumentos", () => {
     ).toBeVisible();
   });
 
-  test("mostra o DOC 2 em etapas, com pílulas de 52 px", async ({ page }) => {
+  test("mostra o DOC 2 em etapas, com pílulas de 52 px", async ({
+    page,
+  }, info) => {
     await expect(page.getByText("Etapa 1 de 26")).toBeVisible();
     const pilula = page
       .getByRole("radiogroup", { name: /Pontualidade confirmada/ })
       .locator("label")
       .first();
     const caixa = await pilula.boundingBox();
-    expect(caixa?.height ?? 0).toBeGreaterThanOrEqual(52);
+    // No computador a densidade do HTML da cliente baixa o alvo para 40 px
+    // (--toque-campo em globals.css); o celular mantém os 52 px.
+    expect(caixa?.height ?? 0).toBeGreaterThanOrEqual(
+      info.project.name === "celular" ? 52 : 40,
+    );
 
     await pilula.click();
     await expect(

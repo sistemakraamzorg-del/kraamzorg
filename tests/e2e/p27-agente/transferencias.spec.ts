@@ -92,7 +92,7 @@ test("Reenviar aviso tira a faixa vermelha (ação idempotente, sem risco de col
   await expect(faixa.getByText("O aviso ao grupo não saiu")).toHaveCount(0);
 });
 
-test("Assumir conversa pausa a Isadora, fica na conversa, e Marcar como resolvida fecha com o desfecho", async ({
+test("Assumir conversa tira a Isadora, fica na conversa, e Marcar como resolvida fecha com o desfecho", async ({
   page,
 }, info) => {
   const motivo = porProjeto(
@@ -110,8 +110,8 @@ test("Assumir conversa pausa a Isadora, fica na conversa, e Marcar como resolvid
   });
   await transferencia.getByRole("button", { name: "Assumir conversa" }).click();
 
-  // Fluxo E, item 3: assumir mantém a IA sem responder, na própria
-  // conversa. Na perda, a família está com o freio em bloqueio total: a
+  // Fluxo E, item 3 e Auditoria 2, item 40: assumir tira a IA de vez, na
+  // própria conversa. Na perda, a família está com o freio em bloqueio total: a
   // Isadora está desligada, não só pausada (DESIGN.md, 11.8; camada de
   // acolhimento).
   await expect(transferencia.getByText(/Assumida/)).toBeVisible();
@@ -119,7 +119,7 @@ test("Assumir conversa pausa a Isadora, fica na conversa, e Marcar como resolvid
     page.getByText(
       porProjeto(
         info,
-        "Isadora pausada nesta conversa",
+        "A Isadora saiu desta conversa.",
         "A Isadora está desligada para esta família",
       ),
     ),

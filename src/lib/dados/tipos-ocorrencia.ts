@@ -169,7 +169,34 @@ export interface LinkPesquisa {
 export type ResultadoLinkPesquisa =
   ({ bloqueado: false } & LinkPesquisa) | { bloqueado: true; motivo: string };
 
+/** Avaliação que a família deu, ligada à enfermeira que ela escolheu na pesquisa (0067). */
+export interface ResumoAvaliacaoEnfermeira {
+  profissionalId: string;
+  nome: string;
+  respostas: number;
+  /** Média do NPS de 0 a 10, uma casa; nulo sem resposta. */
+  media: number | null;
+  promotores: number;
+  detratores: number;
+}
+
+/** Um comentário, sem nome nem id de família: só o mês da resposta (aaaa-mm). */
+export interface ItemAvaliacaoEnfermeira {
+  mes: string;
+  nota: number;
+  papel: "titular" | "backup";
+  destaque: string | null;
+  sugestao: string | null;
+}
+
+export interface AvaliacoesEnfermeira {
+  resumo: ResumoAvaliacaoEnfermeira[];
+  itens: ItemAvaliacaoEnfermeira[];
+}
+
 export interface PosVendaRepositorio {
+  /** Enfermeira: só as próprias. Coordenação e diretoria: todas; com `profissionalId`, os comentários dela. */
+  avaliacoes(profissionalId?: string | null): Promise<AvaliacoesEnfermeira>;
   listar(situacao: "abertos" | "todos"): Promise<ListaPosVenda>;
   gerarLink(posVendaId: string): Promise<ResultadoLinkPesquisa>;
   marcarEnviada(posVendaId: string): Promise<void>;
@@ -200,11 +227,19 @@ export interface TextosPesquisa {
   corrigir?: string;
 }
 
+/** Enfermeira das designações aceitas da família (titular e backup): só id, nome e papel. */
+export interface EnfermeiraPesquisa {
+  id: string;
+  nome: string;
+  papel: "titular" | "backup";
+}
+
 export type AberturaPesquisa =
   | {
       situacao: "valido";
       nome: string | null;
       perguntas: PerguntaPesquisa[];
+      enfermeiras: EnfermeiraPesquisa[];
       textos: TextosPesquisa;
     }
   | { situacao: "invalido"; textos: TextosPesquisa }

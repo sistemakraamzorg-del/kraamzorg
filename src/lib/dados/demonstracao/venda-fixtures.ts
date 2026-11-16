@@ -76,7 +76,8 @@ export const CONDICOES = [
     nome: "Pix à vista",
     tipo: "desconto_pct" as const,
     valor: 5,
-    requerAprovacao: true,
+    // Revisão 1 (0050): Pix 5% automático, sem aprovação.
+    requerAprovacao: false,
   },
 ];
 
@@ -94,6 +95,8 @@ export const PARAMETROS_VENDA: Record<string, Json> = {
     tentativas_janela_minutos: 15,
   },
   termo_lgpd_contrato_versao: "1-rascunho",
+  // Revisão 1 (0050): a taxa da cidade vale para esta base de dias.
+  taxa_deslocamento_dias_base: 6,
   contrato_template_versao: "C-11 provisório",
 };
 
@@ -180,6 +183,29 @@ export const MENSAGENS_VENDA: {
     canal: "site",
     texto:
       "Quem vai estar com você nesses dias pode assinar o contrato como testemunha. Se preferir, deixe em branco.",
+  },
+  {
+    chave: "formulario_ajuda_pacote",
+    canal: "site",
+    texto:
+      "O pacote que vocês escolheram com a equipe já vem marcado. Se quiser trocar, escolha outro; a equipe confere tudo antes do contrato.",
+  },
+  {
+    chave: "formulario_ajuda_pagamento",
+    canal: "site",
+    texto:
+      "O link de pagamento chega junto com o contrato. No Pix o valor já sai com o desconto; no cartão, as parcelas não têm juros.",
+  },
+  {
+    chave: "formulario_ajuda_dpp",
+    canal: "site",
+    texto:
+      "A data que o médico estimou. Ela serve para a equipe se organizar; o cuidado começa depois da alta, e não nessa data.",
+  },
+  {
+    chave: "formulario_ajuda_profissao",
+    canal: "site",
+    texto: "Vai na qualificação do contrato, junto com o estado civil.",
   },
   {
     chave: "formulario_consentimento",

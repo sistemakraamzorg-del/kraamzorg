@@ -80,7 +80,7 @@ export default async function PaginaProposta({
                   strokeWidth={1.75}
                 />
                 A proposta mostra valores e dados do contrato, por isso pede o
-                código do aplicativo (MFA) antes de abrir.
+                código do aplicativo de verificação antes de abrir.
               </p>
               <Botao
                 asChild
@@ -100,12 +100,12 @@ export default async function PaginaProposta({
               nivelTitulo="h2"
               ilustracao={<MantaDobrada tamanho={104} />}
               titulo="Esta família não tem oportunidade aberta"
-              texto="A proposta parte da oportunidade no pipeline. Quando houver uma aberta, ela aparece aqui."
+              texto="A proposta parte da oportunidade em Vendas. Quando houver uma aberta, ela aparece aqui."
             />
           ) : (
             <FaixaAlerta
               variante="info"
-              titulo="A proposta desta família não está com o seu papel"
+              titulo="A proposta desta família não faz parte da sua função"
             >
               A proposta é do comercial e da diretoria. O financeiro vê a
               proposta quando o contrato existe.
@@ -147,8 +147,20 @@ export default async function PaginaProposta({
         ? "O link sai depois da aprovação da diretoria."
         : null;
 
+  const ehDiretoria = usuario.papeis.includes("diretoria");
   const paineis = (
     <>
+      {ehDiretoria && propostaAberta ? (
+        <p className="text-apoio text-texto-2">
+          Precisa de uma duração fora do padrão?{" "}
+          <Link
+            href={`/configuracoes?aba=pacotes&voltar=${encodeURIComponent(`/familias/${id}/proposta`)}`}
+            className="text-texto min-h-toque inline-flex items-center font-semibold underline underline-offset-4"
+          >
+            Criar pacote sob medida
+          </Link>
+        </p>
+      ) : null}
       {oportunidade.precisaAprovacao ? (
         <PainelAprovacao
           familiaId={familia.id}

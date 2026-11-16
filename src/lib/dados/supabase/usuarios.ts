@@ -3,8 +3,57 @@ import { ehPapel } from "@/lib/auth/papeis";
 import { criarClienteServico } from "@/lib/db/cliente-servico";
 import { ErroRepositorio } from "../erros";
 import type { UsuariosRepositorio } from "../repositorios";
-import type { PedidoConvite, ResultadoConvite, UsuarioSistema } from "../tipos";
+import type { Json } from "@/lib/db/types";
+import type {
+  LinhaLog,
+  PaginaLog,
+  PedidoConvite,
+  ResultadoConvite,
+  UsuarioSistema,
+} from "../tipos";
 import { exigir, rpcPendente, type ContextoSupabase } from "./comum";
+
+type Registro = Record<string, Json | undefined>;
+const objeto = (v: Json | undefined): Registro =>
+  v && typeof v === "object" && !Array.isArray(v) ? (v as Registro) : {};
+const texto = (v: Json | undefined): string | null =>
+  typeof v === "string" ? v : null;
+const lista = (v: Json | undefined): Json[] => (Array.isArray(v) ? v : []);
+
+/** Resposta de api.log_auditoria_consulta (0066) no formato da tela. */
+export function paginaLogDoBanco(valor: Json): PaginaLog {
+  const r = objeto(valor);
+  const o = objeto(r.opcoes);
+  return {
+    itens: lista(r.itens).map((v): LinhaLog => {
+      const x = objeto(v);
+      return {
+        id: Number(x.id),
+        quando: texto(x.quando) ?? "",
+        usuarioId: texto(x.usuario_id),
+        quem: texto(x.quem),
+        acao: texto(x.acao) ?? "",
+        entidade: texto(x.entidade) ?? "",
+        entidadeId: texto(x.entidade_id),
+        origem: texto(x.origem),
+        campos: lista(x.campos).filter((c): c is string => typeof c === "string"),
+      };
+    }),
+    total: Number(r.total ?? 0) || 0,
+    pagina: Number(r.pagina ?? 1) || 1,
+    porPagina: Number(r.por_pagina ?? 50) || 50,
+    opcoes: {
+      pessoas: lista(o.pessoas).map((p) => ({
+        id: String(objeto(p).id),
+        nome: texto(objeto(p).nome) ?? "",
+      })),
+      acoes: lista(o.acoes).filter((a): a is string => typeof a === "string"),
+      entidades: lista(o.entidades).filter(
+        (e): e is string => typeof e === "string",
+      ),
+    },
+  };
+}
 
 /**
  * Usuários, convite e sessões (P07 itens 6 e 7). Leitura de perfil e papéis
@@ -63,7 +112,17 @@ export function criarUsuariosSupabase(
     },
 
     async convidarUsuario(pedido: PedidoConvite): Promise<ResultadoConvite> {
-      const servico = criarClienteServico("convite_usuario");
+      let servico: ReturnType<typeof criarClienteServico>;
+      try {
+        servico = criarClienteServico("convite_usuario");
+      } catch (erro) {
+        // Sem a chave de serviço no servidor o convite não sai.
+        console.error(
+          "[erro-convite] cliente de serviço indisponível",
+          erro instanceof Error ? erro.message : erro,
+        );
+        return { ok: false, erro: "indisponivel" };
+      }
 
       // 1. A conta nasce com o nome em app_metadata: o gatilho
       //    privado.criar_perfil_do_convite (0007) cria o perfil, sem papel.
@@ -112,6 +171,31 @@ export function criarUsuariosSupabase(
 
     async revogarSessoes(usuarioId) {
       await rpcPendente(cliente, "revogar_sessoes", { usuario_id: usuarioId });
+    },
+
+    async definirPapeis(usuarioId, papeis) {
+      exigir(
+        await cliente
+          .schema("api")
+          .rpc("definir_papeis", { usuario_id: usuarioId, papeis }),
+        "api.definir_papeis",
+      );
+    },
+
+    async consultarLog(filtro) {
+      return paginaLogDoBanco(
+        exigir(
+          await cliente.schema("api").rpc("log_auditoria_consulta", {
+            desde: filtro.desde,
+            ate: filtro.ate,
+            usuario_id: filtro.usuarioId ?? undefined,
+            acao: filtro.acao ?? undefined,
+            entidade: filtro.entidade ?? undefined,
+            pagina: filtro.pagina,
+          }),
+          "api.log_auditoria_consulta",
+        ),
+      );
     },
   };
 }

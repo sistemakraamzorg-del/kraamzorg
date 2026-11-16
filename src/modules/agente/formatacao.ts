@@ -25,7 +25,8 @@ export function situacaoDaConversa(
   conversa: Pick<
     ResumoConversa,
     "classificacao" | "agenteEncerradoEm" | "agentePausadoAte"
-  >,
+  > &
+    Partial<Pick<ResumoConversa, "transferenciaAbertaId">>,
   agora: Date = new Date(),
   estadoSensivel: EstadoSensivel = "normal",
 ): SituacaoConversa {
@@ -38,9 +39,12 @@ export function situacaoDaConversa(
   // Comparação por instante, não por string: o Supabase pode devolver
   // timestamptz com deslocamento numérico ("+00:00") em vez de "Z", e a
   // ordem lexical dos dois formatos não bate com a ordem cronológica.
+  // Com transferência aberta a pausa não vence (0053, A-01): só a equipe
+  // resolve ou devolve à Isadora.
   if (
     conversa.agentePausadoAte &&
-    new Date(conversa.agentePausadoAte).getTime() > agora.getTime()
+    (conversa.transferenciaAbertaId ||
+      new Date(conversa.agentePausadoAte).getTime() > agora.getTime())
   ) {
     return "pausada";
   }
@@ -63,22 +67,6 @@ export function paraConversaComPausa(
     transferenciaAberta,
     estadoSensivel,
   };
-}
-
-/**
- * Transferência aberta cuja pausa já venceu (PRD 11.7, modo `pausado`: "se
- * o handoff continuar aberto quando a pausa vencer, o CRM mostra em
- * vermelho e a Isadora volta a responder"). Não vale para
- * `humano_comercial`, que não vence por prazo.
- */
-export function pausaVenceuComTransferenciaAberta(
-  conversa: Pick<ResumoConversa, "agentePausadoAte" | "agenteEncerradoEm">,
-  transferenciaAberta: boolean,
-  agora: Date = new Date(),
-): boolean {
-  if (!transferenciaAberta || conversa.agenteEncerradoEm) return false;
-  if (!conversa.agentePausadoAte) return false;
-  return new Date(conversa.agentePausadoAte).getTime() <= agora.getTime();
 }
 
 export type EstadoPrazo = "vencido" | "perto" | "normal";
@@ -222,10 +210,7 @@ export type QuemConduz = "isadora" | "leonardo" | "equipe";
  * solto).
  */
 export function quemConduzAConversa(
-  conversa: Pick<
-    ResumoConversa,
-    "classificacao" | "agenteEncerradoEm" | "agentePausadoAte"
-  >,
+  conversa: Parameters<typeof situacaoDaConversa>[0],
   agora: Date = new Date(),
 ): QuemConduz | null {
   const situacao = situacaoDaConversa(conversa, agora);

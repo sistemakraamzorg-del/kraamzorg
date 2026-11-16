@@ -1,6 +1,11 @@
 import type { Papel } from "@/lib/auth/papeis";
 import { Constants } from "@/lib/db/types";
 import type { EstagioP1, EstagioP2, NumeroPipeline } from "@/lib/dados/tipos";
+import type { EstadoAcompanhamento } from "@/lib/dados/tipos-operacao";
+import type {
+  ClassificacaoNps,
+  EstagioPosVenda,
+} from "@/lib/dados/tipos-ocorrencia";
 import { rotulo } from "@/lib/rotulos-a-confirmar";
 
 /**
@@ -68,12 +73,14 @@ export const ROTULO_ESTAGIO_P1: Record<EstagioP1, string> = {
 export const ROTULO_ESTAGIO_P2: Record<EstagioP2, string> = {
   proposta_enviada: "Proposta enviada",
   em_negociacao: "Negociação",
-  ganho: "Ganho",
+  // ficha de pedido (0051): ganho é o pedido de venda; pagamento_confirmado
+  // só chega com contrato assinado e pago, a venda realizada
+  ganho: "Pedido de venda",
   contrato_gerado: "Contrato gerado",
   aguardando_assinatura: "Aguardando assinatura",
   assinado: "Assinado",
   cobranca_gerada: "Cobrança gerada",
-  pagamento_confirmado: "Pagamento confirmado",
+  pagamento_confirmado: "Venda realizada",
   nota_fiscal_emitida: "Nota fiscal emitida",
   consulta_prenatal_agendada: "Consulta pré-natal agendada",
   consulta_realizada: "Consulta realizada",
@@ -86,6 +93,64 @@ export const ROTULO_ESTAGIO_P2: Record<EstagioP2, string> = {
   cancelado: "Cancelado",
   distrato: "Distrato",
   intercorrencia: "Intercorrência",
+};
+
+/**
+ * Pipeline 3 (atendimento, PRD 7.3) e pipeline 4 (pós-venda, PRD 7.4):
+ * colunas só de leitura. O estado muda por registros e automações, nunca por
+ * arrastar, então aqui não há tabela de transições.
+ */
+export const ORDEM_P3: readonly EstadoAcompanhamento[] = [
+  "aguardando",
+  "ativo",
+  "em_execucao",
+  "ultima_visita_realizada",
+  "pendencias",
+  "encerrado",
+  "suspenso",
+  "interrompido_familia",
+  "interrompido_clinico",
+  "intercorrencia",
+];
+
+export const ROTULO_ESTADO_ACOMPANHAMENTO: Record<
+  EstadoAcompanhamento,
+  string
+> = {
+  aguardando: "Aguardando início",
+  ativo: "Ativo",
+  em_execucao: "Em execução",
+  ultima_visita_realizada: "Última visita realizada",
+  pendencias: "Pendências",
+  encerrado: "Encerrado",
+  suspenso: "Suspenso",
+  interrompido_familia: "Interrompido pela família",
+  interrompido_clinico: "Interrompido por decisão clínica",
+  intercorrencia: "Intercorrência",
+};
+
+export const ORDEM_P4: readonly EstagioPosVenda[] = [
+  "protocolo_ultimo_dia_concluido",
+  "pesquisa_enviada",
+  "pesquisa_respondida",
+  "classificado",
+  "acao_executada",
+  "arquivado",
+];
+
+export const ROTULO_ESTAGIO_P4: Record<EstagioPosVenda, string> = {
+  protocolo_ultimo_dia_concluido: "Último dia concluído",
+  pesquisa_enviada: "Pesquisa enviada",
+  pesquisa_respondida: "Pesquisa respondida",
+  classificado: "Classificado",
+  acao_executada: "Ação executada",
+  arquivado: "Arquivado",
+};
+
+export const ROTULO_CLASSIFICACAO_NPS: Record<ClassificacaoNps, string> = {
+  promotor: "Promotor",
+  neutro: "Neutro",
+  detrator: "Detrator",
 };
 
 export function rotuloEstagio(
@@ -155,6 +220,14 @@ const TRANSICOES_P2: readonly Transicao[] = [
   },
   { de: "qualificado", para: "proposta_enviada", papelMinimo: "comercial" },
   { de: "nutricao", para: "proposta_enviada", papelMinimo: "comercial" },
+  // pedido de venda direto do P1 (0051: cartão-presente e família que decide
+  // sem sessão)
+  { de: "novo", para: "ganho", papelMinimo: "comercial" },
+  { de: "em_conversa_ia", para: "ganho", papelMinimo: "comercial" },
+  { de: "qualificado", para: "ganho", papelMinimo: "comercial" },
+  { de: "sessao_venda_agendada", para: "ganho", papelMinimo: "comercial" },
+  { de: "sessao_venda_realizada", para: "ganho", papelMinimo: "comercial" },
+  { de: "nutricao", para: "ganho", papelMinimo: "comercial" },
   // linha principal (0006: "automatica" só isenta o usuário quando a
   // chamada vem do sistema; com sessão, continua exigindo o papel_minimo,
   // então entra aqui também, ver docs/sessoes/p15-p17-pipeline.md item 1)
@@ -466,3 +539,73 @@ export const ROTULO_PAPEL_PESSOA: Record<
   responsavel: "Responsável",
   presenteador: "Quem está presenteando",
 };
+
+/**
+ * Próximo passo da linha principal de cada cartão, em frase de quem usa
+ * (botão "Próximo passo" do painel de detalhes). Não decide permissão: quem
+ * barra de verdade é `privado.transicionar`. Do estágio "Sessão realizada" o
+ * passo é montar a proposta, que mora na ficha da família.
+ */
+export type ProximoPasso =
+  | {
+      tipo: "mover";
+      estagio: EstagioP1 | EstagioP2;
+      /** Texto do botão: "Marcar como qualificado". */
+      rotuloBotao: string;
+      /** Papel mínimo que confirma essa passagem. */
+      papelMinimo: Papel | null;
+    }
+  | { tipo: "proposta"; rotuloBotao: string };
+
+const BOTAO_P1: Partial<Record<EstagioP1, { para: EstagioP1; botao: string }>> =
+  {
+    novo: { para: "em_conversa_ia", botao: "Iniciar a conversa" },
+    em_conversa_ia: { para: "qualificado", botao: "Marcar como qualificado" },
+    qualificado: {
+      para: "sessao_venda_agendada",
+      botao: "Agendar a sessão de venda",
+    },
+    sessao_venda_agendada: {
+      para: "sessao_venda_realizada",
+      botao: "Registrar sessão realizada",
+    },
+    nutricao: { para: "em_conversa_ia", botao: "Retomar a conversa" },
+  };
+
+export function proximoPasso(
+  pipeline: NumeroPipeline,
+  de: EstagioP1 | EstagioP2 | null,
+): ProximoPasso | null {
+  if (!de) return null;
+  if (pipeline === 1) {
+    if (de === "sessao_venda_realizada") {
+      return { tipo: "proposta", rotuloBotao: "Montar a proposta" };
+    }
+    const passo = BOTAO_P1[de as EstagioP1];
+    if (!passo) return null;
+    const regra = TRANSICOES_P1.find(
+      (t) => t.de === de && t.para === passo.para,
+    );
+    return {
+      tipo: "mover",
+      estagio: passo.para,
+      rotuloBotao: passo.botao,
+      papelMinimo: regra?.papelMinimo ?? null,
+    };
+  }
+  const regra = TRANSICOES_P2.find(
+    (t) =>
+      t.de === de &&
+      t.para !== "perdido" &&
+      t.para !== "cancelado" &&
+      t.para !== "distato" &&
+      t.para !== "intercorrencia",
+  );
+  if (!regra) return null;
+  return {
+    tipo: "mover",
+    estagio: regra.para as EstagioP2,
+    rotuloBotao: `Avançar para ${rotuloEstagio(2, regra.para as EstagioP2)}`,
+    papelMinimo: regra.papelMinimo ?? null,
+  };
+}

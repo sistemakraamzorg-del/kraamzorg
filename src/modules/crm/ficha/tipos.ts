@@ -1,3 +1,4 @@
+import type { EtiquetaMotivo } from "./lista-familias";
 import type {
   CartaoOportunidade,
   EstadoSensivel,
@@ -110,6 +111,8 @@ export interface FamiliaListaTela {
   /** Estágio da oportunidade mais recente; null quando o papel não vê o pipeline. */
   estagio: string | null;
   proximoPasso: ProximoPassoTela | null;
+  /** Revisão 1: o que a família tem pendente com a equipe (do estágio). */
+  etiqueta: EtiquetaMotivo | null;
 }
 
 export type { PapelPessoa, EventoLinhaDoTempo };

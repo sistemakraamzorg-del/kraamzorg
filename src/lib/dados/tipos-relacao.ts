@@ -290,7 +290,7 @@ export interface PortalFamiliaRepositorio {
 }
 
 export type SituacaoPedidoLink =
-  "ok" | "nao_encontrado" | "limite" | "indisponivel";
+  "ok" | "nao_encontrado" | "limite" | "indisponivel" | "fechado";
 
 /**
  * Passos abertos, sem usuário logado (só o servidor, depois do Turnstile):
@@ -326,8 +326,33 @@ export interface DadosCandidatura {
   consentimentoVersao: string;
 }
 
+export type TipoAnexoCandidata = "curriculo" | "diploma" | "outro";
+
+export interface AnexoCandidata {
+  id: string;
+  tipo: TipoAnexoCandidata;
+  tamanhoBytes: number;
+  origem: "coordenacao" | "pagina_publica";
+  criadoEm: string;
+}
+
+/** Anexos de uma candidata e os limites do parâmetro (0063). O caminho nunca sai do servidor. */
+export interface AnexosCandidata {
+  maxBytes: number | null;
+  maxArquivos: number | null;
+  itens: AnexoCandidata[];
+}
+
+export interface PedidoAnexo {
+  candidataId: string;
+  tipo: TipoAnexoCandidata;
+  caminho: string;
+  tamanhoBytes: number;
+}
+
 export type ResultadoCandidatura =
-  | { situacao: "recebido" }
+  /** `candidataId` só existe para candidata nova: o servidor grava os anexos nela. */
+  | { situacao: "recebido"; candidataId?: string }
   | { situacao: "desligada" }
   | { situacao: "limite"; minutos: number | null }
   | { situacao: "corrigir"; erros: Record<string, string> };
@@ -356,6 +381,13 @@ export interface RelacaoPublicaRepositorio {
     dados: DadosCandidatura,
     origem: string | null,
   ): Promise<ResultadoCandidatura>;
+  /** Tamanho máximo e quantidade de anexos por envio (parametro.anexos_pessoas). */
+  limitesCandidatura(): Promise<{
+    maxBytes: number | null;
+    maxArquivos: number | null;
+  }>;
+  /** Anexo da candidata que acabou de entrar pela página pública. */
+  anexarCandidatura(pedido: PedidoAnexo): Promise<"ok" | "limite" | "recusado">;
 }
 
 // --- P50 · Parceiros médicos e indicações ---------------------------------------
@@ -448,6 +480,81 @@ export interface ParceirosRepositorio {
   relatorio(filtro: FiltroPeriodo): Promise<RelatorioIndicacoes>;
 }
 
+// --- 0064 · Base única de médicos (Auditoria 2, itens 45 a 47) -----------------
+
+/** Médico parceiro (relacionamento, P50) ou médico assistente (acompanha famílias). */
+export type ClassificacaoMedico = "parceiro" | "assistente";
+
+export interface MedicoBase {
+  medicoId: string;
+  nome: string;
+  especialidade: EspecialidadeMedico;
+  classificacao: ClassificacaoMedico;
+  crm: string | null;
+  crmUf: string | null;
+  hospital: string | null;
+  telefoneE164: string | null;
+  email: string | null;
+  /** Quantas famílias têm este médico ligado. */
+  familias: number;
+}
+
+/** Onde a equipe confere o CRM (parametro.medicos_conferencia). */
+export interface LinkConferencia {
+  rotulo: string;
+  url: string;
+}
+
+export interface ResultadoBuscaMedicos {
+  itens: MedicoBase[];
+  /** Por UF ("SP") e "outras". */
+  conferencia: Record<string, LinkConferencia>;
+}
+
+export interface PedidoMedicoBase {
+  medicoId: string | null;
+  nome: string;
+  especialidade: EspecialidadeMedico;
+  classificacao: ClassificacaoMedico;
+  crm: string;
+  crmUf: string;
+  telefone: string;
+  email: string;
+  hospital: string;
+}
+
+/** Contato do médico na família, com o elo com a base quando houver. */
+export interface MedicoDaFamilia {
+  id: string;
+  especialidade: EspecialidadeMedico;
+  nome: string;
+  telefoneE164: string | null;
+  email: string | null;
+  hospital: string | null;
+  base: {
+    medicoId: string;
+    classificacao: ClassificacaoMedico;
+    crm: string | null;
+    crmUf: string | null;
+  } | null;
+}
+
+export interface MedicosRepositorio {
+  buscar(
+    termo: string,
+    classificacao?: ClassificacaoMedico | null,
+  ): Promise<ResultadoBuscaMedicos>;
+  salvar(pedido: PedidoMedicoBase): Promise<string>;
+  /** Liga o médico da base à família; não copia nem duplica a base. */
+  ligarFamilia(
+    familiaId: string,
+    medicoId: string,
+    especialidade: EspecialidadeMedico | null,
+    origem: "prenatal" | "coordenacao",
+  ): Promise<void>;
+  daFamilia(familiaId: string): Promise<MedicoDaFamilia[]>;
+}
+
 // --- P51 · Tarefas por equipe, manuais, treinamentos e talentos ----------------
 
 export interface EquipeTarefas {
@@ -486,8 +593,33 @@ export interface VisaoTarefasEquipe {
   tarefas: TarefaEquipe[];
 }
 
+export interface PedidoTarefaEquipe {
+  titulo: string;
+  /** Pessoa responsável; vazio = sem pessoa definida. */
+  responsavelId?: string | null;
+  /** Equipe responsável quando ainda não há pessoa. */
+  papelResponsavel?: string | null;
+  familiaId?: string | null;
+  /** Instante ISO do prazo. */
+  venceEm?: string | null;
+  prioridade?: Enums<"prioridade">;
+}
+
+/**
+ * Leitura (0027) e ações do quadro (0046: api.tarefa_criar, tarefa_mudar_estado,
+ * tarefa_atribuir). Concluir continua em `tarefas.concluirTarefa`, que usa
+ * api.tarefa_concluir. Antes de a 0046 ser aplicada, as ações lançam
+ * ErroRepositorio "funcao_pendente".
+ */
 export interface TarefasEquipeRepositorio {
   visao(): Promise<VisaoTarefasEquipe>;
+  /** Devolve o id da tarefa criada. */
+  criar(pedido: PedidoTarefaEquipe): Promise<string>;
+  mudarEstado(
+    tarefaId: string,
+    status: "aberta" | "em_andamento",
+  ): Promise<void>;
+  atribuir(tarefaId: string, responsavelId: string): Promise<void>;
 }
 
 export type CategoriaManual = "manual" | "protocolo";
@@ -704,6 +836,10 @@ export interface TalentosRepositorio {
   salvar(pedido: PedidoCandidata): Promise<string>;
   mudarEstado(candidataId: string, estado: EstadoCandidata): Promise<void>;
   avaliar(pedido: PedidoAvaliacao): Promise<ResultadoAvaliacao>;
+  anexos(candidataId: string): Promise<AnexosCandidata>;
+  anexar(pedido: PedidoAnexo): Promise<string>;
+  /** Caminho do anexo no storage, para assinar a URL curta (grava a abertura no log). */
+  caminhoAnexo(anexoId: string): Promise<string>;
 }
 
 /** Tudo do relacionamento da fase 3, com as permissões de quem está logado. */
@@ -712,6 +848,7 @@ export interface RelacaoRepositorio {
   copiloto: CopilotoRepositorio;
   acessoFamilia: AcessoFamiliaRepositorio;
   parceiros: ParceirosRepositorio;
+  medicos: MedicosRepositorio;
   tarefasEquipe: TarefasEquipeRepositorio;
   manuais: ManuaisRepositorio;
   talentos: TalentosRepositorio;

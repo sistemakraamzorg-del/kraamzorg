@@ -10,28 +10,59 @@ export const textos = {
   paginaTitulo: (dia: number) => `Checklist do D${dia}`,
   voltarParaHoje: "Voltar para Hoje",
   diaDeTotal: (dia: number, total: number) => `D${dia} de ${total}`,
-  etapa: (atual: number, total: number) => `Etapa ${atual} de ${total}`,
-  verEtapas: (atual: number, total: number) =>
-    `Etapa ${atual} de ${total}. Ver todas as etapas`,
-  etapas: "Etapas",
+  linhaEvolucao: {
+    titulo: "Linha de evolução da família",
+    estaVisita: "esta visita",
+  },
+  regrasRegistro: {
+    titulo: "Regras do registro",
+    itens: [
+      [
+        "Assinado não muda.",
+        "Depois de assinar, o registro não se edita. Uma correção vira um adendo, com o seu nome e o motivo.",
+      ],
+      [
+        "Toda abertura fica no histórico.",
+        "Abrir um registro também fica guardado, com o nome de quem abriu, e não só alterar.",
+      ],
+      [
+        "Funciona sem sinal.",
+        "O que você preenche fica salvo no aparelho e sobe sozinho quando a conexão voltar.",
+      ],
+      [
+        "Com o seu nome.",
+        "Cada ficha fica ligada à enfermeira que a preencheu.",
+      ],
+    ],
+  },
+  /** Partes da ficha de visita (reunião de 15/10). */
+  verEtapas: "Ver todas as partes da visita",
+  etapas: "Partes da visita",
+  abasRotulo: "Blocos da visita",
+  blocoAberto: "Bloco aberto",
   respondidasNaEtapa: (n: number, total: number) =>
     total === 1
       ? `${n} de 1 pergunta respondida`
       : `${n} de ${total} respondidas`,
-  etapaRespondida: "Tudo respondido nesta etapa",
-  /** Legenda do anel da visita inteira, no bloco da etapa [polimento]. */
+  etapaRespondida: "Tudo respondido neste bloco",
+  /** Legenda do anel da visita inteira, no bloco aberto [polimento]. */
   daVisita: "da visita",
   visitaRespondida: (pct: number) => `${pct}% da visita respondida`,
   etapasAjuda:
-    "Toque numa etapa para ir direto a ela. Dá para avançar com pendências; o que falta aparece na última etapa.",
+    "Toque numa parte para ir direto a ela. Dá para entrar e sair de qualquer bloco sem perder o que preencheu; o que falta aparece no encerramento.",
   estadoDaEtapa: {
     completa: "Completa",
     com_pendencia: "Com pendência",
     com_alerta: "Com alerta",
     nao_iniciada: "Não iniciada",
   },
-  voltar: "Voltar",
-  proximaEtapa: "Próxima etapa",
+  abertura: {
+    registrada: "Registrada",
+    travada:
+      "Abertura registrada. Ela fica fechada para não mudar sem querer.",
+    alterar: "Alterar a abertura",
+    fechar: "Fechar a abertura",
+  },
   registrarOutroSinal: "Registrar outro sinal de alerta",
   carregando:
     "Abrindo o checklist. O que você já respondeu neste aparelho volta sozinho.",
@@ -41,7 +72,7 @@ export const textos = {
     "A coordenação clínica precisa aprovar a versão do checklist antes de usá-lo nas visitas. Avise a coordenação.",
   visitaNaoIniciadaTitulo: "A visita ainda não foi iniciada",
   visitaNaoIniciadaTexto:
-    "Inicie a visita em Hoje para abrir o checklist. Os dados de data e horário vêm do check-in.",
+    "Inicie a visita em Hoje para abrir o checklist. A data e o horário vêm do botão Cheguei.",
 
   sincronizacao: {
     local: "Salvo no aparelho",
@@ -120,8 +151,8 @@ export const textos = {
   },
 
   alerta: {
-    ligar: "Ligar para a supervisão",
-    ligarSemNumero: "Ligue para a supervisão médica",
+    ligar: "Ligar para a coordenação clínica",
+    ligarSemNumero: "Ligue para a coordenação clínica",
     registrar: "Registrar acionamento",
     registrarCurto: "Registrar",
     antesDeFechar:
@@ -169,7 +200,7 @@ export const textos = {
       "Sinais do protocolo que não têm campo no checklist. Escolha o que você observou; a conduta aprovada aparece em seguida.",
     desligadoTitulo: "A lista de sinais ainda espera a validação clínica",
     desligadoTexto:
-      "A coordenação clínica precisa validar a lista antes de ela aparecer aqui. Se houver qualquer sinal de alerta agora, ligue para a supervisão médica.",
+      "A coordenação clínica precisa validar a lista antes de ela aparecer aqui. Se houver qualquer sinal de alerta agora, ligue para a coordenação clínica.",
     grupos: {
       puerpera: "Puérpera",
       saude_mental: "Saúde mental",
@@ -181,7 +212,7 @@ export const textos = {
     registrar: "Registrar sinal",
     jaRegistrado: "Este sinal já está registrado nesta visita.",
     registrado:
-      "Sinal registrado. A coordenação foi avisada assim que houver sinal.",
+      "Sinal registrado. A coordenação é avisada assim que o celular tiver conexão.",
     escolha: "Escolha um sinal da lista.",
   },
 
@@ -216,11 +247,11 @@ export const textos = {
     assinando: "Assinando",
     assinadoAs: (hora: string) => `Assinado às ${hora}.`,
     sobeQuandoHouverSinal: "Sobe quando houver sinal.",
-    servidorRecebeu: "O servidor recebeu o registro.",
+    servidorRecebeu: "O registro chegou ao sistema.",
     falhou:
       "Não foi possível assinar agora. O que você respondeu continua salvo no aparelho. Tente de novo.",
     recusado:
-      "O servidor não aceitou o registro. Nada foi gravado e o que você respondeu continua no aparelho.",
+      "O sistema não aceitou o registro. Nada foi gravado e o que você respondeu continua no aparelho. Avise a coordenação.",
     proximaVisita: "Voltar para Hoje",
   },
 
@@ -277,9 +308,9 @@ export const textos = {
   },
 
   fila: {
-    titulo: "Fila do aparelho",
+    titulo: "O que espera para subir",
     vazia:
-      "Nada espera para subir. Tudo o que você fez neste aparelho já chegou ao servidor.",
+      "Nada espera para subir. Tudo o que você fez neste aparelho já chegou ao sistema.",
     comItens: (n: number) =>
       n === 1
         ? "1 item espera no aparelho e sobe sozinho quando a conexão voltar, na ordem em que foi salvo."

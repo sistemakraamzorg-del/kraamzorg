@@ -33,6 +33,10 @@ const PUBLICAS = [
   // Pesquisa de satisfação da família (P42): sem sessão, protegida pelo token
   // de uso único, pela validade, pelo limite de tentativas e pelo Turnstile.
   "/pesquisa",
+  // Link curto do relatório de evolução que a enfermeira manda ao médico
+  // ([15/10]): sem sessão, protegido pelo token de 18 bytes, pela validade e
+  // pelo limite de tentativas. Só redireciona para o PDF.
+  "/r",
   // Instalação guiada do aplicativo (P11): quem recebe o link do guia ainda
   // não entrou. Sem dado nenhum.
   "/instalar",

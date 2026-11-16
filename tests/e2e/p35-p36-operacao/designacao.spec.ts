@@ -4,7 +4,7 @@ import {
   semRolagemLateral,
   semViolacaoGrave,
 } from "../apoio/entrar";
-import { abrirAlocacao, cartaoRadar } from "./apoio";
+import { abrirAlocacao, abrirGruposDoRadar, cartaoRadar } from "./apoio";
 
 /**
  * P36 (aceite): a recusa da titular aciona o backup e avisa a coordenação.
@@ -84,6 +84,7 @@ test("a coordenação oferece a titular e atribui direto o backup em urgência",
 
   // No radar, os dois aparecem no cartão da família.
   await page.goto("/radar");
+  await abrirGruposDoRadar(page);
   const cartao = cartaoRadar(page, "Família Teste Lírio");
   await expect(cartao.getByText("Profissional Teste Sul 1")).toBeVisible();
   await expect(cartao.getByText("Profissional Teste Sul 3")).toBeVisible();
@@ -98,17 +99,18 @@ test("o radar mostra a janela do parto, quem está sem contato e a ocupação po
     page.getByRole("heading", { level: 1, name: "Radar" }),
   ).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Na janela do parto" }),
+    page.locator("summary", { hasText: "Na janela do parto" }),
   ).toBeVisible();
 
   // Ipê passou da janela, com titular e sem contato há mais de dez dias.
+  await abrirGruposDoRadar(page);
   const ipe = cartaoRadar(page, "Família Teste Ipê");
   await expect(ipe.getByText("Sem backup")).toBeVisible();
   await expect(ipe.getByText(/Sem contato há/)).toBeVisible();
 
   // Margarida já nasceu: espera a alta.
   await expect(
-    page.getByRole("heading", { name: "Já nasceram, aguardando a alta" }),
+    page.locator("summary", { hasText: "Já nasceram, aguardando a alta" }),
   ).toBeVisible();
   await expect(
     cartaoRadar(page, "Família Teste Margarida").getByRole("link", {
@@ -117,9 +119,11 @@ test("o radar mostra a janela do parto, quem está sem contato e a ocupação po
   ).toBeVisible();
 
   await expect(
-    page.getByRole("heading", { name: "Ocupação por praça" }),
+    page.getByRole("heading", { name: "Capacidade projetada" }),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "São Paulo" })).toBeVisible();
+  await expect(
+    page.getByRole("progressbar", { name: /^São Paulo, semana de/ }).first(),
+  ).toBeVisible();
 
   await semViolacaoGrave(page);
   await semRolagemLateral(page);

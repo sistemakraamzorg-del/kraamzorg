@@ -105,7 +105,9 @@ export function criarConfiguracoesModuloSupabase({
       const pacotes = exigir(
         await cliente
           .from("pacote")
-          .select("id, nome, linha, dias, gemelar, pagina_pdf, ordem, ativo")
+          .select(
+            "id, nome, linha, dias, gemelar, pagina_pdf, ordem, ativo, sob_medida",
+          )
           .order("ordem"),
         "pacotes",
       );
@@ -127,6 +129,7 @@ export function criarConfiguracoesModuloSupabase({
         paginaPdf: p.pagina_pdf,
         ordem: p.ordem,
         ativo: p.ativo,
+        sobMedida: p.sob_medida,
         versoes: versoes
           .filter((v) => v.pacote_id === p.id)
           .map((v): VersaoPacote => ({
@@ -156,6 +159,7 @@ export function criarConfiguracoesModuloSupabase({
           | "pagina_pdf"
           | "ordem"
           | "ativo"
+          | "sob_medida"
         >
       >(
         await cliente
@@ -166,9 +170,12 @@ export function criarConfiguracoesModuloSupabase({
             dias: pedido.dias,
             gemelar: pedido.gemelar,
             pagina_pdf: pedido.paginaPdf,
+            sob_medida: pedido.sobMedida,
             criado_por: usuarioId,
           })
-          .select("id, nome, linha, dias, gemelar, pagina_pdf, ordem, ativo")
+          .select(
+            "id, nome, linha, dias, gemelar, pagina_pdf, ordem, ativo, sob_medida",
+          )
           .maybeSingle(),
         "criar pacote",
       );
@@ -194,6 +201,7 @@ export function criarConfiguracoesModuloSupabase({
         paginaPdf: pacote.pagina_pdf,
         ordem: pacote.ordem,
         ativo: pacote.ativo,
+        sobMedida: pacote.sob_medida,
       };
     },
 

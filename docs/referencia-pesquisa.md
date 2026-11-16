@@ -4,20 +4,21 @@ Fonte da pesquisa nativa do pós-venda (P42, PRD 7.4, K-12). Este arquivo diz o 
 
 ## Estado da transcrição
 
-**As perguntas do formulário atual do Google Forms ainda não foram transcritas.** O arquivo do formulário não está no repositório e não entra nele: fica no Drive da Kraamzorg, para leitura humana (CLAUDE.md, Segurança e LGPD). O que está na pesquisa nativa é a transcrição parcial abaixo, montada com o que o PRD 7.4 e o seed citam. As quatro perguntas do meio são provisórias.
-
-[confirmar] Edilaine: abrir o formulário atual, conferir cada pergunta contra a tabela abaixo, corrigir o texto e a ordem, e dizer quais perguntas do formulário antigo entram na pesquisa nativa. A mudança se faz editando `parametro.pesquisa_perguntas` (Configurações), sem código. O banco valida qualquer lista no mesmo formato.
+**Transcrita em 04/11/2026** do formulário atual do Google Forms ("Pesquisa de Satisfação Kraamzorg Brasil"), migration 0069. Nome da paciente e data do atendimento saem (a resposta já vem ligada à família) e o nome da enfermeira virou a escolha "Quem cuidou de vocês?" (0067). A grade de cinco aspectos virou cinco perguntas de opção com a mesma escala.
 
 ## Perguntas
 
-| Id                      | Tipo             | Obrigatória | Texto                                                                                                              | Origem                                                                      |
-| :---------------------- | :--------------- | :---------- | :----------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------- |
-| `nps`                   | escala de 0 a 10 | sim         | De 0 a 10, o quanto você recomendaria a Kraamzorg a uma pessoa querida?                                            | PRD 7.4 (pergunta NPS). Extremos: "Nada provável" e "Muito provável".       |
-| `recomendaria`          | opção            | não         | Você recomendaria o acompanhamento a outras famílias? (com certeza, provavelmente, talvez, provavelmente não, não) | Provisória [confirmar].                                                     |
-| `destaque`              | texto            | não         | O que mais fez diferença para vocês nesses dias?                                                                   | Provisória [confirmar].                                                     |
-| `sugestao`              | texto            | não         | Tem algo que a gente poderia fazer melhor?                                                                         | Provisória [confirmar].                                                     |
-| `depoimento_autorizado` | sim ou não       | sim         | Podemos usar o seu depoimento, com o seu primeiro nome, para contar a outras famílias como foi?                    | PRD 7.4 e K-12 (autorização). Texto do consentimento [confirmar: jurídico]. |
-| `autorizacao_imagem`    | sim ou não       | sim         | Podemos usar imagens do acompanhamento que vocês compartilharam em nossos materiais?                               | PRD 7.4 e K-12 (autorização). Texto do consentimento [confirmar: jurídico]. |
+| Id | Tipo | Obrigatória | Origem no Forms |
+| :-- | :-- | :-- | :-- |
+| `destaque` | texto | não | O que você considerou positivo |
+| `sugestao` | texto | não | O que você aponta de negativo |
+| `nota_enfermeira` | escala de 0 a 10 | não | Nota da enfermeira (Péssimo a Excelente). É a média que aparece para a enfermeira |
+| `aspecto_pontualidade`, `aspecto_conhecimento`, `aspecto_empatia`, `aspecto_orientacoes`, `aspecto_higiene` | opção (muito insatisfeita a muito satisfeita) | não | Grade de aspectos do atendimento da enfermeira |
+| `agendamento` | opção de 1 a 5 | não | Facilidade de agendamento e suporte administrativo |
+| `recomendaria` | opção | não | Recomendaria a outras pessoas? (mesmas 5 respostas) |
+| `nps` | escala de 0 a 10 | sim | Não existe no Forms; K-12 pede. Só ela classifica a resposta |
+| `observacao` | texto | não | Observação, comentário, sugestão ou crítica |
+| `depoimento_autorizado`, `autorizacao_imagem` | sim ou não | sim | PRD 7.4 e K-12 |
 
 Regras que o banco impõe (`public.pesquisa_enviar`), qualquer que seja a lista cadastrada:
 
@@ -45,7 +46,6 @@ Corte em `parametro.pesquisa`: promotor de 9 a 10, neutro de 7 a 8, detrator aba
 
 ## Pendências
 
-- [confirmar] Edilaine: transcrever o formulário atual do Google Forms e fechar a lista de perguntas.
 - [confirmar] Jurídico: texto do consentimento de depoimento e de uso de imagem (LGPD).
 - [confirmar] Edilaine e Leonardo: corte de promotor, neutro e detrator, prazos das tarefas de depoimento, indicação e escuta, validade do link.
 - [confirmar] Leonardo: aprovação dos textos `pesquisa_*` (hoje em rascunho).

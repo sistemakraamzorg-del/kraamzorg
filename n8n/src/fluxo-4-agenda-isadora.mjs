@@ -6,6 +6,9 @@
 // agendar_reuniao, remarcar_reuniao, cancelar_reuniao e consultar_equipe são
 // `toolWorkflow` para este fluxo; a entrada B do fluxo 3 o chama com
 // `conferir_evento` e `consultar`).
+// Entrada C ([agenda-edilaine]): webhook do servidor do app para a tela
+// "Agenda da Edilaine" (horários livres, marcar com Meet, desfazer); nós em
+// `fluxo-4-entrada-equipe.mjs`.
 // Entrada B: a cada 30 minutos, compara as reuniões da Isadora dos próximos
 // dias com o calendário (evento movido atualiza a sessão; evento apagado
 // cancela a sessão e cria a tarefa da Edilaine). Não escreve à família.
@@ -30,6 +33,7 @@ import { aplicarConfiguracoesFluxo } from './lib/settings.mjs';
 import { idEstavel } from './lib/id-estavel.mjs';
 import { criarConstrutor, credencialDoConfig } from './lib/construtor.mjs';
 import { destinoUazapi, corpoEnvioTexto, CAMINHOS_UAZAPI } from './lib/uazapi.mjs';
+import { montarEntradaEquipe } from './fluxo-4-entrada-equipe.mjs';
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const DIR_CODE = path.join(AQUI, 'code');
@@ -619,6 +623,9 @@ export function montarFluxo(config) {
     ['$json.sessao_id', '$json.inicio', '$json.fim', '$json.status', '$json.link'],
     [-680, 1500],
   );
+
+  // Entrada C: agenda da equipe (tela do app)
+  montarEntradaEquipe({ c, config, fluxoChave, noCalendario, calendarios, calendarioDaReuniao });
 
   // -------------------------------------------------------------------------
   // Conexões

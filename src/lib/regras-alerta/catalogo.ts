@@ -198,8 +198,24 @@ export const CATALOGO_REGRAS: RegraAlerta[] = [
     descricao: "Fissuras mamilares graves ou com sinais inflamatórios",
     severidade: "prioritario",
     conduta: CONDUTA_PUERPERA_PRIORITARIO,
-    campo: "2.7.nts",
-    condicao: { campo: "2.7.nts", operador: ">=", valor: 4 },
+    campo: "2.7.nts_direita",
+    condicao: {
+      tipo: "ou",
+      condicoes: [
+        {
+          tipo: "comparacao",
+          campo: "2.7.nts_direita",
+          operador: "maior_igual",
+          valor: 4,
+        },
+        {
+          tipo: "comparacao",
+          campo: "2.7.nts_esquerda",
+          operador: "maior_igual",
+          valor: 4,
+        },
+      ],
+    },
     fonte: "clinico",
     nota: "Apêndice B: corte do NTS ≥ 4 ainda [clínico].",
   }),
@@ -345,8 +361,24 @@ export const CATALOGO_REGRAS: RegraAlerta[] = [
     descricao: "Fissuras profundas",
     severidade: "prioritario",
     conduta: CONDUTA_AM_PRIORITARIO,
-    campo: "2.7.nts",
-    condicao: { campo: "2.7.nts", operador: ">=", valor: 4 },
+    campo: "2.7.nts_direita",
+    condicao: {
+      tipo: "ou",
+      condicoes: [
+        {
+          tipo: "comparacao",
+          campo: "2.7.nts_direita",
+          operador: "maior_igual",
+          valor: 4,
+        },
+        {
+          tipo: "comparacao",
+          campo: "2.7.nts_esquerda",
+          operador: "maior_igual",
+          valor: 4,
+        },
+      ],
+    },
     fonte: "clinico",
     nota: "Apêndice B: corte do NTS ≥ 4 ainda [clínico].",
   }),

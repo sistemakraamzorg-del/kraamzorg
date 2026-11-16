@@ -23,6 +23,9 @@ async function pedirLink(page: Page, email: string) {
 }
 
 test("sem sessão, /familia leva para a entrada", async ({ page }) => {
+  // Sem o duplo, o script externo do Turnstile nunca termina de carregar e a
+  // página não fica ociosa (o axe espera por isso).
+  await dubleTurnstile(page);
   await page.goto("/familia");
   await expect(page).toHaveURL(/\/familia\/entrar/);
   await semRolagemLateral(page);

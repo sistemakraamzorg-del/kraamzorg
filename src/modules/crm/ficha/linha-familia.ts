@@ -5,7 +5,7 @@ import {
   textoIdadeGestacional,
 } from "../pipeline/idade-gestacional";
 import { rotuloEstagio } from "../pipeline/estagios";
-import { faseDaFamilia } from "./lista-familias";
+import { etiquetaDoEstagio, faseDaFamilia } from "./lista-familias";
 import type {
   FamiliaListaTela,
   ProximoPassoTela,
@@ -118,5 +118,6 @@ export function linhaDaFamilia(
     tempo: tempoDaFamilia(familia, fase, contexto.hoje),
     estagio: cartao && estagio ? rotuloEstagio(cartao.pipeline, estagio) : null,
     proximoPasso: cartao ? proximoPassoDa(cartao, contexto.usuarioId) : null,
+    etiqueta: etiquetaDoEstagio(cartao?.estagioP2 ?? null, fase),
   };
 }

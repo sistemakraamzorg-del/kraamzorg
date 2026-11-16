@@ -25,7 +25,7 @@ const FRASES: Record<string, string> = {
   sessao_ja_agendada:
     "Esta família já tem uma conversa marcada. Abra a conversa marcada para remarcar.",
   estagio_nao_permite_sessao:
-    "A oportunidade desta família está num estágio que não recebe conversa de orientação. Confira no pipeline.",
+    "A oportunidade desta família está num estágio que não recebe conversa de orientação. Confira em Vendas.",
   transferencia_invalida:
     "Essa transferência não é um pedido de conversa desta família. Abra a partir da fila de transferências.",
   sessao_inexistente:
@@ -61,13 +61,13 @@ export function fraseErroSessao(erro: unknown, acao: string): string {
   if (codigo && FRASES[codigo]) return FRASES[codigo];
   if (erro instanceof ErroRepositorio) {
     if (erro.codigo === "sem_permissao") {
-      return "O banco recusou: confira o seu papel e, se precisar, o código do aplicativo (MFA), e tente de novo.";
+      return "Seu acesso não permite fazer isso. Se deveria permitir, entre de novo com o código do aplicativo de verificação e tente outra vez.";
     }
     if (erro.codigo === "nao_encontrado") {
       return "Esse registro não está mais disponível. Atualize a tela.";
     }
     if (erro.codigo === "funcao_pendente") {
-      return "O banco ainda não tem essa função. Avise a equipe técnica; nada foi alterado.";
+      return "Esta ação ainda não está disponível no sistema. Nada foi alterado; avise a equipe técnica.";
     }
   }
   return `Não foi possível ${acao} agora. Nada foi alterado; tente de novo em instantes.`;
@@ -80,7 +80,7 @@ export function fraseErroSessao(erro: unknown, acao: string): string {
  */
 export const FEITO_SESSAO: Record<string, string> = {
   marcada:
-    "Conversa marcada. A família passou para Sessão agendada no pipeline e o lembrete da véspera já está nas tarefas.",
+    "Conversa marcada. A família passou para Sessão agendada em Vendas e o lembrete da véspera já está nas tarefas.",
   remarcada:
     "Conversa remarcada. O lembrete antigo saiu das tarefas e o novo entrou com a data certa.",
   desfecho_cancelada:
