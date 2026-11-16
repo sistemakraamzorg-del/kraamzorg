@@ -332,6 +332,7 @@ const esquemaGravacao = z.object({
     "Diga se a família autorizou a gravação.",
   ),
   transcricao: z.string(),
+  origem: z.enum(["colada", "arquivo"]).catch("colada"),
 });
 
 /** Consentimento e transcrição (P29 item 3), em sessao_venda_gravacao. */
@@ -344,6 +345,7 @@ export async function acaoRegistrarGravacao(
     sessaoId: texto(formulario, "sessaoId"),
     consentimento: texto(formulario, "consentimento"),
     transcricao: texto(formulario, "transcricao"),
+    origem: texto(formulario, "origemTranscricao"),
   });
   if (!dados.success) {
     return {
@@ -359,6 +361,7 @@ export async function acaoRegistrarGravacao(
       dados.data.sessaoId,
       autorizou,
       autorizou ? dados.data.transcricao || null : null,
+      dados.data.origem,
     );
   } catch (erro) {
     return { erro: fraseErroSessao(erro, "guardar a gravação") };

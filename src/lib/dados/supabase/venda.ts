@@ -5,6 +5,7 @@ import type { EstagioP1, EstagioP2, StatusHandoff } from "../tipos";
 import type {
   ContaProposta,
   GravacaoSessao,
+  OrigemTranscricao,
   Proposta,
   ResumoSessao,
   SessaoVenda,
@@ -31,6 +32,8 @@ const texto = (v: Json | undefined): string | null =>
 const numero = (v: Json | undefined): number =>
   typeof v === "number" ? v : Number(v ?? 0) || 0;
 const lista = (v: Json | undefined): Json[] => (Array.isArray(v) ? v : []);
+const origemDaTranscricao = (v: Json | undefined): OrigemTranscricao | null =>
+  v === "colada" || v === "arquivo" || v === "google" ? v : null;
 
 export function contaDoBanco(valor: Json | undefined): ContaProposta {
   const c = objeto(valor);
@@ -334,17 +337,22 @@ export function criarVendaSupabase(
         consentimentoVersao: texto(g.consentimento_versao),
         consentimentoEm: texto(g.consentimento_em),
         transcricao: texto(g.transcricao),
+        transcricaoOrigem: origemDaTranscricao(g.transcricao_origem),
+        transcricaoChegaSozinha: g.transcricao_google_ativa === true,
         resumo: resumoDoBanco(g.resumo),
       };
     },
 
-    async registrarGravacao(sessaoId, consentimento, transcricao) {
+    async registrarGravacao(sessaoId, consentimento, transcricao, origem) {
       exigir(
         await api().rpc("registrar_gravacao_sessao_venda", {
           sessao_id: sessaoId,
           consentimento,
           transcricao: transcricao ?? undefined,
-        }),
+          // ponytail: só manda a origem quando não é a padrão, para "Guardar"
+          // seguir funcionando num banco ainda sem a 0091 (texto colado).
+          ...(origem === "arquivo" ? { origem } : {}),
+        } as { sessao_id: string; consentimento: boolean; transcricao?: string }),
         "api.registrar_gravacao_sessao_venda",
       );
     },

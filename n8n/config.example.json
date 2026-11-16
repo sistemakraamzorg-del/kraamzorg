@@ -87,6 +87,13 @@
     "calendarIdsOcupacao": []
   },
 
+  "_comentario_transcricaoGoogle": "[R6d] Fluxo 4, entrada D: de quantos em quantos minutos o n8n pergunta ao banco as reuniões sem transcrição (o espaçamento por reunião, a espera e a janela moram em parametro.transcricao_google; ligar e desligar é parametro.transcricao_google_ativa). credencial e tipoCredencial: a credencial Google que exporta o Doc pelo Drive; padrão, a mesma do Google Calendar com o escopo https://www.googleapis.com/auth/drive.meet.readonly acrescentado em Custom Scopes (docs/sessoes/r6d-transcricao-google.md).",
+  "transcricaoGoogle": {
+    "verificarACadaMinutos": 10,
+    "credencial": "googleCalendar",
+    "tipoCredencial": "googleCalendarOAuth2Api"
+  },
+
   "uazapi": {
     "urlBase": "https://exemplo-nao-real.uazapi.com",
     "instancia": "kraamzorg-exemplo"

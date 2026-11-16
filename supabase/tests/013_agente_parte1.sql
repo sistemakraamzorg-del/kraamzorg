@@ -133,7 +133,9 @@ select set_eq(
             -- ganha esta linha na próxima revisão do PRD
             ('janela_followup'),
             -- 0075 (Revisão 2, D-22): aviso à coordenadora da reunião confirmada
-            ('aviso_coordenacao_reuniao') $$,
+            ('aviso_coordenacao_reuniao'),
+            -- 0091 (R6d): transcrição do Google Meet, só ids na ida e só escrita na volta
+            ('reunioes_sem_transcricao'), ('gravar_transcricao_google') $$,
   'n8n_agente executa exatamente as funções do Apêndice A');
 select is_empty(
   $$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace

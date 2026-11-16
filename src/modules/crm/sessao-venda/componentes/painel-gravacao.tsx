@@ -11,6 +11,7 @@ import type { GravacaoSessao } from "@/lib/dados/tipos-venda";
 import { formatarDataHora } from "@/lib/formatacao";
 import { acaoRegistrarGravacao } from "../acoes";
 import { estadoInicialSessao } from "../estado-acoes";
+import { ORIGEM_TRANSCRICAO, TRANSCRICAO_CHEGA_SOZINHA } from "../mensagens";
 import { textoDaTranscricao } from "../resumo";
 
 /**
@@ -42,6 +43,14 @@ export function PainelGravacao({
   const [avisoArquivo, definirAvisoArquivo] = React.useState<string | null>(
     null,
   );
+  // [R6d] O banco só troca a origem quando o texto muda.
+  const [origem, definirOrigem] = React.useState<"colada" | "arquivo">(
+    "colada",
+  );
+  const chegaSozinha =
+    gravacao?.consentimento === true &&
+    gravacao.transcricaoChegaSozinha &&
+    !gravacao.transcricao;
   const idArquivo = React.useId();
 
   async function lerArquivo(arquivo: File | undefined) {
@@ -55,6 +64,7 @@ export function PainelGravacao({
     }
     try {
       definirTranscricao(textoDaTranscricao(await arquivo.text()));
+      definirOrigem("arquivo");
     } catch {
       definirAvisoArquivo(
         "Não deu para ler esse arquivo. Abra no computador e cole o texto no campo.",
@@ -66,6 +76,7 @@ export function PainelGravacao({
     <form action={acao} className="flex flex-col gap-5">
       <input type="hidden" name="sessaoId" value={sessaoId} />
       <input type="hidden" name="consentimento" value={consentimento} />
+      <input type="hidden" name="origemTranscricao" value={origem} />
 
       {termo ? (
         <div className="rounded-2 bg-superficie-2 flex flex-col gap-2 p-4">
@@ -108,10 +119,23 @@ export function PainelGravacao({
             multilinha
             linhas={10}
             value={transcricao}
-            onChange={(evento) => definirTranscricao(evento.target.value)}
+            onChange={(evento) => {
+              definirTranscricao(evento.target.value);
+              definirOrigem("colada");
+            }}
             opcional
             descricao="Cole o texto que a reunião gerou ou escolha o arquivo de texto. Não precisa de áudio."
           />
+          {gravacao?.transcricao && gravacao.transcricaoOrigem ? (
+            <p className="text-apoio text-texto-2">
+              {ORIGEM_TRANSCRICAO[gravacao.transcricaoOrigem]}
+            </p>
+          ) : null}
+          {chegaSozinha ? (
+            <p className="text-apoio text-texto-2 max-w-leitura">
+              {TRANSCRICAO_CHEGA_SOZINHA}
+            </p>
+          ) : null}
           <div className="flex flex-wrap items-center gap-3">
             <label
               htmlFor={idArquivo}

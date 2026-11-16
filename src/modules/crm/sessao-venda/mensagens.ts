@@ -3,6 +3,7 @@ import {
   codigoVenda,
   ErroRepositorio,
 } from "@/lib/dados/erros";
+import type { OrigemTranscricao } from "@/lib/dados/tipos-venda";
 
 /**
  * Frases para as recusas das funções de sessão de venda (0018_venda.sql,
@@ -109,6 +110,20 @@ export function fraseErroSessao(erro: unknown, acao: string): string {
   }
   return `Não foi possível ${acao} agora. Nada foi alterado; tente de novo em instantes.`;
 }
+
+/** [R6d] De onde veio a transcrição guardada, no bloco da gravação. */
+export const ORIGEM_TRANSCRICAO: Record<OrigemTranscricao, string> = {
+  colada: "Transcrição colada na tela.",
+  arquivo: "Transcrição lida de um arquivo de texto.",
+  google: "Transcrição que chegou sozinha do Google Meet.",
+};
+
+/**
+ * [R6d] Com parametro.transcricao_google_ativa ligado, a sessão marcada com
+ * evento no Google e a transcrição ainda vazia.
+ */
+export const TRANSCRICAO_CHEGA_SOZINHA =
+  "A transcrição do Google Meet chega sozinha alguns minutos depois do fim da reunião. Se preferir, cole o texto ou escolha o arquivo.";
 
 /**
  * Confirmações que a página da conversa mostra depois de uma ação que

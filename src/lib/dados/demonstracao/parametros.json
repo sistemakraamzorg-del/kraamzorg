@@ -539,6 +539,26 @@
     "descricao": "[v4.8] PRD 6.3, 21.3 e L-06: busca de dados na transcrição das reuniões por IA. Mandar a transcrição a um provedor de IA é envio de dado a terceiro: só liga com a aprovação escrita da controladora. Desligada, a tela mostra a transcrição e nenhuma sugestão. Ligada só aqui, na demonstração, com transcrições fictícias, para as sugestões aparecerem; no banco (0077) nasce desligada até a aprovação da controladora."
   },
   {
+    "chave": "transcricao_google_ativa",
+    "valor": false,
+    "descricao": "[R6d] Busca automática da transcrição do Gemini (Google Meet) para a sessão de orientação. Desligada até a Kraamzorg ligar a transcrição no Workspace e dar à credencial Google do n8n a leitura dos arquivos do Meet no Drive. Desligada, nada é procurado e a transcrição entra colada ou por arquivo."
+  },
+  {
+    "chave": "transcricao_google",
+    "valor": {
+      "intervalo_minutos": 30,
+      "espera_minutos": 15,
+      "janela_dias": 3,
+      "lote": 20,
+      "termos_titulo": [
+        "Transcrição",
+        "Transcript",
+        "Transcripción"
+      ]
+    },
+    "descricao": "[R6d] Busca da transcrição do Google: intervalo_minutos entre duas procuras da mesma reunião; espera_minutos depois do fim da reunião antes da primeira; janela_dias depois da reunião em que ainda procura; lote, reuniões por rodada; termos_titulo, palavras que identificam o anexo de transcrição no evento (o Meet dá o título no idioma da conta)."
+  },
+  {
     "chave": "transcricao_extracao_campos",
     "valor": [
       "C.sexo_do_bebe",

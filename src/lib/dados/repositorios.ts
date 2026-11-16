@@ -265,6 +265,8 @@ export interface VendaRepositorio {
     sessaoId: string,
     consentimento: boolean,
     transcricao: string | null,
+    /** [R6d] Padrão colada. A do Google só entra pelo n8n. */
+    origem?: "colada" | "arquivo",
   ): Promise<void>;
   salvarResumo(sessaoId: string, resumo: ResumoSessao): Promise<void>;
   /** Oportunidade aberta da família (a proposta parte dela). */

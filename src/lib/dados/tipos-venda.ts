@@ -145,8 +145,17 @@ export interface GravacaoSessao {
   consentimentoVersao: string | null;
   consentimentoEm: string | null;
   transcricao: string | null;
+  /** [R6d] De onde veio a transcrição guardada; nulo sem transcrição. */
+  transcricaoOrigem: OrigemTranscricao | null;
+  /**
+   * [R6d] parametro.transcricao_google_ativa ligado e a sessão tem evento no
+   * Google: a transcrição do Meet chega sozinha depois da reunião.
+   */
+  transcricaoChegaSozinha: boolean;
   resumo: ResumoSessao | null;
 }
+
+export type OrigemTranscricao = "colada" | "arquivo" | "google";
 
 // --- Proposta (P30 item 1) -----------------------------------------------------
 
