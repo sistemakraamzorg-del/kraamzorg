@@ -91,6 +91,10 @@ export function CartaoSessao({
           {sessao.conversaCom === "leonardo" && !sensivel ? (
             <span>conversa com o Leonardo</span>
           ) : null}
+          {/* R6 (ação 15): só vem para quem conduziu e para a diretoria. */}
+          {sessao.gravacaoRegistrada ? (
+            <span data-transcricao-guardada>transcrição guardada</span>
+          ) : null}
         </span>
       </span>
       <span

@@ -110,7 +110,7 @@ export function PainelGravacao({
             value={transcricao}
             onChange={(evento) => definirTranscricao(evento.target.value)}
             opcional
-            descricao="Cole o texto ou escolha o arquivo que o Meet, o Zoom ou o Teams gera."
+            descricao="Cole o texto que a reunião gerou ou escolha o arquivo de texto. Não precisa de áudio."
           />
           <div className="flex flex-wrap items-center gap-3">
             <label

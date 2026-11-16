@@ -25,6 +25,10 @@ import { EscolherMedicoDaBase } from "@/modules/medicos/componentes/escolher-med
 import { acaoConcluirEntrevista } from "../acoes";
 import { camposDeMedico } from "../campos-medico";
 import { PLANO_ENTREVISTA_PRENATAL, pontoDeRetomada } from "../plano-etapas";
+import {
+  SugestaoTranscricao,
+  type SugestaoDoCampo,
+} from "./sugestao-transcricao";
 
 /**
  * Entrevista pré-natal (DOC 1) na tela (P35 itens 2 e 3, fluxo B). Cada
@@ -45,6 +49,11 @@ export interface EntrevistaProps {
   progresso: ProgressoEntrevista | null;
   /** "bloco.campo" para o valor do cadastro da mesma família. */
   sugestoes: Record<string, string>;
+  /**
+   * [v4.8] O que a IA achou na transcrição das reuniões, ainda a confirmar
+   * (PRD 6.3). Aparece em destaque acima do campo; nada entra sem o toque.
+   */
+  sugestoesTranscricao?: SugestaoDoCampo[];
   coletador: string | null;
   /** Idade gestacional calculada da DPP, "34s2d". */
   idadeGestacional: string | null;
@@ -80,6 +89,7 @@ export function Entrevista({
   respostasServidor,
   progresso,
   sugestoes,
+  sugestoesTranscricao = [],
   coletador,
   idadeGestacional,
   lateral,
@@ -89,6 +99,11 @@ export function Entrevista({
   const [pronto, definirPronto] = React.useState<Pronto | null>(null);
   const [aviso, definirAviso] = React.useState<string | null>(null);
   const [concluindo, definirConcluindo] = React.useState(false);
+  // decididas somem da tela na hora, sem esperar o servidor
+  const [decididas, definirDecididas] = React.useState<string[]>([]);
+  const daTranscricao = sugestoesTranscricao.filter(
+    (s) => !decididas.includes(s.id),
+  );
 
   React.useEffect(() => {
     const db = bancoOffline();
@@ -201,6 +216,22 @@ export function Entrevista({
         extraDoCampo={(endereco, preencher) => {
           const chave = `${endereco.bloco}.${endereco.campo}`;
           const medico = medicos[chave];
+          const sugestao = endereco.bebe
+            ? undefined
+            : daTranscricao.find((s) => s.campo === chave);
+          if (sugestao) {
+            return (
+              <SugestaoTranscricao
+                sugestao={sugestao}
+                aoConfirmar={() =>
+                  preencher({ [endereco.campo]: sugestao.valor })
+                }
+                aoSair={() =>
+                  definirDecididas((lista) => [...lista, sugestao.id])
+                }
+              />
+            );
+          }
           if (!medico) return null;
           return (
             <EscolherMedicoDaBase

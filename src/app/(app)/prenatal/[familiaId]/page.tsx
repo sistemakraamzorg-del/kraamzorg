@@ -17,6 +17,10 @@ import { AgendarConsulta } from "@/modules/operacao/prenatal/componentes/agendar
 import { ContextoFamilia } from "@/modules/operacao/prenatal/componentes/contexto-familia";
 import { Entrevista } from "@/modules/operacao/prenatal/componentes/entrevista";
 import { respostasEmTexto } from "@/modules/operacao/prenatal/respostas";
+// R6 (ações 15 a 17): transcrição da consulta e sugestões da extração.
+import { PainelSugestoes } from "@/modules/crm/sessao-venda/componentes/painel-sugestoes";
+import { PainelTranscricaoPrenatal } from "@/modules/operacao/prenatal/componentes/painel-transcricao";
+import { lerTranscricaoPrenatalTela } from "@/modules/operacao/prenatal/transcricao";
 
 // Título sem nome de família (DESIGN.md, microcopy 11).
 export const metadata: Metadata = {
@@ -73,6 +77,12 @@ export default async function PaginaEntrevista({
   const { consulta, familia } = entrevista;
   const realizada = consulta.status === "realizada";
   const semData = consulta.status === "pendente";
+  // R6: a transcrição nunca derruba a entrevista; sem ela, a tela segue igual.
+  const daTranscricao = await lerTranscricaoPrenatalTela(
+    consulta.id,
+    familiaId,
+    !realizada,
+  );
   const contexto = (
     <ContextoFamilia
       nome={familia.nome}
@@ -156,11 +166,38 @@ export default async function PaginaEntrevista({
             respostasServidor={entrevista.respostas}
             progresso={consulta.progresso}
             sugestoes={entrevista.sugestoes}
+            sugestoesTranscricao={daTranscricao.doCampo}
             coletador={entrevista.coletador}
             idadeGestacional={familia.ig}
             lateral={contexto}
           />
         )}
+
+        {/* R6 (ação 15): a transcrição de cada reunião, com as sugestões da extração. */}
+        {daTranscricao.disponivel ? (
+          <Card id="transcricao">
+            <CardHead titulo="Transcrição da consulta" />
+            <CardBody>
+              <div className="flex flex-col gap-6">
+                <PainelTranscricaoPrenatal
+                  consultaId={consulta.id}
+                  familiaId={familiaId}
+                  transcricao={daTranscricao.transcricao}
+                />
+                <PainelSugestoes
+                  origem={{ consultaPrenatalId: consulta.id, familiaId }}
+                  quadro={daTranscricao.reuniao.quadro}
+                  iaConfigurada={daTranscricao.reuniao.iaConfigurada}
+                  temTranscricao={Boolean(
+                    daTranscricao.transcricao?.transcricao,
+                  )}
+                  caminho={`/prenatal/${familiaId}`}
+                  podeBuscar={!realizada}
+                />
+              </div>
+            </CardBody>
+          </Card>
+        ) : null}
       </div>
     </>
   );

@@ -38,7 +38,7 @@ export function CartaoConsulta({
   if (concluida) {
     return (
       <Card
-        className="bg-sucesso-lavado flex h-full items-center gap-3 p-4"
+        className="bg-sucesso-lavado flex h-full flex-wrap items-center gap-3 p-4"
         data-consulta={consulta.familiaId}
       >
         <TileIcone tom="salvia" forma="quadrado">
@@ -64,6 +64,17 @@ export function CartaoConsulta({
           className="shrink-0"
         >
           <Link href={`/prenatal/${consulta.familiaId}`}>Ver entrevista</Link>
+        </Botao>
+        {/* R6 (ação 15): a transcrição de cada reunião a um toque. */}
+        <Botao
+          asChild
+          variante="fantasma"
+          tamanho="compacto"
+          className="shrink-0"
+        >
+          <Link href={`/prenatal/${consulta.familiaId}#transcricao`}>
+            Transcrição
+          </Link>
         </Botao>
       </Card>
     );
@@ -143,6 +154,19 @@ export function CartaoConsulta({
         >
           <Link href={`/prenatal/${consulta.familiaId}`}>{rotuloAcao}</Link>
         </Botao>
+        {/* R6 (ação 15): a transcrição de cada reunião a um toque. */}
+        {semData ? null : (
+          <Botao
+            asChild
+            variante="fantasma"
+            tamanho="compacto"
+            className="self-start"
+          >
+            <Link href={`/prenatal/${consulta.familiaId}#transcricao`}>
+              Transcrição
+            </Link>
+          </Botao>
+        )}
         {dataPassou ? (
           <MarcarNaoRealizada
             consultaId={consulta.consultaId}

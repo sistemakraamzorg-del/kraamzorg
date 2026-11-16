@@ -564,7 +564,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
     ],
     ondeFica:
       "No alto, as conversas que esperam o registro de como foi; depois, as próximas e as anteriores; embaixo, os pedidos, com Marcar a conversa.",
-    dica: "Conversa que passou do horário fica no topo até alguém registrar como foi.",
+    dica: "Conversa que passou do horário fica no topo até alguém registrar como foi. Ao abrir uma conversa, a transcrição dela fica na mesma tela.",
     detalhes: [
       {
         nome: "resumo",
@@ -648,7 +648,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
     ],
     ondeFica:
       "Os números ficam no alto; a lista vem por grupo: Urgentes, Para marcar, Marcadas e em andamento, e Concluídas.",
-    dica: "Cada resposta da entrevista fica salva assim que você sai do campo.",
+    dica: "Cada resposta da entrevista fica salva assim que você sai do campo. A transcrição da consulta fica no fim da entrevista.",
     detalhes: [
       {
         nome: "numeros",
