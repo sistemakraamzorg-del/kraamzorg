@@ -134,6 +134,13 @@
   },
   {
     "maquina": "p1",
+    "de": "nutricao",
+    "para": "perdido",
+    "automatica": true,
+    "papel_minimo": "comercial"
+  },
+  {
+    "maquina": "p1",
     "de": "perdido",
     "para": "em_conversa_ia",
     "automatica": true,
