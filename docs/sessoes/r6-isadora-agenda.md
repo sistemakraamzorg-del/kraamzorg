@@ -99,7 +99,7 @@ pnpm typecheck && pnpm lint
 pnpm test -- --maxWorkers=2
 ```
 
-- pgTAP: `supabase/tests/075_agenda_dia_seguinte_nutricao.sql` (50 asserções) **escrito, não rodado**. `013_agente_parte1.sql` (lista de funções do `n8n_agente` e `sem_interesse`) e `028_agenda_isadora.sql` (parâmetros e a opção do limite, que dependia da hora do relógio) foram ajustados e também **não foram rodados**.
+- pgTAP: `supabase/tests/075_agenda_dia_seguinte_nutricao.sql` (51 asserções) **escrito, não rodado**. `013_agente_parte1.sql` (lista de funções do `n8n_agente` e `sem_interesse`) e `028_agenda_isadora.sql` (parâmetros e a opção do limite, que dependia da hora do relógio) foram ajustados e também **não foram rodados**.
 - Roteiro local da Isadora (`tests/agente/local`): **não rodado** (precisa do Postgres local). O preparo passou a usar 23:59 como hora do lembrete; C28 ("Sem interesse") não afirma estágio.
 
 Roteiro manual, em demonstração (`pnpm dev:demo`):

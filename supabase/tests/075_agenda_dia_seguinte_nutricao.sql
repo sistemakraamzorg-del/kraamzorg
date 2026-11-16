@@ -20,7 +20,7 @@
 
 begin;
 
-select plan(50);
+select plan(51);
 
 -- -----------------------------------------------------------------------------
 -- 0. Preparação
@@ -199,11 +199,9 @@ select is((select count(*)::integer from automacao_execucao where familia_id = t
   'sem_interesse não cancela a régua de nutrição (tarefa humana)');
 select is((select motivo_perda::text from oportunidade where familia_id = testes.r6_fam(3)), null, 'sem_interesse não grava motivo de perda');
 
-select results_eq(
-  $$ select a ->> 'estagio', (select motivo_perda::text from oportunidade where familia_id = testes.r6_fam(4))
-     from agente.registrar_marco(testes.r6_conv(4), 'fechou_com_outro', null) a $$,
-  $$ values ('perdido', 'optou_outro_servico') $$,
-  'fechou_com_outro leva a perdido com motivo optou_outro_servico');
+select is(agente.registrar_marco(testes.r6_conv(4), 'fechou_com_outro', null) ->> 'estagio', 'perdido', 'fechou_com_outro leva o P1 para perdido');
+select is((select motivo_perda::text from oportunidade where familia_id = testes.r6_fam(4)), 'optou_outro_servico',
+  'fechou_com_outro grava o motivo optou_outro_servico');
 
 insert into t_r select 'lead_6', agente.atualizar_lead(testes.r6_conv(6), '{"fechou_com_outro": true}'::jsonb);
 select ok((select r -> 'campos_gravados' ? 'fechou_com_outro' and r ->> 'estagio' = 'perdido' from t_r where chave = 'lead_6'),
