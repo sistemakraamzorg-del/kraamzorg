@@ -27,13 +27,27 @@ function montar(extra: Partial<Parameters<typeof Compositor>[0]> = {}) {
 }
 
 describe("Compositor: resposta manual com autor (D-29)", () => {
-  it("diz quando o nome aparece: pelo botão, com o texto igual, e que do celular é Equipe", () => {
-    montar();
+  it("diz quando o nome aparece: pelo botão, com o texto igual e dentro do prazo, e que do celular é Equipe", () => {
+    montar({ minutosIntencaoResposta: 45 });
     expect(
       screen.getByText(/seu nome só aparece aqui, para a equipe, se o texto/i),
     ).toBeTruthy();
+    expect(screen.getByText(/sair em até 45 minutos/i)).toBeTruthy();
     expect(
       screen.getByText(/direto no celular aparece como Equipe/i),
+    ).toBeTruthy();
+  });
+
+  it("um minuto fica no singular", () => {
+    montar({ minutosIntencaoResposta: 1 });
+    expect(screen.getByText(/sair em até 1 minuto\./i)).toBeTruthy();
+  });
+
+  it("sem validade configurada a tela não promete o nome", () => {
+    montar({ minutosIntencaoResposta: null });
+    expect(screen.queryByText(/seu nome só aparece/i)).toBeNull();
+    expect(
+      screen.getByText(/enviadas pelo celular aparecem aqui como Equipe/i),
     ).toBeTruthy();
   });
 

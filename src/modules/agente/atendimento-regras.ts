@@ -52,15 +52,14 @@ export function normalizarTextoResposta(texto: string): string {
 /**
  * Validade da intenção de envio, em minutos, de
  * `parametro.conversa_resposta_intencao.validade_minutos`. Null quando falta
- * ou está fora de 1 a 1440: sem validade, não há intenção.
+ * ou não é um inteiro maior que zero (a mesma regra de
+ * `privado.intencao_resposta_minutos`): sem validade, não há intenção. Sem
+ * piso nem teto aqui; quem manda é o valor do parâmetro.
  */
 export function validadeIntencaoMinutos(valor: unknown): number | null {
   const minutos = (valor as { validade_minutos?: unknown } | null)
     ?.validade_minutos;
-  return typeof minutos === "number" &&
-    Number.isInteger(minutos) &&
-    minutos >= 1 &&
-    minutos <= 1440
+  return typeof minutos === "number" && Number.isInteger(minutos) && minutos > 0
     ? minutos
     : null;
 }

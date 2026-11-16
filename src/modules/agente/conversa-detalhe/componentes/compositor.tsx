@@ -25,6 +25,12 @@ export interface CompositorProps {
    * ligado e `conversa_resposta_canal` diferente de `manual`.
    */
   comercialRespondeNoApp: boolean;
+  /**
+   * Por quantos minutos o nome de quem tocou em "Abrir no WhatsApp" continua
+   * valendo (`parametro.conversa_resposta_intencao`); null sem validade, e
+   * então a tela não promete o nome.
+   */
+  minutosIntencaoResposta?: number | null;
   /** A equipe já assumiu a conversa (a Isadora saiu). */
   assumida: boolean;
   freioAtivo: boolean;
@@ -54,6 +60,7 @@ export function Compositor({
   nomeContato,
   formularioContrato,
   comercialRespondeNoApp,
+  minutosIntencaoResposta = null,
   assumida,
   freioAtivo,
   ofereceTextoComercial = true,
@@ -249,9 +256,9 @@ export function Compositor({
       </p>
       {/* Visível também no celular: é a regra de quando o nome aparece. */}
       <p className="text-mini text-texto-2">
-        Pelo botão Abrir no WhatsApp, seu nome só aparece aqui, para a equipe,
-        se o texto enviado for igual ao da tela. O que for escrito direto no
-        celular aparece como Equipe.
+        {minutosIntencaoResposta
+          ? `Pelo botão Abrir no WhatsApp, seu nome só aparece aqui, para a equipe, se o texto enviado for igual ao da tela e sair em até ${minutosIntencaoResposta} ${minutosIntencaoResposta === 1 ? "minuto" : "minutos"}. O que for escrito direto no celular aparece como Equipe.`
+          : "As respostas enviadas pelo celular aparecem aqui como Equipe."}
       </p>
     </form>
   );

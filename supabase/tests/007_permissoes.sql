@@ -1095,7 +1095,7 @@ select set_eq(
             ('api.transferir_conversa'), ('api.registrar_resposta_conversa'),
             ('api.atendimento_conversas'), ('api.atendimento_conversa'),
             -- 0086 (R6c, ação 12): resposta manual com autor
-            ('api.registrar_intencao_resposta'),
+            ('api.registrar_intencao_resposta'), ('api.intencao_resposta_minutos'),
             -- 0078 (R6): preferências de notificação e respostas da pesquisa
             ('api.minhas_preferencias_notificacao'), ('api.definir_preferencia_notificacao'),
             ('api.respostas_pos_venda'),

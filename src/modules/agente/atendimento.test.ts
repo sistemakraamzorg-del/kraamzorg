@@ -25,6 +25,7 @@ import {
 import {
   obterAtendimentoDaConversa,
   obterAtendimentoGeral,
+  obterMinutosIntencaoResposta,
   receberMensagemDoAparelhoDemonstracao,
   registrarIntencaoResposta,
   transferirConversa,
@@ -492,6 +493,20 @@ describe("resposta manual com autor: a intenção de envio (D-29, 0086)", () => 
         em9Minutos,
       ).autorPerfilId,
     ).toBe(COMERCIAL);
+  });
+
+  it("a tela lê a validade do parâmetro, sem teto no código; sem valor inteiro e positivo, nulo", async () => {
+    expect(await obterMinutosIntencaoResposta()).toBe(30);
+    definirParametro("conversa_resposta_intencao", { validade_minutos: 2880 });
+    expect(await obterMinutosIntencaoResposta()).toBe(2880);
+    for (const valor of [0, -5, 1.5, "30", null]) {
+      definirParametro("conversa_resposta_intencao", {
+        validade_minutos: valor,
+      });
+      expect(await obterMinutosIntencaoResposta()).toBeNull();
+    }
+    definirParametro("conversa_resposta_intencao", {});
+    expect(await obterMinutosIntencaoResposta()).toBeNull();
   });
 
   it("sem a validade no parâmetro nada é gravado (a ação não quebra a tela)", async () => {

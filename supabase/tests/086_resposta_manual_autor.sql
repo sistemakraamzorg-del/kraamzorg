@@ -18,7 +18,7 @@
 
 begin;
 
-select plan(39);
+select plan(46);
 
 insert into auth.users (id, email) values
   ('a8600000-0000-4000-8000-000000000001', 'comercial.p86@exemplo.invalid'),
@@ -67,7 +67,10 @@ select ok(has_function_privilege('authenticated', 'api.registrar_intencao_respos
           and not has_function_privilege('anon', 'api.registrar_intencao_resposta(uuid, text)', 'execute')
           and not has_function_privilege('authenticated', 'privado.casar_intencao_resposta(uuid, text)', 'execute')
           and not has_function_privilege('n8n_agente', 'privado.casar_intencao_resposta(uuid, text)', 'execute')
-          and not has_function_privilege('authenticated', 'privado.texto_resposta_hmac(text)', 'execute'),
+          and not has_function_privilege('authenticated', 'privado.texto_resposta_hmac(text)', 'execute')
+          and not has_function_privilege('authenticated', 'privado.intencao_resposta_minutos()', 'execute')
+          and has_function_privilege('authenticated', 'api.intencao_resposta_minutos()', 'execute')
+          and not has_function_privilege('anon', 'api.intencao_resposta_minutos()', 'execute'),
   'só authenticated executa a função de api; as internas não têm grant');
 select ok(has_function_privilege('n8n_agente',
             'agente.registrar_mensagem(text, text, text, text, text, text, text, text, text, text)', 'execute'),
@@ -102,7 +105,44 @@ select throws_ok(
   format($$ select api.registrar_intencao_resposta(%L, 'Olá, tudo bem?') $$, (select c1 from t_c)),
   '22023', null, 'sem a validade no parâmetro a intenção é recusada');
 select testes.encerrar();
+-- valor que não é inteiro maior que zero: recusa; sem teto nem piso além disso
+update parametro set valor = '{"validade_minutos": 0}' where chave = 'conversa_resposta_intencao';
+select testes.autenticar_authenticated('a8600000-0000-4000-8000-000000000001', 'aal1');
+select throws_ok(
+  format($$ select api.registrar_intencao_resposta(%L, 'Olá, tudo bem?') $$, (select c1 from t_c)),
+  '22023', null, 'validade zero é recusada');
+select testes.encerrar();
+update parametro set valor = '{"validade_minutos": -5}' where chave = 'conversa_resposta_intencao';
+select testes.autenticar_authenticated('a8600000-0000-4000-8000-000000000001', 'aal1');
+select throws_ok(
+  format($$ select api.registrar_intencao_resposta(%L, 'Olá, tudo bem?') $$, (select c1 from t_c)),
+  '22023', null, 'validade negativa é recusada');
+select testes.encerrar();
+update parametro set valor = '{"validade_minutos": 1.5}' where chave = 'conversa_resposta_intencao';
+select testes.autenticar_authenticated('a8600000-0000-4000-8000-000000000001', 'aal1');
+select throws_ok(
+  format($$ select api.registrar_intencao_resposta(%L, 'Olá, tudo bem?') $$, (select c1 from t_c)),
+  '22023', null, 'validade decimal é recusada');
+select testes.encerrar();
+
+update parametro set valor = '{"validade_minutos": 2880}' where chave = 'conversa_resposta_intencao';
+select testes.autenticar_authenticated('a8600000-0000-4000-8000-000000000001', 'aal1');
+select is(api.intencao_resposta_minutos(), 2880, 'sem teto escrito no código: 2880 minutos vale');
+select testes.encerrar();
 update parametro set valor = '{"validade_minutos": 30}' where chave = 'conversa_resposta_intencao';
+select testes.autenticar_authenticated('a8600000-0000-4000-8000-000000000001', 'aal1');
+select is(api.intencao_resposta_minutos(), 30, 'a tela lê a validade por api.intencao_resposta_minutos');
+select testes.encerrar();
+update parametro set valor = valor - 'validade_minutos' where chave = 'conversa_resposta_intencao';
+select testes.autenticar_authenticated('a8600000-0000-4000-8000-000000000001', 'aal1');
+select is(api.intencao_resposta_minutos(), null, 'sem a validade no parâmetro, a tela recebe nulo');
+select testes.encerrar();
+update parametro set valor = '{"validade_minutos": 30}' where chave = 'conversa_resposta_intencao';
+
+select testes.autenticar_authenticated('a8600000-0000-4000-8000-000000000003', 'aal2');
+select throws_ok($$ select api.intencao_resposta_minutos() $$,
+  '42501', null, 'enfermeira não lê a validade da intenção');
+select testes.encerrar();
 
 -- uma linha vencida de outra época: a próxima gravação a apaga
 insert into privado.conversa_resposta_intencao (conversa_id, perfil_id, texto_hmac, expira_em)

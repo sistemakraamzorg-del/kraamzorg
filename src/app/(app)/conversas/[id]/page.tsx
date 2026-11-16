@@ -53,6 +53,7 @@ export default async function PaginaConversa({
     ficha,
     formularioContrato,
     comercialRespondeNoApp,
+    minutosIntencaoResposta,
     textoNaoLead,
   } = tela;
   const nome =
@@ -158,6 +159,7 @@ export default async function PaginaConversa({
         nomeContato={conversa.nomeContato ?? nome}
         formularioContrato={formularioContrato}
         comercialRespondeNoApp={comercialRespondeNoApp}
+        minutosIntencaoResposta={minutosIntencaoResposta}
         assumida={Boolean(conversa.agenteEncerradoEm)}
         freioAtivo={Boolean(ficha && ficha.estadoSensivel !== "normal")}
         ofereceTextoComercial={

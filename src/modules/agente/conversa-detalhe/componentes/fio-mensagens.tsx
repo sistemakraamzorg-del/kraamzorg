@@ -104,7 +104,7 @@ function Bolha({
       ) : daEquipe ? (
         <span className="text-mini text-texto-inverso-2 flex items-center gap-1.5 font-semibold">
           <UserCheck aria-hidden="true" className="size-4" strokeWidth={1.75} />
-          {/* Mensagem digitada no aparelho chega sem autor: "Equipe". */}
+          {/* Sem autor (digitada no aparelho sem casar com a intenção de envio): "Equipe". */}
           {autorNome ?? "Equipe"}
         </span>
       ) : null}
@@ -140,7 +140,8 @@ function Bolha({
  * à direita em areia, com o nome; pessoa da equipe à direita em marinho;
  * eventos do sistema no meio; um separador por dia ("Hoje", "Ontem" ou a
  * data). [v4.8, D-29] A resposta que saiu pelo sistema leva o nome de quem
- * escreveu (`mensagem.enviada_por_perfil_id`); a digitada no aparelho chega
+ * escreveu (`mensagem.enviada_por_perfil_id`), ou a que voltou do aparelho
+ * casada com a intenção de envio (0086); a digitada direto no celular chega
  * sem autor e continua "Equipe". As passagens entre colegas entram no meio,
  * na hora em que aconteceram. O nome aparece só aqui, para a equipe.
  */

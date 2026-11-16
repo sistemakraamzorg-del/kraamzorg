@@ -27,7 +27,7 @@
 
 insert into public.parametro (chave, valor, descricao) values
   ('conversa_resposta_intencao', '{"validade_minutos": 30}',
-   '[v4.8, R6c, D-29] Resposta manual com autor: por quantos minutos vale a intenção de envio gravada quando a pessoa toca em "Abrir no WhatsApp" na conversa do app. Se a mensagem humana chegar pelo webhook nesta conversa, com o mesmo texto, dentro desse prazo, ela recebe o nome de quem tocou. Passado o prazo, ou com o texto mudado, a mensagem fica como "Equipe". Aceita de 1 a 1440 minutos [confirmar: Leonardo e Edilaine].')
+   '[v4.8, R6c, D-29] Resposta manual com autor: por quantos minutos vale a intenção de envio gravada quando a pessoa toca em "Abrir no WhatsApp" na conversa do app. Se a mensagem humana chegar pelo webhook nesta conversa, com o mesmo texto, dentro desse prazo, ela recebe o nome de quem tocou. Passado o prazo, ou com o texto mudado, a mensagem fica como "Equipe". Aceita minutos inteiros maiores que zero [confirmar: Leonardo e Edilaine].')
 on conflict (chave) do nothing;
 
 -- 2. Intenção de envio -----------------------------------------------------------
@@ -76,6 +76,31 @@ $$;
 comment on function privado.texto_resposta_hmac(text) is '[0086] HMAC-SHA256 (chave auditoria_hmac do Vault) do texto cortado em 20 mil caracteres, com CPF e cartão mascarados e sem espaço repetido nas pontas e no meio. Chave da casa entre a intenção de envio e a mensagem que volta pelo webhook. Sem grant.';
 revoke execute on function privado.texto_resposta_hmac(text) from public, anon, authenticated, service_role;
 
+-- 3b. A validade, lida num lugar só ---------------------------------------------------
+-- Inteiro maior que zero em parametro.conversa_resposta_intencao.validade_minutos;
+-- qualquer outra coisa (ausente, texto, decimal, zero, negativo) vira nulo. Sem
+-- piso nem teto escritos aqui: quem manda é o valor do parâmetro.
+
+create or replace function privado.intencao_resposta_minutos() returns integer
+  language plpgsql
+  stable
+  security definer
+  set search_path = ''
+  as $$
+declare
+  v_min integer;
+begin
+  begin
+    v_min := (privado.agente_parametro('conversa_resposta_intencao') ->> 'validade_minutos')::integer;
+  exception when others then
+    return null;
+  end;
+  return case when v_min > 0 then v_min end;
+end;
+$$;
+comment on function privado.intencao_resposta_minutos() is '[0086] Validade da intenção de envio, em minutos: parametro.conversa_resposta_intencao.validade_minutos quando é inteiro maior que zero; nulo nos demais casos. Sem grant.';
+revoke execute on function privado.intencao_resposta_minutos() from public, anon, authenticated, service_role;
+
 -- 4. Gravar a intenção -------------------------------------------------------------
 
 create or replace function api.registrar_intencao_resposta(conversa_id uuid, texto text) returns jsonb
@@ -102,14 +127,10 @@ begin
       using errcode = 'P0002';
   end if;
 
-  -- sem o parâmetro (ou com valor fora de 1 a 1440), não há o que gravar
-  begin
-    v_min := (privado.agente_parametro('conversa_resposta_intencao') ->> 'validade_minutos')::integer;
-  exception when others then
-    v_min := null;
-  end;
-  if v_min is null or v_min < 1 or v_min > 1440 then
-    raise exception 'api.registrar_intencao_resposta: falta conversa_resposta_intencao.validade_minutos no parâmetro (1 a 1440)'
+  -- sem o parâmetro (ou com valor que não é inteiro maior que zero), não há o que gravar
+  v_min := privado.intencao_resposta_minutos();
+  if v_min is null then
+    raise exception 'api.registrar_intencao_resposta: falta conversa_resposta_intencao.validade_minutos no parâmetro (inteiro maior que zero)'
       using errcode = '22023';
   end if;
   v_expira := pg_catalog.now() + pg_catalog.make_interval(mins => v_min);
@@ -179,10 +200,28 @@ $$;
 comment on function privado.casar_intencao_resposta(uuid, text) is '[0086] Casa a mensagem humana que voltou pelo webhook com a intenção de envio viva da mesma conversa e do mesmo texto (HMAC do texto normalizado). Uma pessoa só: devolve o perfil e marca a intenção como usada. Nenhuma ou duas pessoas: não devolve nada. Sem grant; chamada por agente.registrar_mensagem.';
 revoke execute on function privado.casar_intencao_resposta(uuid, text) from public, anon, authenticated, service_role;
 
--- 6. Grants da função de api ------------------------------------------------------
+-- 6. A validade para a tela e os grants da api ---------------------------------------
+-- O comercial não lê parametro pela RLS: a tela só consegue dizer "em até N
+-- minutos" por aqui. Função própria (e não mais uma chave em
+-- api.atendimento_conversas) para não redefinir a leitura da 0076.
+
+create or replace function api.intencao_resposta_minutos() returns integer
+  language plpgsql
+  stable
+  security definer
+  set search_path = ''
+  as $$
+begin
+  perform privado.autorizar(array['comercial', 'coordenacao', 'diretoria']::public.papel_usuario[], false);
+  return privado.intencao_resposta_minutos();
+end;
+$$;
+comment on function api.intencao_resposta_minutos() is '[0086, D-29] Por quantos minutos vale a intenção de envio da resposta manual (parametro.conversa_resposta_intencao.validade_minutos), para a tela dizer quando o nome aparece. Nulo quando o parâmetro falta ou não é inteiro maior que zero. Comercial, coordenação ou diretoria, AAL pela regra do perfil. Existe porque o comercial não lê parametro pela RLS.';
 
 revoke execute on function api.registrar_intencao_resposta(uuid, text) from public, anon, service_role;
 grant execute on function api.registrar_intencao_resposta(uuid, text) to authenticated;
+revoke execute on function api.intencao_resposta_minutos() from public, anon, service_role;
+grant execute on function api.intencao_resposta_minutos() to authenticated;
 
 -- 7. agente.registrar_mensagem: a mensagem humana ganha autor ------------------------
 -- Mesma função da 0027 (a definição vigente; a 0016 tem a anterior). Muda só o
@@ -432,3 +471,7 @@ $$;
 comment on function agente.registrar_mensagem(text, text, text, text, text, text, text, text, text, text) is 'Apêndice A [v4.2]: resolve a conversa (entrada: LID, telefone e jid; saída: jid, telefone e o LID só quando o chat é o próprio LID, 0016 N8N-01), cria ou atualiza (wa_jid sempre com o chatid mais recente; na saída o LID só preenche o que falta), liga à família pelo telefone, lê "paciente fechada"/"paciente potencial" do nome salvo, grava a mensagem cortada em 20 mil caracteres e mascarada sem duplicar pelo wa_message_id. [0086, D-29] Mensagem humana de saída com o texto de uma intenção de envio viva da mesma conversa (api.registrar_intencao_resposta) leva o autor em enviada_por_perfil_id; sem casar ou com duas pessoas no mesmo texto, fica sem autor. Devolve {ok, conversa_id, primeira_mensagem, conteudo_cortado, classificacao, numero_equipe, numero_plantao, agrupamento_segundos, duplicada}.';
 revoke execute on function agente.registrar_mensagem(text, text, text, text, text, text, text, text, text, text) from public, anon, authenticated, service_role;
 grant execute on function agente.registrar_mensagem(text, text, text, text, text, text, text, text, text, text) to n8n_agente;
+
+-- 8. O comentário da coluna de autor ------------------------------------------------
+
+comment on column public.mensagem.enviada_por_perfil_id is '[v4.8, D-29; 0086, R6c] Quem da equipe escreveu a resposta humana: gravada por api.registrar_resposta_conversa quando a resposta sai pelo sistema (0076), ou por agente.registrar_mensagem quando a resposta digitada no aparelho volta pelo webhook com o texto de uma intenção de envio viva (api.registrar_intencao_resposta, 0086). Sem casar, fica nulo e a tela diz "Equipe". Nunca entra no texto que a família recebe (C-44).';

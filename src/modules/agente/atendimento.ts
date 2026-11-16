@@ -348,6 +348,28 @@ export async function registrarIntencaoResposta(
 }
 
 /**
+ * Por quantos minutos vale a intenção de envio, para a tela dizer quando o
+ * nome aparece (`api.intencao_resposta_minutos`, 0086). O comercial não lê
+ * `parametro`, então vem por função. Null quando não há validade (sem a 0086
+ * no banco, sem acesso ou parâmetro inválido): a tela não promete prazo.
+ */
+export async function obterMinutosIntencaoResposta(): Promise<number | null> {
+  if (modoDados() === "demonstracao") {
+    const sessao = await obterSessao();
+    if (!sessao || !atende(sessao.papeis)) return null;
+    return validadeIntencaoMinutos(parametroDemo("conversa_resposta_intencao"));
+  }
+  try {
+    const cliente = await criarClienteServidor();
+    const minutos = await rpcPendente(cliente, "intencao_resposta_minutos", {});
+    return validadeIntencaoMinutos({ validade_minutos: minutos });
+  } catch (erro) {
+    if (semFuncaoOuSemAcesso(erro)) return null;
+    throw erro;
+  }
+}
+
+/**
  * Só demonstração: o par de `agente.registrar_mensagem` para a mensagem que a
  * equipe digitou no aparelho e voltou pelo número da Kraamzorg. Não existe
  * webhook na demonstração, então nada na tela chama isto; fica para a regra
