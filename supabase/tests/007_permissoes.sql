@@ -316,6 +316,10 @@ insert into matriz values
   -- R6 (0077): transcrição da consulta e sugestões da extração, só por funções
   ('public.consulta_prenatal_transcricao', '{}', 'nega'),
   ('public.sugestao_extracao',       '{}', 'nega'),
+  -- [v4.8, R6c] 0089: caixa de solicitações; cada pessoa lê as que abriu e a coordenação e a
+  -- diretoria leem todas (RLS). As pessoas deste teste não abriram nenhuma, então todo papel conta zero
+  ('public.solicitacao_suporte',     '{}', 'perfil'),
+  ('public.solicitacao_suporte_comentario', '{}', 'perfil'),
   ('public.registro_atendimento',    '{}', 'nega'),
   ('public.registro_adendo',         '{}', 'nega'),
   ('public.anexo_audio',             '{}', 'nega'),
@@ -1096,7 +1100,10 @@ select set_eq(
             ('api.minhas_preferencias_notificacao'), ('api.definir_preferencia_notificacao'),
             ('api.respostas_pos_venda'),
             -- 0071b (R6, pipeline) e 0072b (R6, nomes)
-            ('api.pipeline_colunas'), ('api.pipeline_pendencias'), ('api.nomes_de_clientes') $$,
+            ('api.pipeline_colunas'), ('api.pipeline_pendencias'), ('api.nomes_de_clientes'),
+            -- 0089 (R6c, ação 59): caixa de solicitações do suporte
+            ('api.solicitacoes_suporte'), ('api.solicitacao_suporte'), ('api.abrir_solicitacao_suporte'),
+            ('api.comentar_solicitacao_suporte'), ('api.mudar_estado_solicitacao_suporte') $$,
   'authenticated executa exatamente a lista do ADR 0002 seção 6');
 
 select is_empty(
