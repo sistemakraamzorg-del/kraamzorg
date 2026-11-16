@@ -279,7 +279,9 @@ select throws_ok(
   format($s$ select api.aprovar_evolucao(%L) $s$, (select (r ->> 'id')::uuid from t_r where chave = 'rascunho1')),
   '42501', null, 'a enfermeira não aprova a própria evolução');
 select testes.encerrar();
-select is((select count(*)::integer from notificacao where papel = 'coordenacao' and titulo = 'Evolução de enfermagem aguardando aprovação'), 1,
+-- [0074] O título passou a vir de mensagem_modelo (coordenacao_evolucao_entregue).
+select is((select count(*)::integer from notificacao where papel = 'coordenacao'
+  and titulo = (select texto from mensagem_modelo where chave = 'coordenacao_evolucao_entregue')), 1,
   'a coordenação é avisada, sem nome de paciente no título');
 
 select testes.autenticar_authenticated('a2400000-0000-4000-8000-000000000003', 'aal2');
