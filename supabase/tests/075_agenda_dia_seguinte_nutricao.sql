@@ -20,7 +20,7 @@
 
 begin;
 
-select plan(51);
+select plan(63);
 
 -- -----------------------------------------------------------------------------
 -- 0. Preparação
@@ -44,23 +44,23 @@ update mensagem_modelo set status = 'rascunho', aprovado_em = null where chave =
 create temp table t_r (chave text primary key, r jsonb) on commit drop;
 grant all on t_r to public;
 
--- Famílias 1 a 6, cada uma com uma pessoa, uma conversa de lead e a oportunidade
+-- Famílias 1 a 8, cada uma com uma pessoa, uma conversa de lead e a oportunidade
 insert into familia (id, nome_exibicao, dpp, estado_sensivel)
 select ('c7500000-0000-4000-8000-00000000000' || n)::uuid, 'Família Teste Revisão ' || n, '2033-02-10', 'normal'
-from generate_series(1, 6) n;
+from generate_series(1, 8) n;
 insert into pessoa (id, familia_id, papel, nome, telefone_e164, contato_principal)
 select ('d7500000-0000-4000-8000-00000000000' || n)::uuid, ('c7500000-0000-4000-8000-00000000000' || n)::uuid,
        'mae', 'Mãe Teste Revisão ' || n, '+5511900007' || lpad(n::text, 3, '0'), true
-from generate_series(1, 6) n;
+from generate_series(1, 8) n;
 insert into conversa (id, wa_jid, telefone_e164, familia_id, pessoa_id, classificacao, iniciada_por, ultima_entrada_em, ultima_saida_em)
 select ('f7500000-0000-4000-8000-00000000000' || n)::uuid, '5511900007' || lpad(n::text, 3, '0') || '-teste@s.whatsapp.net',
        '+5511900007' || lpad(n::text, 3, '0'), ('c7500000-0000-4000-8000-00000000000' || n)::uuid,
        ('d7500000-0000-4000-8000-00000000000' || n)::uuid, 'lead', 'cliente', now() - interval '10 minutes', now() - interval '9 minutes'
-from generate_series(1, 6) n;
+from generate_series(1, 8) n;
 -- 5 nasce em nutrição (o estágio só muda por privado.transicionar; na criação ele é livre)
 insert into oportunidade (familia_id, pipeline, estagio_p1)
 select ('c7500000-0000-4000-8000-00000000000' || n)::uuid, 1, case when n = 5 then 'nutricao' else 'qualificado' end::estagio_p1
-from generate_series(1, 6) n;
+from generate_series(1, 8) n;
 
 create function testes.r6_em(dias integer, hora integer, minuto integer default 0) returns timestamptz language sql stable as $$
   select ((((now() at time zone 'America/Sao_Paulo')::date + dias) + make_time(hora, minuto, 0))::timestamp) at time zone 'America/Sao_Paulo'
@@ -207,11 +207,79 @@ insert into t_r select 'lead_6', agente.atualizar_lead(testes.r6_conv(6), '{"fec
 select ok((select r -> 'campos_gravados' ? 'fechou_com_outro' and r ->> 'estagio' = 'perdido' from t_r where chave = 'lead_6'),
   'atualizar_lead aceita a chave fechou_com_outro e leva a perdido');
 
--- lacuna da máquina (PRD 7.1 não prevê nutricao para perdido): o marco fica registrado com aviso
+-- a máquina (PRD 7.1) não tem nutricao para perdido: o marco passa por em_conversa_ia
 select results_eq(
   $$ select a ->> 'estagio', a ->> 'aviso' from agente.registrar_marco(testes.r6_conv(5), 'fechou_com_outro', null) a $$,
-  $$ values ('nutricao', 'transicao_recusada:perdido') $$,
-  'lead em nutrição que fechou com outra empresa: a máquina recusa, o marco vai para a linha do tempo com o aviso');
+  $$ values ('perdido', null::text) $$,
+  'lead em nutrição que fechou com outra empresa vai para perdido, sem aviso da máquina');
+select is((select motivo_perda::text from oportunidade where familia_id = testes.r6_fam(5)), 'optou_outro_servico',
+  'e o motivo é optou_outro_servico');
+
+-- -----------------------------------------------------------------------------
+-- 5. Os retornos param de verdade e a cadência sem resposta termina em nutrição
+-- -----------------------------------------------------------------------------
+insert into parametro (chave, valor) values
+  ('agente_cadencia_dias', '[1, 3, 14]'),
+  ('agente_nutricao_apos_cadencia', 'true')
+on conflict (chave) do update set valor = excluded.valor;
+update automacao set ativa = true where id in ('followup_d1', 'followup_d3_d14');
+
+select ok((select qualificacao ? 'retornos_parados_em' from oportunidade where familia_id = testes.r6_fam(3)),
+  'sem_interesse grava a marca retornos_parados_em');
+
+-- 3 disse sem_interesse hoje; 7 é o controle, sem a marca. As duas com um dia de silêncio.
+update conversa set ultima_entrada_em = now() - interval '25 hours', ultima_saida_em = now() - interval '24 hours'
+ where id in (testes.r6_conv(3), testes.r6_conv(7));
+insert into mensagem (conversa_id, direcao, enviado_por, conteudo) values
+  (testes.r6_conv(7), 'entrada', 'cliente', 'Oi'), (testes.r6_conv(7), 'entrada', 'cliente', 'Tenho 30 semanas');
+do $$ begin perform privado.agendar_followup_d1(); end $$;
+select is((select count(*)::integer from automacao_execucao
+           where familia_id = testes.r6_fam(3) and automacao_id in ('followup_d1', 'followup_d3_d14') and status = 'agendada'), 0,
+  'sem_interesse dito hoje e um dia de silêncio: o motor não agenda retorno nenhum');
+select is((select count(*)::integer from automacao_execucao
+           where familia_id = testes.r6_fam(7) and automacao_id = 'followup_d1' and status = 'agendada'), 1,
+  'controle: o lead sem a marca recebe o primeiro retorno');
+
+-- cadência de 7: etapas 1 e 2 enviadas, depois a 3
+update automacao_execucao set status = 'executada', executada_em = now()
+ where familia_id = testes.r6_fam(7) and automacao_id = 'followup_d1' and status = 'agendada';
+insert into automacao_execucao (automacao_id, familia_id, agendada_para, executada_em, status, payload) values
+  ('followup_d3_d14', testes.r6_fam(7), now(), now(), 'executada',
+   jsonb_build_object('conversa_id', testes.r6_conv(7), 'ultima_entrada_em', (select ultima_entrada_em from conversa where id = testes.r6_conv(7)), 'etapa', 2));
+do $$ begin perform privado.agendar_followup_d1(); end $$;
+select is((select estagio_p1::text from oportunidade where familia_id = testes.r6_fam(7)), 'qualificado',
+  'duas de três etapas enviadas: o lead continua onde estava');
+insert into automacao_execucao (automacao_id, familia_id, agendada_para, executada_em, status, payload) values
+  ('followup_d3_d14', testes.r6_fam(7), now(), now(), 'executada',
+   jsonb_build_object('conversa_id', testes.r6_conv(7), 'ultima_entrada_em', (select ultima_entrada_em from conversa where id = testes.r6_conv(7)), 'etapa', 3));
+update parametro set valor = 'false' where chave = 'agente_nutricao_apos_cadencia';
+do $$ begin perform privado.agendar_followup_d1(); end $$;
+select is((select estagio_p1::text from oportunidade where familia_id = testes.r6_fam(7)), 'qualificado',
+  'cadência inteira sem resposta, parâmetro desligado: o lead continua onde estava');
+update parametro set valor = 'true' where chave = 'agente_nutricao_apos_cadencia';
+do $$ begin perform privado.agendar_followup_d1(); end $$;
+select is((select estagio_p1::text from oportunidade where familia_id = testes.r6_fam(7)), 'nutricao',
+  'cadência inteira sem resposta, parâmetro ligado: o lead vai para nutrição');
+
+-- vai pensar ou achou caro: nutrição pela chave nutricao, sem parar a cadência
+insert into t_r select 'lead_8', agente.atualizar_lead(testes.r6_conv(8), '{"nutricao": true}'::jsonb);
+select ok((select r -> 'campos_gravados' ? 'nutricao' and r ->> 'estagio' = 'nutricao' from t_r where chave = 'lead_8'),
+  'atualizar_lead aceita a chave nutricao e leva a nutricao');
+select ok((select not (qualificacao ? 'retornos_parados_em') from oportunidade where familia_id = testes.r6_fam(8)),
+  'a chave nutricao não grava a marca: os retornos da cadência continuam');
+
+-- quem está em nutrição e volta a conversar reabre, e a marca sai
+insert into t_r select 'lead_3', agente.atualizar_lead(testes.r6_conv(3), '{"dpp": "10/03/2033"}'::jsonb);
+select is((select r ->> 'estagio' from t_r where chave = 'lead_3'), 'em_conversa_ia',
+  'lead em nutrição que volta e informa a DPP reabre em em_conversa_ia');
+select ok((select not (qualificacao ? 'retornos_parados_em') from oportunidade where familia_id = testes.r6_fam(3)),
+  'a reabertura apaga a marca retornos_parados_em');
+
+-- reunião para amanhã marcada depois da hora do lembrete: não há lembrete da véspera.
+-- O fluxo 4 devolve lembrete falso e a Isadora não promete (n8n/fluxo-4.test.mjs).
+update parametro set valor = '"00:00"' where chave = 'agenda_lembrete_hora';
+select is(privado.agenda_lembrete_em(testes.r6_em(1, 9)), null,
+  'véspera já passada na hora do lembrete: agenda_lembrete_em devolve nulo');
 
 select * from finish();
 

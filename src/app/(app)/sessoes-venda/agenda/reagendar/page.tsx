@@ -40,10 +40,14 @@ export default async function PaginaReagendar({
   if (!podeReagendar(sessao)) redirect(reuniao);
 
   const { agente } = await obterRepositorios();
-  const conversaId = await conversaParaReagendar(
-    agente,
-    sessao.familiaId,
-  ).catch(() => null);
+  // Falha de leitura não é "família sem conversa": a tela diz qual das duas aconteceu.
+  let conversaId: string | null = null;
+  let falhou = false;
+  try {
+    conversaId = await conversaParaReagendar(agente, sessao.familiaId);
+  } catch {
+    falhou = true;
+  }
   if (conversaId) redirect(`/conversas/${conversaId}`);
 
   return (
@@ -57,18 +61,38 @@ export default async function PaginaReagendar({
       </Link>
       <CabecalhoTela titulo="Reagendar" />
       <div className="flex max-w-[680px] flex-col gap-4 pt-4">
-        <FaixaAlerta
-          variante="info"
-          titulo="Esta família ainda não tem conversa no WhatsApp do sistema"
-          acoes={
-            <Botao asChild variante="secundario" tamanho="compacto">
-              <Link href={`/familias/${sessao.familiaId}`}>Abrir a ficha</Link>
-            </Botao>
-          }
-        >
-          Combine o novo horário pelo contato que está na ficha. A reunião
-          continua marcada como está até alguém mudar.
-        </FaixaAlerta>
+        {falhou ? (
+          <FaixaAlerta
+            variante="erro"
+            titulo="Não deu para abrir a conversa agora"
+            acoes={
+              <Botao asChild variante="secundario" tamanho="compacto">
+                <Link
+                  href={`/sessoes-venda/agenda/reagendar?sessao=${sessao.id}`}
+                >
+                  Tentar de novo
+                </Link>
+              </Botao>
+            }
+          >
+            A reunião continua marcada como está. Tente de novo em instantes.
+          </FaixaAlerta>
+        ) : (
+          <FaixaAlerta
+            variante="info"
+            titulo="Esta família ainda não tem conversa no WhatsApp do sistema"
+            acoes={
+              <Botao asChild variante="secundario" tamanho="compacto">
+                <Link href={`/familias/${sessao.familiaId}`}>
+                  Abrir a ficha
+                </Link>
+              </Botao>
+            }
+          >
+            Combine o novo horário pelo contato que está na ficha. A reunião
+            continua marcada como está até alguém mudar.
+          </FaixaAlerta>
+        )}
       </div>
     </>
   );

@@ -178,7 +178,9 @@ function criarBanco(opcoes = {}) {
       estado.sessao = { sessao_id: 'bbbbbbbb-bbbb-4bbb-8bbb-000000000001', agendada_por: 'isadora', evento_id: eventoId, status: 'agendada', inicio: v.opcao.inicio, link };
       estado.email = email;
       estado.emailParceiro = emailParceiro;
-      return { ok: true, duplicado: false, sessao_id: estado.sessao.sessao_id, ...texto(v.opcao.inicio), link, mensagem_grupo: '[aviso: reunião agendada]', grupo_jid: GRUPO };
+      // Como no banco: sem lembrete quando a véspera, na hora do lembrete, já passou.
+      const lembrete_em = opcoes.semLembrete ? null : new Date(v.opcao.inicio - 23 * 3600000).toISOString();
+      return { ok: true, duplicado: false, sessao_id: estado.sessao.sessao_id, ...texto(v.opcao.inicio), link, lembrete_em, mensagem_grupo: '[aviso: reunião agendada]', grupo_jid: GRUPO };
     },
     registrar_remarcacao: (conversa, dadosJson) => {
       const dados = JSON.parse(dadosJson);
@@ -398,6 +400,7 @@ describe('regra: a família escolheu uma opção no mesmo dia', () => {
     assert.equal(ambiente.banco.estado.sessao.status, 'agendada');
     assert.equal(ambiente.banco.estado.email, 'carla@exemplo.invalid');
     assert.equal(ambiente.avisos.length, 1, 'o grupo da equipe é avisado da reunião agendada');
+    assert.equal(resposta.lembrete, 'sim', 'com lembrete agendado no banco, o modelo pode prometer a véspera');
     assert.equal(ambiente.avisos[0].number, GRUPO);
     const texto = JSON.stringify(resposta);
     assert.ok(!/evento_id|sessao_id|calendar_id|conversa_id|kraam[0-9a-v]{20}/.test(texto), 'nada de id no retorno');
@@ -687,6 +690,16 @@ describe('remarcar, cancelar e a véspera', () => {
     return { fluxo, ambiente, marcada: resposta };
   }
 
+  test('reunião marcada depois da hora do lembrete da véspera: "criada" vem com lembrete "nao"', async () => {
+    const fluxo = await fluxo4();
+    const ambiente = criarAmbiente(fluxo, { semLembrete: true });
+    const { resposta: opcoes } = sugerir(fluxo, ambiente);
+    conferir(fluxo, ambiente, opcoes.opcoes[0].id_opcao);
+    const { resposta } = agendar(fluxo, ambiente, opcoes.opcoes[0].id_opcao);
+    assert.equal(resposta.estado, 'criada');
+    assert.equal(resposta.lembrete, 'nao', 'sem lembrete agendado, a Isadora não promete lembrar na véspera');
+  });
+
   test('remarcar: consulta, oferece 2 opções, confere na escolha, move o evento e só confirma o novo horário depois de movido', async () => {
     const { fluxo, ambiente, marcada } = await comReuniaoMarcada();
     const { resposta: novas } = sugerir(fluxo, ambiente, 'terça');
@@ -705,6 +718,7 @@ describe('remarcar, cancelar e a véspera', () => {
     assert.equal(ambiente.calendario.chamadasDe('criar').length, 1, 'nenhum evento novo');
     assert.equal(ambiente.calendario.eventosAtivos(CALENDARIO).length, 1);
     assert.equal(ambiente.banco.chamadas('registrar_remarcacao').length, 1);
+    assert.equal(resposta.lembrete, 'nao', 'remarcação sem lembrete_em no banco: sem promessa de véspera');
   });
 
   test('remarcar para horário que ficou ocupado: não move e oferece novas opções', async () => {

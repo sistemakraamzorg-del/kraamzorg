@@ -35,19 +35,29 @@ Origem: Revisão 2 da interface (reunião de 10/11/2026), ações 1, 2, 3, 4 e 1
 ### Ação 11: nutrição como destino padrão, não qualificado só manual
 
 - `agente.registrar_marco`: `sem_interesse` leva o P1 para `nutricao` (antes, `perdido` com motivo `sem_interesse`), cancela os retornos da Isadora e o retorno combinado, e deixa a régua de nutrição. Marco novo `fechou_com_outro` leva para `perdido` com motivo `optou_outro_servico`. Nenhum marco leva a `nao_qualificado`.
-- `agente.atualizar_lead` aceita a chave `fechou_com_outro` (vira marco), então a ferramenta `atualizar_ficha` continua sendo a única porta, como o PRD 11.9 descreve. Continuam quinze ferramentas.
+- **Os retornos param de verdade (revisão).** Os dois marcos gravam `oportunidade.qualificacao.retornos_parados_em`. Enquanto a marca existir, `privado.agendar_followup_d1` (o único lugar onde a cadência nasce) não agenda retorno para a família, mesmo que ela ainda escreva um "obrigada" depois. A marca sai quando a família volta a conversar de fato e a ficha reabre (abaixo).
+- **Sumiu depois da cadência (revisão).** Parâmetro novo `agente_nutricao_apos_cadencia` (ligado). O motor leva para `nutricao` o lead em `novo`, `em_conversa_ia` ou `qualificado` que recebeu a cadência inteira no silêncio atual (as três etapas; duas para quem nunca respondeu à abertura) e não respondeu. Acontece na rodada do motor seguinte ao último retorno (até 5 minutos). Desligado, o lead fica onde estava.
+- **Vai pensar, achou caro (revisão).** `agente.atualizar_lead` aceita a chave `nutricao` (vira o marco `nutricao`, que já existia e nenhum fluxo chamava). Leva a `nutricao` sem gravar a marca: os retornos de 1, 3 e 14 dias que o texto da Isadora promete continuam.
+- **Reabertura (revisão).** Quem está em `nutricao` e volta a informar DPP, cidade ou bairro reabre em `em_conversa_ia` (e segue para `qualificado` pela regra de sempre), como já acontecia com `perdido`, `nao_qualificado` e `fora_de_cobertura`. A reabertura apaga a marca.
+- **Em nutrição e fechou com outra empresa (revisão).** A máquina do PRD 7.1 não tem `nutricao` para `perdido`. O marco usa as duas transições que ela tem: `nutricao` para `em_conversa_ia` e `em_conversa_ia` para `perdido`, na mesma chamada. A linha do tempo mostra as duas.
+- `agente.atualizar_lead` aceita as chaves `fechou_com_outro` e `nutricao` (viram marco), então a ferramenta `atualizar_ficha` continua sendo a única porta, como o PRD 11.9 descreve. Continuam quinze ferramentas e nenhuma função nova no schema `agente` por causa disso.
 - `privado.transicao_permitida`: as transições para `nao_qualificado` deixam de ser automáticas. Só uma pessoa da equipe move para lá.
 - Objeção de preço: nada no banco tratava preço como perda; a regra entrou no texto da Isadora (abaixo).
 
 ## Texto da Isadora alterado (rascunho, para aprovação do Leonardo)
 
-`n8n/prompts/isadora-system.md`, três frases novas, nenhuma frase existente removida:
+`n8n/prompts/isadora-system.md`, cinco frases novas (as duas últimas vieram da revisão), nenhuma frase existente removida:
 
 1. Seção da reunião, depois de "Se nenhuma opção servir": "A agenda só tem horário a partir do dia seguinte: nunca ofereça nem prometa reunião para o mesmo dia. Se a família pedir para hoje, diga que os horários da Edilaine começam amanhã e ofereça as opções que a ferramenta devolver. Se ela só puder hoje, chame `consultar_horarios_edilaine` com `modo` = `sugerir` e essa `preferencia`; com `sem_horario`, responda como acima, que vai ver com a Edilaine."
 2. Fechamento, depois de "use `atualizar_ficha` com `sem_interesse` e encerre": "Se ela contar que fechou com outra empresa ou contratou outra solução, agradeça do mesmo jeito e use `atualizar_ficha` com `fechou_com_outro`."
 3. Em seguida: "Achar caro, querer pensar ou deixar para depois não é falta de interesse: nunca registre `sem_interesse` nem `fechou_com_outro` por causa disso."
 
-Descrição da ferramenta `atualizar_ficha` (fluxo 3): a lista de chaves ganhou "fechou_com_outro (só quando a pessoa contar que fechou com outra empresa ou outra solução)".
+4. Em seguida: "Quando a pessoa encerrar a conversa dizendo que vai pensar, que achou caro ou que prefere deixar para depois, use `atualizar_ficha` com `nutricao`: a equipe continua acompanhando e os retornos do sistema seguem normalmente. Não use `nutricao` na primeira menção a preço nem enquanto a conversa continua."
+5. Passo 3 do agendamento, depois do exemplo de `criada`: "Só prometa o lembrete da véspera quando o resultado vier com `lembrete` = `sim`. Com `lembrete` = `nao`, termine em "O convite com o link chegou no seu e-mail." e não fale em lembrar na véspera. Vale também para `remarcada`."
+
+Descrição da ferramenta `atualizar_ficha` (fluxo 3): a lista de chaves ganhou "fechou_com_outro (só quando a pessoa contar que fechou com outra empresa ou outra solução)" e "nutricao (só quando a pessoa encerrar a conversa dizendo que vai pensar, achou caro ou deixa para depois)".
+
+Fluxo 4: o resultado de `criada` e `remarcada` passou a levar `lembrete` (`sim` ou `nao`), lido do `lembrete_em` que `agente.registrar_reuniao` e `agente.registrar_remarcacao` já devolviam. Reunião para amanhã marcada depois de `agenda_lembrete_hora` nasce sem lembrete; com `nao`, a Isadora não promete lembrar. O banco não mudou nesse ponto.
 
 O filtro de saúde continua antes de tudo no fluxo 3: nenhuma ligação do fluxo 3 mudou, só o texto da descrição de uma ferramenta.
 
@@ -56,7 +66,11 @@ O filtro de saúde continua antes de tudo no fluxo 3: nenhuma ligação do fluxo
 - **Aviso à coordenadora no app e no aparelho** (PRD 23.3 cita "os outros canais"): esta frente entregou o WhatsApp. Notificação no app é da frente de notificações.
 - **"Explicar o serviço antes de oferecer a reunião"** (C-43): não é ação desta frente e o prompt já manda responder primeiro e convidar depois de qualificar e de enviar a apresentação. Sem mudança.
 - **Régua de nutrição automática**: a reunião deixou de fora por ora (risco ao número sem a API oficial).
-- **Texto de confirmação "Na véspera eu te lembro por aqui"**: não mexi. Ver a primeira pendência.
+- **Texto de confirmação "Na véspera eu te lembro por aqui"**: a frase aprovada continua; o que entrou foi a condição para usá-la (frase 5 acima).
+- **Reunião marcada depois da hora do lembrete continua sem lembrete.** A revisão tirou a promessa falsa, não criou um lembrete no próprio dia: quando ele sairia e com que texto é decisão do Leonardo e da Edilaine (pendência 1).
+- **Regra de retenção da LGPD** (`privado.retencao_diaria`, 0012): não mexi. Ver a pendência 9.
+- **PRD.md**: não editei (arquivo dividido entre as frentes). O que precisa entrar nele está na pendência 6.
+- **Motor que libera os retornos (`agente.followups_devidos`)**: não foi recriado. O corte fica onde a cadência nasce (`agendar_followup_d1`) e no cancelamento feito pelo marco. Recriar as 210 linhas dele para repetir a checagem aumentava a chance de outra frente sobrescrever a função.
 
 ## Decisões
 
@@ -67,16 +81,27 @@ O filtro de saúde continua antes de tudo no fluxo 3: nenhuma ligação do fluxo
 - **Rota de reagendar em vez de buscar a conversa de cada reunião na lista**: a lista não faz uma consulta por linha, e o detalhe da reunião (arquivo dividido com a frente de transcrição) ganhou só o botão.
 - **Texto em rascunho sai no aviso interno**, como já acontece com o aviso ao grupo, e volta marcado com `aprovada` falso.
 
+- **Marca no dado, não o estágio, para parar os retornos.** Quem vai pensar também fica em `nutricao` e continua recebendo a cadência; quem recusou não. O estágio sozinho não separa os dois.
+- **A marca só sai na reabertura**, não na primeira mensagem nova. Um "obrigada" depois da recusa não religa a cadência. Custo: quem recusou, voltou a conversar sem informar DPP nem cidade (porque já estavam na ficha) e sumiu de novo não recebe a cadência; fica com a régua de nutrição, que é tarefa da equipe.
+- **Cadência sem resposta vira nutrição no motor**, não no fechamento de cada envio: o motor já conta as etapas enviadas no silêncio atual, e uma função só foi recriada para as duas regras.
+- **Aba de agenda da ação 4.** O botão Reagendar fica em Reuniões (`/sessoes-venda`, a lista das reuniões marcadas) e no detalhe da reunião. A tela "Agenda da Edilaine" (`/sessoes-venda/agenda`) mostra só horários livres para marcar e não lista reuniões; não ganhou o botão. Se a cliente quiser ver as reuniões marcadas também nessa tela, é uma lista nova lá, não só um botão.
+- **Tela de reagendar com falha de leitura**: mostra "Não deu para abrir a conversa agora", com Tentar de novo. Antes, uma falha do banco aparecia como "família sem conversa".
+- **Hora do lembrete no roteiro local (23:59)**: fica. É preparo dos casos que testam o próprio lembrete (antes da R6 já era trocada, para 18:00). O caso sem lembrete tem teste próprio: `n8n/fluxo-4.test.mjs` (`criada` com `lembrete` = `nao`) e uma asserção no pgTAP 075.
+
 ## Pendências novas
 
-1. **Lembrete da véspera (O-18, já aberto) fica mais frequente.** Com a primeira opção sempre amanhã, toda reunião marcada depois de `agenda_lembrete_hora` (10:00) para o dia seguinte nasce sem lembrete, e o texto de confirmação promete "na véspera eu te lembro". [confirmar: Leonardo e Edilaine, lembrete no próprio dia, outra hora ou outro texto]
-2. **Máquina do pipeline 1 não tem `nutricao` para `perdido`.** Lead que já está em nutrição e conta que fechou com outra empresa: o marco fica na linha do tempo com o aviso `transicao_recusada:perdido` e o estágio não muda (nem a equipe consegue mover à mão). O PRD 7.1 não prevê a transição e não mexi na máquina. [confirmar: Leonardo; se sim, entra no PRD e numa migration nova]
+1. **Lembrete da véspera (O-18, já aberto).** Com a primeira opção sempre amanhã, toda reunião marcada depois de `agenda_lembrete_hora` (10:00) para o dia seguinte nasce sem lembrete. A Isadora deixou de prometer nesse caso, mas a família fica sem lembrete. A linha do prompt "Se ela perguntar o link, diga que está no convite do e-mail e que na véspera você manda de novo por aqui" não foi condicionada. [confirmar: Leonardo e Edilaine, lembrete no próprio dia, outra hora ou outro texto]
+2. **Máquina do pipeline 1 não tem `nutricao` para `perdido`.** A Isadora resolve passando por `em_conversa_ia`. Uma pessoa da equipe, pela tela, precisa fazer os mesmos dois passos. [confirmar: Leonardo; se a transição direta entrar, é PRD 7.1, `estagios.ts` e uma migration nova]
 3. **Aprovar os textos**: as três frases do prompt, a descrição da ferramenta e `coordenacao_reuniao_agendada` (C-43). [Leonardo]
 4. **Telefone da coordenadora**: `coordenacao_clinica_telefone` está vazio; o aviso só sai depois de preenchido em produção, em E.164. [Kraamzorg]
 5. **Reimportar os fluxos 3 e 4** no n8n depois de aplicar a 0075 (`node n8n/build.mjs --env hml`). Ordem segura: migration primeiro. Com a migration aplicada e o fluxo antigo, a Isadora continua funcionando (a antecedência de 24 horas do fluxo antigo sempre cai no dia seguinte ou depois).
-6. **PRD 19.6**: a tabela de nós do fluxo 4 não lista "Aviso à Coordenadora" e "Ler Aviso à Coordenadora", e o Apêndice A não lista `agente.aviso_coordenacao_reuniao`. Não editei o PRD.
+6. **PRD a atualizar** (não editei): 19.6, a tabela de nós do fluxo 4 não lista "Aviso à Coordenadora" e "Ler Aviso à Coordenadora"; Apêndice A não lista `agente.aviso_coordenacao_reuniao`, a chave `nutricao` de `atualizar_lead`, a marca `retornos_parados_em` nem o campo `lembrete` do resultado da agenda; 6.8 não lista `agente_nutricao_apos_cadencia`; capítulo 22 não tem o item da pendência 9.
 7. **Os quatro pontos em que os sócios divergiram (O-23)**: a janela da agenda está em parâmetro (`agenda_antecedencia_dias`), mas o piso é 1; voltar a permitir o mesmo dia pela Isadora pede decisão e mudança da trava.
 8. **Arquivos compartilhados tocados**: `src/app/(app)/sessoes-venda/[id]/page.tsx` (um import e um bloco do botão), `src/app/(app)/sessoes-venda/page.tsx` (um import e um bloco na lista de próximas), `src/modules/tour/passos.ts` (uma frase), `tests/agente/lib/preparo.ts` (hora do lembrete do roteiro local), `supabase/tests/013_agente_parte1.sql` e `028_agenda_isadora.sql` (expectativas da regra nova). Também `src/modules/configuracoes/nomes-mensagens.ts` (uma entrada: o nome do aviso novo em Configurações, para não aparecer sem acento) e o teste dele. Não toquei em `seed.sql`, `types.ts`, `estagios.ts`, `navegacao` nem no PRD.
+9. **Retenção de conversa de lead em nutrição (LGPD).** `privado.retencao_diaria` (0012) apaga mensagem, transferência e conversa de família sem contrato X meses depois de o P1 ir para `perdido` ou `nao_qualificado`. Com a D-23 quase ninguém passa mais por esses dois estágios: quem recusa ou some vai para `nutricao`, e a conversa (com dado de gestante, art. 11) fica guardada sem prazo. Não decidi nem mudei a regra. Opção técnica para quando houver decisão: em migration nova, a retenção contar também X meses sem mensagem para família sem contrato em `nutricao`, com parâmetro próprio e desligado até a aprovação. [confirmar: Kraamzorg e quem responde pela LGPD; entra no capítulo 22 do PRD]
+10. **Aprovar o padrão de `agente_nutricao_apos_cadencia`** (entrou ligado, porque a D-23 trata nutrição como destino padrão). [confirmar: Leonardo]
+11. **Troca manual de estágio não cancela retorno já agendado.** Se a equipe move à mão um lead para `nutricao` com um retorno da cadência já na fila, esse retorno ainda pode sair. Só os marcos da Isadora cancelam e gravam a marca.
+12. **Tela Reagendar sem `error.tsx` na rota `/sessoes-venda`**: a falha de leitura da conversa é tratada na própria página; as outras falhas da rota caem no erro padrão do app.
 
 ## Migrations
 
@@ -86,8 +111,9 @@ O filtro de saúde continua antes de tudo no fluxo 3: nenhuma ligação do fluxo
   3. `privado.agenda_opcao`, `agente.parametros_agenda` e `agente.registrar_opcoes_horario` com o corpo vigente (0028) e a regra nova.
   4. Função nova `agente.aviso_coordenacao_reuniao(uuid)`, `security definer`, `search_path` vazio, execute só para `n8n_agente`.
   5. `privado.transicao_permitida`: `nao_qualificado` deixa de ser automática.
-  6. `agente.registrar_marco` (corpo da 0028) e `agente.atualizar_lead` (corpo da 0013) com `sem_interesse` para nutrição e `fechou_com_outro`.
-  Sem tabela, enum ou coluna nova. Idempotente (`on conflict do nothing`, `drop constraint if exists`, `create or replace`).
+  6. `agente.registrar_marco` (corpo da 0028) e `agente.atualizar_lead` (corpo da 0013) com `sem_interesse` para nutrição, `fechou_com_outro` (de `nutricao`, passando por `em_conversa_ia`), a marca `qualificacao.retornos_parados_em`, a chave `nutricao` e a reabertura de quem está em `nutricao`.
+  7. Parâmetro `agente_nutricao_apos_cadencia` (ligado) e `privado.agendar_followup_d1` (corpo da 0028) com duas diferenças: não agenda para a família com a marca e leva para `nutricao` quem recebeu a cadência inteira sem responder.
+  Sem tabela, enum ou coluna nova (a marca é uma chave no `jsonb` que já existia). Idempotente (`on conflict do nothing`, `drop constraint if exists`, `create or replace`).
 
 ## Testes
 
@@ -99,7 +125,7 @@ pnpm typecheck && pnpm lint
 pnpm test -- --maxWorkers=2
 ```
 
-- pgTAP: `supabase/tests/075_agenda_dia_seguinte_nutricao.sql` (51 asserções) **escrito, não rodado**. `013_agente_parte1.sql` (lista de funções do `n8n_agente` e `sem_interesse`) e `028_agenda_isadora.sql` (parâmetros e a opção do limite, que dependia da hora do relógio) foram ajustados e também **não foram rodados**.
+- pgTAP: `supabase/tests/075_agenda_dia_seguinte_nutricao.sql` (63 asserções; a parte 5 cobre a marca, o motor sem retorno depois de `sem_interesse` com um lead de controle, a cadência inteira com o parâmetro desligado e ligado, a chave `nutricao`, a reabertura e o lembrete nulo) **escrito, não rodado**. Atenção ao rodar: `028_agenda_isadora.sql` leva duas famílias de teste até o fim da cadência e, com o parâmetro ligado, elas passam a `nutricao`; nenhuma asserção de lá lê o estágio delas depois disso, mas isso foi conferido por leitura. `013_agente_parte1.sql` (lista de funções do `n8n_agente` e `sem_interesse`) e `028_agenda_isadora.sql` (parâmetros e a opção do limite, que dependia da hora do relógio) foram ajustados e também **não foram rodados**.
 - Suíte inteira (`pnpm test -- --maxWorkers=2`), em 16/11 com as outras frentes rodando na mesma máquina (carga acima de 80): os arquivos desta frente passam; as falhas são estouro do limite de 5 segundos em arquivos que esta frente não tocou (contrato, PDF, tarefas, instrumentos) e mudam de uma rodada para outra. Com o limite alargado (`pnpm vitest run --maxWorkers=2 --testTimeout=60000 --hookTimeout=60000`) a suíte inteira passa: 258 arquivos e 3612 testes, 80 pulados, nenhuma falha.
 - Roteiro local da Isadora (`tests/agente/local`): **não rodado** (precisa do Postgres local). O preparo passou a usar 23:59 como hora do lembrete; C28 ("Sem interesse") não afirma estágio.
 

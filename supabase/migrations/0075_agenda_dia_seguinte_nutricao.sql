@@ -27,10 +27,19 @@
 --        nada quebra. O aviso ao grupo (grupo_reuniao_agendada) continua.
 -- 3. D-23, ação 11: nutrição é o destino padrão de quem não avança.
 --      * agente.registrar_marco: 'sem_interesse' leva o P1 para nutricao (antes,
---        perdido com motivo sem_interesse) e cancela os retornos da Isadora;
---        marco novo 'fechou_com_outro' leva para perdido com motivo
---        optou_outro_servico. Nenhum marco leva a nao_qualificado.
---      * agente.atualizar_lead aceita a chave fechou_com_outro (vira marco).
+--        perdido com motivo sem_interesse); marco novo 'fechou_com_outro' leva
+--        para perdido com motivo optou_outro_servico (de nutricao, passando por
+--        em_conversa_ia, as duas transições que a máquina já tem). Os dois
+--        cancelam os retornos agendados e gravam qualificacao.retornos_parados_em:
+--        enquanto a marca existir, o motor não agenda cadência nova para a
+--        família. Nenhum marco leva a nao_qualificado.
+--      * agente.atualizar_lead aceita as chaves fechou_com_outro e nutricao
+--        (viram marco; nutricao é para quem vai pensar ou achou caro e não para
+--        a cadência) e reabre também quem está em nutricao e volta a informar
+--        DPP ou cidade; a reabertura apaga a marca.
+--      * privado.agendar_followup_d1 (o motor da cadência): pula a família com
+--        a marca e, com parametro.agente_nutricao_apos_cadencia ligado, leva
+--        para nutricao o lead que recebeu a cadência inteira e não respondeu.
 --      * privado.transicao_permitida: as transições para nao_qualificado deixam
 --        de ser automáticas. Só uma pessoa da equipe move para lá.
 --
@@ -49,7 +58,9 @@ insert into public.parametro (chave, valor, descricao) values
   ('agenda_antecedencia_dias', '1',
    '[0075] PRD 6.8, D-22: a primeira data que a Isadora pode oferecer é hoje mais este número de dias, em America/Sao_Paulo. Com 1, só a partir de amanhã, nunca no mesmo dia. Mínimo 1. Substitui agenda_antecedencia_horas como regra de corte. [confirmar: Edilaine, O-23]'),
   ('agenda_hora_minima', '"09:00"',
-   '[0075] PRD 6.8, D-22: nenhuma opção de horário da reunião inicial começa antes desta hora (HH:MM), qualquer que seja a faixa cadastrada. [confirmar: Edilaine, C-20]')
+   '[0075] PRD 6.8, D-22: nenhuma opção de horário da reunião inicial começa antes desta hora (HH:MM), qualquer que seja a faixa cadastrada. [confirmar: Edilaine, C-20]'),
+  ('agente_nutricao_apos_cadencia', 'true',
+   '[0075] PRD 7.1, D-23: ligado, o lead do pipeline 1 que recebeu todos os retornos da cadência (agente_cadencia_dias) e não respondeu vai para nutrição. Desligado, ele fica no estágio em que estava. [confirmar: Leonardo]')
 on conflict (chave) do nothing;
 
 update public.parametro
@@ -465,13 +476,18 @@ begin
 
     when 'sem_interesse' then
       -- [0075, D-23] quem não quer agora vai para nutrição, não para perdido. Os
-      -- retornos da Isadora param; a régua de nutrição (tarefa humana) continua.
+      -- retornos da Isadora param: os agendados são cancelados aqui e a marca
+      -- retornos_parados_em impede o motor de agendar outros (privado.agendar_followup_d1).
+      -- A régua de nutrição (tarefa humana) continua.
       if v_o.pipeline = 1 and v_o.estagio_p2 is null and v_o.estagio_p1 not in ('nutricao', 'perdido') then
         v_aviso := privado.agente_transicionar(v_o.id, 'nutricao', 'agente: sem_interesse');
         if v_aviso is null then
           update public.oportunidade o set proximo_contato_em = null where o.id = v_o.id;
         end if;
       end if;
+      update public.oportunidade o
+         set qualificacao = o.qualificacao || pg_catalog.jsonb_build_object('retornos_parados_em', pg_catalog.now())
+       where o.id = v_o.id;
       update public.automacao_execucao e
          set status = 'cancelada', motivo_aborto = 'sem_interesse'
        where e.familia_id = v_fam and e.status = 'agendada'
@@ -482,11 +498,21 @@ begin
       -- [0075, D-23] o único marco que leva a perdido: a pessoa contou que fechou
       -- com outra empresa ou contratou outra solução.
       if v_o.pipeline = 1 and v_o.estagio_p2 is null and v_o.estagio_p1 <> 'perdido' then
-        v_aviso := privado.agente_transicionar(v_o.id, 'perdido', 'agente: fechou_com_outro');
+        -- A máquina (PRD 7.1) não tem nutricao para perdido, e nutrição é onde a maioria
+        -- está quando conta isso. O caminho que ela tem é nutricao, em_conversa_ia, perdido.
+        if v_o.estagio_p1 = 'nutricao' then
+          v_aviso := privado.agente_transicionar(v_o.id, 'em_conversa_ia', 'agente: fechou_com_outro');
+        end if;
+        if v_aviso is null then
+          v_aviso := privado.agente_transicionar(v_o.id, 'perdido', 'agente: fechou_com_outro');
+        end if;
         if v_aviso is null then
           update public.oportunidade o set motivo_perda = 'optou_outro_servico', proximo_contato_em = null where o.id = v_o.id;
         end if;
       end if;
+      update public.oportunidade o
+         set qualificacao = o.qualificacao || pg_catalog.jsonb_build_object('retornos_parados_em', pg_catalog.now())
+       where o.id = v_o.id;
       update public.automacao_execucao e
          set status = 'cancelada', motivo_aborto = 'fechou_com_outro'
        where e.familia_id = v_fam and e.status = 'agendada'
@@ -539,7 +565,7 @@ exception
     return privado.agente_erro(sqlstate, sqlerrm);
 end;
 $$;
-comment on function agente.registrar_marco(uuid, text, text) is 'Apêndice A [v4.3]: pdf_enviado, sessao_interesse, quer_contratar (qualificacao.quer_contratar_em), proximo_contato (data ou semanas-alvo pela DPP), nao_contatar (cancela conteúdo e marketing agendados), nutricao, anotacao_comercial (texto curto, mascarado, guardado em qualificacao.anotacoes_comerciais, as 10 últimas, para o resumo do Leonardo) e, [0075, D-23], sem_interesse (P1 para nutricao, cancela follow-ups e retorno combinado; antes ia para perdido) e fechou_com_outro (a pessoa informou que fechou com outra empresa ou outra solução: P1 para perdido com motivo optou_outro_servico, cancela follow-ups, retorno e régua). Nenhum marco leva a nao_qualificado. Grava evento na linha do tempo.';
+comment on function agente.registrar_marco(uuid, text, text) is 'Apêndice A [v4.3]: pdf_enviado, sessao_interesse, quer_contratar (qualificacao.quer_contratar_em), proximo_contato (data ou semanas-alvo pela DPP), nao_contatar (cancela conteúdo e marketing agendados), nutricao (P1 para nutricao, sem cancelar a cadência), anotacao_comercial (texto curto, mascarado, guardado em qualificacao.anotacoes_comerciais, as 10 últimas, para o resumo do Leonardo) e, [0075, D-23], sem_interesse (P1 para nutricao, cancela follow-ups e retorno combinado; antes ia para perdido) e fechou_com_outro (a pessoa informou que fechou com outra empresa ou outra solução: P1 para perdido com motivo optou_outro_servico, de nutricao passando por em_conversa_ia; cancela follow-ups, retorno e régua). Os dois gravam qualificacao.retornos_parados_em, que impede o motor de agendar cadência nova. Nenhum marco leva a nao_qualificado. Grava evento na linha do tempo.';
 
 create or replace function agente.atualizar_lead(conversa_id uuid, dados jsonb) returns jsonb
   language plpgsql
@@ -585,7 +611,7 @@ declare
                                          'primeira_gestacao', 'primeiro_bebe', 'gemelar', 'gemeos', 'rede_apoio',
                                          'principal_preocupacao', 'parceiro_participa', 'plano_interesse', 'plano',
                                          'pagamento_preferido', 'pagamento', 'origem', 'historico_sensivel',
-                                         'quer_contratar', 'sem_interesse', 'fechou_com_outro'];
+                                         'quer_contratar', 'sem_interesse', 'fechou_com_outro', 'nutricao'];
 begin
   perform privado.agente_contexto();
 
@@ -810,12 +836,19 @@ begin
     v_o := privado.agente_oportunidade_aberta(v_fam);
     select f.* into v_f from public.familia f where f.id = v_fam;
     if v_o.pipeline = 1 and v_o.estagio_p2 is null then
-      if v_o.estagio_p1 in ('perdido', 'nao_qualificado', 'fora_de_cobertura')
+      -- [0075, D-23] nutricao também reabre: é para lá que vai quem recusou ou sumiu
+      if v_o.estagio_p1 in ('perdido', 'nao_qualificado', 'fora_de_cobertura', 'nutricao')
          and (v_dpp is not null or v_dados ? 'cidade' or v_dados ? 'bairro')
          and not coalesce(privado.agente_booleano(v_dados -> 'sem_interesse'), false)
-         and not coalesce(privado.agente_booleano(v_dados -> 'fechou_com_outro'), false) then
+         and not coalesce(privado.agente_booleano(v_dados -> 'fechou_com_outro'), false)
+         and not coalesce(privado.agente_booleano(v_dados -> 'nutricao'), false) then
         v_aviso := privado.agente_transicionar(v_o.id, 'em_conversa_ia', 'agente: família voltou a escrever');
-        if v_aviso is not null then v_avisos := v_avisos || v_aviso; end if;
+        if v_aviso is not null then
+          v_avisos := v_avisos || v_aviso;
+        else
+          -- voltou a conversar: a cadência da Isadora volta a valer
+          update public.oportunidade o set qualificacao = o.qualificacao - 'retornos_parados_em' where o.id = v_o.id;
+        end if;
         v_o := privado.agente_oportunidade_aberta(v_fam);
       end if;
       if v_f.cidade_informada is not null or v_f.bairro is not null then
@@ -849,6 +882,12 @@ begin
     if v_texto is not null then v_avisos := v_avisos || v_texto; end if;
     v_gravados := v_gravados || 'fechou_com_outro'::text;
   end if;
+  -- [0075, D-23] vai pensar, achou caro, deixou para depois: nutrição, e a cadência continua
+  if coalesce(privado.agente_booleano(v_dados -> 'nutricao'), false) then
+    v_texto := (agente.registrar_marco(v_c.id, 'nutricao', null)) ->> 'erro';
+    if v_texto is not null then v_avisos := v_avisos || v_texto; end if;
+    v_gravados := v_gravados || 'nutricao'::text;
+  end if;
 
   -- 9. score (os gatilhos do P17 já recalculam; a chamada direta deixa o
   --    resultado pronto nesta mesma resposta e nunca derruba a gravação)
@@ -875,7 +914,115 @@ exception
     return privado.agente_erro(sqlstate, sqlerrm);
 end;
 $$;
-comment on function agente.atualizar_lead(uuid, jsonb) is 'Apêndice A [v4.2]: cria família, pessoa e oportunidade quando faltam (deduplica pelo telefone), grava nome, para quem, DPP ou semanas (converte em DPP pela data de hoje), cidade e bairro (texto sempre em cidade_informada; cidade_id ou municipio_codigo_ibge conforme a cobertura), historico_sensivel só como verdadeiro ou falso, primeiro bebê, gemelar, rede de apoio, principal preocupação (só o tema), parceiro, plano de interesse, pagamento preferido, origem; quer_contratar, sem_interesse e, [0075, D-23], fechou_com_outro viram marcos (sem_interesse leva a nutricao; só fechou_com_outro leva a perdido); regra 12 do 6.10; move o pipeline 1 pela máquina de estado; recalcula o score. Devolve campos gravados, ignorados e avisos.';
+comment on function agente.atualizar_lead(uuid, jsonb) is 'Apêndice A [v4.2]: cria família, pessoa e oportunidade quando faltam (deduplica pelo telefone), grava nome, para quem, DPP ou semanas (converte em DPP pela data de hoje), cidade e bairro (texto sempre em cidade_informada; cidade_id ou municipio_codigo_ibge conforme a cobertura), historico_sensivel só como verdadeiro ou falso, primeiro bebê, gemelar, rede de apoio, principal preocupação (só o tema), parceiro, plano de interesse, pagamento preferido, origem; quer_contratar, sem_interesse e, [0075, D-23], fechou_com_outro e nutricao viram marcos (sem_interesse e nutricao levam a nutricao; só fechou_com_outro leva a perdido); regra 12 do 6.10; move o pipeline 1 pela máquina de estado ([0075] reabre também quem está em nutricao e volta a informar DPP ou cidade); recalcula o score. Devolve campos gravados, ignorados e avisos.';
+
+
+-- O motor da cadência (corpo da 0028). Duas diferenças: não agenda retorno para a
+-- família com a marca retornos_parados_em, e leva para nutrição quem recebeu a
+-- cadência inteira sem responder (parametro.agente_nutricao_apos_cadencia).
+create or replace function privado.agendar_followup_d1() returns integer
+  language plpgsql
+  volatile
+  set search_path = ''
+  as $$
+#variable_conflict use_column
+declare
+  v_cad   numeric[] := privado.agente_cadencia();
+  v_etapa integer;
+  v_auto  text;
+  v_n     integer := 0;
+  v_i     integer;
+  v_op    uuid;
+begin
+  if pg_catalog.cardinality(v_cad) = 0 then
+    return 0;
+  end if;
+
+  -- família respondeu de novo depois do agendamento: a execução velha (baseada
+  -- na resposta anterior) deixa de valer e a cadência recomeça
+  update public.automacao_execucao e
+     set status = 'cancelada'
+    from public.conversa c
+   where e.automacao_id in ('followup_d1', 'followup_d3_d14')
+     and e.status = 'agendada'
+     and c.id = (e.payload ->> 'conversa_id')::uuid
+     and c.ultima_entrada_em > (e.payload ->> 'ultima_entrada_em')::timestamptz;
+
+  for v_etapa in 1 .. pg_catalog.cardinality(v_cad) loop
+    v_auto := case when v_etapa = 1 then 'followup_d1' else 'followup_d3_d14' end;
+    if not coalesce((select a.ativa from public.automacao a where a.id = v_auto), false) then
+      continue;
+    end if;
+
+    insert into public.automacao_execucao (automacao_id, familia_id, agendada_para, payload, status)
+    select v_auto, c.familia_id, pg_catalog.clock_timestamp(),
+           pg_catalog.jsonb_build_object('conversa_id', c.id, 'ultima_entrada_em', c.ultima_entrada_em, 'etapa', v_etapa),
+           'agendada'
+    from public.conversa c
+    join public.familia f on f.id = c.familia_id
+    where c.familia_id is not null
+      and c.classificacao = 'lead'
+      and c.agente_encerrado_em is null
+      and c.ultima_entrada_em is not null
+      and c.ultima_entrada_em <= pg_catalog.clock_timestamp() - pg_catalog.make_interval(secs => (v_cad[v_etapa] * 86400)::double precision)
+      and f.mesclada_em_id is null
+      -- [0075, D-23] a família disse que não quer ou que fechou com outra empresa: nenhum
+      -- retorno novo enquanto a marca existir (sai quando ela volta a conversar, em atualizar_lead)
+      and not coalesce((privado.agente_oportunidade_aberta(c.familia_id)).qualificacao ? 'retornos_parados_em', false)
+      and not exists (select 1 from public.handoff h where h.conversa_id = c.id and h.status in ('aberto', 'assumido'))
+      -- reunião marcada ou feita: a cadência antes da reunião acabou
+      and not exists (select 1 from public.sessao_venda s
+                      where s.familia_id = privado.familia_vigente(c.familia_id) and s.status in ('agendada', 'realizada'))
+      -- só a etapa seguinte à última enviada neste silêncio
+      and (select pg_catalog.count(*) from public.automacao_execucao e
+           where e.automacao_id in ('followup_d1', 'followup_d3_d14') and e.status = 'executada'
+             and e.payload ->> 'conversa_id' = c.id::text
+             and (e.payload ->> 'ultima_entrada_em')::timestamptz = c.ultima_entrada_em) = v_etapa - 1
+      -- quem nunca respondeu à abertura recebe no máximo dois contatos
+      and (v_etapa <= 2 or (select pg_catalog.count(*) from public.mensagem m
+                            where m.conversa_id = c.id and m.direcao = 'entrada') > 1)
+      and not exists (
+        select 1 from public.automacao_execucao e
+        where e.automacao_id in ('followup_d1', 'followup_d3_d14')
+          and e.payload ->> 'conversa_id' = c.id::text
+          and (e.payload ->> 'ultima_entrada_em')::timestamptz >= c.ultima_entrada_em
+          and coalesce((e.payload ->> 'etapa')::integer, 1) = v_etapa
+      );
+    get diagnostics v_i = row_count;
+    v_n := v_n + v_i;
+  end loop;
+
+  -- [0075, D-23] recebeu a cadência inteira neste silêncio (duas etapas para quem nunca
+  -- respondeu à abertura) e não respondeu: nutrição, o destino padrão de quem não avança.
+  -- A resposta da família depois disso reabre a conversa em agente.atualizar_lead.
+  if privado.agente_parametro_ligado('agente_nutricao_apos_cadencia') then
+    for v_op in
+      select distinct o.id
+      from public.conversa c
+      join public.familia f on f.id = c.familia_id
+      cross join lateral privado.agente_oportunidade_aberta(c.familia_id) o
+      where c.classificacao = 'lead'
+        and c.ultima_entrada_em is not null
+        and f.mesclada_em_id is null
+        and o.pipeline = 1 and o.estagio_p2 is null
+        and o.estagio_p1 in ('novo', 'em_conversa_ia', 'qualificado')
+        and not exists (select 1 from public.handoff h where h.conversa_id = c.id and h.status in ('aberto', 'assumido'))
+        and (select pg_catalog.count(*) from public.automacao_execucao e
+             where e.automacao_id in ('followup_d1', 'followup_d3_d14') and e.status = 'executada'
+               and e.payload ->> 'conversa_id' = c.id::text
+               and (e.payload ->> 'ultima_entrada_em')::timestamptz = c.ultima_entrada_em)
+            >= case when (select pg_catalog.count(*) from public.mensagem m
+                          where m.conversa_id = c.id and m.direcao = 'entrada') > 1
+                    then pg_catalog.cardinality(v_cad)
+                    else least(2, pg_catalog.cardinality(v_cad)) end
+    loop
+      perform privado.agente_transicionar(v_op, 'nutricao', 'motor: cadência sem resposta');
+    end loop;
+  end if;
+  return v_n;
+end;
+$$;
+comment on function privado.agendar_followup_d1() is 'Agenda a cadência da Isadora antes da reunião (PRD 10.1, D-21): uma execução por etapa (1 em followup_d1; 2 e 3 em followup_d3_d14) para a conversa de lead sem resposta há os dias de agente_cadencia_dias, sem transferência aberta, sem reunião agendada ou realizada, fora de humano_comercial, só a etapa seguinte à última enviada neste silêncio e no máximo 2 etapas para quem nunca respondeu à abertura. [0075, D-23] Nunca agenda para a família com qualificacao.retornos_parados_em (disse sem_interesse ou fechou_com_outro e ainda não voltou a conversar) e, com parametro.agente_nutricao_apos_cadencia ligado, leva o P1 de novo, em_conversa_ia ou qualificado para nutricao quando a cadência inteira saiu neste silêncio sem resposta. Nunca executa: agente.followups_devidos consome. O nome ficou por compatibilidade. Resposta nova da família cancela o agendamento velho. Sem grant.';
 
 
 -- =============================================================================
@@ -884,5 +1031,6 @@ comment on function agente.atualizar_lead(uuid, jsonb) is 'Apêndice A [v4.2]: c
 revoke execute on function privado.agenda_antecedencia_dias()                          from public, anon, authenticated, service_role;
 revoke execute on function privado.agenda_hora_minima()                                from public, anon, authenticated, service_role;
 revoke execute on function privado.agenda_inicio_permitido(timestamptz, timestamptz)   from public, anon, authenticated, service_role;
+revoke execute on function privado.agendar_followup_d1()                               from public, anon, authenticated, service_role;
 revoke execute on function agente.aviso_coordenacao_reuniao(uuid)                      from public, anon, authenticated, service_role;
 grant  execute on function agente.aviso_coordenacao_reuniao(uuid)                      to n8n_agente;

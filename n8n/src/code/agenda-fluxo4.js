@@ -415,6 +415,13 @@ export function lerCriacaoDoEvento(estado, resposta, { recuperando = false } = {
   });
 }
 
+// [v4.8, D-22] O banco só agenda o lembrete quando a véspera, na hora do lembrete,
+// ainda não passou (`lembrete_em`). Reunião para amanhã marcada depois dessa hora
+// nasce sem lembrete: o modelo recebe `nao` e não promete lembrar na véspera.
+function temLembrete(registro) {
+  return registro.lembrete_em ? 'sim' : 'nao';
+}
+
 // Depois de `agente.registrar_reuniao`.
 export function lerReuniaoRegistrada(estado, resposta) {
   const registro = resultadoDoBanco(resposta);
@@ -436,6 +443,7 @@ export function lerReuniaoRegistrada(estado, resposta) {
       data: registro.data,
       hora: registro.hora,
       link: textoLimpo(registro.link) || estado.evento_confirmado?.link || '',
+      lembrete: temLembrete(registro),
     },
   });
 }
@@ -499,7 +507,7 @@ export function lerRemarcacaoRegistrada(estado, resposta) {
     ...estado,
     proximo: 'concluir',
     rota: 'concluir',
-    resultado: { estado: 'remarcada', texto: registro.texto, dia_semana: registro.dia_semana, data: registro.data, hora: registro.hora, link: textoLimpo(registro.link) || estado.evento_confirmado?.link || '' },
+    resultado: { estado: 'remarcada', texto: registro.texto, dia_semana: registro.dia_semana, data: registro.data, hora: registro.hora, link: textoLimpo(registro.link) || estado.evento_confirmado?.link || '', lembrete: temLembrete(registro) },
   });
 }
 
@@ -735,7 +743,7 @@ export function lerConsultaNotificada(estado) {
 export function montarRespostaAgenda(estado) {
   const resultado = estado.resultado ?? { estado: 'falhou', erro: 'sem_resultado' };
   const resposta = { origem: ORIGEM_AGENDA_ISADORA, estado: resultado.estado };
-  for (const chave of ['texto', 'dia_semana', 'data', 'hora', 'link', 'inicio', 'consultada_em', 'valida_ate', 'erro']) {
+  for (const chave of ['texto', 'dia_semana', 'data', 'hora', 'link', 'lembrete', 'inicio', 'consultada_em', 'valida_ate', 'erro']) {
     if (resultado[chave] !== undefined && resultado[chave] !== null) resposta[chave] = resultado[chave];
   }
   if (Array.isArray(resultado.opcoes)) resposta.opcoes = resultado.opcoes;
