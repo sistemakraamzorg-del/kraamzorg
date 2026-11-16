@@ -57,6 +57,13 @@ Do Gabriel:
 - Definir `OPENAI_MODELO_EXTRACAO` em homologação e produção (modelo que aceite `json_schema`).
 - Arquivos compartilhados tocados, em bloco próprio: `src/lib/dados/repositorios.ts`, `src/lib/dados/supabase/index.ts`, `src/lib/dados/demonstracao/index.ts`, `src/lib/dados/demonstracao/parametros.json`, `supabase/tests/007_permissoes.sql`, `docs/adr/0002-permissoes.md`, `src/modules/tour/passos.ts`, `.env.example`, `src/app/(app)/prenatal/[familiaId]/page.tsx`.
 
+- Na junção dos branches: a 0077 redefine `api.eliminar_titular` (o wrapper da 0014). Se outra frente também redefinir essa função, juntar os dois corpos à mão.
+- A lista de campos da extração sai sempre do DOC 1 vigente. Uma entrevista já respondida numa versão anterior do DOC 1 continua na versão dela: se um campo mudar de endereço entre versões, a sugestão não encontra o campo e fica só na lista da reunião. Hoje só existe uma versão aprovada.
+
+Retomada de 16/11 (segundo agente): o worktree estava limpo e completo. Conferido de novo contra a ata, o PRD v4.8 e o código: os cinco endereços do parâmetro existem no DOC 1 da 0045 com tipo aceito, os valores de `status_consulta` e os códigos de recusa batem com as frases da tela, e os seis commits têm a linha de coautoria. Nenhuma mudança de código.
+
+Testes nesta retomada: `pnpm typecheck` limpo; `pnpm lint` sem erro (dois avisos em arquivos de outras frentes); arquivos da frente, 17 arquivos e 112 testes verdes. A suíte inteira rodou com o Mac sob carga das outras frentes (carga média acima de 300): 17 falhas na primeira vez e 30 na segunda, todas por tempo esgotado de 5 s, em arquivos fora desta frente e diferentes a cada vez. Os arquivos que falharam passam sozinhos (os três últimos, só com tempo limite maior). Vale rodar a suíte de novo com a máquina livre.
+
 Da cliente e do jurídico:
 
 - **L-06**: aprovação escrita da controladora para ligar `transcricao_extracao_ativa`, e contrato de tratamento com o provedor de IA para a transcrição da consulta pré-natal.
@@ -64,6 +71,7 @@ Da cliente e do jurídico:
 - [confirmar: Edilaine e Leonardo] se a DPP confirmada na entrevista deve também atualizar a DPP da família. Hoje não atualiza, nem quando é digitada.
 - [confirmar: jurídico] se a transcrição da consulta pré-natal pede termo de consentimento próprio, como a da sessão de orientação.
 - [confirmar: Leonardo] quem conduz sessão sendo do comercial vê as sugestões, mas só coordenação e diretoria confirmam (a entrevista é delas).
+- [confirmar: jurídico, L-05] a eliminação a pedido do titular apaga a transcrição da consulta pré-natal, como já apaga a da sessão de orientação. O PRD 21.3 diz que essa transcrição segue o registro assistencial no acesso, mas não diz se ela é retida na eliminação. Se for para reter, sai um `delete` de `api.eliminar_titular` na 0077 e o último teste do pgTAP 077.
 - Ação 14 (ativar a transcrição do Gemini na conta Google) e ação 18 (simular uma entrevista) são da cliente.
 
 ## Como testar
