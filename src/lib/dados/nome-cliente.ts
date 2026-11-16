@@ -40,6 +40,11 @@ export function resolverDoMapa(
 const CAMPOS_DE_NOME = ["nomeFamilia", "familiaNome", "nomeExibicao"] as const;
 /** Campos de nome do objeto que é a própria família (`{ id, nome }`). */
 const CAMPOS_DA_FAMILIA = ["nome", "nomeExibicao"] as const;
+/**
+ * Texto gravado com o nome de cadastro dentro (ex.: "Enviar o contrato para a
+ * Família X"): ao lado de `familiaId`, o nome de cadastro vira o da paciente.
+ */
+const CAMPOS_DE_TEXTO = ["titulo"] as const;
 
 /** Profundidade máxima da varredura: os tipos de domínio têm poucos níveis. */
 const PROFUNDIDADE_MAXIMA = 12;
@@ -112,6 +117,22 @@ export function comNomesAExibir<T>(
       if (ehTexto(atual)) copia[campo] = resolver(familiaId, atual);
     }
   };
+  const trocarNoTexto = (
+    registro: Registro,
+    copia: Registro,
+    familiaId: string,
+  ): void => {
+    const cadastro = CAMPOS_DE_NOME.map((campo) => registro[campo]).find(
+      ehTexto,
+    );
+    if (!cadastro) return;
+    const exibido = resolver(familiaId, cadastro);
+    if (exibido === cadastro) return;
+    for (const campo of CAMPOS_DE_TEXTO) {
+      const atual = registro[campo];
+      if (ehTexto(atual)) copia[campo] = atual.split(cadastro).join(exibido);
+    }
+  };
   const visitar = (no: unknown, ehFamilia: boolean, nivel: number): unknown => {
     if (nivel > PROFUNDIDADE_MAXIMA) return no;
     if (Array.isArray(no)) {
@@ -127,6 +148,7 @@ export function comNomesAExibir<T>(
     }
     if (ehTexto(no.familiaId)) {
       trocar(no, copia, no.familiaId, CAMPOS_DE_NOME);
+      trocarNoTexto(no, copia, no.familiaId);
     }
     return copia;
   };

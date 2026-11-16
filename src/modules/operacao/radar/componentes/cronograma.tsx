@@ -157,7 +157,7 @@ function LinhaFamilia({
   hojePct: number;
 }) {
   const f = b.familia;
-  const frase = `${f.nome}: janela da data provável de ${curta(f.dpp)} (estimativa).`;
+  const frase = `${f.nomeFamilia}: janela da data provável de ${curta(f.dpp)} (estimativa).`;
   return (
     <div
       className={cn(
@@ -168,10 +168,10 @@ function LinhaFamilia({
       <div className="min-w-0 pr-2">
         <Link
           href={`/radar/${f.familiaId}`}
-          title={`Abrir alocação de ${f.nome}`}
+          title={`Abrir alocação de ${f.nomeFamilia}`}
           className="-my-3 block truncate py-3 text-[13px] font-semibold underline-offset-2 hover:underline"
         >
-          {f.nome}
+          {f.nomeFamilia}
         </Link>
         <div className="text-tinta-50 mt-px truncate text-[11px]">
           {[f.regiao, f.ig].filter(Boolean).join(" · ")}
@@ -211,7 +211,7 @@ function LinhaNasceu({
   hojePct: number;
 }) {
   const data = formatarData(n.dataNascimento) ?? n.dataNascimento;
-  const frase = `${n.nome}: nasceu em ${data}${p.antesDaRegua ? " (antes do início da régua)" : ""}.`;
+  const frase = `${n.nomeFamilia}: nasceu em ${data}${p.antesDaRegua ? " (antes do início da régua)" : ""}.`;
   const larg = p.altaPct !== null ? Math.max(p.altaPct - p.pct, 1) : 0;
   return (
     <div
@@ -225,7 +225,7 @@ function LinhaNasceu({
           href={`/radar/${n.familiaId}`}
           className="-my-3 block truncate py-3 text-[13px] font-semibold underline-offset-2 hover:underline"
         >
-          {n.nome}
+          {n.nomeFamilia}
         </Link>
         <div className="text-tinta-50 mt-px truncate text-[11px]">
           {`Nasceu em ${data} · ${n.titular ?? "sem enfermeira designada"}`}
@@ -236,7 +236,7 @@ function LinhaNasceu({
           <>
             {larg > 0 ? (
               <span
-                title={`${n.nome}: datas firmes até a alta prevista.`}
+                title={`${n.nomeFamilia}: datas firmes até a alta prevista.`}
                 className="bg-sucesso border-sucesso absolute top-[5px] z-[2] h-5 rounded-md border"
                 style={{ left: `${p.pct}%`, width: `${larg}%` }}
               />

@@ -76,11 +76,11 @@ describe("PaginaTarefas", () => {
     ).toBeInTheDocument();
     // Tarefas do seed atribuídas ao papel comercial ou à pessoa comercial.
     expect(
-      screen.getByText("Retomar a conversa com a Família Teste Cedro"),
+      screen.getByText("Retomar a conversa com a Beatriz Teste Cedro"),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Conferir o formulário do contrato da Família Teste Horizonte",
+        "Conferir o formulário do contrato da Vanessa Teste Horizonte",
       ),
     ).toBeInTheDocument();
     // Tarefa da coordenação não aparece para o comercial.
@@ -105,7 +105,7 @@ describe("PaginaTarefas", () => {
     // O freio: de onde veio, sem repetir o "o que fazer" que a faixa já diz.
     const freio = screen
       .getByRole("heading", {
-        name: "Justificar o freio da Família Teste Bruma",
+        name: "Justificar o freio da Camila Teste Bruma",
       })
       .closest("[data-tarefa]")!;
     expect(freio).toHaveTextContent("Nasceu quando o freio foi acionado");
@@ -113,7 +113,7 @@ describe("PaginaTarefas", () => {
     // O follow-up: de onde veio e o que fazer.
     const cedro = screen
       .getByRole("heading", {
-        name: "Retomar a conversa com a Família Teste Cedro",
+        name: "Retomar a conversa com a Beatriz Teste Cedro",
       })
       .closest("[data-tarefa]")!;
     expect(cedro).toHaveTextContent("retorno combinado");

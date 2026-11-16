@@ -13,7 +13,7 @@ function consulta(
   return {
     consultaId: `c-${nome}`,
     familiaId: `f-${nome}`,
-    nome,
+    nomeFamilia: nome,
     status: "pendente",
     urgente: false,
     agendadaPara: null,
@@ -64,10 +64,10 @@ describe("agruparConsultas", () => {
         realizadaEm: "2026-09-10T13:00:00Z",
       }),
     ]);
-    expect(g.urgentes.map((c) => c.nome)).toEqual(["A"]);
-    expect(g.paraAgendar.map((c) => c.nome)).toEqual(["B"]);
-    expect(g.agendadas.map((c) => c.nome)).toEqual(["D", "C"]); // pela data da consulta
-    expect(g.concluidas.map((c) => c.nome)).toEqual(["F", "E", "G"]); // a mais recente primeiro
+    expect(g.urgentes.map((c) => c.nomeFamilia)).toEqual(["A"]);
+    expect(g.paraAgendar.map((c) => c.nomeFamilia)).toEqual(["B"]);
+    expect(g.agendadas.map((c) => c.nomeFamilia)).toEqual(["D", "C"]); // pela data da consulta
+    expect(g.concluidas.map((c) => c.nomeFamilia)).toEqual(["F", "E", "G"]); // a mais recente primeiro
   });
 
   it("consulta cancelada ou não realizada não aparece na lista", () => {
@@ -87,7 +87,7 @@ describe("quemChegouAoAlerta", () => {
       consulta("C", { chegouAlerta: true, status: "realizada" }),
       consulta("D"),
     ]);
-    expect(lista.map((c) => c.nome)).toEqual(["A", "B"]);
+    expect(lista.map((c) => c.nomeFamilia)).toEqual(["A", "B"]);
   });
 });
 
