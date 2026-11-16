@@ -1,7 +1,7 @@
 -- 0081 (R6b, ações 36 e 46): a central de notificações na tela (lista e lido por
 -- pessoa) e a pergunta do despacho "a pessoa deixou esta área ligada?".
 begin;
-select plan(46);
+select plan(48);
 
 -- ninguém herda aviso do seed: o que o teste conta é só o que ele cria
 delete from notificacao;
@@ -148,6 +148,18 @@ insert into notificacao (usuario_id, prioridade, titulo, link, criado_em) values
 select testes.autenticar_authenticated('a8100000-0000-4000-8000-000000000003', 'aal2');
 select is(api.minhas_notificacoes() -> 'avisos' -> 0 ->> 'titulo', 'Uma das suas visitas mudou de dia ou de horário. Confira no Hoje.',
   'a central mostra o texto no lugar do código');
+reset role;
+-- texto que é da família nunca entra no lugar de um código, mesmo com a chave igual
+insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, status) values
+  ('codigo_de_familia_081', 'whatsapp', 'familia', 'Texto que a família lê.', array[]::text[], 'rascunho');
+insert into notificacao (usuario_id, prioridade, titulo, link, criado_em) values
+  ('a8100000-0000-4000-8000-000000000003', 'normal', 'codigo_de_familia_081', null, now() + interval '1 minute'),
+  ('a8100000-0000-4000-8000-000000000003', 'normal', 'codigo_sem_texto_081', null, now() + interval '2 minutes');
+select testes.autenticar_authenticated('a8100000-0000-4000-8000-000000000003', 'aal2');
+select is(api.minhas_notificacoes() -> 'avisos' -> 1 ->> 'titulo', 'codigo_de_familia_081',
+  'texto de mensagem_modelo que não é da equipe não substitui o código');
+select is(api.minhas_notificacoes() -> 'avisos' -> 0 ->> 'titulo', 'codigo_sem_texto_081',
+  'código sem texto cadastrado segue como está (a tela mostra o rótulo neutro)');
 reset role;
 
 -- =============================================================================

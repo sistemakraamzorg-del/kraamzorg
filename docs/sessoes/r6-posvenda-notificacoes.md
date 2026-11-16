@@ -185,7 +185,7 @@ Envio automático, com o banco (depois de aplicar a 0078): concluir o protocolo 
 
 ## R6b (16/11) · Central de notificações na tela e despacho por pessoa (ações 36 e 46)
 
-Branch `r6b-central-notificacoes`, a partir de `r6-ata-revisao2` (ae082d5). Migration `0081_central_notificacoes.sql` **escrita, não aplicada**; pgTAP `081` escrito e rodado (46 asserções) num Postgres local, junto com a suíte inteira da pasta `supabase/tests` (64 arquivos, verde).
+Branch `r6b-central-notificacoes`, a partir de `r6-ata-revisao2` (ae082d5). Migration `0081_central_notificacoes.sql` **escrita, não aplicada**; pgTAP `081` escrito e rodado (48 asserções) num Postgres local, junto com a suíte inteira da pasta `supabase/tests` (64 arquivos, verde).
 
 ### O que foi feito
 
@@ -205,12 +205,21 @@ Branch `r6b-central-notificacoes`, a partir de `r6-ata-revisao2` (ae082d5). Migr
 
 - **`privado.whatsapp_interno_enviar` (0073) não mudou.** O único chamador é o aviso das 34 semanas, que vai ao telefone de `coordenacao_clinica_telefone` (um parâmetro, não uma pessoa) e aponta para `/familias`, piso clínico que nunca se desliga. Quando um aviso por pessoa passar por ali, a função precisa mandar `usuarioId` e `link` no corpo; hoje não há quem o faça.
 - **Não existe despacho geral do banco para push, WhatsApp e e-mail.** Nenhum gatilho de `notificacao` chama `/api/interno/notificar`, e ligar isso agora duplicaria o aviso que `avisos.ts` já despacha. Por isso a preferência vale para o que sai pelo servidor do app (a evolução à enfermeira, a rota interna) e para o app (sino e tela). O aviso à coordenação inteira no aparelho continua sem destino (o push pede uma pessoa).
-- **Título em código.** Só `visita_reagendada` ganhou texto. As outras origens (cerca de 45) dependem de texto aprovado.
+- **Título em código.** Só `visita_reagendada` ganhou texto, e a central só troca o código por texto de `mensagem_modelo` com destinatário `equipe` (texto para a família ou para o médico nunca entra). As outras origens (cerca de 45) dependem de texto aprovado.
+- **O contador do sino não se atualiza sozinho.** O sino mora no layout, que não renderiza de novo ao navegar: um aviso novo aparece ao recarregar ou depois de uma ação que revalida (marcar como lido, ligar ou desligar uma área). É o mesmo comportamento dos contadores da navegação (Conversas, Início). Atualizar sozinho pede polling ou Realtime, que não foram pedidos.
+- **e2e não rodou** (regra da rodada). A casca da enfermeira e a do painel mudaram (o sino entra no topo): o invariante 4 (`pnpm e2e:offline`) fica sem prova nesta rodada. Nenhum teste e2e do repositório cita o rótulo "Notificações", mas quem rodar deve olhar se algum seletor genérico de botão passou a casar com o sino.
 - **Nenhuma tela foi aberta no navegador** (regra da rodada: sem `next dev`, `next build` nem Playwright). O celular (390 px) e o computador foram conferidos só pelo código e pelos testes de componente. O encaixe do sino sobre `CabecalhoTela` e `CabecalhoSaudacao` (40 px, a 8 px do topo, contra o bloco do Hoje que começa em cerca de 52 px) precisa de olho humano antes de publicar.
 
 ### Avisos da enfermeira e a O-22
 
 Os avisos que chegam a uma enfermeira hoje: `visita_reagendada` (link `/hoje`, área Operação), a evolução aprovada (`/minhas-evolucoes`, área Assistencial) e as ofertas. As três áreas são desligáveis. Desligar Operação esconde o aviso de visita reagendada, e desligar Assistencial esconde o "pode enviar ao médico". Isso é a pergunta da O-22 (quais áreas a enfermeira pode desligar); nenhum parâmetro foi mexido e a lista é da diretoria em Configurações.
+
+### Segurança (colinha, o que a R6b tocou)
+
+- Controle de acesso e privilégio mínimo: `api.minhas_notificacoes` e `api.marcar_notificacoes_lidas` começam por `privado.autorizar` (sem a contadora, que recebe 42501, e sem MFA pendente); `execute` revogado de `public`, `anon` e `service_role`, só `authenticated`. `privado.notificacoes_da_pessoa` sem grant nenhum. `public.notificacao_ligada_por_link` é o único `service_role` novo e só responde verdadeiro ou falso sobre a preferência de uma pessoa. `lido_por` não tem grant de update para quem está logado.
+- Dado pessoal e de saúde: o corpo do aviso não sai da central (nem pelo banco, nem pela tela); o título que é código só vira texto de `mensagem_modelo` para a equipe. Nenhum nome de paciente em título, link ou rótulo.
+- Validação de entrada: `zod` na ação de marcar (lista de ids de até 500) e na rota interna (`link` e `prioridade`); o banco limita a lista a 500 e ignora aviso que não é da pessoa.
+- Migrations e rollback: arquivo novo, idempotente (rodada duas vezes no banco local), sem trocar função antiga. Para voltar atrás: o app deixa de chamar as duas funções (o sino some sozinho se elas não responderem) e `lido_por` pode ficar na tabela sem efeito.
 
 ### Migration
 
@@ -240,8 +249,9 @@ Dependem do Gabriel:
 
 - Revisar e aplicar a `0081_central_notificacoes.sql` depois da 0078 e rodar o pgTAP `081`. Depois de aplicada, `pnpm db:types:local` (as funções novas entram por `rpcPendente`, `types.ts` não foi tocado).
 - Olhar o sino no celular e no computador, nas cascas da equipe e da enfermeira (item acima).
-- Juntar com as outras frentes: `supabase/tests/007_permissoes.sql` (duas funções na lista exata), `docs/adr/0002-permissoes.md` (parágrafo da 0081 e a linha da tabela `notificacao`), `src/modules/tour/passos.ts` (quatro textos) e `PRD.md` (a coluna `lido_por` no 6.7 e uma frase no capítulo 13).
+- Juntar com as outras frentes: `src/lib/db/cliente-servico.ts` (só o comentário do motivo `rotas_internas`), `supabase/tests/007_permissoes.sql` (duas funções na lista exata), `docs/adr/0002-permissoes.md` (parágrafo da 0081 e a linha da tabela `notificacao`), `src/modules/tour/passos.ts` (quatro textos) e `PRD.md` (a coluna `lido_por` no 6.7 e uma frase no capítulo 13).
 - Se alguém ligar o banco ao despacho de push, WhatsApp e e-mail, tirar o despacho direto de `avisos.ts`, senão o aviso chega em dobro; e mandar `usuarioId`, `link` e `prioridade` no corpo da rota.
+- Os commits da R6b terminam com `Co-Authored-By: Claude Sonnet 5.5`, o modelo que escreveu; o pedido do fluxo dizia `Opus 5.5`, que é o que os commits da R6 anterior trazem. Se o repositório quer o rodapé uniforme, é uma reescrita de mensagem, sem mudar código.
 - Confirmar o texto de `visita_reagendada` e aprovar os demais em Configurações, Mensagens (C-43).
 
 Dependem da cliente:

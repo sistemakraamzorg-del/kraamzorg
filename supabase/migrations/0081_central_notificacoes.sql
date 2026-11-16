@@ -26,7 +26,8 @@
 --   6. parametro central_notificacoes_limite e central_notificacoes_dias.
 --   7. Título que ainda é código interno (visita_reagendada, de 45 origens das
 --      migrations 0012 a 0063): a central troca pelo texto de mensagem_modelo
---      com a mesma chave, quando existe. Entra o texto de visita_reagendada,
+--      com a mesma chave e destinatário equipe, quando existe (texto para a
+--      família ou para o médico nunca entra aqui). Entra o texto de visita_reagendada,
 --      o aviso que a enfermeira mais recebe, em rascunho como os demais
 --      (C-43; aviso interno sai com o texto cadastrado). Sem texto, a tela
 --      mostra "Aviso do sistema".
@@ -117,7 +118,9 @@ begin
       select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
                'id', r.id, 'prioridade', r.prioridade,
                'titulo', case when r.titulo ~ '^[a-z0-9_]+$'
-                              then coalesce(privado.agente_texto(r.titulo, false), r.titulo) else r.titulo end,
+                              then coalesce((select m.texto from public.mensagem_modelo m
+                                              where m.chave = r.titulo and m.destinatario = 'equipe'), r.titulo)
+                              else r.titulo end,
                'link', r.link,
                'area', r.area, 'lida', coalesce(v_uid = any (r.lido_por), false), 'criado_em', r.criado_em)
              order by r.criado_em desc, r.id)

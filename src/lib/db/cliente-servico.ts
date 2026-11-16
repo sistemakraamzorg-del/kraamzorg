@@ -71,6 +71,11 @@ import type { Database } from "./types";
  *   se a pessoa desligou a área do aviso (public.notificacao_area_ligada) e
  *   `/api/interno/automacao/pesquisa` envia a pesquisa sozinha
  *   (public.pesquisa_envio_preparar, _liberado e _registrar), tudo da 0078.
+ *   [R6b, 0081] O mesmo motivo serve ao despacho de aviso a uma pessoa
+ *   (src/modules/mensageria/notificacoes/preferencias.ts), que também sai da
+ *   ação de um usuário logado (avisos.ts, a evolução): ali ele pergunta
+ *   public.notificacao_ligada_por_link, a preferência da pessoa avisada, que o
+ *   usuário que age (a coordenadora) não pode ler.
  *
  * Rotas de webhook e jobs futuros (P18) acrescentam o próprio motivo aqui
  * quando chegarem. O teste src/lib/db/cliente-servico.test.ts falha se um
