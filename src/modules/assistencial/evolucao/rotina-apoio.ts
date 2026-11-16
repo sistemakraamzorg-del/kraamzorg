@@ -21,6 +21,7 @@ export function baseDeExemplo(
       dataNascimento: "2026-09-17",
     },
     hoje: "2026-09-22",
+    familiaId: "f",
     familiaNome: "Família Teste Aurora",
     paciente: { nome: "Marina Teste Aurora", idade: 29 },
     filiacao: [],

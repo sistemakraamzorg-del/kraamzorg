@@ -46,6 +46,7 @@ export function baseDoChecklist(c: ChecklistVisita): BaseEvolucao {
       dataNascimento: c.familia.dataNascimento,
     },
     hoje: c.visita.data,
+    familiaId: c.familia.id,
     familiaNome: c.familia.nomeExibicao,
     paciente: null,
     filiacao: [],

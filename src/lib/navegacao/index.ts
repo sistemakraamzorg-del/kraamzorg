@@ -97,7 +97,8 @@ export const ROTAS = {
   },
   familias: {
     caminho: "/familias",
-    rotulo: "Famílias",
+    // [v4.8] D-27: a aba da equipe se chama "Clientes"; a rota não muda.
+    rotulo: "Clientes",
     icone: "familias",
     dono: "P16",
     casca: "app",

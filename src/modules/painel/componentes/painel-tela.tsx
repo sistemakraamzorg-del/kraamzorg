@@ -20,6 +20,7 @@ import { formatarMoedaCurta, formatarPct, nomeMes } from "@/lib/gestao/formato";
 import { somarMeses } from "@/lib/gestao/financeiro";
 import {
   INDICADORES,
+  leadsDeIndicacaoMedica,
   progressoDasMetas,
   type SecaoPainel,
 } from "@/lib/gestao/painel";
@@ -584,16 +585,28 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
             {m.leadsPorOrigem.length === 0 ? (
               <SemDado>Nenhum lead neste mês.</SemDado>
             ) : (
-              <HBarrasMock
-                rotulo="Leads do mês por origem"
-                rotuloLargura={140}
-                linhas={m.leadsPorOrigem.map((x) => ({
-                  rotulo: ROTULO_ORIGEM[x.origem],
-                  valor: x.leads,
-                  tom: "dourado",
-                  nota: String(x.leads),
-                }))}
-              />
+              <>
+                <HBarrasMock
+                  rotulo="Leads do mês por origem"
+                  rotuloLargura={140}
+                  linhas={m.leadsPorOrigem.map((x) => ({
+                    rotulo: ROTULO_ORIGEM[x.origem],
+                    valor: x.leads,
+                    tom: "dourado",
+                    nota: String(x.leads),
+                  }))}
+                />
+                {/* [v4.8] D-26: obstetra e pediatra aparecem separados acima; aqui, somados. */}
+                {leadsDeIndicacaoMedica(m.leadsPorOrigem) > 0 ? (
+                  <p className="text-apoio text-texto-2 mt-3">
+                    Indicação médica somada (obstetra, pediatra e as cadastradas
+                    antes da separação):{" "}
+                    <span className="text-texto font-mono">
+                      {leadsDeIndicacaoMedica(m.leadsPorOrigem)}
+                    </span>
+                  </p>
+                ) : null}
+              </>
             )}
           </CartaoGrafico>
           <CartaoGrafico titulo="Custo por canal" nota="no mês">

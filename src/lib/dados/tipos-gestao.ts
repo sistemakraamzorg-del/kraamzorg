@@ -99,6 +99,8 @@ export type OrigemLead =
   | "google"
   | "site"
   | "indicacao_medica"
+  | "indicacao_obstetra"
+  | "indicacao_pediatra"
   | "indicacao_cliente"
   | "indicacao_amigo"
   | "presente"
@@ -228,7 +230,8 @@ export interface PagamentoEquipe {
   acompanhamentoId: string;
   profissionalId: string;
   profissionalNome: string;
-  /** Só para o financeiro; a enfermeira não recebe. */
+  /** Só para o financeiro; a enfermeira não recebe (nem o id, nem o nome). */
+  familiaId: string | null;
   familiaNome: string | null;
   visitas: number;
   horas: number;
@@ -312,6 +315,7 @@ export interface LinhaExtrato {
   cobrancaId: string | null;
   cobrancaParcela: number | null;
   cobrancaSituacao: string | null;
+  familiaId: string | null;
   familiaNome: string | null;
   despesaId: string | null;
   despesaDescricao: string | null;

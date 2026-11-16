@@ -16,20 +16,26 @@ import {
 
 const texto = (max: number) => z.string().trim().max(max).default("");
 const especialidade = z.enum(["obstetra", "pediatra", "outro"]);
-const classificacao = z.enum(["parceiro", "assistente"]);
+
+/**
+ * [v4.8] D-26: a tela não pergunta mais se o médico é parceiro ou
+ * assistente; existe só "médico". A coluna `medico.classificacao` e a
+ * lógica da 0064 ficam no banco, e toda gravação manda este valor: é ele
+ * que mantém a linha de relacionamento, sem a qual o registro de quem
+ * indicou a família recusa o médico (`api.indicacao_registrar`).
+ */
+const CLASSIFICACAO_PADRAO: ClassificacaoMedico = "parceiro";
 
 /** Busca na base única de médicos por nome e sobrenome ou pelo CRM (0064). */
 export async function acaoBuscarMedicos(
   termo: string,
-  filtro: string | null = null,
 ): Promise<{ resultado?: ResultadoBuscaMedicos; erro?: string }> {
   await exigirSessao("/medicos");
   const t = z.string().max(120).safeParse(termo);
-  const c = classificacao.nullable().safeParse(filtro || null);
-  if (!t.success || !c.success) return { erro: "Use até 120 letras na busca." };
+  if (!t.success) return { erro: "Use até 120 letras na busca." };
   try {
     const { relacao } = await obterRepositorios();
-    return { resultado: await relacao.medicos.buscar(t.data, c.data) };
+    return { resultado: await relacao.medicos.buscar(t.data) };
   } catch (erro) {
     return { erro: fraseErroRelacao(erro, "buscar os médicos") };
   }
@@ -39,7 +45,6 @@ const esquemaMedico = z.object({
   medicoId: z.union([z.uuid(), z.literal("")]).default(""),
   nome: z.string().trim().min(2).max(120),
   especialidade,
-  classificacao,
   crm: texto(20),
   crmUf: texto(2),
   telefone: texto(30),
@@ -47,7 +52,7 @@ const esquemaMedico = z.object({
   hospital: texto(120),
 });
 
-/** Cadastra ou edita um médico da base (parceiro ou assistente, CRM opcional). */
+/** Cadastra ou edita um médico da base (CRM opcional). */
 export async function acaoSalvarMedico(
   _anterior: EstadoAcaoRelacao,
   dados: FormData,
@@ -56,7 +61,7 @@ export async function acaoSalvarMedico(
   const lido = esquemaMedico.safeParse(Object.fromEntries(dados.entries()));
   if (!lido.success) {
     return {
-      erro: "Confira o nome, a especialidade e a classificação. Nada foi salvo.",
+      erro: "Confira o nome e a especialidade. Nada foi salvo.",
     };
   }
   try {
@@ -65,7 +70,7 @@ export async function acaoSalvarMedico(
       ...lido.data,
       medicoId: lido.data.medicoId || null,
       especialidade: lido.data.especialidade as EspecialidadeMedico,
-      classificacao: lido.data.classificacao as ClassificacaoMedico,
+      classificacao: CLASSIFICACAO_PADRAO,
     });
     revalidatePath("/medicos");
     revalidatePath("/parceiros");

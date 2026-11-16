@@ -450,6 +450,7 @@ export type Database = {
           indicacao_familia_id: string;
           indicacao_medico_id: string;
           origem: Database["public"]["Enums"]["origem_lead"];
+          origem_outro: string | null;
           utm: Json;
         }[];
       };
@@ -581,6 +582,13 @@ export type Database = {
       nota_fiscal: {
         Args: { p_nota_id: string };
         Returns: Json;
+      };
+      nomes_de_clientes: {
+        Args: { p_familias: string[] };
+        Returns: {
+          familia_id: string;
+          nome: string;
+        }[];
       };
       notas_fiscais: {
         Args: { p_situacao?: string };
@@ -2539,6 +2547,7 @@ export type Database = {
           nao_contatar_motivo: string | null;
           nome_exibicao: string;
           origem: Database["public"]["Enums"]["origem_lead"];
+          origem_outro: string | null;
           primeira_gestacao: boolean | null;
           regiao_id: string | null;
           utm: Json | null;
@@ -2573,6 +2582,7 @@ export type Database = {
           nao_contatar_motivo?: string | null;
           nome_exibicao: string;
           origem?: Database["public"]["Enums"]["origem_lead"];
+          origem_outro?: string | null;
           primeira_gestacao?: boolean | null;
           regiao_id?: string | null;
           utm?: Json | null;
@@ -2607,6 +2617,7 @@ export type Database = {
           nao_contatar_motivo?: string | null;
           nome_exibicao?: string;
           origem?: Database["public"]["Enums"]["origem_lead"];
+          origem_outro?: string | null;
           primeira_gestacao?: boolean | null;
           regiao_id?: string | null;
           utm?: Json | null;
@@ -4936,6 +4947,8 @@ export type Database = {
         | "google"
         | "site"
         | "indicacao_medica"
+        | "indicacao_obstetra"
+        | "indicacao_pediatra"
         | "indicacao_cliente"
         | "indicacao_amigo"
         | "presente"
@@ -5316,6 +5329,8 @@ export const Constants = {
         "google",
         "site",
         "indicacao_medica",
+        "indicacao_obstetra",
+        "indicacao_pediatra",
         "indicacao_cliente",
         "indicacao_amigo",
         "presente",

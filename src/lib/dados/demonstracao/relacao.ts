@@ -2,6 +2,7 @@ import { dataEmBrasilia } from "@/lib/agenda/datas";
 import { exigeMfa, type Papel } from "@/lib/auth/papeis";
 import type { NivelAutenticacao } from "@/lib/auth/tipos";
 import type { Json } from "@/lib/db/types";
+import { origemDaIndicacao } from "@/lib/gestao/painel";
 import { ErroRepositorio } from "../erros";
 import { garantirDemonstracaoPermitida } from "../modo";
 import type {
@@ -729,6 +730,9 @@ export function criarRelacaoDemonstracao(
           TEXTOS_RELACAO.find((t) => t.chave === "parceiros_aviso_vedacao")
             ?.texto ?? null,
         relacionamentoDias: numeroDe(cfg.relacionamento_dias),
+        medicos: [...l.medicosBase]
+          .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+          .map((m) => ({ medicoId: m.medicoId, nome: m.nome })),
         parceiros: [...l.parceiros]
           .sort(
             (a, b) =>
@@ -884,16 +888,18 @@ export function criarRelacaoDemonstracao(
       if (Boolean(p.medicoId) === Boolean(p.familiaPromotoraId)) {
         recusarRelacao(
           "indicacao_invalida",
-          "informe o médico parceiro ou a família promotora, só um",
+          "informe o médico ou a família promotora, só um",
         );
       }
       const lead = leadDaFamilia(l, p.familiaId);
       if (!lead) recusarRelacao("familia_inexistente");
       if (l.indicacoes.some((i) => i.familiaId === lead.id))
         recusarRelacao("indicacao_ja_registrada");
-      if (p.medicoId && !l.parceiros.some((m) => m.medicoId === p.medicoId)) {
-        recusarRelacao("parceiro_inexistente");
-      }
+      // [v4.8] D-26: qualquer médico da base indica, com ou sem relacionamento
+      const medico = p.medicoId
+        ? l.medicosBase.find((m) => m.medicoId === p.medicoId)
+        : null;
+      if (p.medicoId && !medico) recusarRelacao("parceiro_inexistente");
       if (p.familiaPromotoraId) {
         if (p.familiaPromotoraId === lead.id)
           recusarRelacao("promotora_e_indicada");
@@ -908,7 +914,26 @@ export function criarRelacaoDemonstracao(
         observacao: p.observacao.trim() || null,
         criadaEm: new Date().toISOString(),
       });
-      lead.origem = p.medicoId ? "indicacao_medica" : "indicacao_cliente";
+      // o relacionamento nasce sob demanda, como em api.indicacao_registrar
+      if (medico && !l.parceiros.some((m) => m.medicoId === medico.medicoId)) {
+        l.parceiros.push({
+          medicoId: medico.medicoId,
+          nome: medico.nome,
+          especialidade: medico.especialidade,
+          hospital: medico.hospital,
+          telefoneE164: medico.telefoneE164,
+          email: medico.email,
+          estado: "prospeccao",
+          observacao: null,
+          ultimoContatoEm: null,
+          proximoContatoEm: null,
+        });
+      }
+      lead.origem = origemDaIndicacao(
+        medico?.especialidade ?? null,
+        lead.origem,
+      );
+      lead.origemOutro = null;
       return { origem: lead.origem };
     },
 

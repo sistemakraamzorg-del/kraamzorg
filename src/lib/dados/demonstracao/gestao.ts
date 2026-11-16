@@ -185,6 +185,7 @@ function pagamentosCalculados(l: LojaGestao): PagamentoEquipe[] {
         acompanhamentoId: a.id,
         profissionalId: profId,
         profissionalNome: pr.nome,
+        familiaId: a.familiaId,
         familiaNome: a.familiaNome,
         estadoAcompanhamento: a.estado,
       };
@@ -542,7 +543,7 @@ export function criarGestaoDemonstracao(
       if (!prof) return [];
       return pagamentosCalculados(l)
         .filter((p) => p.profissionalId === prof.id)
-        .map((p) => ({ ...p, familiaNome: null }));
+        .map((p) => ({ ...p, familiaId: null, familiaNome: null }));
     },
 
     async importarExtrato(
@@ -686,6 +687,7 @@ export function criarGestaoDemonstracao(
             cobrancaId: x.cobrancaId,
             cobrancaParcela: c?.parcela ?? null,
             cobrancaSituacao: c?.status ?? null,
+            familiaId: c?.familiaId ?? null,
             familiaNome: c?.familiaNome ?? null,
             despesaId: x.despesaId,
             despesaDescricao: d?.descricao ?? null,

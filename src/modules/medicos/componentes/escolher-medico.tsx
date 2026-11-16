@@ -7,7 +7,6 @@ import * as React from "react";
 import { Card, CardBody, CardHead } from "@/components/mockup";
 import { Botao } from "@/components/ui/botao";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
-import { Selo } from "@/components/ui/selo";
 import type {
   EspecialidadeMedico,
   MedicoBase,
@@ -15,10 +14,7 @@ import type {
 } from "@/lib/dados/tipos-relacao";
 import { formatarTelefone } from "@/lib/formatacao";
 import { CampoSelecao } from "@/modules/configuracoes/componentes/campo-selecao";
-import {
-  ROTULO_CLASSIFICACAO_MEDICO,
-  ROTULO_ESPECIALIDADE,
-} from "@/modules/relacao/rotulos";
+import { ROTULO_ESPECIALIDADE } from "@/modules/relacao/rotulos";
 import { acaoLigarMedicoFamilia } from "../acoes";
 import { rotuloCrm } from "../conferencia";
 import { BuscaMedicos } from "./busca-medicos";
@@ -179,18 +175,6 @@ export function MedicosDaFamilia({
                     ) : null}
                     {m.email ? <span>{m.email}</span> : null}
                   </p>
-                  {m.base ? (
-                    <Selo
-                      className="self-start"
-                      variante={
-                        m.base.classificacao === "parceiro"
-                          ? "destaque"
-                          : "neutro"
-                      }
-                    >
-                      {ROTULO_CLASSIFICACAO_MEDICO[m.base.classificacao]}
-                    </Selo>
-                  ) : null}
                 </li>
               ))}
             </ul>

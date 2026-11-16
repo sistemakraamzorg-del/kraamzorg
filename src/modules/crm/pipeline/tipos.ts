@@ -59,6 +59,8 @@ export interface PedidoLeadManual {
   cidadeInformada?: string;
   dpp?: string;
   origem: OrigemLead;
+  /** [v4.8] Texto livre de quando a origem é "outro" (D-26). */
+  origemOutro?: string | null;
   nomeContato: string;
   papelContato: PapelPessoa;
   telefoneE164: string;

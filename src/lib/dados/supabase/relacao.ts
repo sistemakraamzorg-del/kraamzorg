@@ -355,6 +355,12 @@ export function parceirosDoBanco(valor: Json): ListaParceiros {
   return {
     aviso: texto(r.aviso),
     relacionamentoDias: numeroOuNulo(r.relacionamento_dias),
+    // Antes da 0072b a função não devolve "medicos": a lista fica vazia e a
+    // tela oferece quem tem relacionamento, como era.
+    medicos: lista(r.medicos).map((x) => {
+      const m = objeto(x);
+      return { medicoId: String(m.medico_id), nome: String(m.nome) };
+    }),
     parceiros: lista(r.parceiros).map((x): ParceiroMedico => {
       const p = objeto(x);
       return {

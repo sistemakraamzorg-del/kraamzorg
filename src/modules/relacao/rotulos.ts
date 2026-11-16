@@ -1,6 +1,5 @@
 import { ROTULO_ORIGEM_LEAD } from "@/modules/crm/pipeline/estagios";
 import type {
-  ClassificacaoMedico,
   EspecialidadeMedico,
   EstadoCandidata,
   EstadoParceiro,
@@ -26,16 +25,9 @@ export const ROTULO_ESPECIALIDADE: Record<EspecialidadeMedico, string> = {
   outro: "Outra especialidade",
 };
 
-/** 0064: classificação na base única de médicos. */
-export const ROTULO_CLASSIFICACAO_MEDICO: Record<ClassificacaoMedico, string> =
-  {
-    parceiro: "Médico parceiro",
-    assistente: "Médico assistente",
-  };
-
 export const ROTULO_ESTADO_PARCEIRO: Record<EstadoParceiro, string> = {
   prospeccao: "Em conversa inicial",
-  ativo: "Parceiro ativo",
+  ativo: "Relacionamento ativo",
   pausado: "Pausado",
   encerrado: "Encerrado",
 };

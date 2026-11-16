@@ -545,11 +545,47 @@ const VISITA_REALIZADA = [
   "ficha_entregue",
   "encerrada",
 ];
-const INDICACAO: OrigemLead[] = [
+/**
+ * [v4.8] D-26: a indicação médica somada. `indicacao_medica` é o valor das
+ * famílias cadastradas antes da separação entre obstetra e pediatra.
+ */
+export const INDICACAO_MEDICA: readonly OrigemLead[] = [
   "indicacao_medica",
+  "indicacao_obstetra",
+  "indicacao_pediatra",
+];
+/**
+ * [v4.8] D-26: a origem que a família recebe quando se registra quem
+ * indicou. Mesma regra de `api.indicacao_registrar` (0072b): sem médico é
+ * indicação de cliente; obstetra e pediatra têm a origem própria; nas outras
+ * especialidades vale a origem médica que a família já tinha.
+ */
+export function origemDaIndicacao(
+  especialidadeDoMedico: string | null,
+  origemAtual: OrigemLead,
+): OrigemLead {
+  if (especialidadeDoMedico === null) return "indicacao_cliente";
+  if (especialidadeDoMedico === "obstetra") return "indicacao_obstetra";
+  if (especialidadeDoMedico === "pediatra") return "indicacao_pediatra";
+  return origemAtual === "indicacao_obstetra" ||
+    origemAtual === "indicacao_pediatra"
+    ? origemAtual
+    : "indicacao_medica";
+}
+const INDICACAO: OrigemLead[] = [
+  ...INDICACAO_MEDICA,
   "indicacao_cliente",
   "indicacao_amigo",
 ];
+
+/** Leads de indicação médica somados (as três origens), para o painel. */
+export function leadsDeIndicacaoMedica(
+  leadsPorOrigem: readonly { origem: OrigemLead; leads: number }[],
+): number {
+  return leadsPorOrigem
+    .filter((x) => INDICACAO_MEDICA.includes(x.origem))
+    .reduce((soma, x) => soma + x.leads, 0);
+}
 
 function noMes(instante: string | null, de: string, fim: string): boolean {
   if (!instante) return false;

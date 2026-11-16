@@ -99,7 +99,8 @@ describe("obterFichaTela", () => {
     const id = await idDaFamilia("Dália");
     const ficha = await obterFichaTela(id);
     expect(ficha).not.toBeNull();
-    expect(ficha!.nome).toBe("Família Teste Dália");
+    // [v4.8] D-27: a ficha abre com o nome completo da paciente
+    expect(ficha!.nome).toBe("Fernanda Teste Dália");
     expect(ficha!.datas.map((d) => d.rotulo)).toEqual([
       "DPP",
       "Nascimento",

@@ -141,6 +141,8 @@ export interface BaseEvolucao {
     dataNascimento: string | null;
   };
   hoje: string;
+  /** [v4.8] D-27: ao lado de `familiaNome`, para a regra central trocar pelo nome da paciente. */
+  familiaId: string;
   familiaNome: string;
   paciente: { nome: string; idade: number | null } | null;
   filiacao: string[];

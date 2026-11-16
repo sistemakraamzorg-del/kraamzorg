@@ -8,6 +8,7 @@ import type {
   EspecialidadeMedico,
   EstadoParceiro,
 } from "@/lib/dados/tipos-relacao";
+import { INDICACAO_MEDICA } from "@/lib/gestao/painel";
 import {
   fraseErroRelacao,
   type EstadoAcaoRelacao,
@@ -31,7 +32,7 @@ const esquemaParceiro = z.object({
     .default(""),
 });
 
-/** Cadastra ou edita um médico parceiro (P50). Sem campo de valor, de propósito. */
+/** Cadastra ou edita o relacionamento com um médico (P50). Sem campo de valor, de propósito. */
 export async function acaoSalvarParceiro(
   _anterior: EstadoAcaoRelacao,
   dados: FormData,
@@ -57,7 +58,7 @@ export async function acaoSalvarParceiro(
       proximoContatoEm: lido.data.proximoContatoEm || null,
     });
     revalidatePath("/parceiros");
-    return { sucesso: "Médico parceiro salvo." };
+    return { sucesso: "Médico salvo." };
   } catch (erro) {
     return { erro: fraseErroRelacao(erro, "salvar o médico") };
   }
@@ -92,7 +93,7 @@ const esquemaTarefa = z.object({
     .default(""),
 });
 
-/** Tarefa de relacionamento com um médico parceiro (P50). */
+/** Tarefa de relacionamento com um médico (P50). */
 export async function acaoCriarTarefaParceiro(
   _anterior: EstadoAcaoRelacao,
   dados: FormData,
@@ -124,7 +125,7 @@ const esquemaIndicacao = z.object({
   observacao: texto(500),
 });
 
-/** Registra quem indicou a família: médico parceiro ou família promotora (P50). */
+/** Registra quem indicou a família: médico da base ou família promotora (P50, D-26). */
 export async function acaoRegistrarIndicacao(
   _anterior: EstadoAcaoRelacao,
   dados: FormData,
@@ -149,7 +150,7 @@ export async function acaoRegistrarIndicacao(
     revalidatePath("/marketing");
     return {
       sucesso:
-        r.origem === "indicacao_medica"
+        INDICACAO_MEDICA.includes(r.origem)
           ? "Indicação registrada. A família passa a ter a origem indicação de médico."
           : "Indicação registrada. A família passa a ter a origem indicação de família.",
     };

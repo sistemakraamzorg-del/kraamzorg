@@ -171,4 +171,48 @@ describe("acaoCriarLead", () => {
     );
     expect(resultado.erro).toBeTruthy();
   });
+
+  // [v4.8] D-26 (ações 41 e 42 da Revisão 2)
+  async function origemDoCartao(busca: string) {
+    const cartoes = await listarPipelineTela({ pipeline: 1, busca });
+    expect(cartoes).toHaveLength(1);
+    return { origem: cartoes[0]?.origem, outro: cartoes[0]?.origemOutro };
+  }
+
+  it("origem outro guarda o texto livre, que aparece no cartão", async () => {
+    const formulario = formularioValido();
+    formulario.set("origem", "outro");
+    formulario.set("origemOutro", "  Palestra na maternidade  ");
+    const resultado = await acaoCriarLead(estadoInicialPipeline, formulario);
+    expect(resultado.sucesso).toBeTruthy();
+    expect(await origemDoCartao("Ação de Cadastro")).toEqual({
+      origem: "outro",
+      outro: "Palestra na maternidade",
+    });
+  });
+
+  it("indicação do obstetra e do pediatra são origens próprias, sem texto livre", async () => {
+    const formulario = formularioValido();
+    formulario.set("origem", "indicacao_pediatra");
+    formulario.set("origemOutro", "não deveria ficar");
+    const resultado = await acaoCriarLead(estadoInicialPipeline, formulario);
+    expect(resultado.sucesso).toBeTruthy();
+    expect(await origemDoCartao("Ação de Cadastro")).toEqual({
+      origem: "indicacao_pediatra",
+      outro: null,
+    });
+  });
+
+  it("texto livre acima do limite devolve erro e não cadastra", async () => {
+    const formulario = formularioValido();
+    formulario.set("origem", "outro");
+    formulario.set("origemOutro", "a".repeat(201));
+    const resultado = await acaoCriarLead(estadoInicialPipeline, formulario);
+    expect(resultado.erro).toBe("Escreva a origem em até 200 letras.");
+    const cartoes = await listarPipelineTela({
+      pipeline: 1,
+      busca: "Ação de Cadastro",
+    });
+    expect(cartoes).toHaveLength(0);
+  });
 });

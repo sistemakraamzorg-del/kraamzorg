@@ -5,6 +5,7 @@ vi.mock("server-only", () => ({}));
 
 import type { Papel } from "@/lib/auth/papeis";
 import type { Json } from "@/lib/db/types";
+import { origemDaIndicacao } from "@/lib/gestao/painel";
 import { ErroRepositorio } from "../erros";
 import { criarRepositoriosDemonstracao } from "./index";
 import { USUARIOS } from "./fixtures";
@@ -372,13 +373,15 @@ describe("parceiros médicos e indicações (P50)", () => {
       familiaPromotoraId: null,
       observacao: "",
     });
-    expect(r.origem).toBe("indicacao_medica");
+    // [v4.8] D-26: a origem sai da especialidade do médico (obstetra)
+    expect(medico.especialidade).toBe("obstetra");
+    expect(r.origem).toBe("indicacao_obstetra");
 
     const depois = await repos("diretoria").relacao.marketing.relatorio({});
     const n = (rel: typeof antes, o: string) =>
       rel.porOrigem.find((x) => x.origem === o)?.leads ?? 0;
-    expect(n(depois, "indicacao_medica")).toBe(
-      n(antes, "indicacao_medica") + 1,
+    expect(n(depois, "indicacao_obstetra")).toBe(
+      n(antes, "indicacao_obstetra") + 1,
     );
     expect(n(depois, "desconhecida")).toBe(n(antes, "desconhecida") - 1);
 
@@ -395,6 +398,46 @@ describe("parceiros médicos e indicações (P50)", () => {
         observacao: "",
       }),
       "indicacao_ja_registrada",
+    );
+  });
+
+  it("qualquer médico da base indica, mesmo sem relacionamento, e o pediatra dá a origem do pediatra (D-26)", async () => {
+    const { parceiros } = repos("comercial").relacao;
+    const antes = await parceiros.listar();
+    // médico gravado como assistente: está na base, sem relacionamento
+    const medico = antes.medicos.find(
+      (m) => m.nome === "Dr. Teste Assistente Pediatra",
+    )!;
+    expect(antes.parceiros.some((p) => p.medicoId === medico.medicoId)).toBe(
+      false,
+    );
+    const alvo = obterLojaRelacao().leads.find(
+      (x) => x.origem === "desconhecida",
+    )!;
+    const r = await parceiros.registrarIndicacao({
+      familiaId: alvo.id,
+      medicoId: medico.medicoId,
+      familiaPromotoraId: null,
+      observacao: "",
+    });
+    expect(r.origem).toBe("indicacao_pediatra");
+    // o relacionamento nasce sob demanda e a indicação aparece nele
+    const depois = (await parceiros.listar()).parceiros.find(
+      (p) => p.medicoId === medico.medicoId,
+    );
+    expect(depois).toMatchObject({ estado: "prospeccao", indicacoes: 1 });
+  });
+
+  it("médico de outra especialidade não apaga a origem de obstetra ou pediatra já escolhida", () => {
+    expect(origemDaIndicacao("outro", "indicacao_pediatra")).toBe(
+      "indicacao_pediatra",
+    );
+    expect(origemDaIndicacao("outro", "site")).toBe("indicacao_medica");
+    expect(origemDaIndicacao("obstetra", "indicacao_pediatra")).toBe(
+      "indicacao_obstetra",
+    );
+    expect(origemDaIndicacao(null, "indicacao_obstetra")).toBe(
+      "indicacao_cliente",
     );
   });
 

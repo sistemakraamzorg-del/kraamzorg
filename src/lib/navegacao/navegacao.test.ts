@@ -19,8 +19,8 @@ const rotulos = (itens: { rotulo: string }[]) => itens.map((i) => i.rotulo);
 describe("abas inferiores por papel (PRD 20.4)", () => {
   it.each<[Papel, string[]]>([
     ["enfermeira", ["Hoje", "Famílias", "Alertas", "Perfil"]],
-    ["comercial", ["Início", "Vendas", "Conversas", "Famílias", "Mais"]],
-    ["coordenacao", ["Início", "Radar", "Agenda", "Famílias", "Mais"]],
+    ["comercial", ["Início", "Vendas", "Conversas", "Clientes", "Mais"]],
+    ["coordenacao", ["Início", "Radar", "Agenda", "Clientes", "Mais"]],
     ["financeiro", ["Início", "Cobranças", "Notas fiscais", "Mais"]],
     ["diretoria", ["Início", "Vendas", "Radar", "Financeiro", "Mais"]],
   ])("%s tem as abas do PRD, na ordem", (papel, esperado) => {
@@ -67,7 +67,8 @@ describe("barra lateral agrupada (PRD 20.4)", () => {
       "Conversas",
       // P29: a agenda das conversas de orientação, logo depois dos pedidos.
       "Reuniões",
-      "Famílias",
+      // [v4.8] D-27: a aba da equipe passou a se chamar "Clientes".
+      "Clientes",
       "Tarefas",
       // P48 a P50: copiloto, parceiros médicos e acesso da família ao portal.
       "Copiloto",

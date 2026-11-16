@@ -44,17 +44,18 @@ const FRASES: Record<string, string> = {
   telefone_invalido: "O telefone parece incompleto. Confira o DDD e o número.",
   email_invalido: "O e-mail parece incompleto. Confira antes de salvar.",
   parceiro_inexistente:
-    "Este médico parceiro não está mais na lista. Atualize a tela.",
+    "Este médico não está mais na lista. Atualize a tela.",
   titulo_invalido: "O título da tarefa precisa ter de 3 a 120 letras.",
   indicacao_invalida:
-    "Informe quem indicou: um médico parceiro ou uma família, só um.",
+    "Informe quem indicou: um médico ou uma família, só um.",
   indicacao_ja_registrada: "Esta família já tem uma indicação registrada.",
   familia_inexistente:
     "Esta família não está mais no cadastro. Atualize a tela.",
   promotora_e_indicada: "A família não pode indicar a si mesma.",
   promotora_inexistente: "A família que indicou não está mais no cadastro.",
   // 0064 · base de médicos
-  classificacao_invalida: "Escolha se é médico parceiro ou médico assistente.",
+  // [v4.8] D-26: a tela não pergunta mais a classificação; se o banco recusar, é para recarregar
+  classificacao_invalida: "O médico não foi salvo. Atualize a tela e tente de novo.",
   crm_invalido: "O CRM tem só números, até 8. Confira e tente de novo.",
   crm_sem_uf: "Informe o CRM junto com a UF do conselho, ou deixe os dois em branco.",
   crm_em_uso:

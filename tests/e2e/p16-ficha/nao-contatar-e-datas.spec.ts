@@ -13,7 +13,7 @@ test("comercial marca não contatar com motivo, e a linha do tempo mostra o even
   await entrarComo(page, "Comercial");
   await page.goto(`/familias?busca=${encodeURIComponent(familia)}`);
   await page
-    .getByRole("link", { name: new RegExp(`Família Teste ${familia}`) })
+    .getByRole("link", { name: new RegExp(`Teste ${familia}`) })
     .click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
 
@@ -46,7 +46,7 @@ test("comercial registra uma data de fato, que aparece no cabeçalho", async ({
   );
   await entrarComo(page, "Comercial");
   await page.goto("/familias?busca=Horizonte");
-  await page.getByRole("link", { name: /Família Teste Horizonte/ }).click();
+  await page.getByRole("link", { name: /Vanessa Teste Horizonte/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
 
   await abas(page).getByRole("link", { name: "Comercial" }).click();
@@ -72,7 +72,7 @@ test("financeiro não vê os botões de não contatar nem de registrar data (só
   await entrarComo(page, "Financeiro");
   await page.goto("/familias?busca=Horizonte");
   const link = page.getByRole("link", {
-    name: /Família Teste Horizonte/,
+    name: /Vanessa Teste Horizonte/,
   });
   if ((await link.count()) === 0) return; // financeiro só vê família com contrato
   await link.click();
@@ -96,7 +96,7 @@ test("coordenação lê a aba Comercial sem os dados de contrato nem os controle
 }) => {
   await entrarComo(page, /^Coordenação Perfil Teste/);
   await page.goto("/familias?busca=D%C3%A1lia");
-  await page.getByRole("link", { name: /Família Teste Dália/ }).click();
+  await page.getByRole("link", { name: /Fernanda Teste Dália/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
 
   await abas(page).getByRole("link", { name: "Comercial" }).click();
@@ -113,7 +113,7 @@ test("data de nascimento no futuro é recusada com a explicação", async ({
 }) => {
   await entrarComo(page, "Comercial");
   await page.goto("/familias?busca=Cedro");
-  await page.getByRole("link", { name: /Família Teste Cedro/ }).click();
+  await page.getByRole("link", { name: /Beatriz Teste Cedro/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
 
   await abas(page).getByRole("link", { name: "Comercial" }).click();

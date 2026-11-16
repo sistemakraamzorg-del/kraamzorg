@@ -89,7 +89,9 @@ async function familiaId(nome: string): Promise<string> {
 async function itemDe(nomeFamilia: string) {
   const { posVenda } = await obterRepositorios();
   const lista = await posVenda.listar("todos");
-  return lista.itens.find((i) => i.familiaNome === nomeFamilia)!;
+  // [v4.8] D-27: a lista chega com o nome da paciente; a família se acha pelo id
+  const id = await familiaId(nomeFamilia);
+  return lista.itens.find((i) => i.familiaId === id)!;
 }
 
 const RESPOSTAS_BASE = {
@@ -314,7 +316,7 @@ describe("pesquisa e pós-venda", () => {
     const { ocorrencias } = await obterRepositorios();
     const lista = await ocorrencias.listar("abertas");
     const nova = lista.ocorrencias.find(
-      (o) => o.tipo === "detrator" && o.familiaNome === "Família Teste Aurora",
+      (o) => o.tipo === "detrator" && o.familiaNome === "Marina Teste Aurora",
     )!;
     expect(nova.privada).toBe(true);
     expect(nova.status).toBe("aberta");

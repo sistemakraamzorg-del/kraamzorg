@@ -5,25 +5,18 @@ import * as React from "react";
 import { Botao } from "@/components/ui/botao";
 import { CampoTexto } from "@/components/ui/campo-texto";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
-import { Selo } from "@/components/ui/selo";
 import type {
-  ClassificacaoMedico,
   MedicoBase,
   ResultadoBuscaMedicos,
 } from "@/lib/dados/tipos-relacao";
 import { formatarTelefone } from "@/lib/formatacao";
-import {
-  ROTULO_CLASSIFICACAO_MEDICO,
-  ROTULO_ESPECIALIDADE,
-} from "@/modules/relacao/rotulos";
+import { ROTULO_ESPECIALIDADE } from "@/modules/relacao/rotulos";
 import { acaoBuscarMedicos } from "../acoes";
 import { linkConferencia, rotuloCrm } from "../conferencia";
 
 export interface BuscaMedicosProps {
   /** Resultado já carregado pelo servidor (a base inteira, até 30). */
   inicial?: ResultadoBuscaMedicos | null;
-  /** Mostra o filtro parceiro x assistente. */
-  comFiltro?: boolean;
   /** Botão de cada médico: escolher (família, pré-natal) ou editar (base). */
   rotuloAcao: string;
   aoEscolher: (m: MedicoBase) => void;
@@ -34,20 +27,19 @@ export interface BuscaMedicosProps {
 
 /**
  * Busca na base única de médicos (Auditoria 2, item 45): cada palavra do
- * nome, em qualquer ordem e sem acento, ou o número do CRM. Mostra a
- * classificação, o CRM e o link para a equipe conferir no Guia Médico do
- * CREMESP (ou do CFM fora de SP), que abre numa aba nova.
+ * nome, em qualquer ordem e sem acento, ou o número do CRM. Mostra o CRM
+ * e o link para a equipe conferir no Guia Médico do CREMESP (ou do CFM
+ * fora de SP), que abre numa aba nova. [v4.8] D-26: na tela existe só
+ * "médico", sem filtro nem selo de parceiro ou assistente.
  */
 export function BuscaMedicos({
   inicial,
-  comFiltro = false,
   rotuloAcao,
   aoEscolher,
   aoNaoAchar,
   idCampo,
 }: BuscaMedicosProps) {
   const [termo, definirTermo] = React.useState("");
-  const [filtro, definirFiltro] = React.useState<ClassificacaoMedico | "">("");
   const [resultado, definirResultado] = React.useState(inicial ?? null);
   const [erro, definirErro] = React.useState<string | null>(null);
   const [buscando, iniciar] = React.useTransition();
@@ -60,13 +52,13 @@ export function BuscaMedicos({
     }
     const espera = setTimeout(() => {
       iniciar(async () => {
-        const r = await acaoBuscarMedicos(termo, filtro || null);
+        const r = await acaoBuscarMedicos(termo);
         definirErro(r.erro ?? null);
         if (r.resultado) definirResultado(r.resultado);
       });
     }, 300);
     return () => clearTimeout(espera);
-  }, [termo, filtro]);
+  }, [termo]);
 
   const itens = resultado?.itens ?? [];
   return (
@@ -84,28 +76,6 @@ export function BuscaMedicos({
           <Search aria-hidden="true" className="text-texto-2 size-4" />
         }
       />
-      {comFiltro ? (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Mostrar">
-          {(
-            [
-              ["", "Todos"],
-              ["parceiro", ROTULO_CLASSIFICACAO_MEDICO.parceiro],
-              ["assistente", ROTULO_CLASSIFICACAO_MEDICO.assistente],
-            ] as const
-          ).map(([valor, rotulo]) => (
-            <Botao
-              key={valor || "todos"}
-              type="button"
-              tamanho="compacto"
-              variante={filtro === valor ? "primario" : "secundario"}
-              aria-pressed={filtro === valor}
-              onClick={() => definirFiltro(valor)}
-            >
-              {rotulo}
-            </Botao>
-          ))}
-        </div>
-      ) : null}
       {erro ? (
         <FaixaAlerta variante="erro" titulo="A busca não respondeu">
           {erro}
@@ -151,13 +121,6 @@ export function BuscaMedicos({
                     ) : null}
                   </p>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Selo
-                      variante={
-                        m.classificacao === "parceiro" ? "destaque" : "neutro"
-                      }
-                    >
-                      {ROTULO_CLASSIFICACAO_MEDICO[m.classificacao]}
-                    </Selo>
                     {crm && link ? (
                       <a
                         href={link.url}

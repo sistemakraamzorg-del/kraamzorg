@@ -414,7 +414,7 @@ export function ListaFamilias({
           type="search"
           value={consulta}
           onChange={(evento) => definirConsulta(evento.target.value)}
-          placeholder="Nome, bairro, cidade ou telefone"
+          placeholder="Nome da paciente, bairro, cidade ou telefone"
           autoComplete="off"
           containerClassName="min-w-0 flex-1"
           acessorio={

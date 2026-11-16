@@ -418,6 +418,11 @@ export interface ListaParceiros {
   aviso: string | null;
   relacionamentoDias: number | null;
   parceiros: ParceiroMedico[];
+  /**
+   * [v4.8] D-26: todos os médicos da base, para a lista de "Quem indicou".
+   * Qualquer um deles pode ser registrado, tenha ou não relacionamento.
+   */
+  medicos: { medicoId: string; nome: string }[];
 }
 
 export interface PedidoParceiro {
@@ -482,7 +487,7 @@ export interface ParceirosRepositorio {
 
 // --- 0064 · Base única de médicos (Auditoria 2, itens 45 a 47) -----------------
 
-/** Médico parceiro (relacionamento, P50) ou médico assistente (acompanha famílias). */
+/** Classificação da 0064. [v4.8] D-26: fica só no banco, a tela não mostra nem pergunta. */
 export type ClassificacaoMedico = "parceiro" | "assistente";
 
 export interface MedicoBase {

@@ -468,6 +468,29 @@ async function criarLeadManualDemonstracao(
     naoContatar: false,
   });
 
+  // A origem do lead, como no banco (familia.origem e origem_outro): na
+  // demonstração ela mora na loja do marketing, com o id da família.
+  const { obterLojaRelacao, hojeDemonstracao } =
+    await import("@/lib/dados/demonstracao/relacao-loja");
+  obterLojaRelacao().leads.push({
+    id: familiaId,
+    nome: pedido.nomeFamilia.trim(),
+    origem: pedido.origem,
+    origemOutro: pedido.origemOutro ?? null,
+    codigoOrigem: null,
+    utm: null,
+    criadoEm: hojeDemonstracao(),
+    qualificado: false,
+    ganho: false,
+    perdido: false,
+    sessaoRealizada: false,
+    elegivel: true,
+    dpp: pedido.dpp || null,
+    gemelar: false,
+    primeiraGestacao: null,
+    pagamentos: [],
+  });
+
   loja.pessoas.push({
     id: crypto.randomUUID(),
     familiaId,
@@ -523,6 +546,9 @@ async function criarLeadManualSupabase(
       cidade_informada: pedido.cidadeInformada?.trim() || null,
       dpp: pedido.dpp || null,
       origem: pedido.origem,
+      // Só vai quando há texto: a coluna nasce na 0072b, e um cadastro sem
+      // "Outro" não depende dela.
+      ...(pedido.origemOutro ? { origem_outro: pedido.origemOutro } : {}),
     })
     .select("id")
     .single();

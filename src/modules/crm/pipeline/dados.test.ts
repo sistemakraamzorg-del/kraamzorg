@@ -83,9 +83,8 @@ describe("listarPipelineTela: sobre o repositório da fundação, com o que a te
   it("calcula a idade gestacional e o tempo no estágio de cada cartão", async () => {
     await logarComo("Perfil Teste Comercial", "aal1");
     const cartoes = await listarPipelineTela({ pipeline: 1 });
-    const aurora = cartoes.find(
-      (c) => c.nomeFamilia === "Família Teste Aurora",
-    );
+    // [v4.8] D-27: o cartão chega com o nome completo da paciente
+    const aurora = cartoes.find((c) => c.nomeFamilia === "Marina Teste Aurora");
     expect(aurora?.idadeGestacional).toMatch(/^\d+s\dd$/);
     expect(aurora?.tempoNoEstagio).toMatch(/^(Hoje|Há \d+ dias?)$/);
   });
