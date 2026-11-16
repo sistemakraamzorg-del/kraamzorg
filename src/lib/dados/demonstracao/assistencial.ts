@@ -8,6 +8,7 @@ import {
 } from "@/lib/checklist/registro";
 import { ErroRepositorio } from "../erros";
 import { garantirDemonstracaoPermitida } from "../modo";
+import { obterLojaEvolucao } from "./evolucao";
 import type {
   AlertaClinicoResumo,
   AlertaDaVisita,
@@ -757,7 +758,16 @@ export function criarAssistencialDemonstracao(
     async audioParaOuvir(audioId) {
       exigirSessao("enfermeira", "coordenacao", "diretoria");
       const a = loja().audios.find((x) => x.id === audioId);
-      if (!a) throw recusa("audio_inexistente");
+      if (!a) {
+        // [0074] Áudio de exemplo das famílias com evolução (outra loja da
+        // demonstração): quem lista é `evolucoes.audios`, que já conferiu o acesso.
+        const exemplo = obterLojaEvolucao().audios.find((x) => x.id === audioId);
+        if (!exemplo) throw recusa("audio_inexistente");
+        return {
+          arquivoPath: exemplo.arquivoPath,
+          validadeSeg: loja().parametros.audioUrlAssinadaSegundos,
+        };
+      }
       if (!visitaVisivel(a.visitaId))
         throw recusa("visita_de_outra_profissional");
       return {

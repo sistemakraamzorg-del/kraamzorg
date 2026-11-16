@@ -36,7 +36,8 @@ interface Props {
   texto: string;
   painel: PainelEvolucao;
   ehCoordenacao: boolean;
-  caminhoPdf: string | null;
+  /** Rota do PDF; o link só aparece depois da aprovação (PRD 9.5). */
+  caminhoPdf: string;
 }
 
 function Mensagem({ estado }: { estado: EstadoAcaoEvolucao }) {
@@ -323,14 +324,20 @@ export function EvolucaoFinal({
 
         {status === "em_revisao" && !ehCoordenacao ? (
           <p className="text-corpo text-texto-2">
-            Entregue para a aprovação da coordenação. Quando ela aprovar, o botão Compartilhar
-            relatório aparece aqui.
+            Entregue para a aprovação da coordenação. Quando ela aprovar, você recebe um aviso e
+            o botão Compartilhar relatório aparece aqui.
+          </p>
+        ) : null}
+
+        {detalhe && !pronto ? (
+          <p className="text-apoio text-texto-2">
+            O PDF é gerado só depois da aprovação da coordenação.
           </p>
         ) : null}
 
         {detalhe && pronto ? <Compartilhar relatorioId={detalhe.id} /> : null}
 
-        {detalhe && caminhoPdf ? (
+        {detalhe && pronto ? (
           <a
             href={caminhoPdf}
             target="_blank"

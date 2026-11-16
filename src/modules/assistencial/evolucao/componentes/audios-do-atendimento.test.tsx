@@ -1,0 +1,83 @@
+import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("../final-acoes", () => ({ acaoTranscreverAudio: vi.fn() }));
+
+import type { AudiosDoAtendimento as Dados } from "@/lib/dados/tipos-evolucao";
+import { AudiosDoAtendimento } from "./audios-do-atendimento";
+
+const dados = (extra: Partial<Dados> = {}): Dados => ({
+  transcricaoAtiva: false,
+  urlAssinadaSegundos: 60,
+  audios: [
+    {
+      id: "a1",
+      visitaId: "v1",
+      diaNumero: 1,
+      data: "2026-11-02",
+      duracaoSeg: 75,
+      status: "pendente",
+      criadoEm: "2026-11-02T15:00:00Z",
+      transcricao: null,
+    },
+    {
+      id: "a2",
+      visitaId: "v2",
+      diaNumero: 2,
+      data: "2026-11-03",
+      duracaoSeg: null,
+      status: "transcrito",
+      criadoEm: "2026-11-03T15:00:00Z",
+      transcricao: "Dia tranquilo, família bem.",
+    },
+  ],
+  ...extra,
+});
+
+describe("AudiosDoAtendimento", () => {
+  it("diz que o áudio é gravado no sistema e fica no prontuário, e lista por dia com o botão de ouvir", () => {
+    render(<AudiosDoAtendimento dados={dados()} podeTranscrever={false} />);
+    expect(
+      screen.getByText(/grava o resumo do dia dentro do sistema/),
+    ).toBeTruthy();
+    expect(screen.getByText(/guardado no prontuário/)).toBeTruthy();
+    expect(screen.getByText(/Dia 1/).textContent).toContain("02/11/2026");
+    expect(screen.getByText(/Dia 1/).textContent).toContain("1:15");
+    expect(screen.getAllByRole("button", { name: "Ouvir" })).toHaveLength(2);
+  });
+
+  it("com a transcrição desligada, explica o motivo e não mostra texto nem botão de transcrever", () => {
+    render(<AudiosDoAtendimento dados={dados()} podeTranscrever={false} />);
+    expect(
+      screen.getByText(/transcrição em texto está desligada por enquanto/),
+    ).toBeTruthy();
+    expect(screen.queryByText("Dia tranquilo, família bem.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Transcrever" })).toBeNull();
+  });
+
+  it("com a transcrição ligada, mostra o texto e a coordenação pede a que falta", () => {
+    render(
+      <AudiosDoAtendimento
+        dados={dados({ transcricaoAtiva: true })}
+        podeTranscrever
+      />,
+    );
+    expect(screen.getByText("Dia tranquilo, família bem.")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Transcrever" })).toHaveLength(
+      1,
+    );
+    expect(screen.queryByText(/desligada por enquanto/)).toBeNull();
+  });
+
+  it("sem áudio nenhum, diz isso em vez de mostrar lista vazia", () => {
+    render(
+      <AudiosDoAtendimento
+        dados={dados({ audios: [] })}
+        podeTranscrever={false}
+      />,
+    );
+    expect(
+      screen.getByText("Nenhum áudio foi gravado neste atendimento."),
+    ).toBeTruthy();
+  });
+});

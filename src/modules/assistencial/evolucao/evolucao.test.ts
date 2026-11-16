@@ -615,10 +615,11 @@ describe("prazo e acesso", () => {
     expect(aurora.prazoEscala >= aurora.prazoAviso).toBe(true);
   });
 
-  it("a prévia em PDF sai do conteúdo salvo, e documento com pontos a corrigir não vira PDF", async () => {
+  it("antes da aprovação não existe PDF, nem como prévia (R6, ação 37), e caminho estranho nunca chega ao banco", async () => {
     const { pue } = await prepararAurora();
-    const bloqueado = await abrirPdfEvolucao(AURORA, "puerperal", true);
-    expect(bloqueado.status).toBe(409);
+    expect((await abrirPdfEvolucao(AURORA, "puerperal", true)).status).toBe(
+      409,
+    );
     await acaoSalvarEvolucao(
       estadoInicialEvolucao,
       formulario({
@@ -627,16 +628,12 @@ describe("prazo e acesso", () => {
         ...PUERPERAL_AURORA,
       }),
     );
-    const previa = await abrirPdfEvolucao(AURORA, "puerperal", true);
-    expect(previa.status).toBe(200);
-    expect(previa.headers.get("Content-Type")).toBe("application/pdf");
-    expect(previa.headers.get("Content-Disposition")).toContain(
-      `${pue.id}.pdf`,
-    );
-    expect(previa.headers.get("Cache-Control")).toContain("no-store");
-    const bytes = new Uint8Array(await previa.arrayBuffer());
-    expect(new TextDecoder().decode(bytes.subarray(0, 5))).toBe("%PDF-");
-    // caminho estranho nunca chega ao banco
+    // Salvo e sem pontos a corrigir, mas ainda rascunho: segue sem PDF.
+    for (const previa of [true, false]) {
+      const r = await abrirPdfEvolucao(AURORA, "puerperal", previa);
+      expect(r.status).toBe(409);
+      expect(r.headers.get("Cache-Control")).toContain("no-store");
+    }
     expect(
       (await abrirPdfEvolucao("nao-e-uuid", "puerperal", false)).status,
     ).toBe(404);

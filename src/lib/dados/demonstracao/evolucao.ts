@@ -6,6 +6,8 @@ import { garantirDemonstracaoPermitida } from "../modo";
 import type {
   AberturaLinkEvolucao,
   AcompanhamentoEvolucao,
+  AudiosDoAtendimento,
+  AvisoEvolucao,
   BaseEvolucao,
   DadosEnvioEvolucao,
   DocumentoDaLista,
@@ -57,6 +59,11 @@ function recusa(codigo: string, detalhe = ""): ErroRepositorio {
     "recusado",
     `evolucao:${codigo} ${detalhe}`.trim(),
   );
+}
+
+/** Recusas das funções de áudio da 0074 ("audio:<código>"). */
+function recusaAudio(codigo: string): ErroRepositorio {
+  return new ErroRepositorio("recusado", `audio:${codigo}`);
 }
 
 export function criarEvolucaoDemonstracao(
@@ -119,13 +126,22 @@ export function criarEvolucaoDemonstracao(
     papel: Papel | null,
     usuarioId: string | null,
     titulo: string,
-  ) {
+    extra: { link: string; canais: AvisoEvolucao["canais"] } | null = null,
+  ): AvisoEvolucao | null {
     loja().notificacoes.push({
       papel,
       usuarioId,
       titulo,
       criadoEm: new Date().toISOString(),
+      ...extra,
     });
+    return extra ? { titulo, usuarioId, ...extra } : null;
+  }
+
+  function audioDemo(audioId: string) {
+    const a = loja().audios.find((x) => x.id === audioId);
+    if (!a) throw recusaAudio("inexistente");
+    return a;
   }
 
   function detalhe(r: RelatorioDemo): EvolucaoDetalhe {
@@ -437,11 +453,19 @@ export function criarEvolucaoDemonstracao(
       r.status = "em_revisao";
       r.notaRevisao = null;
       r.versao += 1;
-      avisar(
-        "coordenacao",
-        null,
-        "Evolução de enfermagem aguardando aprovação",
-      );
+      // Mesma regra da 0074: sem texto cadastrado, sai o aviso de sempre, só no app.
+      const titulo = loja().textosAvisos.coordenacao_evolucao_entregue.trim();
+      if (!titulo) {
+        return avisar(
+          "coordenacao",
+          null,
+          "Evolução de enfermagem aguardando aprovação",
+        );
+      }
+      return avisar("coordenacao", null, titulo, {
+        link: "/evolucoes",
+        canais: ["app", "push", "whatsapp_interno"],
+      });
     },
 
     async devolver(relatorioId, motivo) {
@@ -483,6 +507,69 @@ export function criarEvolucaoDemonstracao(
       r.aprovadoEm = new Date().toISOString();
       r.destinatarios = medicos.map((m) => ({ especialidade, medicoId: m.id }));
       r.versao += 1;
+      // Aviso de retorno à enfermeira (0074): app e aviso no aparelho.
+      const prof = l.profissionais.find((p) => p.id === r.profissionalId);
+      const titulo = l.textosAvisos.enfermeira_evolucao_aprovada.trim();
+      if (!prof?.usuarioId || !titulo) return null;
+      return avisar(null, prof.usuarioId, titulo, {
+        link: "/minhas-evolucoes",
+        canais: ["app", "push"],
+      });
+    },
+
+    async audios(acompanhamentoId): Promise<AudiosDoAtendimento> {
+      exigirSessao("enfermeira", "coordenacao", "diretoria");
+      const l = loja();
+      const a = acesso(acompanhamentoId, false);
+      const visitas = new Map(
+        l.visitas
+          .filter((v) => v.acompanhamentoId === a.id)
+          .map((v) => [v.id, v]),
+      );
+      return {
+        transcricaoAtiva: l.transcricaoAudioAtiva,
+        urlAssinadaSegundos: l.audioUrlAssinadaSegundos,
+        audios: l.audios
+          .filter((x) => visitas.has(x.visitaId))
+          .map((x) => {
+            const v = visitas.get(x.visitaId)!;
+            return {
+              id: x.id,
+              visitaId: x.visitaId,
+              diaNumero: v.diaNumero,
+              data: v.data,
+              duracaoSeg: x.duracaoSeg,
+              status: x.status,
+              criadoEm: x.criadoEm,
+              transcricao: l.transcricaoAudioAtiva ? x.transcricao : null,
+            };
+          })
+          .sort(
+            (x, y) =>
+              x.diaNumero - y.diaNumero || x.criadoEm.localeCompare(y.criadoEm),
+          ),
+      };
+    },
+
+    async iniciarTranscricaoAudio(audioId) {
+      exigirSessao("coordenacao");
+      if (!loja().transcricaoAudioAtiva)
+        throw recusaAudio("transcricao_desligada");
+      const a = audioDemo(audioId);
+      if (a.status === "transcrito") throw recusaAudio("ja_transcrito");
+      a.status = "transcrevendo";
+      return { arquivoPath: a.arquivoPath };
+    },
+
+    async gravarTranscricaoAudio(audioId, transcricao) {
+      exigirSessao("coordenacao");
+      if (!loja().transcricaoAudioAtiva)
+        throw recusaAudio("transcricao_desligada");
+      const a = audioDemo(audioId);
+      if (a.status !== "transcrevendo") throw recusaAudio("fora_da_transcricao");
+      const limpo = transcricao?.trim() || null;
+      a.transcricao = limpo ? limpo.slice(0, 20_000) : a.transcricao;
+      a.status = limpo ? "transcrito" : "erro";
     },
 
     async dadosEnvio(relatorioId): Promise<DadosEnvioEvolucao> {
@@ -610,6 +697,9 @@ export function criarEvolucaoDemonstracao(
       exigirSessao("enfermeira", "coordenacao", "diretoria");
       const r = relatorio(relatorioId);
       acesso(r.acompanhamentoId, false);
+      // [0074] PDF só de documento que já passou pela aprovação.
+      if (!["aprovado", "enviado", "erro_envio"].includes(r.status))
+        throw recusa("nao_aprovada");
       if (!r.pdfPath) throw recusa("sem_pdf");
       return r.pdfPath;
     },

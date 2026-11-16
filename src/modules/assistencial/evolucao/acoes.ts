@@ -9,6 +9,7 @@ import { modoDados } from "@/lib/dados/modo";
 import type { ConteudoSalvo } from "@/lib/dados/tipos-evolucao";
 import { obterEmail } from "@/lib/integracoes/fabrica";
 import { aplicarFormulario } from "./campos";
+import { despacharAvisoEvolucao } from "./avisos";
 import { previaDoDocumento } from "./dados";
 import { resolverDocumento } from "./documento";
 import { enviarEvolucao } from "./envio";
@@ -177,7 +178,9 @@ export async function acaoEnviarParaRevisao(
   if (!id.success) return { erro: FRASE_TELA_VELHA };
   try {
     const { evolucoes } = await obterRepositorios();
-    await evolucoes.enviarParaRevisao(id.data, versao);
+    await despacharAvisoEvolucao(
+      await evolucoes.enviarParaRevisao(id.data, versao),
+    );
   } catch (erro) {
     return { erro: fraseErroEvolucao(erro, "enviar para a revisão") };
   }
@@ -229,7 +232,7 @@ export async function acaoAprovarEEnviar(
   if (!id.success) return { erro: FRASE_TELA_VELHA };
   try {
     const { evolucoes } = await obterRepositorios();
-    await evolucoes.aprovar(id.data, versao);
+    await despacharAvisoEvolucao(await evolucoes.aprovar(id.data, versao));
   } catch (erro) {
     return { erro: fraseErroEvolucao(erro, "aprovar o documento") };
   }

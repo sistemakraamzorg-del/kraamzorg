@@ -193,7 +193,7 @@ test.describe("evolução aos médicos", () => {
       .getByRole("button", { name: "Salvar e entregar para aprovação" })
       .click();
     await expect(
-      page.getByText(/Salvo e entregue para a aprovação da coordenação/),
+      page.getByText(/Salvo e entregue\. A coordenação foi avisada/),
     ).toBeVisible();
     await page.reload();
     await expect(page.getByLabel("Texto da evolução")).toHaveAttribute(
@@ -239,7 +239,7 @@ test.describe("evolução aos médicos", () => {
       .getByRole("button", { name: "Salvar e entregar para aprovação" })
       .click();
     await expect(
-      paginaEnf.getByText(/Salvo e entregue para a aprovação/),
+      paginaEnf.getByText(/Salvo e entregue\. A coordenação foi avisada/),
     ).toBeVisible();
     await enf.close();
 
@@ -247,7 +247,7 @@ test.describe("evolução aos médicos", () => {
     await expect(page.getByText("Aguardando revisão").first()).toBeVisible();
     await page.getByRole("button", { name: "Aprovar" }).click();
     await expect(
-      page.getByText(/Aprovado. A enfermeira já pode compartilhar/),
+      page.getByText(/Aprovado\. A enfermeira foi avisada/),
     ).toBeVisible();
     await semRolagemLateral(page);
   });

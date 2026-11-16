@@ -1,5 +1,7 @@
 import type { Papel } from "@/lib/auth/papeis";
 import type {
+  AudioDoAtendimento,
+  AvisoEvolucao,
   ConteudoSalvo,
   StatusEvolucao,
   TipoEvolucao,
@@ -120,7 +122,28 @@ export interface LojaEvolucao {
     usuarioId: string | null;
     titulo: string;
     criadoEm: string;
+    /** [0074] Avisos da entrega e da aprovação levam o link e os canais. */
+    link?: string;
+    canais?: AvisoEvolucao["canais"];
   }[];
+  /** [0074] Mesmos textos de `mensagem_modelo` da migration. */
+  textosAvisos: {
+    coordenacao_evolucao_entregue: string;
+    enfermeira_evolucao_aprovada: string;
+  };
+  /** [0074] Áudios gravados nas visitas; o arquivo de exemplo sai do armazenamento da demonstração. */
+  audios: {
+    id: string;
+    visitaId: string;
+    arquivoPath: string;
+    duracaoSeg: number | null;
+    status: AudioDoAtendimento["status"];
+    criadoEm: string;
+    transcricao: string | null;
+  }[];
+  /** [0074] `parametro.transcricao_audio_ativa` (L-04): falso até a aprovação. */
+  transcricaoAudioAtiva: boolean;
+  audioUrlAssinadaSegundos: number;
   tarefas: {
     id: string;
     acompanhamentoId: string;
@@ -448,6 +471,15 @@ export function criarLojaEvolucao(): LojaEvolucao {
     },
     orientacoesRotulos: rotulosDeOrientacao(),
     notificacoes: [],
+    textosAvisos: {
+      coordenacao_evolucao_entregue:
+        "Há uma evolução de enfermagem para revisar.",
+      enfermeira_evolucao_aprovada:
+        "A evolução foi aprovada e já pode ser enviada ao médico.",
+    },
+    audios: [],
+    transcricaoAudioAtiva: false,
+    audioUrlAssinadaSegundos: 60,
     tarefas: [],
   };
 
@@ -540,6 +572,20 @@ export function criarLojaEvolucao(): LojaEvolucao {
             : `Dia ${dia}: família bem, rotina combinada para o próximo encontro.`,
         assinadoEm: instanteBrasilia(data, somarMinutos(saida, 10)),
       });
+      // Áudio de fechamento do dia nos dois primeiros dias da primeira família.
+      if (caso.n === 1 && dia <= 2) {
+        const visitaId = id(640, caso.n * 100 + dia);
+        const audioId = id(650, caso.n * 100 + dia);
+        loja.audios.push({
+          id: audioId,
+          visitaId,
+          arquivoPath: `visitas/${visitaId}/${audioId}.wav`,
+          duracaoSeg: 40 + dia * 15,
+          status: "pendente",
+          criadoEm: instanteBrasilia(data, somarMinutos(saida, 5)),
+          transcricao: null,
+        });
+      }
     }
   }
   void ID_USUARIO_COORDENACAO;

@@ -3,6 +3,7 @@ import { ErroRepositorio } from "@/lib/dados/erros";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import { modoDados } from "@/lib/dados/modo";
 import type {
+  AudiosDoAtendimento,
   BaseEvolucao,
   EvolucaoDetalhe,
   ListaEvolucoes,
@@ -59,6 +60,8 @@ export type TelaDocumento =
       /** Sem rascunho ainda: o que falta para o documento fechar. */
       faltas: string[];
       demonstracao: boolean;
+      /** Áudios gravados nas visitas (0074); nulo se a leitura não respondeu. */
+      audios: AudiosDoAtendimento | null;
     };
 
 export async function obterTelaDocumento(
@@ -100,6 +103,10 @@ export async function obterTelaDocumento(
     ),
   };
 
+  // Os áudios nunca seguram a tela: banco sem a 0074 ou falha de leitura
+  // escondem o bloco, e a evolução abre do mesmo jeito.
+  const audios = await evolucoes.audios(acompanhamentoId).catch(() => null);
+
   const existente = base.relatorios.find(
     (r) => r.tipo === ref.tipo && r.bebeId === ref.bebeId,
   );
@@ -113,6 +120,7 @@ export async function obterTelaDocumento(
       dados: detalhe.conteudo.dados,
       faltas: [],
       demonstracao: modoDados() === "demonstracao",
+      audios,
     };
   }
 
@@ -125,6 +133,7 @@ export async function obterTelaDocumento(
     dados: previa,
     faltas: faltasDaEntrada(ref.tipo, previa),
     demonstracao: modoDados() === "demonstracao",
+    audios,
   };
 }
 

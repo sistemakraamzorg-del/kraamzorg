@@ -40,7 +40,7 @@ interface Props {
   campos: CampoEditavel[];
   dados: Dados;
   ehCoordenacao: boolean;
-  /** Caminho do PDF (com ?previa=1 quando ainda não foi enviado). */
+  /** Rota do PDF; o botão só aparece depois da aprovação (PRD 9.5). */
   caminhoPdf: string;
   demonstracao: boolean;
   /** Nenhum dia da família tem checklist registrado (a evolução nasce vazia). */
@@ -328,7 +328,8 @@ export function EditorEvolucao({
               </Botao>
             </>
           ) : null}
-          {conteudo ? (
+          {conteudo &&
+          ["aprovado", "enviado", "erro_envio"].includes(detalhe.status) ? (
             <Botao
               className="max-w-full text-balance whitespace-normal"
               asChild
@@ -336,7 +337,7 @@ export function EditorEvolucao({
               iconeEsquerda={<FileText className="size-4" aria-hidden="true" />}
             >
               <a href={caminhoPdf} target="_blank" rel="noreferrer noopener">
-                {detalhe.temPdf ? "Abrir o PDF enviado" : "Ver como PDF"}
+                {detalhe.temPdf ? "Abrir o PDF enviado" : "Abrir o PDF"}
               </a>
             </Botao>
           ) : null}

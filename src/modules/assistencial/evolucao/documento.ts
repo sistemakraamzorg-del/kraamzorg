@@ -52,7 +52,7 @@ export type VarianteSelo =
 export const ROTULO_STATUS: Record<StatusEvolucao, string> = {
   rascunho: "Rascunho",
   em_revisao: "Aguardando revisão",
-  aprovado: "Aprovada",
+  aprovado: "Aprovada, pode enviar ao médico",
   enviado: "Enviada ao médico",
   erro_envio: "Envio com erro",
 };
