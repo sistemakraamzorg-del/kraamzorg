@@ -17,7 +17,7 @@ test("a coordenação vê as famílias agrupadas pela fase, com filtros em pílu
   await page.goto("/familias");
 
   await expect(
-    page.getByRole("heading", { level: 1, name: "Famílias" }),
+    page.getByRole("heading", { level: 1, name: "Clientes" }),
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { level: 2, name: /Gestando/ }),

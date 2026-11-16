@@ -17,7 +17,7 @@ import {
 } from "@/modules/crm/ficha/lista-familias";
 import type { FamiliaListaTela } from "@/modules/crm/ficha/tipos";
 
-export const metadata: Metadata = { title: "Famílias · Kraamzorg OS" };
+export const metadata: Metadata = { title: "Clientes · Kraamzorg OS" };
 
 type Pesquisa = Record<string, string | string[] | undefined>;
 
@@ -69,7 +69,7 @@ export default async function PaginaFamilias({
   return (
     <>
       <CabecalhoTela
-        titulo="Famílias"
+        titulo="Clientes"
         subtitulo="Busque pelo nome ou pelo telefone e abra a ficha da família. Cada ficha reúne a linha do tempo, o comercial e as conversas."
         lateral={
           <Botao

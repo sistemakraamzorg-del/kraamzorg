@@ -25,13 +25,13 @@ const PAPEIS: Esperado[] = [
   {
     rotulo: "Comercial",
     inicio: "/inicio",
-    abas: ["Início", "Vendas", "Conversas", "Famílias", "Mais"],
+    abas: ["Início", "Vendas", "Conversas", "Clientes", "Mais"],
     grupos: ["Comercial", "Sistema"],
   },
   {
     rotulo: "Coordenação",
     inicio: "/inicio",
-    abas: ["Início", "Radar", "Agenda", "Famílias", "Mais"],
+    abas: ["Início", "Radar", "Agenda", "Clientes", "Mais"],
     grupos: ["Operação", "Experiência", "Sistema"],
   },
   {
@@ -129,7 +129,7 @@ test("todas as rotas do comercial abrem com o estado vazio", async ({
   await entrarComo(page, "Comercial");
   for (const [caminho, titulo] of [
     ["/pipeline", "Vendas"],
-    ["/familias", "Famílias"],
+    ["/familias", "Clientes"],
     // Sem título genérico "Ficha da família": o h1 é o nome da família,
     // como no protótipo (crítica do CRM, P1 item 12).
     ["/familias/00000000-0000-4000-8006-000000000001", "Família Teste Aurora"],
