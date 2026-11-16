@@ -74,6 +74,7 @@ export async function enviarFormularioContrato(
     const contexto = {
       pedePagador: abertura.pedePagador,
       hoje: hojeBrasilia(),
+      temFicha: Boolean(abertura.ficha),
     };
     const { erros, primeiraEtapa } = validarTudo(valores, contexto);
     if (primeiraEtapa) {

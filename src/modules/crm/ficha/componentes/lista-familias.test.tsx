@@ -24,6 +24,7 @@ function familia(parcial: Partial<FamiliaListaTela>): FamiliaListaTela {
     tempo: null,
     estagio: "Qualificado",
     proximoPasso: { tipo: "voce", frase: "Com você" },
+    etiqueta: null,
   };
   const junta = { ...base, ...parcial };
   return { ...junta, fase: faseDaFamilia(junta) };
@@ -40,6 +41,7 @@ const FAMILIAS = [
     bairro: "Vila Madalena",
     dpp: "2027-01-23",
     tempo: { frase: null, medida: "24s4d" },
+    etiqueta: "aguardando_contrato",
   }),
   familia({
     nome: "Família Teste Estrela",
@@ -81,7 +83,9 @@ describe("ListaFamilias", () => {
       within(filtros).getByRole("button", { name: /^Todas\W+5$/ }),
     ).toHaveAttribute("aria-pressed", "true");
     expect(
-      within(filtros).getByRole("button", { name: /^Com freio\W+2$/ }),
+      within(filtros).getByRole("button", {
+        name: /^Aguardando contrato\W+1$/,
+      }),
     ).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent("5 famílias.");
   });
@@ -102,16 +106,27 @@ describe("ListaFamilias", () => {
     expect(link(/Família Teste Dália/)).not.toBeInTheDocument();
   });
 
-  it("o filtro Com freio mostra atenção e bloqueio; a família em bloqueio fica sem estágio", async () => {
+  it("a etiqueta de motivo aparece na linha e filtra; não há filtro de freio (Revisão 1)", async () => {
     const usuario = userEvent.setup();
     render(<ListaFamilias familias={FAMILIAS} />);
-    await usuario.click(screen.getByRole("button", { name: /Com freio/ }));
-    expect(link(/Família Teste Estrela/)).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Com freio/ }),
+    ).not.toBeInTheDocument();
+    await usuario.click(
+      screen.getByRole("button", { name: /^Aguardando contrato/ }),
+    );
+    expect(link(/Família Teste Dália/)).toHaveTextContent(
+      "Aguardando contrato",
+    );
+    expect(link(/Família Teste Aurora/)).not.toBeInTheDocument();
+  });
+
+  it("a família em bloqueio fica no grupo à parte, sem estágio", () => {
+    render(<ListaFamilias familias={FAMILIAS} />);
     const bruma = link(/Família Teste Bruma/)!;
     expect(bruma).toHaveTextContent("Freio em bloqueio total");
     expect(bruma).toHaveTextContent("Só contato humano, pelo nome.");
     expect(bruma).not.toHaveTextContent("Em conversa");
-    expect(link(/Família Teste Aurora/)).not.toBeInTheDocument();
   });
 
   it("filtro sem resultado diz qual filtro está ligado e oferece limpar", async () => {

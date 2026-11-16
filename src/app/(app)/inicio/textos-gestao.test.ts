@@ -127,10 +127,10 @@ describe("Início da coordenação e da diretoria", () => {
 
   it("sessões: o que espera registro vem antes do que está marcado", () => {
     expect(fraseSessoes(1, 3)).toBe(
-      "Uma conversa já passou do horário e espera o registro de como foi.",
+      "Uma reunião já passou do horário e espera o registro de como foi.",
     );
     expect(fraseSessoes(0, 2)).toBe(
-      "Nenhuma conversa espera registro. 2 conversas marcadas pela frente.",
+      "Nenhuma reunião espera registro. 2 reuniões marcadas pela frente.",
     );
   });
 });

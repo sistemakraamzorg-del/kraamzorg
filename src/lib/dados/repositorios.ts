@@ -1,5 +1,7 @@
+import type { Papel } from "@/lib/auth/papeis";
 import type { Json } from "@/lib/db/types";
 import type {
+  CartaoAcompanhamento,
   CartaoOportunidade,
   EstadoSensivel,
   EstagioP1,
@@ -8,6 +10,7 @@ import type {
   Ficha,
   FiltroConversas,
   FiltroFamilias,
+  FiltroLog,
   FiltroPipeline,
   FiltroTarefas,
   FiltroTransferencias,
@@ -15,6 +18,7 @@ import type {
   MensagemModelo,
   NumeroPipeline,
   PacoteVigente,
+  PaginaLog,
   Parametro,
   PedidoConvite,
   PedidoTransicao,
@@ -47,6 +51,7 @@ import type {
   FiltroAgenda,
   FiltroEquipe,
   FiltroEscala,
+  LoginVinculavel,
   PedidoBloqueio,
   PedidoCascata,
   PedidoDocumento,
@@ -65,6 +70,7 @@ import type {
 import type {
   AberturaFormulario,
   Condutor,
+  ContaProposta,
   DadosFormularioContrato,
   DesfechoSessao,
   FiltroSessoes,
@@ -84,11 +90,17 @@ import type {
 } from "./tipos-venda";
 import type {
   CobrancaDetalhe,
+  AlteracaoClausula,
+  ClausulasDoPedido,
+  CobrancaPedido,
   DadosLinkPagamento,
   DadosParaContrato,
   ListaCobrancas,
   PedidoBaixaManual,
+  PedidoLinkFicha,
+  PedidoVenda,
   ReservaEnvioContrato,
+  RevisaoPedido,
   SituacaoCobranca,
   SituacaoContrato,
 } from "./tipos-contrato";
@@ -135,6 +147,11 @@ export interface FamiliasRepositorio {
   contarPorEstagio(
     pipeline: NumeroPipeline,
   ): Promise<Partial<Record<EstagioP1 | EstagioP2, number>>>;
+  /** Acompanhamentos para o pipeline 3 (só leitura), com busca e região. */
+  listarAcompanhamentos(filtro?: {
+    busca?: string;
+    regiaoId?: string;
+  }): Promise<CartaoAcompanhamento[]>;
   listarFamilias(filtro?: FiltroFamilias): Promise<ResumoFamilia[]>;
   /** Muda o estágio por `api.transicionar` (única porta, PRD 7). */
   transicionar(pedido: PedidoTransicao): Promise<Json>;
@@ -195,6 +212,16 @@ export interface UsuariosRepositorio {
   convidarUsuario(pedido: PedidoConvite): Promise<ResultadoConvite>;
   /** Encerra todas as sessões abertas de uma pessoa (PRD 13 e 21.2). */
   revogarSessoes(usuarioId: string): Promise<void>;
+  /**
+   * Troca o conjunto de papéis de quem já entrou (api.definir_papeis, 0057).
+   * Só a diretoria; ninguém tira de si o papel diretoria.
+   */
+  definirPapeis(usuarioId: string, papeis: Papel[]): Promise<void>;
+  /**
+   * Log de auditoria (api.log_auditoria_consulta, 0066): diretoria em AAL2,
+   * paginado; a consulta também fica no log.
+   */
+  consultarLog(filtro: FiltroLog): Promise<PaginaLog>;
 }
 
 /**
@@ -300,6 +327,8 @@ export interface OperacaoRepositorio {
   /** Um campo por vez; é o que o motor offline sobe. */
   salvarCampo(pedido: PedidoSalvarCampo): Promise<ResultadoSalvarCampo>;
   concluirEntrevista(consultaId: string): Promise<ResultadoNascimento>;
+  /** O-07: agendada que não aconteceu; volta para a fila de agendamento. */
+  marcarConsultaNaoRealizada(consultaId: string): Promise<void>;
   // Designação (P36)
   alocacao(familiaId: string): Promise<AlocacaoFamilia>;
   oferecer(pedido: PedidoOferecer): Promise<void>;
@@ -340,6 +369,27 @@ export interface EquipeRepositorio {
     pedido: PedidoProfissional,
   ): Promise<{ id: string; nova: boolean }>;
   salvarDocumento(pedido: PedidoDocumento): Promise<{ id: string }>;
+  /**
+   * Arquivos dos documentos (0063): ids dos que têm arquivo e o tamanho
+   * máximo de um anexo. A enfermeira só pede os da própria ficha.
+   */
+  arquivosDocumentos(
+    profissionalId: string,
+  ): Promise<{ maxBytes: number | null; documentos: string[] }>;
+  /** Liga o arquivo já gravado no storage ao documento; devolve o caminho anterior. */
+  anexarDocumento(
+    documentoId: string,
+    caminho: string,
+  ): Promise<{ caminhoAnterior: string | null }>;
+  /** Caminho do arquivo no storage para assinar a URL curta (grava a abertura no log). */
+  caminhoDocumento(documentoId: string): Promise<string>;
+  /**
+   * Logins com papel enfermeira ou coordenação sem outro cadastro (o já
+   * ligado a `profissionalId` entra), para o campo de seleção (0057).
+   */
+  listarLoginsVinculaveis(
+    profissionalId?: string | null,
+  ): Promise<LoginVinculavel[]>;
   salvarBloqueio(pedido: PedidoBloqueio): Promise<ResultadoBloqueio>;
   removerBloqueio(bloqueioId: string): Promise<void>;
 }
@@ -380,6 +430,24 @@ export interface PortalRepositorio {
   ): Promise<void>;
 }
 
+/** Pedido de venda da ficha (0051): link, revisão, aprovação e cobrança antes da assinatura. */
+export interface PedidoRepositorio {
+  obter(familiaId: string): Promise<PedidoVenda>;
+  gerarLinkFicha(pedido: PedidoLinkFicha): Promise<LinkFormulario>;
+  revisar(revisao: RevisaoPedido): Promise<ContaProposta>;
+  aprovar(contratoId: string): Promise<{ jaAprovado: boolean }>;
+  /** [0065] Cláusulas do contrato e as trocadas caso a caso. */
+  clausulas(contratoId: string): Promise<ClausulasDoPedido>;
+  /** [0065] Troca (ou devolve ao modelo) o texto de uma cláusula. Só a diretoria. */
+  alterarClausula(alteracao: AlteracaoClausula): Promise<void>;
+  cobranca(contratoId: string): Promise<CobrancaPedido>;
+  registrarLink(
+    cobrancaId: string,
+    url: string,
+    slug: string | null,
+  ): Promise<void>;
+}
+
 export interface Repositorios {
   familias: FamiliasRepositorio;
   ficha: FichaRepositorio;
@@ -390,6 +458,7 @@ export interface Repositorios {
   venda: VendaRepositorio;
   contratos: ContratoRepositorio;
   cobrancas: CobrancaRepositorio;
+  pedido: PedidoRepositorio;
   operacao: OperacaoRepositorio;
   equipe: EquipeRepositorio;
   portal: PortalRepositorio;

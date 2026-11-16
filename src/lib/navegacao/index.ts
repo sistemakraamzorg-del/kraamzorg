@@ -60,11 +60,13 @@ export type NomeIcone =
   | "marketing"
   | "copiloto"
   | "parceiros"
+  | "medicos"
   | "portalFamilia"
   | "tarefasEquipe"
   | "manuais"
   | "talentos"
   | "treinamentos"
+  | "auditoria"
   | "mais";
 
 export interface Rota {
@@ -88,7 +90,7 @@ export const ROTAS = {
   },
   pipeline: {
     caminho: "/pipeline",
-    rotulo: "Pipeline",
+    rotulo: "Vendas",
     icone: "pipeline",
     dono: "P15",
     casca: "app",
@@ -144,14 +146,14 @@ export const ROTAS = {
   },
   sessoes: {
     caminho: "/sessoes",
-    rotulo: "Sessões e acessos",
+    rotulo: "Acessos ao sistema",
     icone: "sessoes",
     dono: "P07",
     casca: "app",
   },
   sessoesVenda: {
     caminho: "/sessoes-venda",
-    rotulo: "Sessões de venda",
+    rotulo: "Reuniões",
     icone: "sessoesVenda",
     dono: "P29",
     casca: "app",
@@ -186,7 +188,7 @@ export const ROTAS = {
   },
   notas: {
     caminho: "/notas",
-    rotulo: "Notas",
+    rotulo: "Notas fiscais",
     icone: "notas",
     dono: "P43",
     casca: "app",
@@ -228,7 +230,7 @@ export const ROTAS = {
   },
   painel: {
     caminho: "/painel",
-    rotulo: "Painel executivo",
+    rotulo: "Resultados",
     icone: "painel",
     dono: "P52",
     casca: "app",
@@ -261,9 +263,16 @@ export const ROTAS = {
     dono: "P50",
     casca: "app",
   },
+  medicos: {
+    caminho: "/medicos",
+    rotulo: "Médicos",
+    icone: "medicos",
+    dono: "P50 e Auditoria 2 (0064)",
+    casca: "app",
+  },
   tarefasEquipe: {
     caminho: "/tarefas-equipe",
-    rotulo: "Tarefas por equipe",
+    rotulo: "Tarefas da equipe",
     icone: "tarefasEquipe",
     dono: "P51",
     casca: "app",
@@ -288,6 +297,13 @@ export const ROTAS = {
     icone: "treinamentos",
     dono: "P51",
     casca: "enfermeira",
+  },
+  auditoria: {
+    caminho: "/auditoria",
+    rotulo: "Registro de auditoria",
+    icone: "auditoria",
+    dono: "P07 e Auditoria 2 S-06",
+    casca: "app",
   },
   mais: {
     caminho: "/mais",
@@ -336,6 +352,13 @@ export const ROTAS = {
     rotulo: "Evoluções",
     icone: "evolucoes",
     dono: "P41",
+    casca: "enfermeira",
+  },
+  minhasAvaliacoes: {
+    caminho: "/minhas-avaliacoes",
+    rotulo: "Minhas avaliações",
+    icone: "posVenda",
+    dono: "P42",
     casca: "enfermeira",
   },
   ofertas: {
@@ -390,6 +413,7 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
           "tarefas",
           "copiloto",
           "parceiros",
+          "medicos",
           "portalFamilia",
         ],
       },
@@ -411,6 +435,7 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
           "agenda",
           "equipe",
           "prenatal",
+          "medicos",
           "sessoesVenda",
           "tarefas",
           "tarefasEquipe",
@@ -471,6 +496,7 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
           "tarefas",
           "copiloto",
           "parceiros",
+          "medicos",
           "portalFamilia",
         ],
       },
@@ -499,16 +525,29 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
       },
       {
         titulo: "Sistema",
-        itens: ["agente", "configuracoes", "sessoes", "manuais"],
+        itens: ["agente", "configuracoes", "sessoes", "auditoria", "manuais"],
       },
     ],
     ocultas: TRANSFERENCIAS_DENTRO_DAS_CONVERSAS,
     inicio: "inicio",
   },
+  // Auditoria 2 item 51: só a fila de notas e o guia de emissão (/notas/guia,
+  // dentro de "notas"). Nada de família, conversa ou financeiro geral.
+  contadora: {
+    abas: ["inicio", "notas"],
+    grupos: [{ titulo: "Gestão", itens: ["inicio", "notas"] }],
+    inicio: "inicio",
+  },
   enfermeira: {
     abas: ["hoje", "minhasFamilias", "alertas", "perfil"],
     grupos: [],
-    ocultas: ["ofertas", "minhasEvolucoes", "treinamentos", "manuais"],
+    ocultas: [
+      "ofertas",
+      "minhasEvolucoes",
+      "minhasAvaliacoes",
+      "treinamentos",
+      "manuais",
+    ],
     inicio: "hoje",
   },
 };
@@ -525,6 +564,7 @@ const PRECEDENCIA: readonly Papel[] = [
   "comercial",
   "financeiro",
   "marketing",
+  "contadora",
   "enfermeira",
 ];
 
@@ -650,4 +690,18 @@ export function podeAbrir(
 /** Item da navegação ativo para o caminho atual. */
 export function ativo(item: ItemNavegacao, caminho: string): boolean {
   return rotaDoCaminho(caminho) === item.id;
+}
+
+/**
+ * Sobretítulo do topo (`.crumb`): o grupo da barra lateral em que a tela
+ * mora, na ordem de precedência dos papéis. O Início é da Operação.
+ */
+export function grupoDoCaminho(caminho: string): GrupoLateral | null {
+  const id = rotaDoCaminho(caminho);
+  if (!id) return null;
+  if (id === "inicio") return "Operação";
+  for (const papel of PRECEDENCIA)
+    for (const grupo of NAVEGACAO[papel].grupos)
+      if (grupo.itens.includes(id)) return grupo.titulo;
+  return null;
 }

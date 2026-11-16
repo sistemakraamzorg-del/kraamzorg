@@ -74,12 +74,12 @@ describe("seed do relacionamento (0027)", () => {
       expect(t).toBe(t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase());
   });
 
-  it("o aviso da vedação ética existe como texto a validar com o jurídico", () => {
+  it("o aviso da vedação ética existe, já validado (0069, sem nota de pendência)", () => {
     const aviso = TEXTOS_RELACAO.find(
       (t) => t.chave === "parceiros_aviso_vedacao",
     );
     expect(aviso?.texto).toMatch(/contrapartida financeira/);
-    expect(aviso?.texto).toMatch(/jurídico/);
+    expect(aviso?.texto).not.toMatch(/validar/);
   });
 
   it("cada {variável} de um texto faz parte da lista declarada no seed", () => {

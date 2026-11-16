@@ -45,11 +45,11 @@ test.describe.serial("Tarefas do comercial", () => {
 
     // Cada tarefa diz por que existe (pergunta do dono em 30/09), e a tela
     // explica como as tarefas funcionam.
-    const cedro = page
-      .getByRole("heading", {
+    const cedro = page.getByRole("article").filter({
+      has: page.getByRole("heading", {
         name: "Retomar a conversa com a Família Teste Cedro",
-      })
-      .locator("xpath=ancestor::*[contains(@class,'rounded-3')][1]");
+      }),
+    });
     await expect(cedro).toContainText("Por que existe");
     await expect(cedro).toContainText("O que fazer");
     await page.getByText("Como as tarefas funcionam").click();
@@ -65,11 +65,11 @@ test.describe.serial("Tarefas do comercial", () => {
     await entrarComo(page, "Comercial");
     await page.goto("/tarefas");
 
-    const cartao = page
-      .getByRole("heading", {
-        name: "Retomar o contato com a Família Teste Dália",
-      })
-      .locator("xpath=ancestor::*[contains(@class,'rounded-3')][1]");
+    const cartao = page.getByRole("article").filter({
+        has: page.getByRole("heading", {
+          name: "Retomar o contato com a Família Teste Dália",
+        }),
+      });
     await expect(cartao).toBeVisible();
     const link = cartao.getByRole("link", { name: /Abrir no WhatsApp/ });
     await expect(link).toHaveAttribute(
@@ -89,9 +89,9 @@ test.describe.serial("Tarefas do comercial", () => {
 
     // Sobe até o cartão (o container com a classe do componente Cartao),
     // para não misturar com o botão "Concluir" de outra tarefa na mesma tela.
-    const cartao = page
-      .getByRole("heading", { name: titulo })
-      .locator("xpath=ancestor::*[contains(@class,'rounded-3')][1]");
+    const cartao = page.getByRole("article").filter({
+        has: page.getByRole("heading", { name: titulo }),
+      });
     await expect(cartao).toBeVisible();
     await cartao.getByRole("button", { name: "Concluir" }).click();
 

@@ -24,7 +24,7 @@ describe("metadadosEvolucao", () => {
   });
 
   it("título muda por tipo de documento", () => {
-    expect(metadadosEvolucao("puerperal").title).toContain("Puerperal");
-    expect(metadadosEvolucao("neonatal").title).toContain("Neonatal");
+    expect(metadadosEvolucao("puerperal").title).toContain("puérpera");
+    expect(metadadosEvolucao("neonatal").title).toContain("recém-nascido");
   });
 });

@@ -1150,9 +1150,9 @@ values ('DOC2_CHECKLIST', 'v1-2026-09', $instrumento${
           "obrigatorio": true
         },
         {
-          "id": "nts",
+          "id": "nts_direita",
           "tipo": "escala",
-          "rotulo": "Escore de trauma mamilar (NTS)",
+          "rotulo": "Escore de trauma mamilar (NTS) mama direita",
           "min": 0,
           "max": 5,
           "ajuda": "Escala do DOC 4.",
@@ -1165,14 +1165,67 @@ values ('DOC2_CHECKLIST', 'v1-2026-09', $instrumento${
               ],
               "severidade": "prioritario",
               "condicao": {
-                "campo": "2.7.nts",
+                "campo": "2.7.nts_direita",
                 "operador": ">=",
                 "valor": 4
               },
               "clinico": true
             }
           ],
-          "obrigatorio": true
+          "obrigatorio": true,
+          "aparece_se": {
+            "alguma": [
+              {
+                "campo": "2.7.lesao_mamilar",
+                "operador": "=",
+                "valor": "direita"
+              },
+              {
+                "campo": "2.7.lesao_mamilar",
+                "operador": "=",
+                "valor": "ambas"
+              }
+            ]
+          }
+        },
+        {
+          "id": "nts_esquerda",
+          "tipo": "escala",
+          "rotulo": "Escore de trauma mamilar (NTS) mama esquerda",
+          "min": 0,
+          "max": 5,
+          "ajuda": "Escala do DOC 4.",
+          "alertas": [
+            {
+              "descricao": "escala DOC 4; Apêndice B: ≥ 4",
+              "regras": [
+                "PU-12",
+                "AM-04"
+              ],
+              "severidade": "prioritario",
+              "condicao": {
+                "campo": "2.7.nts_esquerda",
+                "operador": ">=",
+                "valor": 4
+              },
+              "clinico": true
+            }
+          ],
+          "obrigatorio": true,
+          "aparece_se": {
+            "alguma": [
+              {
+                "campo": "2.7.lesao_mamilar",
+                "operador": "=",
+                "valor": "esquerda"
+              },
+              {
+                "campo": "2.7.lesao_mamilar",
+                "operador": "=",
+                "valor": "ambas"
+              }
+            ]
+          }
         },
         {
           "id": "interrupcao_adequada_succao",
@@ -2420,7 +2473,7 @@ values ('DOC4_MAMADA', 'v1-2026-09', $instrumento${
     {
       "id": "nts",
       "titulo": "Escore de trauma mamilar (NTS)",
-      "apoia_campo": "DOC2_CHECKLIST:2.7.nts",
+      "apoia_campo": "DOC2_CHECKLIST:2.7.nts_direita,2.7.nts_esquerda",
       "ajuda": "Escala visual em janela auxiliar.",
       "campos": [
         {

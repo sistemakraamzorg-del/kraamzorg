@@ -31,6 +31,8 @@ const FRASES: Record<string, string> = {
   sem_email:
     "A pessoa não tem e-mail válido no cadastro. Peça o e-mail e tente de novo.",
   sem_contrato_assinado: "O portal abre depois da assinatura do contrato.",
+  portal_fechado:
+    "O portal da família ainda está fechado para as famílias. Por enquanto, só a equipe vê a prévia.",
   sem_acesso_ativo: "Esta pessoa não tem acesso ativo ao portal.",
   profissional_inexistente:
     "Esta profissional não está mais no cadastro. Atualize a tela.",
@@ -51,6 +53,16 @@ const FRASES: Record<string, string> = {
     "Esta família não está mais no cadastro. Atualize a tela.",
   promotora_e_indicada: "A família não pode indicar a si mesma.",
   promotora_inexistente: "A família que indicou não está mais no cadastro.",
+  // 0064 · base de médicos
+  classificacao_invalida: "Escolha se é médico parceiro ou médico assistente.",
+  crm_invalido: "O CRM tem só números, até 8. Confira e tente de novo.",
+  crm_sem_uf: "Informe o CRM junto com a UF do conselho, ou deixe os dois em branco.",
+  crm_em_uso:
+    "Este CRM já está na base. Procure o médico pelo nome ou pelo CRM e use o cadastro que existe.",
+  medico_ja_cadastrado:
+    "Já existe um médico com este nome e esta especialidade na base. Procure e use o cadastro que existe.",
+  medico_inexistente: "Este médico não está mais na base. Atualize a tela.",
+  origem_ligacao_invalida: "Atualize a tela e tente de novo.",
   // P51
   categoria_invalida: "Escolha se é manual ou protocolo.",
   conteudo_invalido:
@@ -62,6 +74,11 @@ const FRASES: Record<string, string> = {
   manuais_invalidos: "A trilha tem um manual repetido ou que não existe mais.",
   trilha_inexistente: "Esta trilha não existe mais. Atualize a tela.",
   papel_invalido: "Escolha o papel da trilha.",
+  anexo_tipo_invalido: "Escolha se é currículo, diploma ou outro arquivo.",
+  anexo_tamanho: "O arquivo é grande demais. Use um menor.",
+  anexo_caminho: "Não foi possível guardar o arquivo. Tente de novo.",
+  anexo_limite: "Esta candidata já tem o máximo de arquivos. Abra a ficha e confira.",
+  anexo_inexistente: "Este arquivo não está mais na ficha. Atualize a tela.",
   candidata_inexistente:
     "Esta candidata não está mais no cadastro. Atualize a tela.",
   sem_contato: "Informe o telefone ou o e-mail da candidata.",

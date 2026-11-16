@@ -8,6 +8,7 @@ import {
   CalendarDays,
   Hospital,
   ListTodo,
+  Sparkles,
   UserRound,
   UsersRound,
 } from "lucide-react";
@@ -45,6 +46,9 @@ import {
   FormularioNascimento,
   FormularioPrevisaoAlta,
 } from "@/modules/operacao/radar/componentes/nascimento-alta";
+import { BotaoArteBoasVindas } from "@/modules/crm/arte-boas-vindas/botao-arte";
+import { obterTextosArte } from "@/modules/crm/arte-boas-vindas/dados";
+import { obterFichaTela } from "@/modules/crm/ficha/dados";
 
 // Título sem nome de família (DESIGN.md, microcopy 11).
 export const metadata: Metadata = { title: "Alocação · Kraamzorg OS" };
@@ -253,6 +257,15 @@ export default async function PaginaAlocacao({
   const hoje = hojeBrasilia();
   const semContrato = f.estagioP2 === null;
   const sensivel = f.estadoSensivel !== "normal";
+  // Arte de boas-vindas logo depois do registro do nascimento. O nome da mãe
+  // vem da ficha; sem acesso a ela, a equipe digita.
+  const [textosArte, fichaArte] =
+    f.dataNascimento && !sensivel
+      ? await Promise.all([
+          obterTextosArte(),
+          obterFichaTela(familiaId).catch(() => null),
+        ])
+      : [null, null];
   const periodoPadrao =
     f.periodoPreferido.find(
       (p): p is "manha" | "tarde" => p === "manha" || p === "tarde",
@@ -423,6 +436,24 @@ export default async function PaginaAlocacao({
               familiaId={familiaId}
               gemelarNoCadastro={f.gemelar}
               hoje={hoje}
+            />
+          </Secao>
+        ) : null}
+
+        {textosArte ? (
+          <Secao
+            id="arte-boas-vindas"
+            titulo="Arte de boas-vindas"
+            icone={<Sparkles />}
+            tom="dourado"
+            texto="O post com o nome da mãe para mandar à família no WhatsApp."
+          >
+            <BotaoArteBoasVindas
+              nomeMae={
+                fichaArte?.pessoas.find((p) => p.papel === "mae")?.nome ?? ""
+              }
+              gemeos={f.gemelar}
+              textos={textosArte}
             />
           </Secao>
         ) : null}

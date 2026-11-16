@@ -233,8 +233,8 @@ describe("obrigatórios para concluir (PRD 9.2 v4.2)", () => {
     expect(chaves).not.toContain("assinatura.enfermeira_e_hora");
     // último dia fora do contexto
     expect(chaves.some((c) => c.startsWith("ultimo_dia"))).toBe(false);
-    // 2 + 3 (2.1) + 19 (2.5 a 2.13) + 4 × 2 bebês + 1 resumo
-    expect(pend).toHaveLength(2 + 3 + 19 + 8 + 1);
+    // 2 + 3 (2.1) + 18 (2.5 a 2.13; NTS por mama só aparece com lesão) + 4 × 2 bebês + 1 resumo
+    expect(pend).toHaveLength(2 + 3 + 18 + 8 + 1);
   });
 
   it("some tudo quando tudo é respondido, e o peso de um bebê só não basta", () => {

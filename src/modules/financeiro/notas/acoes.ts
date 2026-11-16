@@ -248,7 +248,8 @@ export async function acaoRegistrarNotaManual(
   }
   revalidar(id.data);
   return {
-    sucesso: "Nota registrada. A cobrança e o pipeline já mostram o número.",
+    sucesso:
+      "Nota registrada. A cobrança e a tela de Vendas já mostram o número.",
   };
 }
 

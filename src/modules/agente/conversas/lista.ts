@@ -66,7 +66,6 @@ export interface TransferenciaDaLinha {
   criadoEm: string | null;
   slaVenceEm: string | null;
   notificacaoOk: boolean | null;
-  pausaVenceu: boolean;
 }
 
 export type LinhaLista =
@@ -95,7 +94,6 @@ function daFila(t: TransferenciaTela): TransferenciaDaLinha {
     criadoEm: t.criadoEm,
     slaVenceEm: t.slaVenceEm,
     notificacaoOk: t.notificacaoOk ?? null,
-    pausaVenceu: Boolean(t.pausaVenceu),
   };
 }
 
@@ -112,7 +110,6 @@ function daConversa(c: ConversaComPausa): TransferenciaDaLinha | null {
     criadoEm: null,
     slaVenceEm: null,
     notificacaoOk: null,
-    pausaVenceu: false,
   };
 }
 

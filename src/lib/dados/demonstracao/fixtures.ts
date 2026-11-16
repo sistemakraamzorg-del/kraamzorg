@@ -95,6 +95,14 @@ export const USUARIOS: UsuarioDemonstracao[] = [
     papeis: ["enfermeira"],
     ativo: true,
     mfaCadastrado: true,
+  }, // Auditoria 2 item 51: só as notas fiscais; MFA obrigatório.
+  {
+    id: id(1, 7),
+    nome: "Perfil Teste Contadora",
+    email: "contadora.teste@kraamzorgbrasil.test",
+    papeis: ["contadora"],
+    ativo: true,
+    mfaCadastrado: false,
   },
 ];
 
@@ -183,7 +191,8 @@ export const VERSOES_PACOTE = PACOTES.flatMap((pacote, i) => [
     versaoId: id(5, i * 2 + 2),
     pacoteId: pacote.pacoteId,
     valorCentavos: [420000, 780000, 810000, 540000, 1030000][i] ?? 0,
-    parcelasMaxSemJuros: 3,
+    // Revisão 1 (0050): cartão em até 4x sem juros.
+    parcelasMaxSemJuros: 4,
     vigenciaInicio: "2026-03-01",
     vigenciaFim: null as string | null,
   },
@@ -244,6 +253,41 @@ export const MENSAGENS_MODELO: Omit<MensagemModelo, "aprovadoEm">[] = [
     variaveis: [],
     status: "aprovado",
   },
+  // Arte de boas-vindas do nascimento (migration 0054).
+  ...(
+    [
+      ["arte_boas_vindas_nome", "{nome},", "aprovado"],
+      [
+        "arte_boas_vindas_titulo",
+        "Uma nova história\nacaba de nascer.",
+        "aprovado",
+      ],
+      [
+        "arte_boas_vindas_texto",
+        "Que a chegada do seu bebê traga\nmuitas bênçãos, amor e alegria\npara toda a família.\n\nAgora começa uma nova etapa.\n\nE estaremos ao seu lado para vivê-la\ncom cuidado, presença e acolhimento.",
+        "aprovado",
+      ],
+      [
+        "arte_boas_vindas_texto_gemeos",
+        "Que a chegada dos seus bebês traga\nmuitas bênçãos, amor e alegria\npara toda a família.\n\nAgora começa uma nova etapa.\n\nE estaremos ao seu lado para vivê-la\ncom cuidado, presença e acolhimento.",
+        "rascunho",
+      ],
+      [
+        "arte_boas_vindas_destaque",
+        "Sejam bem-vindos\na esse novo começo!",
+        "aprovado",
+      ],
+      ["arte_boas_vindas_marca", "Kraamzorg Brasil", "aprovado"],
+      ["arte_boas_vindas_slogan", "Ao seu lado no pós-parto.", "aprovado"],
+    ] as const
+  ).map(([chave, texto, status]) => ({
+    chave,
+    canal: "whatsapp" as const,
+    destinatario: "familia",
+    texto,
+    variaveis: chave === "arte_boas_vindas_nome" ? ["nome"] : [],
+    status,
+  })),
 ];
 
 // --- Famílias, pessoas e oportunidades (seed, seção 9) --------------------
@@ -758,7 +802,7 @@ export const MENSAGENS: MensagemDemonstracao[] = [
     direcao: "saida",
     enviadoPor: "ia",
     conteudo:
-      "Isso mesmo, Renata! Amanhã de manhã, no mesmo horário combinado. Qualquer coisa me avisa por aqui.",
+      "Obrigada por avisar, Renata! Já estou passando para a equipe do atendimento, que confirma o horário da visita com você.",
     haMinutos: 26 * 60 - 5,
   },
   {

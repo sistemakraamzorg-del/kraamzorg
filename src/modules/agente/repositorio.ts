@@ -3,7 +3,6 @@ import { exigeMfa } from "@/lib/auth/papeis";
 import { obterSessao } from "@/lib/auth/sessao";
 import { criarClienteServidor } from "@/lib/db/cliente-servidor";
 import { ErroRepositorio, traduzirErroBanco } from "@/lib/dados/erros";
-import { obterRepositorios } from "@/lib/dados/fabrica";
 import { modoDados } from "@/lib/dados/modo";
 import { rpcPendente } from "@/lib/dados/supabase/comum";
 import type { ClassificacaoContato, EnviadoPor } from "@/lib/dados/tipos";
@@ -68,7 +67,7 @@ function exigirDiretoria(
   if (exigeMfa(sessao.papeis as never) && sessao.aal !== "aal2") {
     throw new ErroRepositorio(
       "sem_permissao",
-      "confirme o código do aplicativo (MFA)",
+      "confirme o código do aplicativo de verificação",
     );
   }
 }
@@ -120,33 +119,10 @@ export async function marcarNaoLead(
 
 // --- Pausa e retomada do agente numa conversa (pendente, ver cabeçalho) ----
 
-/**
- * `agente_pausa_humano_horas` (PRD 11.3, 6.8): por quanto tempo a Isadora
- * fica calada depois que alguém da equipe assume ou pausa. [v4.5] É
- * parâmetro do agente (`parametro.restrito`): nenhum papel do app o lê, então
- * devolve null e a tela fala da pausa sem citar horas. Quem decide a duração
- * é `api.pausar_conversa`, que lê o valor no banco.
- */
-export async function obterHorasPausaHumano(): Promise<number | null> {
-  const { configuracoes } = await obterRepositorios();
-  const parametro = await configuracoes.lerParametro(
-    "agente_pausa_humano_horas",
-  );
-  return typeof parametro?.valor === "number" && parametro.valor > 0
-    ? parametro.valor
-    : null;
-}
-
-export async function pausarConversa(
-  conversaId: string,
-  origem: "assumir" | "pausar",
-): Promise<void> {
+export async function pausarConversa(conversaId: string): Promise<void> {
   const nome = await nomeDeQuemPede();
   const agora = new Date();
-  const motivo =
-    origem === "assumir"
-      ? `Conversa assumida por ${nome} às ${horaCurta(agora)}.`
-      : `Pausada por ${nome} às ${horaCurta(agora)}.`;
+  const motivo = `Pausada por ${nome} às ${horaCurta(agora)}.`;
 
   if (modoDados() === "demonstracao") {
     const l = obterLoja();
@@ -179,6 +155,27 @@ export async function pausarConversa(
     conversa_id: conversaId,
     motivo,
   });
+}
+
+/**
+ * "Assumir conversa" (Auditoria 2, item 40, A-01): a Isadora sai da conversa
+ * de vez, sem prazo (`humano_comercial`, motivo `assumida_pela_equipe`), e
+ * só volta por "Devolver à Isadora". No banco, `api.assumir_conversa`;
+ * assumir uma transferência faz o mesmo por gatilho em `handoff`.
+ */
+export async function assumirConversa(conversaId: string): Promise<void> {
+  if (modoDados() === "demonstracao") {
+    const conversa = obterLoja().conversas.find((c) => c.id === conversaId);
+    if (!conversa)
+      throw new ErroRepositorio("nao_encontrado", "demonstração: conversa");
+    if (!conversa.agenteEncerradoEm) {
+      conversa.agenteEncerradoEm = new Date().toISOString();
+      conversa.agenteEncerradoMotivo = "assumida_pela_equipe";
+    }
+    return;
+  }
+  const cliente = await criarClienteServidor();
+  await rpcPendente(cliente, "assumir_conversa", { conversa_id: conversaId });
 }
 
 /** "Devolver agora" de uma pausa manual (lead ainda não qualificado). */
@@ -325,54 +322,6 @@ export async function resumoConversasReais(conversaIds: string[]): Promise<
         },
       ];
     }),
-  );
-}
-
-export interface EstadoAgenteConversa {
-  agentePausadoAte: string | null;
-  agenteEncerradoEm: string | null;
-}
-
-/**
- * Pausa e modo de cada conversa com transferência na fila, para a fila
- * mostrar em vermelho a transferência aberta cuja pausa já venceu (PRD
- * 11.7, modo `pausado`: "o CRM mostra em vermelho e a Isadora volta a
- * responder").
- */
-export async function estadoAgentePorConversa(
-  conversaIds: string[],
-): Promise<Record<string, EstadoAgenteConversa>> {
-  if (conversaIds.length === 0) return {};
-  if (modoDados() === "demonstracao") {
-    const l = obterLoja();
-    return Object.fromEntries(
-      l.conversas
-        .filter((c) => conversaIds.includes(c.id))
-        .map((c) => [
-          c.id,
-          {
-            agentePausadoAte: c.agentePausadoAte,
-            agenteEncerradoEm: c.agenteEncerradoEm,
-          },
-        ]),
-    );
-  }
-  const cliente = await criarClienteServidor();
-  const resposta = await cliente
-    .from("conversa")
-    .select("id, agente_pausado_ate, agente_encerrado_em")
-    .in("id", conversaIds);
-  if (resposta.error) {
-    throw traduzirErroBanco(resposta.error, "estado do agente nas conversas");
-  }
-  return Object.fromEntries(
-    resposta.data.map((linha) => [
-      linha.id,
-      {
-        agentePausadoAte: linha.agente_pausado_ate,
-        agenteEncerradoEm: linha.agente_encerrado_em,
-      },
-    ]),
   );
 }
 

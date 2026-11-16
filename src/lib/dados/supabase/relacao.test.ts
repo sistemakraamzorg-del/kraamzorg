@@ -7,9 +7,11 @@ import type { Json } from "@/lib/db/types";
 import type { ContextoSupabase } from "./comum";
 import {
   argumentosFerramenta,
+  buscaMedicosDoBanco,
   criarRelacaoSupabase,
   exportacaoDoBanco,
   manualDoBanco,
+  medicosDaFamiliaDoBanco,
   portalFamiliaDoBanco,
   relatorioMarketingDoBanco,
   tarefasEquipeDoBanco,
@@ -218,5 +220,56 @@ describe("tarefas, manuais e talentos", () => {
       funcao: "talento_avaliar",
       args: { candidata_id: "c1", respostas: { p01: "Resposta" }, notas: { c01: 4 } },
     });
+  });
+});
+
+describe("base de médicos (0064)", () => {
+  it("a busca vira MedicoBase e só aceita link de conferência https", () => {
+    const r = buscaMedicosDoBanco({
+      conferencia: {
+        SP: { rotulo: "Guia", url: "https://guiamedico.cremesp.org.br/" },
+        XX: { rotulo: "Ruim", url: "javascript:alert(1)" },
+      },
+      itens: [
+        {
+          medico_id: "m1",
+          nome: "Médica Teste",
+          especialidade: "obstetra",
+          classificacao: "assistente",
+          crm: "123",
+          crm_uf: "SP",
+          familias: 2,
+        },
+      ],
+    });
+    expect(Object.keys(r.conferencia)).toEqual(["SP"]);
+    expect(r.itens[0]).toMatchObject({ medicoId: "m1", crmUf: "SP", familias: 2, hospital: null });
+  });
+
+  it("contato da família sem elo tem base nula", () => {
+    const [m] = medicosDaFamiliaDoBanco([
+      { id: "x", especialidade: "pediatra", nome: "Pediatra Teste", base: null },
+    ]);
+    expect(m!.base).toBeNull();
+  });
+
+  it("chama as funções api certas com os argumentos do banco", async () => {
+    const { chamadas, contexto } = clienteFalso({ medico_id: "m9" });
+    const { medicos } = criarRelacaoSupabase(contexto);
+    await medicos.salvar({
+      medicoId: null,
+      nome: "Médica Teste",
+      especialidade: "obstetra",
+      classificacao: "parceiro",
+      crm: "",
+      crmUf: "",
+      telefone: "",
+      email: "",
+      hospital: "",
+    });
+    await medicos.ligarFamilia("f1", "m9", null, "prenatal");
+    expect(chamadas.map((c) => c.funcao)).toEqual(["medico_salvar", "medico_ligar_familia"]);
+    expect(chamadas[0]!.args).toMatchObject({ medico_id: null, classificacao: "parceiro", crm: null, crm_uf: null });
+    expect(chamadas[1]!.args).toEqual({ familia_id: "f1", medico_id: "m9", especialidade: null, origem: "prenatal" });
   });
 });

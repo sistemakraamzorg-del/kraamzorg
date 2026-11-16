@@ -17,7 +17,7 @@ import { FAMILIA_CORPO, FAMILIA_DADO, FAMILIA_TITULO } from "./fontes";
 
 const CAMINHO_LOGO = path.join(
   process.cwd(),
-  "public/brand/logo-provisorio.png",
+  "public/brand/logo-vertical-marinho.png",
 );
 
 /**
@@ -185,6 +185,76 @@ export const estilos = StyleSheet.create({
     paddingTop: 8,
   },
 });
+
+const estilosRosto = StyleSheet.create({
+  pagina: {
+    paddingTop: 120,
+    paddingBottom: 64,
+    paddingHorizontal: 64,
+    fontFamily: FAMILIA_CORPO,
+    fontSize: TAMANHO_CORPO,
+    color: CORES.marinho,
+  },
+  logo: { height: 120, alignSelf: "flex-start", marginBottom: 56 },
+  marca: {
+    fontFamily: FAMILIA_TITULO,
+    fontWeight: 500,
+    fontSize: 14,
+    color: MARINHO_72,
+    marginBottom: 8,
+  },
+  titulo: {
+    fontFamily: FAMILIA_TITULO,
+    fontWeight: 500,
+    fontSize: 26,
+    color: CORES.marinho,
+    marginBottom: 40,
+  },
+  linha: {
+    borderTopWidth: 1,
+    borderTopColor: MARINHO_14,
+    paddingVertical: 10,
+  },
+  rotulo: {
+    fontFamily: FAMILIA_CORPO,
+    fontWeight: 600,
+    fontSize: 9,
+    color: MARINHO_62,
+    marginBottom: 2,
+  },
+  valor: {
+    fontFamily: FAMILIA_CORPO,
+    fontSize: 12,
+    lineHeight: "17pt",
+    color: CORES.marinho,
+  },
+});
+
+/** [15/10] Folha de rosto: logo, título e identificação com o período. */
+export function FolhaDeRosto({
+  titulo,
+  linhas,
+}: {
+  titulo: string;
+  linhas: { rotulo: string; valor: string }[];
+}) {
+  return (
+    <View>
+      {/* eslint-disable-next-line jsx-a11y/alt-text -- Image do @react-pdf/renderer (PDF), não <img> de HTML. */}
+      <Image src={logoDocumento()} style={estilosRosto.logo} />
+      <Text style={estilosRosto.marca}>Kraamzorg Brasil</Text>
+      <Text style={estilosRosto.titulo}>{titulo}</Text>
+      {linhas.map((l) => (
+        <View key={l.rotulo} style={estilosRosto.linha}>
+          <Text style={estilosRosto.rotulo}>{l.rotulo}</Text>
+          <Text style={estilosRosto.valor}>{l.valor}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export const estiloPaginaRosto = estilosRosto.pagina;
 
 export function CabecalhoDocumento({
   tituloDocumento,

@@ -10,7 +10,7 @@ const FRASES: Record<string, string> = {
   proposta_fechada:
     "O contrato desta família já seguiu adiante. A proposta não muda mais por aqui.",
   estagio_nao_permite_proposta:
-    "A proposta começa depois da qualificação ou da conversa de orientação. Confira o estágio no pipeline.",
+    "A proposta começa depois da qualificação ou da conversa de orientação. Confira a etapa em Vendas.",
   familia_em_estado_sensivel:
     "Esta família está em estado sensível ou pediu para não ser contatada. Nada comercial segue por agora.",
   sem_gestante:
@@ -40,7 +40,7 @@ const FRASES: Record<string, string> = {
   formulario_ja_recebido:
     "A família já mandou os dados. O próximo passo é o contrato.",
   estagio_nao_permite_formulario:
-    "O formulário sai depois da proposta salva. Confira o estágio no pipeline.",
+    "O formulário sai depois da proposta salva. Confira a etapa em Vendas.",
   desconto_sem_aprovacao:
     "Esta proposta tem desconto ou condição que pede a aprovação da diretoria antes do link.",
   validade_sem_parametro:
@@ -52,10 +52,10 @@ export function fraseErroProposta(erro: unknown, acao: string): string {
   if (codigo && FRASES[codigo]) return FRASES[codigo];
   if (erro instanceof ErroRepositorio) {
     if (erro.codigo === "sem_permissao") {
-      return "O banco recusou: a proposta pede o seu papel comercial ou da diretoria e o código do aplicativo (MFA).";
+      return "A proposta abre só para o comercial e a diretoria, com o código do aplicativo de verificação. Entre de novo com o código e tente outra vez.";
     }
     if (erro.codigo === "funcao_pendente") {
-      return "O banco ainda não tem essa função. Avise a equipe técnica; nada foi alterado.";
+      return "Esta ação ainda não está disponível no sistema. Nada foi alterado; avise a equipe técnica.";
     }
   }
   return `Não foi possível ${acao} agora. Nada foi alterado; tente de novo em instantes.`;

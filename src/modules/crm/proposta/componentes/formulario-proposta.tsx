@@ -35,7 +35,8 @@ const OUTRA_PESSOA = "outra";
 
 function descricaoPacote(p: PacoteProposta): string {
   const visitas = `${p.dias} visitas de ${p.horasPorVisita} h`;
-  return p.linha ? `${p.linha}, ${visitas}` : visitas;
+  const texto = p.linha ? `${p.linha}, ${visitas}` : visitas;
+  return p.sobMedida ? `${texto}, pacote sob medida` : texto;
 }
 
 export function FormularioProposta({
@@ -102,7 +103,8 @@ export function FormularioProposta({
     condicao,
     parcelas,
     descontoPct: condicao?.tipo === "desconto_pct" ? 0 : pct,
-    taxaCentavos: familia.cidade?.taxaCentavos ?? 0,
+    // Revisão 1 (0050): a taxa é proporcional aos dias do pacote escolhido.
+    taxaCentavos: pacote?.taxaCentavos ?? 0,
   };
   const maximo = parcelasMaximas(escolha);
   const parcelasValidas = Math.min(Math.max(parcelas, 1), maximo);
@@ -269,7 +271,11 @@ export function FormularioProposta({
               }))}
               valor={String(parcelasValidas)}
               onMudar={(valor) => definirParcelas(Number(valor))}
-              descricao={`Até ${maximo}x sem juros neste pacote${condicao?.tipo === "parcelamento" ? " com esta condição" : ""}.`}
+              descricao={
+                maximo === 1
+                  ? "Neste pacote, o pagamento é à vista."
+                  : `Até ${maximo}x sem juros neste pacote${condicao?.tipo === "parcelamento" ? " com esta condição" : ""}.`
+              }
             />
           </div>
 

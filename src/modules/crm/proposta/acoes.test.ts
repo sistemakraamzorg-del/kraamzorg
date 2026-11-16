@@ -114,13 +114,21 @@ describe("proposta (P30 item 1)", () => {
     expect(resultado.erro).not.toMatch(/venda:|[\u2014\u2013]/);
   });
 
-  it("condição com aprovação: o comercial não aprova; a diretoria aprova", async () => {
-    const { formulario, oportunidadeId, proposta } =
-      await formularioDaProposta();
+  it("Pix 5% entra sem aprovação (Revisão 1)", async () => {
+    const { formulario, proposta } = await formularioDaProposta();
     formulario.set(
       "condicaoId",
-      proposta.condicoes.find((c) => c.requerAprovacao)!.id,
+      proposta.condicoes.find((c) => c.nome === "Pix à vista")!.id,
     );
+    expect(
+      (await acaoSalvarProposta(estadoInicialProposta, formulario)).sucesso,
+    ).not.toMatch(/aprovação/);
+  });
+
+  it("desconto fora da tabela: o comercial não aprova; a diretoria aprova", async () => {
+    const { formulario, oportunidadeId } = await formularioDaProposta();
+    formulario.set("descontoPct", "10");
+    formulario.set("descontoMotivo", "Família indicada por parceira");
     expect(
       (await acaoSalvarProposta(estadoInicialProposta, formulario)).sucesso,
     ).toMatch(/espera a aprovação da diretoria/);
@@ -176,7 +184,7 @@ describe("link do formulário (P30 itens 2 e 3)", () => {
     );
   });
 
-  it("em AAL1 o banco recusa e a tela explica o MFA", async () => {
+  it("em AAL1 o banco recusa e a tela pede o código do aplicativo de verificação", async () => {
     await entrar("Perfil Teste Comercial", "aal1");
     const resultado = await acaoGerarLinkFormulario(
       "00000000-0000-4000-8000-000000000000",
@@ -184,7 +192,7 @@ describe("link do formulário (P30 itens 2 e 3)", () => {
     );
     expect(resultado).toEqual({
       ok: false,
-      erro: expect.stringMatching(/MFA/),
+      erro: expect.stringMatching(/código do aplicativo de verificação/),
     });
   });
 });

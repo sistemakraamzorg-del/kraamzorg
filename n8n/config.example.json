@@ -73,6 +73,11 @@
     "cloudApi": {
       "id": "EXEMPLO-CRED-0006-CLOUD-API-KRAAMZORG",
       "name": "WhatsApp Cloud API Kraamzorg"
+    },
+    "_comentario_agendaEquipe": "[agenda-edilaine] Credencial Header Auth do webhook da agenda da equipe (fluxo 4, entrada C). Nome do cabeçalho: X-Kraamzorg-Agenda; valor: o segredo do cofre, o mesmo da variável AGENDA_EDILAINE_SEGREDO da Vercel. Nunca no repositório.",
+    "agendaEquipe": {
+      "id": "EXEMPLO-CRED-0007-AGENDA-EQUIPE",
+      "name": "Agenda Equipe Kraamzorg"
     }
   },
 
@@ -96,7 +101,8 @@
 
   "webhooks": {
     "fluxo3Entrada": "isadora-entrada-EXEMPLO-TROQUE-ESTE-SEGREDO",
-    "fluxo1Reindexar": "reindexar-base-EXEMPLO-TROQUE-ESTE-SEGREDO"
+    "fluxo1Reindexar": "reindexar-base-EXEMPLO-TROQUE-ESTE-SEGREDO",
+    "agendaEquipe": "agenda-equipe-EXEMPLO-TROQUE-ESTE-CAMINHO"
   },
 
   "modelos": {

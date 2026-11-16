@@ -46,7 +46,7 @@ test("a coordenação vê as famílias agrupadas pela fase, com filtros em pílu
   await semViolacaoGrave(page);
 });
 
-test("a busca filtra na hora e o filtro Com freio junta atenção e bloqueio", async ({
+test("a busca filtra na hora e as etiquetas de motivo filtram pelo que está pendente", async ({
   page,
 }) => {
   await entrarComo(page, "Comercial");
@@ -62,21 +62,23 @@ test("a busca filtra na hora e o filtro Com freio junta atenção e bloqueio", a
   // Nada foi para a URL: a busca por nome fica na tela.
   expect(new URL(page.url()).search).toBe("");
 
+  // Revisão 1 (15/10): etiquetas de motivo no lugar do filtro "Com freio".
   await page.getByRole("searchbox", { name: "Buscar" }).fill("");
-  await page
-    .getByRole("group", { name: "Filtrar pela fase da família" })
-    .getByRole("button", { name: /^Com freio/ })
-    .click();
+  const filtros = page.getByRole("group", {
+    name: "Filtrar pela fase da família",
+  });
+  await expect(filtros.getByRole("button", { name: /^Com freio/ })).toHaveCount(
+    0,
+  );
+  await filtros.getByRole("button", { name: /^Aguardando pagamento/ }).click();
   await expect(
-    page.getByRole("link", { name: /Família Teste Estrela/ }),
-  ).toContainText("Freio em atenção");
+    page.getByRole("link", { name: /Família Teste Horizonte/ }),
+  ).toContainText("Aguardando pagamento");
   await expect(
-    page.getByRole("link", { name: /Família Teste Bruma/ }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: /Família Teste Aurora/ }),
+    page.getByRole("link", { name: /Família Teste Gruta/ }),
   ).toHaveCount(0);
 
+  await filtros.getByRole("button", { name: /^Todas/ }).click();
   // A linha abre a ficha.
   await page.getByRole("link", { name: /Família Teste Estrela/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);

@@ -63,7 +63,7 @@ update automacao set ativa = true where id in ('pos_assinatura', 'pagamento_conf
 
 -- textos do seed usados pelas tarefas (garante que existem no teste)
 insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, status) values
-  ('link_pagamento', 'whatsapp', 'familia', 'Contrato assinado, obrigado! Aqui está o link de pagamento: {link}. Dá para pagar no cartão em até 3x sem juros ou no Pix.', array['link'], 'rascunho'),
+  ('link_pagamento', 'whatsapp', 'familia', 'Contrato assinado, obrigado! Aqui está o link de pagamento: {link}. Dá para pagar no cartão em até 4x sem juros ou no Pix.', array['link'], 'rascunho'),
   ('pagamento_confirmado', 'whatsapp', 'familia', 'Pagamento confirmado, {nome}. Obrigado pela confiança.', array['nome'], 'rascunho'),
   ('pagamento_confirmado_34s', 'whatsapp', 'familia', 'Pagamento confirmado, {nome}. Como você já está com {semanas} semanas, a Edilaine vai te chamar nos próximos dias.', array['nome','semanas'], 'rascunho')
 on conflict (chave) do update set texto = excluded.texto;
@@ -414,7 +414,7 @@ select testes.autenticar_service_role();
 insert into t_r select 'semlink', public.cobrancas_sem_link('b1900000-0000-4000-8000-000000000001');
 select is((select jsonb_array_length(r) from t_r where chave = 'semlink'), 1, 'cobrancas_sem_link devolve a cobrança');
 select is((select r #>> '{0,parcelas}' from t_r where chave = 'semlink'), '3', 'link: parcelas do cartão são as do contrato');
-select is((select r #>> '{0,parcelas_max}' from t_r where chave = 'semlink'), '3', 'link: limite do pacote (3x sem juros)');
+select is((select r #>> '{0,parcelas_max}' from t_r where chave = 'semlink'), '4', 'link: limite do pacote (4x sem juros, Revisão 1)');
 select is((select r #>> '{0,acima_do_limite}' from t_r where chave = 'semlink'), 'false', 'link: dentro do limite');
 select is((select r #>> '{0,descricao}' from t_r where chave = 'semlink'), 'Cuidado domiciliar pós-parto', 'link: descrição do item vem de parametro (C-16)');
 select is((select r #>> '{0,cliente,nome}' from t_r where chave = 'semlink'), 'Marina Teste Fluxo', 'link: cliente é quem paga');

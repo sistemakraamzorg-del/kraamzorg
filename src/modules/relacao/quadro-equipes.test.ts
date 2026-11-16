@@ -4,9 +4,13 @@ import type {
   VisaoTarefasEquipe,
 } from "@/lib/dados/tipos-relacao";
 import {
+  SEM_RESPONSAVEL,
+  filtrarPorPessoa,
   fraseEquipe,
   fraseQuadroEquipes,
   montarQuadroEquipes,
+  opcoesPessoa,
+  ordenarPorPrazo,
 } from "./quadro-equipes";
 
 function tarefa(parcial: Partial<TarefaEquipe>): TarefaEquipe {
@@ -95,5 +99,88 @@ describe("montarQuadroEquipes", () => {
     expect(fraseQuadroEquipes([])).toBe(
       "Nenhuma tarefa aberta nas equipes agora.",
     );
+  });
+});
+
+describe("filtro por pessoa e lista por prazo", () => {
+  const com: VisaoTarefasEquipe = {
+    ...visao,
+    tarefas: [
+      tarefa({
+        id: "1",
+        titulo: "Ligar",
+        responsavel: "Zélia",
+        venceEm: "2026-10-20T10:00:00Z",
+      }),
+      tarefa({
+        id: "2",
+        titulo: "Pagar",
+        responsavel: "Ana",
+        venceEm: "2026-10-05T10:00:00Z",
+        vencida: true,
+      }),
+      tarefa({
+        id: "3",
+        titulo: "Sem prazo",
+        responsavel: "Ana",
+        venceEm: null,
+      }),
+      tarefa({
+        id: "4",
+        titulo: "Sem dono",
+        responsavel: null,
+        venceEm: "2026-10-10T10:00:00Z",
+      }),
+    ],
+  };
+
+  it("as opções são os nomes que aparecem, em ordem, e sem responsável só quando há", () => {
+    expect(opcoesPessoa(com).map((o) => o.valor)).toEqual([
+      "Ana",
+      "Zélia",
+      SEM_RESPONSAVEL,
+    ]);
+    const semSemDono = { ...com, tarefas: com.tarefas.slice(0, 3) };
+    expect(opcoesPessoa(semSemDono).map((o) => o.valor)).toEqual([
+      "Ana",
+      "Zélia",
+    ]);
+  });
+
+  it("sem pessoa devolve a visão inteira; com pessoa, só as dela e sem resumo do banco", () => {
+    expect(filtrarPorPessoa(com, null)).toBe(com);
+    const ana = filtrarPorPessoa(com, "Ana");
+    expect(ana.tarefas.map((t) => t.id)).toEqual(["2", "3"]);
+    expect(ana.equipes).toEqual([]);
+    expect(
+      filtrarPorPessoa(com, SEM_RESPONSAVEL).tarefas.map((t) => t.id),
+    ).toEqual(["4"]);
+  });
+
+  it("a lista vai do prazo mais cedo ao mais tarde, sem prazo por último", () => {
+    expect(ordenarPorPrazo(com.tarefas).map((t) => t.id)).toEqual([
+      "2",
+      "4",
+      "1",
+      "3",
+    ]);
+  });
+
+  it("empate de prazo: prioridade mais alta primeiro", () => {
+    const empate = ordenarPorPrazo([
+      tarefa({
+        id: "a",
+        titulo: "A",
+        venceEm: "2026-10-05T10:00:00Z",
+        prioridade: "normal",
+      }),
+      tarefa({
+        id: "b",
+        titulo: "B",
+        venceEm: "2026-10-05T10:00:00Z",
+        prioridade: "maxima",
+      }),
+    ]);
+    expect(empate.map((t) => t.id)).toEqual(["b", "a"]);
   });
 });

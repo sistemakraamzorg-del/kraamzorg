@@ -22,6 +22,10 @@ begin;
 
 select plan(74);
 
+-- [Revisão 1] O acesso externo nasce fechado (0055). Este arquivo testa o portal
+-- aberto, então liga o interruptor só dentro desta transação.
+update parametro set valor = valor || '{"externo_ativo": true}' where chave = 'portal_familia';
+
 -- -----------------------------------------------------------------------------
 -- 0. Preparação
 -- -----------------------------------------------------------------------------

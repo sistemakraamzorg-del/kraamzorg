@@ -25,7 +25,7 @@ const PAPEIS: Esperado[] = [
   {
     rotulo: "Comercial",
     inicio: "/inicio",
-    abas: ["Início", "Pipeline", "Conversas", "Famílias", "Mais"],
+    abas: ["Início", "Vendas", "Conversas", "Famílias", "Mais"],
     grupos: ["Comercial", "Sistema"],
   },
   {
@@ -37,13 +37,13 @@ const PAPEIS: Esperado[] = [
   {
     rotulo: "Financeiro",
     inicio: "/inicio",
-    abas: ["Início", "Cobranças", "Notas", "Mais"],
+    abas: ["Início", "Cobranças", "Notas fiscais", "Mais"],
     grupos: ["Comercial", "Gestão", "Sistema"],
   },
   {
     rotulo: "Diretoria",
     inicio: "/inicio",
-    abas: ["Início", "Pipeline", "Radar", "Financeiro", "Mais"],
+    abas: ["Início", "Vendas", "Radar", "Financeiro", "Mais"],
     grupos: ["Comercial", "Operação", "Experiência", "Gestão", "Sistema"],
   },
   {
@@ -128,7 +128,7 @@ test("todas as rotas do comercial abrem com o estado vazio", async ({
 }) => {
   await entrarComo(page, "Comercial");
   for (const [caminho, titulo] of [
-    ["/pipeline", "Pipeline"],
+    ["/pipeline", "Vendas"],
     ["/familias", "Famílias"],
     // Sem título genérico "Ficha da família": o h1 é o nome da família,
     // como no protótipo (crítica do CRM, P1 item 12).
@@ -157,9 +157,7 @@ test("Mais mostra o resto da navegação e sai do sistema", async ({ page }) => 
   await entrarComo(page, "Comercial");
   await page.goto("/mais");
   const conteudo = page.locator("#conteudo");
-  await expect(
-    conteudo.getByRole("link", { name: "Sessões de venda" }),
-  ).toBeVisible();
+  await expect(conteudo.getByRole("link", { name: "Reuniões" })).toBeVisible();
   await expect(conteudo.getByRole("link", { name: "Isadora" })).toBeVisible();
   await semViolacaoGrave(page);
   await page.getByRole("button", { name: "Sair" }).last().click();

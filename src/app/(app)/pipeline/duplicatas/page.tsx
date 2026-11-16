@@ -6,7 +6,9 @@ import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { ListaDuplicatas } from "@/modules/crm/deduplicacao/componentes/lista-duplicatas";
 import { listarDuplicatas } from "@/modules/crm/deduplicacao/deteccao";
 
-export const metadata: Metadata = { title: "Duplicatas · Kraamzorg OS" };
+export const metadata: Metadata = {
+  title: "Cadastros repetidos · Kraamzorg OS",
+};
 
 /**
  * Duplicatas e vínculo de nova gestação (P17 item 1). Subrota de
@@ -19,12 +21,17 @@ export default async function PaginaDuplicatas({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const pesquisa = await searchParams;
-  const resultado = await listarDuplicatas();
+  let resultado: Awaited<ReturnType<typeof listarDuplicatas>> | null = null;
+  try {
+    resultado = await listarDuplicatas();
+  } catch (erro) {
+    console.error("[tela-erro] /pipeline/duplicatas", erro);
+  }
 
   return (
     <>
       <CabecalhoTela
-        titulo="Duplicatas"
+        titulo="Cadastros repetidos"
         lateral={
           <Link
             href="/pipeline"
@@ -55,7 +62,13 @@ export default async function PaginaDuplicatas({
       ) : null}
 
       <div className="pt-6">
-        <ListaDuplicatas resultado={resultado} />
+        {resultado ? (
+          <ListaDuplicatas resultado={resultado} />
+        ) : (
+          <FaixaAlerta variante="erro" titulo="As duplicatas não abriram agora">
+            Nada foi alterado. Confira a conexão e recarregue a página.
+          </FaixaAlerta>
+        )}
       </div>
     </>
   );

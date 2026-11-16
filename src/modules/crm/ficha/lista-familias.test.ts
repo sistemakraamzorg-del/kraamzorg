@@ -3,6 +3,7 @@ import {
   agruparPorFase,
   combinaComBusca,
   contarPorFiltro,
+  etiquetaDoEstagio,
   faseDaFamilia,
   ordenarFamilias,
   pareceTelefone,
@@ -28,6 +29,7 @@ function familia(parcial: Partial<FamiliaListaTela>): FamiliaListaTela {
     tempo: null,
     estagio: null,
     proximoPasso: null,
+    etiqueta: null,
   };
   const junta = { ...base, ...parcial };
   return { ...junta, fase: parcial.fase ?? faseDaFamilia(junta) };
@@ -72,7 +74,11 @@ describe("faseDaFamilia", () => {
 
 describe("filtros em pílula", () => {
   const lista = [
-    familia({ nome: "Família Teste Aurora", dpp: "2027-05-03" }),
+    familia({
+      nome: "Família Teste Aurora",
+      dpp: "2027-05-03",
+      etiqueta: "aguardando_pagamento",
+    }),
     familia({
       nome: "Família Teste Estrela",
       dpp: "2027-04-13",
@@ -87,18 +93,37 @@ describe("filtros em pílula", () => {
     }),
   ];
 
-  it("conta cada pílula; com freio junta atenção e bloqueio", () => {
+  it("conta cada pílula; as etiquetas de motivo filtram pelo que está pendente", () => {
     expect(contarPorFiltro(lista)).toEqual({
       todas: 4,
       gestando: 2,
       nasceu: 0,
       atendimento: 1,
       sem_data: 0,
-      com_freio: 2,
+      aguardando_resposta: 0,
+      aguardando_contrato: 0,
+      aguardando_pagamento: 1,
     });
     expect(
-      lista.filter((f) => passaNoFiltro(f, "com_freio")).map((f) => f.nome),
-    ).toEqual(["Família Teste Estrela", "Família Teste Bruma"]);
+      lista
+        .filter((f) => passaNoFiltro(f, "aguardando_pagamento"))
+        .map((f) => f.nome),
+    ).toEqual(["Família Teste Aurora"]);
+  });
+
+  it("a etiqueta sai do estágio P2; família em freio fica sem etiqueta (Revisão 1)", () => {
+    expect(etiquetaDoEstagio("proposta_enviada", "gestando")).toBe(
+      "aguardando_resposta",
+    );
+    expect(etiquetaDoEstagio("aguardando_assinatura", "gestando")).toBe(
+      "aguardando_contrato",
+    );
+    expect(etiquetaDoEstagio("cobranca_gerada", "gestando")).toBe(
+      "aguardando_pagamento",
+    );
+    expect(etiquetaDoEstagio("pagamento_confirmado", "gestando")).toBeNull();
+    expect(etiquetaDoEstagio("cobranca_gerada", "freio")).toBeNull();
+    expect(etiquetaDoEstagio(null, "gestando")).toBeNull();
   });
 
   it("agrupa pela linha do tempo, com o freio por último", () => {

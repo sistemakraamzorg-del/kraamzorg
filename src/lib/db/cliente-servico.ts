@@ -58,6 +58,11 @@ import type { Database } from "./types";
  *   Elas limitam a taxa por dentro e nunca devolvem dado pessoal
  *   (src/lib/dados/supabase/relacao-publica.ts).
  *
+ * [15/10] O link curto do relatório de evolução (`/r/[token]`, motivo
+ *   link_evolucao) chama só public.evolucao_por_link (0052), que confere o
+ *   token, a validade e o limite de tentativas por dentro e devolve só o
+ *   caminho do PDF (src/lib/dados/supabase/link-evolucao.ts).
+ *
  * Rotas de webhook e jobs futuros (P18) acrescentam o próprio motivo aqui
  * quando chegarem. O teste src/lib/db/cliente-servico.test.ts falha se um
  * arquivo fora da lista de autorizados importar este módulo.
@@ -73,7 +78,8 @@ export type MotivoClienteServico =
   | "armazenamento_privado"
   | "webhook_whatsapp"
   | "saude_sistema"
-  | "push_servidor";
+  | "push_servidor"
+  | "link_evolucao";
 
 export function criarClienteServico(motivo: MotivoClienteServico) {
   const chave = process.env.SUPABASE_SERVICE_ROLE_KEY;

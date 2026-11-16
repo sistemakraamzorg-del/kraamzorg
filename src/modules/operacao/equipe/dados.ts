@@ -7,6 +7,7 @@ import type {
   EquipeVisao,
   EscalaSemana,
   LinhaEscala,
+  LoginVinculavel,
   ProfissionalEquipe,
   VisitaAgenda,
 } from "@/lib/dados/tipos-equipe";
@@ -92,6 +93,17 @@ export async function carregarProfissional(
       escala.profissionais.find((l) => l.profissionalId === id) ?? null,
     regioes: regioes.filter((r) => r.ativa),
   };
+}
+
+/**
+ * Logins que podem ser ligados ao cadastro (0057). null quando a lista não
+ * carrega: a tela então só preserva o login que já existe.
+ */
+export async function listarLoginsParaCadastro(
+  profissionalId?: string | null,
+): Promise<LoginVinculavel[] | null> {
+  const { equipe } = await obterRepositorios();
+  return equipe.listarLoginsVinculaveis(profissionalId).catch(() => null);
 }
 
 /** Todas as regiões, para o cadastro (inclui as sem data). */

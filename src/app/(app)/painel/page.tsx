@@ -11,7 +11,7 @@ import { PainelTela } from "@/modules/painel/componentes/painel-tela";
 import { obterTelaPainel } from "@/modules/painel/dados";
 import { fraseDoPainel } from "@/modules/painel/textos";
 
-export const metadata: Metadata = { title: "Painel executivo · Kraamzorg OS" };
+export const metadata: Metadata = { title: "Resultados · Kraamzorg OS" };
 
 /**
  * Painel da diretoria (P52, PRD 16.2): as cinco perguntas executivas
@@ -31,22 +31,28 @@ export default async function PaginaPainel({
   let tela: Awaited<ReturnType<typeof obterTelaPainel>> | null = null;
   try {
     tela = await obterTelaPainel(usuario, mes);
-  } catch {
+  } catch (erro) {
+    console.error(
+      "[tela-erro] /painel",
+      erro instanceof Error ? erro.message : erro,
+    );
     tela = null;
   }
 
   return (
     <>
       <CabecalhoTela
-        titulo="Painel executivo"
+        titulo="Resultados"
         subtitulo={
           tela?.situacao === "ok"
             ? fraseDoPainel(tela.dados.atual)
             : "Vendas, marketing, operação, experiência e financeiro do mês, com as metas da Kraamzorg."
         }
       />
-      <div className="flex flex-col gap-6 pt-6">
-        <SeletorMes mes={mes} hoje={hoje} caminho="/painel" />
+      <div className="flex flex-col gap-3.5 pt-6">
+        <div data-tour="/painel:mes">
+          <SeletorMes mes={mes} hoje={hoje} caminho="/painel" />
+        </div>
         {!tela ? (
           <FaixaAlerta variante="erro" titulo="O painel não abriu agora">
             Confira a conexão e recarregue a página. Nada foi alterado.
@@ -58,9 +64,9 @@ export default async function PaginaPainel({
             situacao={tela.situacao}
             caminho="/painel"
             aalPossivel={usuario.aalPossivel}
-            motivoMfa="O painel reúne números de vendas e de dinheiro, por isso pede o código do aplicativo (MFA) antes de abrir."
+            motivoMfa="O painel reúne números de vendas e de dinheiro, por isso pede o código do aplicativo de verificação antes de abrir."
             motivoPapel="O painel executivo é da diretoria."
-            tituloPapel="O painel não está com o seu papel"
+            tituloPapel="O painel não faz parte da sua função"
           />
         )}
       </div>
