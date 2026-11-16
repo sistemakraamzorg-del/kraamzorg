@@ -91,6 +91,28 @@ export async function acaoAgendarConsulta(
 }
 
 /**
+ * O-07: a consulta agendada não aconteceu. O banco marca "não realizada",
+ * abre uma consulta pendente com as respostas já dadas e a tarefa de remarcar.
+ */
+export async function acaoMarcarNaoRealizada(
+  consultaId: string,
+  familiaId: string,
+): Promise<EstadoAcaoOperacao> {
+  await exigirSessao("/prenatal");
+  if (!z.uuid().safeParse(consultaId).success) {
+    return { erro: "Não achei essa consulta. Atualize a tela." };
+  }
+  try {
+    const { operacao } = await obterRepositorios();
+    await operacao.marcarConsultaNaoRealizada(consultaId);
+  } catch (erro) {
+    return { erro: fraseErroOperacao(erro, "marcar a consulta como não realizada") };
+  }
+  revalidarPrenatal(familiaId);
+  return { sucesso: "Consulta marcada como não realizada. Agora é só remarcar." };
+}
+
+/**
  * Conclui a entrevista (P35 item 5). A tela só chama depois de esvaziar a
  * fila do aparelho: concluída, resposta nova exige motivo.
  */

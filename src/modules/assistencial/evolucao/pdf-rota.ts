@@ -63,21 +63,23 @@ export async function abrirPdfEvolucao(
         caminho,
         SEGUNDOS_URL_ASSINADA,
       );
-      if (!arquivo) return resposta("O arquivo não foi encontrado.", 404);
-      if (arquivo.tipo === "url") {
+      // Sem o arquivo no storage, cai para gerar o PDF de novo abaixo.
+      if (arquivo?.tipo === "url") {
         return new Response(null, {
           status: 302,
           headers: { ...CABECALHOS, Location: arquivo.url },
         });
       }
-      return new Response(new Uint8Array(arquivo.bytes), {
-        status: 200,
-        headers: {
-          ...CABECALHOS,
-          "Content-Type": arquivo.contentType,
-          "Content-Disposition": `inline; filename="${existente.id}.pdf"`,
-        },
-      });
+      if (arquivo) {
+        return new Response(new Uint8Array(arquivo.bytes), {
+          status: 200,
+          headers: {
+            ...CABECALHOS,
+            "Content-Type": arquivo.contentType,
+            "Content-Disposition": `inline; filename="${existente.id}.pdf"`,
+          },
+        });
+      }
     }
 
     const conteudo = detalhe.conteudo.conteudo as ConteudoEvolucao | null;

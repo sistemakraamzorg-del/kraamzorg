@@ -216,7 +216,7 @@ describe("gerar, enviar e assinar", () => {
     expect(estagio(familiaId)).toBe("contrato_gerado");
     const k = obterLojaVenda().contratos.find((x) => x.id === contratoId)!;
     expect(k.status).toBe("gerado");
-    expect(k.templateVersao).toBe("C-11 provisório");
+    expect(k.templateVersao).toBe("Kraamzorg 2026-10-27");
 
     await contratos.registrarGerado(
       contratoId,
@@ -547,10 +547,80 @@ describe("paridade com o seed", () => {
 
   it("os parâmetros de contrato e cobrança são os mesmos do seed", () => {
     for (const [chave, valor] of Object.entries(PARAMETROS_CONTRATO)) {
+      if (
+        chave === "contrato_modelo" ||
+        chave === "ficha_pedido" ||
+        chave === "contrato_clausulas"
+      )
+        continue;
       const achado = new RegExp(`\\('${chave}', '([^']+)'`).exec(seed);
       expect(achado, chave).not.toBeNull();
       expect(JSON.parse(achado![1]!), chave).toEqual(valor);
     }
+  });
+
+  it("o modelo do contrato é o mesmo da migration 0058", () => {
+    const migration = readFileSync(
+      path.join(
+        process.cwd(),
+        "supabase",
+        "migrations",
+        "0058_contrato_modelos_oficiais.sql",
+      ),
+      "utf8",
+    );
+    const achado = /\$modelo\$([\s\S]*?)\$modelo\$/.exec(migration);
+    expect(achado).not.toBeNull();
+    expect(JSON.parse(achado![1]!)).toEqual(
+      PARAMETROS_CONTRATO.contrato_modelo,
+    );
+    const ficha = /\('ficha_pedido', '([^']+)'/.exec(
+      readFileSync(
+        path.join(
+          process.cwd(),
+          "supabase",
+          "migrations",
+          "0051_ficha_pedido_venda.sql",
+        ),
+        "utf8",
+      ),
+    );
+    expect(JSON.parse(ficha![1]!)).toEqual(PARAMETROS_CONTRATO.ficha_pedido);
+  });
+
+  it("o limite da cláusula trocada é o mesmo da migration 0065", () => {
+    const achado = /\('contrato_clausulas', '([^']+)'/.exec(
+      readFileSync(
+        path.join(
+          process.cwd(),
+          "supabase",
+          "migrations",
+          "0065_contrato_clausulas_caso_a_caso.sql",
+        ),
+        "utf8",
+      ),
+    );
+    expect(achado).not.toBeNull();
+    expect(JSON.parse(achado![1]!)).toEqual(
+      PARAMETROS_CONTRATO.contrato_clausulas,
+    );
+  });
+
+  it("os dados da contratada são os mesmos da migration 0058", () => {
+    const migration = readFileSync(
+      path.join(
+        process.cwd(),
+        "supabase",
+        "migrations",
+        "0058_contrato_modelos_oficiais.sql",
+      ),
+      "utf8",
+    );
+    const achado = /\$kz\$([\s\S]*?)\$kz\$/.exec(migration);
+    expect(achado).not.toBeNull();
+    expect(PARAMETROS_CONTRATO.contrato_kraamzorg).toMatchObject(
+      JSON.parse(achado![1]!),
+    );
   });
 
   it("os textos da cobrança são os mesmos do seed, em rascunho", () => {

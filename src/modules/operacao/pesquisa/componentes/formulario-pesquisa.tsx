@@ -5,9 +5,11 @@ import { Check, CircleAlert, WifiOff } from "lucide-react";
 import { Botao } from "@/components/ui/botao";
 import { CampoTexto } from "@/components/ui/campo-texto";
 import { Escala0a10 } from "@/components/ui/escala-0-a-10";
+import { EscolhaMultipla } from "@/components/ui/escolha-multipla";
 import { EscolhaUnica } from "@/components/ui/escolha-unica";
 import { SimNao } from "@/components/ui/sim-nao";
 import type {
+  EnfermeiraPesquisa,
   PerguntaPesquisa,
   TextosPesquisa,
 } from "@/lib/dados/tipos-ocorrencia";
@@ -21,6 +23,7 @@ import { enviarPesquisaFamilia } from "../acoes";
 import type { ResultadoEnvioPesquisaTela } from "../estado-acoes";
 import {
   ERROS_PESQUISA,
+  PERGUNTA_ENFERMEIRAS,
   PESQUISA_SEM_TEXTOS,
   ROTULO_NAO,
   ROTULO_SIM,
@@ -46,6 +49,8 @@ interface Props {
   chaveRascunho: string;
   nome: string | null;
   perguntas: PerguntaPesquisa[];
+  /** Enfermeiras das designações da família (titular e backup); vazio esconde a pergunta. */
+  enfermeiras?: EnfermeiraPesquisa[];
   textos: TextosPesquisa;
   siteKey: string | null;
 }
@@ -97,11 +102,15 @@ export function FormularioPesquisa({
   chaveRascunho,
   nome,
   perguntas,
+  enfermeiras = [],
   textos,
   siteKey,
 }: Props) {
   const chave = `kz-pesquisa-${chaveRascunho}`;
-  const [valores, definirValores] = React.useState<ValoresPesquisa>({});
+  const [valores, definirValores] = React.useState<ValoresPesquisa>(
+    // Uma enfermeira só: já vem marcada, a família desmarca se quiser.
+    enfermeiras.length === 1 ? { enfermeiras: enfermeiras[0]!.id } : {},
+  );
   const [erros, definirErros] = React.useState<ErrosPesquisa>({});
   const [aviso, definirAviso] = React.useState<Aviso | null>(null);
   const [fase, definirFase] = React.useState<Fase>({ tipo: "preenchendo" });
@@ -188,7 +197,12 @@ export function FormularioPesquisa({
     try {
       resultado = await enviarPesquisaFamilia({
         token,
-        respostas: montarRespostas(perguntas, valores),
+        respostas: {
+          ...montarRespostas(perguntas, valores),
+          ...(enfermeiras.length > 0 && valores.enfermeiras
+            ? { enfermeiras: valores.enfermeiras }
+            : {}),
+        },
         verificacao: verificacao.current,
       });
     } catch {
@@ -339,6 +353,35 @@ export function FormularioPesquisa({
             />
           </div>
         ))}
+
+        {enfermeiras.length > 0 ? (
+          <div
+            data-pergunta="enfermeiras"
+            className={cn(
+              "rounded-3 ease-estado p-5 transition-[background-color,box-shadow] duration-220",
+              (valores.enfermeiras ?? "") !== ""
+                ? "bg-areia-clara"
+                : "bg-superficie shadow-1",
+            )}
+          >
+            <EscolhaMultipla
+              rotulo={
+                enfermeiras.length > 1
+                  ? PERGUNTA_ENFERMEIRAS.varias
+                  : PERGUNTA_ENFERMEIRAS.uma
+              }
+              name="enfermeiras"
+              opcoes={enfermeiras.map((e) => ({
+                valor: e.id,
+                rotulo: e.nome,
+              }))}
+              valores={(valores.enfermeiras ?? "").split(",").filter(Boolean)}
+              onMudar={(escolhidas) =>
+                mudar("enfermeiras", escolhidas.join(","))
+              }
+            />
+          </div>
+        ) : null}
 
         {siteKey ? (
           <VerificacaoTurnstile

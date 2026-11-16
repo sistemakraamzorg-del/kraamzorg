@@ -58,7 +58,7 @@ export function FolhaPerda({
     >
       <DialogoConteudo
         titulo={rotulo("marcarPerdido")}
-        descricao={`A ${nomeFamilia} sai do pipeline e para de receber follow-up. Se a família voltar a escrever, ela reabre em Em conversa.`}
+        descricao={`A ${nomeFamilia} sai de Vendas e para de receber as mensagens de acompanhamento. Se a família voltar a escrever, ela reabre em Em conversa.`}
         rotuloFechar="Fechar sem marcar como perdido"
       >
         <form action={acao} className="flex flex-col gap-6">

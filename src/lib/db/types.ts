@@ -66,6 +66,72 @@ export type Database = {
         Args: { oportunidade_id: string };
         Returns: Json;
       };
+      aprovar_pedido_venda: {
+        Args: { contrato_id: string };
+        Returns: Json;
+      };
+      alterar_clausula_pedido: {
+        Args: {
+          clausula: string;
+          contrato_id: string;
+          motivo: string;
+          texto: string;
+        };
+        Returns: Json;
+      };
+      clausulas_do_pedido: {
+        Args: { contrato_id: string };
+        Returns: Json;
+      };
+      definir_papeis: {
+        Args: {
+          papeis: Database["public"]["Enums"]["papel_usuario"][];
+          usuario_id: string;
+        };
+        Returns: Json;
+      };
+      usuarios_para_vincular_profissional: {
+        Args: { profissional_id?: string };
+        Returns: {
+          nome: string;
+          usuario_id: string;
+        }[];
+      };
+      gerar_link_ficha_pedido: {
+        Args: {
+          gestante_nome?: string;
+          oportunidade_id: string;
+          pagador_nome?: string;
+          pagador_pessoa_id?: string;
+          para_quem?: string;
+        };
+        Returns: Json;
+      };
+      pedido_cobranca: {
+        Args: { contrato_id: string };
+        Returns: Json;
+      };
+      pedido_registrar_link: {
+        Args: { cobranca_id: string; slug?: string; url: string };
+        Returns: Json;
+      };
+      pedido_venda: {
+        Args: { familia_id: string };
+        Returns: Json;
+      };
+      revisar_pedido_venda: {
+        Args: {
+          condicoes_especiais: string | null;
+          contrato_id: string;
+          desconto_centavos: number | null;
+          forma_pagamento: string;
+          modelo: string;
+          motivo: string;
+          pacote_versao_id: string;
+          taxa_deslocamento_centavos: number;
+        };
+        Returns: Json;
+      };
       aprovar_evolucao: {
         Args: { p_relatorio_id: string; p_versao_base?: number };
         Returns: Json;
@@ -400,6 +466,18 @@ export type Database = {
           limite?: number;
         };
         Returns: Database["public"]["Tables"]["log_auditoria"]["Row"][];
+      };
+      log_auditoria_consulta: {
+        Args: {
+          acao?: string;
+          ate: string;
+          desde: string;
+          entidade?: string;
+          pagina?: number;
+          por_pagina?: number;
+          usuario_id?: string;
+        };
+        Returns: Json;
       };
       manuais_listar: {
         Args: never;
@@ -1104,6 +1182,35 @@ export type Database = {
       };
       talento_estado: {
         Args: { candidata_id: string; estado: string };
+        Returns: Json;
+      };
+      documentos_profissional_arquivos: {
+        Args: { profissional_id: string };
+        Returns: Json;
+      };
+      documento_profissional_caminho: {
+        Args: { documento_id: string };
+        Returns: Json;
+      };
+      anexar_documento_profissional: {
+        Args: { caminho: string; documento_id: string };
+        Returns: Json;
+      };
+      talento_anexos: {
+        Args: { candidata_id: string };
+        Returns: Json;
+      };
+      talento_anexar: {
+        Args: {
+          candidata_id: string;
+          caminho: string;
+          tamanho_bytes: number;
+          tipo: string;
+        };
+        Returns: Json;
+      };
+      talento_anexo_caminho: {
+        Args: { anexo_id: string };
         Returns: Json;
       };
       talento_obter: {
@@ -3334,6 +3441,7 @@ export type Database = {
           nome: string;
           ordem: number;
           pagina_pdf: number | null;
+          sob_medida: boolean;
         };
         Insert: {
           ativo?: boolean;
@@ -3347,6 +3455,7 @@ export type Database = {
           nome: string;
           ordem?: number;
           pagina_pdf?: number | null;
+          sob_medida?: boolean;
         };
         Update: {
           ativo?: boolean;
@@ -3360,6 +3469,7 @@ export type Database = {
           nome?: string;
           ordem?: number;
           pagina_pdf?: number | null;
+          sob_medida?: boolean;
         };
         Relationships: [
           {
@@ -4554,6 +4664,19 @@ export type Database = {
         Args: never;
         Returns: Json;
       };
+      candidatura_anexar: {
+        Args: {
+          candidata_id: string;
+          caminho: string;
+          tamanho_bytes: number;
+          tipo: string;
+        };
+        Returns: Json;
+      };
+      candidatura_limites: {
+        Args: never;
+        Returns: Json;
+      };
       candidatura_enviar: {
         Args: { dados: Json; origem?: string };
         Returns: Json;
@@ -4818,7 +4941,8 @@ export type Database = {
         | "financeiro"
         | "marketing"
         | "coordenacao"
-        | "diretoria";
+        | "diretoria"
+        | "contadora";
       periodo_visita: "manha" | "tarde" | "noite_avaliar";
       prioridade: "normal" | "alta" | "maxima";
       severidade: "imediato" | "prioritario" | "atencao" | "informativo";
@@ -5203,6 +5327,7 @@ export const Constants = {
         "marketing",
         "coordenacao",
         "diretoria",
+        "contadora",
       ],
       periodo_visita: ["manha", "tarde", "noite_avaliar"],
       prioridade: ["normal", "alta", "maxima"],

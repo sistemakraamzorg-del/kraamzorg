@@ -51,7 +51,7 @@
     {
       "id": "nts",
       "titulo": "Escore de trauma mamilar (NTS)",
-      "apoia_campo": "DOC2_CHECKLIST:2.7.nts",
+      "apoia_campo": "DOC2_CHECKLIST:2.7.nts_direita,2.7.nts_esquerda",
       "ajuda": "Escala visual em janela auxiliar.",
       "campos": [
         {

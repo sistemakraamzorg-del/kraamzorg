@@ -27,7 +27,7 @@
 
 begin;
 
-select plan(202);
+select plan(203);
 
 -- -----------------------------------------------------------------------------
 -- 0. Preparação
@@ -573,8 +573,10 @@ select is(agente.checar_termos_alerta('o bebê foi para a UTI') ->> 'mensagem_ch
   'UTI devolve a chave alerta_internacao');
 select is(agente.checar_termos_alerta('o bebê foi para a UTI e estou com sangramento') ->> 'mensagem_chave', 'alerta_saude',
   'com internação e sintoma juntos vale alerta_saude (manda procurar urgência)');
-select is((agente.checar_termos_alerta('meu marido desmaiou de cansaço') ->> 'alerta')::boolean, false,
-  'termo inativo (sinônimo aguardando a Edilaine) não dispara');
+select is((agente.checar_termos_alerta('acho que desmaiei de cansaço') ->> 'alerta')::boolean, false,
+  'termo inativo (variação aguardando a Edilaine) não dispara');
+select is((agente.checar_termos_alerta('meu marido desmaiou de cansaço') ->> 'alerta')::boolean, true,
+  'sinônimo ligado na auditoria de 14/10 (A-03) dispara');
 
 
 -- =============================================================================
@@ -619,7 +621,7 @@ select ok(position('111100' in agente.planos_vigentes()::text) = 0, 'planos_vige
 select results_eq(
   $$ select p ->> 'nome', p ->> 'valor', p ->> 'parcela_texto'
      from jsonb_array_elements(agente.planos_vigentes() -> 'planos') p where p ->> 'nome' = 'Continuado' $$,
-  $$ values ('Continuado', 'R$ 8.100', '3x de R$ 2.700') $$,
+  $$ values ('Continuado', 'R$ 8.100', '4x de R$ 2.025') $$,
   'planos_vigentes: valor e parcela formatados');
 
 select is(agente.verificar_cobertura('Barueri', 'Alphaville', 'SP') ->> 'status', 'atendida',
@@ -705,7 +707,7 @@ select ok((select r ->> 'ficha' like '%cobertura: atendida, sem taxa%' from t_f)
 select results_eq(
   $$ select r -> 'valor' ->> 'essencial', r -> 'valor' ->> 'minimo', r -> 'parcela' ->> 'continuado',
             (r -> 'pagina' ->> 'filho_unico')::integer, (r -> 'pagina' ->> 'gemelar')::integer from t_f $$,
-  $$ values ('R$ 4.200', 'R$ 4.200', '3x de R$ 2.700', 11, 12) $$,
+  $$ values ('R$ 4.200', 'R$ 4.200', '4x de R$ 2.025', 11, 12) $$,
   'ficha: valor.*, parcela.* e pagina.* do prompt');
 select is((select r -> 'validador' -> 'listas' from t_f), (select valor from parametro where chave = 'validador_listas'),
   'ficha: listas do validador de parametro.validador_listas');

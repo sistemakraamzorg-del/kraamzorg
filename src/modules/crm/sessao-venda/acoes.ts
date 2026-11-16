@@ -3,9 +3,16 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { precisaMfa } from "@/lib/auth/acesso";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import type { DesfechoSessao } from "@/lib/dados/tipos-venda";
+import {
+  desfazerNoCalendario,
+  marcarNoCalendario,
+  type ErroAgenda,
+} from "./agenda-edilaine";
+import { podeConduzirAgenda } from "./dados";
 import type { EstadoAcaoSessao, ResultadoGerarResumo } from "./estado-acoes";
 import { gerarResumoIa, resumoIaLigado } from "./ia";
 import { fraseErroSessao } from "./mensagens";
@@ -98,6 +105,102 @@ export async function acaoAgendarSessao(
     sessaoId = resultado.sessaoId;
   } catch (erro) {
     return { erro: fraseErroSessao(erro, "marcar a conversa") };
+  }
+
+  revalidarSessao(sessaoId);
+  revalidatePath(`/familias/${dados.data.familiaId}`);
+  redirect(`/sessoes-venda/${sessaoId}?feito=marcada`);
+}
+
+const esquemaMarcarNaAgenda = z.object({
+  familiaId: z.uuid("Escolha a família."),
+  transferenciaId: z.uuid().nullable(),
+  inicio: z.iso.datetime({ offset: true }),
+  conduzidaPor: z.uuid("Escolha quem conduz a conversa."),
+  email: z.email("Confira o e-mail do convite."),
+});
+
+const FRASES_AGENDA: Record<ErroAgenda, string> = {
+  nao_conectada:
+    "A agenda da Edilaine ainda não está conectada. Marque pela tela Nova sessão, com o link colado.",
+  agenda_indisponivel:
+    "A agenda da Edilaine não respondeu agora. Nada foi marcado; tente de novo em instantes.",
+  agenda_nao_configurada:
+    "A faixa de horários da Edilaine ainda não foi cadastrada. Nada foi marcado.",
+  horario_ocupado:
+    "Esse horário acabou de ser ocupado na agenda da Edilaine. Nada foi marcado; escolha outro.",
+  email_invalido: "Confira o e-mail do convite.",
+  falha:
+    "A agenda da Edilaine não confirmou a reunião. Nada foi marcado; tente de novo em instantes.",
+};
+
+/**
+ * Agenda da Edilaine: confere o horário de novo no Google, cria o evento com
+ * Meet e convite (n8n, fluxo 4) e grava a sessão pelo mesmo caminho da
+ * marcação à mão (`api.agendar_sessao_venda`, que confere papel e AAL). Se o
+ * banco recusar, o evento sai do calendário.
+ */
+export async function acaoMarcarNaAgenda(
+  _anterior: EstadoAcaoSessao,
+  formulario: FormData,
+): Promise<EstadoAcaoSessao> {
+  const sessao = await exigirSessao("/sessoes-venda/agenda");
+  if (!podeConduzirAgenda(sessao)) {
+    return { erro: "Só o comercial e a diretoria marcam a reunião." };
+  }
+  // A marcação manda convite pela conta da Edilaine: exige MFA de todo
+  // papel, inclusive o comercial, que no resto do app pode entrar só com senha.
+  if (sessao.aal !== "aal2") {
+    return {
+      erro: precisaMfa(sessao)
+        ? "Confirme o código do aplicativo de verificação e tente de novo."
+        : "Para marcar na agenda da Edilaine, ative a verificação em duas etapas no seu perfil.",
+    };
+  }
+  const dados = esquemaMarcarNaAgenda.safeParse({
+    familiaId: texto(formulario, "familiaId"),
+    transferenciaId: texto(formulario, "transferenciaId") || null,
+    inicio: texto(formulario, "inicio"),
+    conduzidaPor: texto(formulario, "conduzidaPor"),
+    email: texto(formulario, "email").toLowerCase(),
+  });
+  if (!dados.success) {
+    const campos: Record<string, string> = {};
+    for (const problema of dados.error.issues) {
+      const campo = String(problema.path[0] ?? "");
+      campos[campo] ??= problema.message;
+    }
+    return { erro: "Falta um dado para marcar a reunião.", campos };
+  }
+
+  const calendario = await marcarNoCalendario({
+    pedidoId: crypto.randomUUID(),
+    inicio: dados.data.inicio,
+    email: dados.data.email,
+  });
+  if (!calendario.ok) return { erro: FRASES_AGENDA[calendario.erro] };
+
+  let sessaoId: string;
+  try {
+    const { venda } = await obterRepositorios();
+    const resultado = await venda.agendarSessao({
+      familiaId: dados.data.familiaId,
+      agendadaPara: calendario.inicio,
+      conduzidaPor: dados.data.conduzidaPor,
+      linkReuniao: calendario.link,
+      opcoesInformadas: null,
+      handoffId: dados.data.transferenciaId,
+    });
+    sessaoId = resultado.sessaoId;
+  } catch (erro) {
+    const desfeito = await desfazerNoCalendario(calendario.eventoId);
+    return {
+      erro: `${fraseErroSessao(erro, "marcar a conversa")} ${
+        desfeito
+          ? "O horário voltou a ficar livre na agenda."
+          : "O evento ficou na agenda da Edilaine: apague-o por lá."
+      }`,
+    };
   }
 
   revalidarSessao(sessaoId);

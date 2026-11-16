@@ -42,6 +42,8 @@ const FRASES: Record<string, string> = {
     "Este documento ainda não foi aprovado. Aprove antes de enviar ao médico.",
   sem_destinatario:
     "Nenhum médico com e-mail recebeu o documento. Confira o cadastro de médicos da família.",
+  sem_contato_do_medico:
+    "O médico dessa especialidade não tem telefone nem e-mail cadastrado. Cadastre um contato na ficha da família e aprove de novo.",
   sem_email_do_medico:
     "O médico dessa especialidade não tem e-mail cadastrado. Cadastre o e-mail na ficha da família e aprove de novo.",
   sem_pdf:
@@ -54,7 +56,7 @@ const FRASES: Record<string, string> = {
 };
 
 const FRASE_SEM_PERMISSAO =
-  "O seu papel não permite esta etapa. Fale com a coordenação se precisar dela.";
+  "A sua função não permite esta etapa. Fale com a coordenação se precisar dela.";
 
 export const FRASE_CONFLITO_VERSAO =
   "Outra pessoa alterou este documento enquanto você editava. Atualize a tela para ver a versão mais recente antes de salvar.";
@@ -66,7 +68,7 @@ export function fraseErroEvolucao(erro: unknown, acao: string): string {
   if (erro instanceof ErroRepositorio) {
     if (erro.codigo === "sem_permissao") return FRASE_SEM_PERMISSAO;
     if (erro.codigo === "funcao_pendente") {
-      return "O banco ainda não tem essa função. Avise a equipe técnica; nada foi alterado.";
+      return "Esta ação ainda não está disponível no sistema. Nada foi alterado; avise a equipe técnica.";
     }
   }
   return `Não foi possível ${acao} agora. Nada foi alterado; tente de novo em instantes.`;

@@ -44,7 +44,7 @@ const FRASES: Record<string, string> = {
   alerta_fechado: "Este alerta já foi fechado.",
   acionamento_no_futuro: "A hora do acionamento não pode estar no futuro.",
   seletor_desligado:
-    "A lista de sinais do DOC 3 ainda espera a validação da coordenação clínica. Se houver sinal de alerta agora, ligue para a supervisão médica.",
+    "A lista de sinais do DOC 3 ainda espera a validação da coordenação clínica. Se houver sinal de alerta agora, ligue para a coordenação clínica.",
   regra_inativa: "Esta regra de alerta está desligada.",
   caminho_invalido:
     "O áudio não pôde ser guardado neste lugar. Tente gravar de novo.",

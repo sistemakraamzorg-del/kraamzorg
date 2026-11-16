@@ -3,12 +3,15 @@ import { TileIcone } from "@/components/ui/tile-icone";
 import { formatarData, formatarDuracao } from "@/lib/formatacao";
 import type { BaseEvolucao } from "@/lib/dados/tipos-evolucao";
 import { cn } from "@/lib/utils";
+import { CoberturaChecklist } from "./cobertura-checklist";
 import {
   montarRotina,
   type Celula,
   type ColunaDia,
+  separarCampos,
   type LinhaRotina,
 } from "../rotina";
+import { ComSiglas } from "@/components/ui/siglas";
 
 /**
  * O dia a dia do atendimento, como a planilha de papel do DOC 2: uma coluna
@@ -19,9 +22,17 @@ import {
  * A tabela rola de lado dentro da própria caixa (nunca a página) e a
  * primeira coluna fica presa, para o rótulo não sumir no celular.
  */
-export function DiaADia({ base }: { base: BaseEvolucao }) {
+export function DiaADia({
+  base,
+  checklistAberto = false,
+}: {
+  base: BaseEvolucao;
+  /** Abre a grade do checklist já na entrada (fim do checklist assinado da enfermeira). */
+  checklistAberto?: boolean;
+}) {
   const modelo = montarRotina(base);
   if (modelo.colunas.length === 0) return null;
+  const campos = separarCampos(modelo.grupos);
 
   const plano = planoEmTexto(modelo.diasPrevistos, modelo.horasPorVisita);
   const total = formatarDuracao(modelo.minutosNaCasa);
@@ -56,6 +67,10 @@ export function DiaADia({ base }: { base: BaseEvolucao }) {
               ? ` Tempo na casa somando entrada e saída: ${total}${contratado ? `, para ${contratado} do plano nesses dias` : ""}.`
               : ""}
           </p>
+          <p className="text-apoio text-texto-2 max-w-[64ch]">
+            É só leitura. Quem preenche é a enfermeira, no checklist de cada
+            visita, pelo portal.
+          </p>
         </div>
       </div>
 
@@ -68,9 +83,20 @@ export function DiaADia({ base }: { base: BaseEvolucao }) {
         tom="lavanda"
         dataNoCabecalho={false}
       />
+      <p className="text-mini text-texto-2 -mt-2 max-w-[64ch]">
+        A entrada e a saída são as que a enfermeira registra na ficha da
+        visita (chegada no alto, saída no encerramento). Dia sem registro
+        fica em branco.
+      </p>
 
-      {modelo.grupos.length > 0 ? (
-        <details className="group/detalhe">
+      <CoberturaChecklist
+        dias={modelo.diasChecklist}
+        campos={campos}
+        grupos={modelo.grupos}
+      />
+
+      {campos.totalComRegistro > 0 ? (
+        <details className="group/detalhe" open={checklistAberto}>
           <summary className="rounded-pilula bg-areia-clara text-apoio text-texto min-h-toque ease-estado hover:bg-areia inline-flex w-fit cursor-pointer list-none items-center gap-2 px-5 font-semibold transition-colors duration-140 [&::-webkit-details-marker]:hidden">
             <ChevronDown
               aria-hidden="true"
@@ -78,17 +104,18 @@ export function DiaADia({ base }: { base: BaseEvolucao }) {
               strokeWidth={2}
             />
             <span className="group-open/detalhe:hidden">
-              Ver o checklist de cada dia, campo por campo
+              Ver as marcações de cada dia ({campos.totalComRegistro} campos
+              registrados)
             </span>
             <span className="hidden group-open/detalhe:inline">
-              Esconder o checklist de cada dia
+              Esconder as marcações de cada dia
             </span>
           </summary>
           <div className="mt-4">
             <Grade
-              rotulo="Checklist de cada dia, campo por campo"
+              rotulo="Marcações do checklist de cada dia"
               colunas={modelo.colunas}
-              secoes={modelo.grupos.map((g) => ({
+              secoes={campos.comRegistro.map((g) => ({
                 chave: g.chave,
                 titulo: g.titulo,
                 linhas: g.linhas,
@@ -240,7 +267,7 @@ function Grade({
                   scope="row"
                   className="border-linha bg-superficie text-texto-2 group-hover/linha:bg-creme sticky left-0 z-10 w-32 min-w-32 border-t px-3 py-2 text-left align-top font-normal sm:w-48 sm:min-w-48"
                 >
-                  {linha.rotulo}
+                  <ComSiglas texto={linha.rotulo} />
                 </th>
                 {linha.celulas.map((celula, i) => (
                   <td

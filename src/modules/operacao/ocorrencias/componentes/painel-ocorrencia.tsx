@@ -256,7 +256,7 @@ export function PainelOcorrencia({
       {ocorrencia.podeGerir || !encerrada ? (
         <section
           aria-labelledby="andamento"
-          className="rounded-3 bg-superficie shadow-1 flex flex-col gap-4 p-5 lg:sticky lg:top-24"
+          className="rounded-3 border-linha bg-superficie shadow-1 flex flex-col gap-4 border p-5 lg:sticky lg:top-24"
         >
           <TituloSecao
             id="andamento"
@@ -298,7 +298,7 @@ export function PainelOcorrencia({
                       rotulo: r.nome,
                     }))}
                     defaultValue={ocorrencia.responsavelId ?? ""}
-                    descricao="Ao escolher uma pessoa, ela recebe um aviso no app."
+                    descricao="Ao escolher uma pessoa, ela recebe um aviso no sistema."
                     opcional
                   />
                   <CampoSelecao

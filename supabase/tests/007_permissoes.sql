@@ -39,6 +39,7 @@ begin;
 --   ...0007 enfermeira 2 (outra profissional)
 --   ...0008 comercial + diretoria + financeiro (perfil do Leonardo)
 --   ...0009 sem papel
+--   ...000a contadora (0066)
 -- -----------------------------------------------------------------------------
 
 create temp table u (papel text primary key, id uuid not null) on commit drop;
@@ -51,12 +52,13 @@ insert into u values
   ('diretoria',   'a7000000-0000-4000-8000-000000000006'),
   ('enfermeira2', 'a7000000-0000-4000-8000-000000000007'),
   ('leonardo',    'a7000000-0000-4000-8000-000000000008'),
-  ('sem_papel',   'a7000000-0000-4000-8000-000000000009');
+  ('sem_papel',   'a7000000-0000-4000-8000-000000000009'),
+  ('contadora',   'a7000000-0000-4000-8000-00000000000a');
 
 insert into auth.users (id, email) select id, papel || '.p07@exemplo.invalid' from u;
 insert into perfil (id, nome, email) select id, 'Perfil Teste P07 ' || papel, papel || '.p07@exemplo.invalid' from u;
 insert into usuario_papel (usuario_id, papel)
-  select id, papel::papel_usuario from u where papel in ('comercial','enfermeira','financeiro','marketing','coordenacao','diretoria');
+  select id, papel::papel_usuario from u where papel in ('comercial','enfermeira','financeiro','marketing','coordenacao','diretoria','contadora');
 insert into usuario_papel (usuario_id, papel) values
   ('a7000000-0000-4000-8000-000000000007', 'enfermeira'),
   ('a7000000-0000-4000-8000-000000000008', 'comercial'),
@@ -225,7 +227,8 @@ create function testes.uid(p_papel text) returns uuid
   as $$ select ('a7000000-0000-4000-8000-00000000000' || case p_papel
                   when 'comercial' then '1' when 'enfermeira' then '2' when 'financeiro' then '3'
                   when 'marketing' then '4' when 'coordenacao' then '5' when 'diretoria' then '6'
-                  when 'enfermeira2' then '7' when 'leonardo' then '8' when 'sem_papel' then '9' end)::uuid $$;
+                  when 'enfermeira2' then '7' when 'leonardo' then '8' when 'sem_papel' then '9'
+                  when 'contadora' then 'a' end)::uuid $$;
 
 -- Linhas afetadas por um comando, rodado com o papel corrente.
 create function testes.afetadas(p_sql text) returns integer
@@ -296,8 +299,8 @@ insert into matriz values
   ('public.conversa',                '{comercial,coordenacao,diretoria}', 'perfil'),
   ('public.mensagem',                '{comercial,coordenacao,diretoria}', 'perfil'),
   ('public.handoff',                 '{comercial,coordenacao,diretoria}', 'perfil'),
-  ('public.tarefa',                  '{comercial,enfermeira,financeiro,marketing,coordenacao,diretoria}', 'perfil'),
-  ('public.notificacao',             '{comercial,enfermeira,financeiro,marketing,coordenacao,diretoria}', 'perfil'),
+  ('public.tarefa',                  '{comercial,enfermeira,financeiro,marketing,coordenacao,diretoria,contadora}', 'perfil'),
+  ('public.notificacao',             '{comercial,enfermeira,financeiro,marketing,coordenacao,diretoria,contadora}', 'perfil'),
   ('public.evento_familia',          '{comercial,financeiro,coordenacao,diretoria}', 'perfil'),
   -- operação e assistencial
   ('public.profissional',            '{enfermeira,financeiro,coordenacao,diretoria}', 'perfil'),
@@ -332,6 +335,8 @@ insert into matriz values
   -- funções do formulário
   ('privado.formulario_tentativa',   '{}', 'nega'),
   ('privado.pesquisa_tentativa',     '{}', 'nega'),
+  -- 0052 (15/10): hash dos links curtos da evolução, só pelas funções
+  ('privado.link_evolucao',          '{}', 'nega'),
   ('privado.fato_operacao',          '{}', 'nega'),
   ('privado.sync_item',              '{}', 'nega'),
   -- 0025 (P11, P14, P18b): modelos da Cloud API, estado de entrega, inscrição
@@ -364,7 +369,9 @@ insert into matriz values
   ('privado.trilha',                        '{}', 'nega'),
   ('privado.trilha_item',                   '{}', 'nega'),
   ('privado.candidata',                     '{}', 'nega'),
-  ('privado.candidata_avaliacao',           '{}', 'nega');
+  ('privado.candidata_avaliacao',           '{}', 'nega'),
+  ('privado.candidata_anexo',               '{}', 'nega'),
+  ('privado.pos_venda_enfermeira',          '{}', 'nega');
 
 create temp table esperado on commit drop as
   select m.tabela, p.papel, a.aal,
@@ -377,7 +384,10 @@ create temp table esperado on commit drop as
            else 'zero'
          end as resultado
   from matriz m
-  cross join (values ('comercial'), ('enfermeira'), ('financeiro'), ('marketing'), ('coordenacao'), ('diretoria')) as p(papel)
+  -- [0066] a contadora não está em nenhum "quem": vê só a própria linha de
+  -- perfil e de usuario_papel; as notas chegam só pelas funções de api.
+  cross join (values ('comercial'), ('enfermeira'), ('financeiro'), ('marketing'), ('coordenacao'), ('diretoria'),
+                     ('contadora')) as p(papel)
   cross join (values ('aal1'), ('aal2')) as a(aal);
 
 select plan(
@@ -991,13 +1001,13 @@ select set_eq(
             ('api.transicionar'), ('api.familias_do_dia'), ('api.ficha_assistencial'), ('api.dados_contrato'),
             ('api.status_cobranca'), ('api.sessao_venda_gravacao'), ('api.status_equipe'),
             ('api.marketing_leads_por_origem'), ('api.marketing_funil'), ('api.lead_origem'),
-            ('api.log_auditoria'),
+            ('api.log_auditoria'), ('api.log_auditoria_consulta'),
             ('api.acionar_freio'), ('api.desfazer_freio'), ('api.justificar_freio'), ('api.reverter_freio'),
             ('api.retomar_agente'), ('api.eliminar_titular'),
             ('api.revogar_sessoes'), ('api.transicoes_permitidas'), ('api.parametros_da_tela'),
             ('api.buscar_duplicatas_pipeline'), ('api.mesclar_familias'), ('api.vincular_nova_gestacao'),
             ('api.pode_enviar_mensagem'), ('api.registrar_envio_tarefa'),
-            ('api.pausar_conversa'), ('api.retomar_pausa_conversa'), ('api.resolver_transferencia'),
+            ('api.pausar_conversa'), ('api.assumir_conversa'), ('api.retomar_pausa_conversa'), ('api.resolver_transferencia'),
             ('api.reenviar_notificacao_handoff'), ('api.base_conhecimento_listar'),
             ('api.base_conhecimento_salvar'), ('api.base_conhecimento_aprovar'), ('api.metricas_agente'),
             ('api.ultima_ingestao_base'),
@@ -1006,6 +1016,9 @@ select set_eq(
             ('api.registrar_gravacao_sessao_venda'), ('api.salvar_resumo_sessao_venda'),
             ('api.proposta'), ('api.salvar_proposta'), ('api.aprovar_desconto'),
             ('api.gerar_link_formulario_contrato'),
+            ('api.gerar_link_ficha_pedido'), ('api.pedido_venda'), ('api.revisar_pedido_venda'),
+            ('api.aprovar_pedido_venda'), ('api.pedido_cobranca'), ('api.pedido_registrar_link'),
+            ('api.clausulas_do_pedido'), ('api.alterar_clausula_pedido'),
             ('api.contrato_situacao'), ('api.dados_para_contrato'), ('api.registrar_contrato_gerado'),
             ('api.reservar_envio_contrato'), ('api.concluir_envio_contrato'), ('api.liberar_envio_contrato'),
             ('api.gerar_cobranca'), ('api.cobrancas'), ('api.cobranca'), ('api.dados_link_pagamento'),
@@ -1017,6 +1030,7 @@ select set_eq(
             ('api.registrar_nascimento'), ('api.registrar_previsao_alta'), ('api.registrar_alta'),
             ('api.equipe'), ('api.escala_semanal'), ('api.agenda'), ('api.reagendar_visita'),
             ('api.reagendar_cascata'), ('api.salvar_profissional'), ('api.salvar_documento_profissional'),
+            ('api.usuarios_para_vincular_profissional'), ('api.definir_papeis'),
             ('api.salvar_bloqueio_agenda'), ('api.remover_bloqueio_agenda'), ('api.portal_hoje'),
             ('api.portal_familias'), ('api.portal_perfil'), ('api.registrar_chegada'), ('api.registrar_saida'),
             ('api.sincronizacao_item'), ('api.sincronizacao_registrar'),
@@ -1024,11 +1038,12 @@ select set_eq(
             ('api.registrar_alerta_clinico'), ('api.alertas_clinicos'),
             ('api.registrar_acionamento_alerta'), ('api.fechar_alerta_clinico'),
             ('api.registrar_anexo_audio'), ('api.audio_da_visita_para_ouvir'),
-            ('api.contato_medico_situacao'), ('api.supervisao_medica_telefone'),
+            ('api.contato_medico_situacao'), ('api.supervisao_medica_telefone'), ('api.coordenacao_clinica_telefone'),
             ('api.consultas_equipe'), ('api.responder_consulta_equipe'),
             ('api.base_evolucao'), ('api.evolucoes'), ('api.evolucao'), ('api.salvar_evolucao'),
             ('api.enviar_evolucao_para_revisao'), ('api.devolver_evolucao'), ('api.aprovar_evolucao'),
             ('api.dados_envio_evolucao'), ('api.registrar_envio_evolucao'), ('api.pdf_evolucao'),
+            ('api.compartilhar_evolucao'),
             ('api.ocorrencias'), ('api.ocorrencia'), ('api.responsaveis_ocorrencia'),
             ('api.registrar_ocorrencia'), ('api.atualizar_ocorrencia'),
             ('api.pos_vendas'), ('api.gerar_link_pesquisa'), ('api.marcar_pesquisa_enviada'),
@@ -1051,11 +1066,17 @@ select set_eq(
             ('api.portal_familia_liberar'), ('api.portal_familia_suspender'), ('api.profissionais_portal'),
             ('api.profissional_portal_salvar'), ('api.parceiros_listar'), ('api.parceiro_salvar'),
             ('api.parceiro_contato_registrar'), ('api.parceiro_tarefa_criar'), ('api.indicacao_registrar'),
-            ('api.indicacoes_relatorio'), ('api.tarefas_por_equipe'), ('api.manuais_listar'),
+            ('api.indicacoes_relatorio'), ('api.tarefas_por_equipe'), ('api.tarefa_criar'),
+            ('api.tarefa_mudar_estado'), ('api.tarefa_atribuir'), ('api.tarefa_concluir'), ('api.manuais_listar'),
             ('api.manual_obter'), ('api.manual_salvar'), ('api.manual_confirmar_leitura'),
             ('api.manual_leituras'), ('api.trilhas_listar'), ('api.trilha_salvar'), ('api.talentos_roteiro'),
             ('api.talentos_listar'), ('api.talento_obter'), ('api.talento_salvar'), ('api.talento_estado'),
-            ('api.talento_avaliar') $$,
+            ('api.talento_avaliar'),
+            ('api.documentos_profissional_arquivos'), ('api.documento_profissional_caminho'),
+            ('api.anexar_documento_profissional'), ('api.talento_anexos'), ('api.talento_anexar'),
+            ('api.talento_anexo_caminho'),
+            ('api.medicos_buscar'), ('api.medico_salvar'), ('api.medico_ligar_familia'), ('api.familia_medicos'),
+            ('api.avaliacoes_enfermeira'), ('api.prenatal_marcar_nao_realizada') $$,
   'authenticated executa exatamente a lista do ADR 0002 seção 6');
 
 select is_empty(

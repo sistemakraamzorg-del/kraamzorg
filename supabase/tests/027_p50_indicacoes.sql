@@ -154,7 +154,7 @@ select is_empty(
      where n.nspname = 'api' and p.proname ~ '^(parceiro|indicac)'
        and pg_get_function_arguments(p.oid) ~* '(valor|comiss|pagamento|preco|centavos|percent|desconto|brinde|bonus|repasse|premio)' $$,
   'as funções de parceiro e indicação não recebem valor nenhum');
-select matches((select j ->> 'aviso' from t_r where chave = 'lista'), 'não paga nem oferece comissão', 'a listagem traz o aviso da vedação ética');
+select matches((select j ->> 'aviso' from t_r where chave = 'lista'), 'não paga comissão nem qualquer contrapartida financeira', 'a listagem traz o aviso da vedação ética (sem "brinde" desde a 0064, N-08)');
 
 select * from finish();
 rollback;

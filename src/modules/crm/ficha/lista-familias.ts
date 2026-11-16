@@ -28,8 +28,43 @@ export const TITULO_FASE: Record<FaseFamilia, string> = {
   freio: "Com o freio puxado",
 };
 
-/** Filtros em pílula: todas, as fases e "com freio" (qualquer estado). */
-export type FiltroFase = "todas" | Exclude<FaseFamilia, "freio"> | "com_freio";
+/**
+ * Revisão 1 (15/10): etiquetas de motivo no lugar do filtro "com freio".
+ * Dizem o que a família tem pendente, lidas do estágio do pipeline 2. Não
+ * são o freio de segurança (PRD 8): o freio continua no cabeçalho da
+ * família e no grupo à parte desta lista.
+ */
+export type EtiquetaMotivo =
+  "aguardando_resposta" | "aguardando_contrato" | "aguardando_pagamento";
+
+export const ROTULO_ETIQUETA: Record<EtiquetaMotivo, string> = {
+  aguardando_resposta: "Aguardando resposta",
+  aguardando_contrato: "Aguardando contrato",
+  aguardando_pagamento: "Aguardando pagamento",
+};
+
+const ETIQUETA_POR_ESTAGIO_P2: Partial<Record<string, EtiquetaMotivo>> = {
+  proposta_enviada: "aguardando_resposta",
+  em_negociacao: "aguardando_resposta",
+  ganho: "aguardando_contrato",
+  contrato_gerado: "aguardando_contrato",
+  aguardando_assinatura: "aguardando_contrato",
+  assinado: "aguardando_pagamento",
+  cobranca_gerada: "aguardando_pagamento",
+};
+
+/** Etiqueta do estágio P2; família em freio fica sem (sem pendência comercial, 11.8). */
+export function etiquetaDoEstagio(
+  estagioP2: string | null,
+  fase: FaseFamilia,
+): EtiquetaMotivo | null {
+  if (fase === "freio" || !estagioP2) return null;
+  return ETIQUETA_POR_ESTAGIO_P2[estagioP2] ?? null;
+}
+
+/** Filtros em pílula: todas, as fases e as etiquetas de motivo. */
+export type FiltroFase =
+  "todas" | Exclude<FaseFamilia, "freio"> | EtiquetaMotivo;
 
 export const FILTROS_FASE: readonly { valor: FiltroFase; rotulo: string }[] = [
   { valor: "todas", rotulo: "Todas" },
@@ -37,8 +72,17 @@ export const FILTROS_FASE: readonly { valor: FiltroFase; rotulo: string }[] = [
   { valor: "nasceu", rotulo: "Bebê nasceu" },
   { valor: "atendimento", rotulo: "Em atendimento" },
   { valor: "sem_data", rotulo: "Sem data" },
-  { valor: "com_freio", rotulo: "Com freio" },
+  { valor: "aguardando_resposta", rotulo: ROTULO_ETIQUETA.aguardando_resposta },
+  { valor: "aguardando_contrato", rotulo: ROTULO_ETIQUETA.aguardando_contrato },
+  {
+    valor: "aguardando_pagamento",
+    rotulo: ROTULO_ETIQUETA.aguardando_pagamento,
+  },
 ];
+
+function ehEtiqueta(filtro: FiltroFase): filtro is EtiquetaMotivo {
+  return filtro in ROTULO_ETIQUETA;
+}
 
 export type OrdemFamilias = "nome" | "semanas" | "cidade";
 
@@ -78,7 +122,7 @@ export function passaNoFiltro(
   filtro: FiltroFase,
 ): boolean {
   if (filtro === "todas") return true;
-  if (filtro === "com_freio") return familia.estadoSensivel !== "normal";
+  if (ehEtiqueta(filtro)) return familia.etiqueta === filtro;
   return familia.fase === filtro;
 }
 
@@ -170,5 +214,7 @@ export const VAZIO_FILTRO: Record<Exclude<FiltroFase, "todas">, string> = {
   nasceu: "Nenhuma família com o bebê já nascido e o atendimento por começar.",
   atendimento: "Nenhuma família em atendimento nesta lista.",
   sem_data: "Toda família desta lista tem uma data registrada.",
-  com_freio: "Nenhuma família com o freio puxado agora.",
+  aguardando_resposta: "Nenhuma família aguardando resposta da proposta.",
+  aguardando_contrato: "Nenhuma família aguardando contrato.",
+  aguardando_pagamento: "Nenhuma família aguardando pagamento.",
 };

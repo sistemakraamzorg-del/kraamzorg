@@ -24,7 +24,6 @@ import {
   acaoRetomarPausaManual,
 } from "../../acoes";
 import {
-  pausaVenceuComTransferenciaAberta,
   primeiroNome,
   textoVoltaDaPausa,
 } from "../../formatacao";
@@ -32,13 +31,12 @@ import { ROTULO_MOTIVO_HANDOFF, ROTULO_NAO_LEAD } from "../../tipos";
 import type { ClassificacaoNaoLead, ConversaComPausa } from "../../tipos";
 import type { MotivoHandoff } from "@/lib/dados/tipos";
 import type { FichaTela } from "@/modules/crm/ficha/tipos";
+import { ComSiglas, Sigla } from "@/components/ui/siglas";
 
 export interface FaixaEstadoConversaProps {
   conversa: ConversaComPausa;
   /** A conversa tem transferência aberta ou assumida. */
   comTransferencia: boolean;
-  /** `agente_pausa_humano_horas`; null quando o papel não lê `parametro`. */
-  horasPausaHumano: number | null;
   /** Texto de encaminhamento (`mensagem_modelo.nao_lead_*`) de uma conversa de não lead. */
   textoNaoLead: string | null;
   /** A família da conversa, para o freio e as quatro datas. */
@@ -126,7 +124,6 @@ function BlocoConducao({
 export function FaixaEstadoConversa({
   conversa,
   comTransferencia,
-  horasPausaHumano,
   textoNaoLead,
   ficha,
 }: FaixaEstadoConversaProps) {
@@ -209,23 +206,11 @@ export function FaixaEstadoConversa({
     );
   } else if (conversa.situacao === "isadora") {
     bloco = (
-      <>
-        {comTransferencia &&
-        pausaVenceuComTransferenciaAberta(conversa, true) ? (
-          <FaixaAlerta
-            variante="erro"
-            titulo="A pausa venceu com a transferência aberta"
-          >
-            A Isadora voltou a responder, sem retomar o assunto transferido.
-            Assuma para responder a família.
-          </FaixaAlerta>
-        ) : null}
-        <BlocoIsadoraAtiva
-          conversaId={conversa.id}
-          horasPausa={horasPausaHumano}
-          comTransferencia={comTransferencia}
-        />
-      </>
+      <BlocoIsadoraAtiva
+        conversaId={conversa.id}
+        comTransferencia={comTransferencia}
+        cliente={conversa.classificacao === "cliente"}
+      />
     );
   }
 
@@ -288,7 +273,9 @@ function QuatroDatas({ ficha }: { ficha: FichaTela }) {
     <dl className="tablet:grid-cols-4 mt-3 grid grid-cols-2 gap-x-4 gap-y-2">
       {ficha.datas.map((data) => (
         <div key={data.rotulo} className="flex flex-col gap-0.5">
-          <dt className="text-mini text-texto-2">{data.rotulo}</dt>
+          <dt className="text-mini text-texto-2">
+            <ComSiglas texto={data.rotulo} />
+          </dt>
           <dd className="text-apoio text-texto">
             {data.valor ? (
               <span className="font-mono">{formatarData(data.valor)}</span>
@@ -345,7 +332,9 @@ export function ResumoIsadora({ ficha }: { ficha: FichaTela }) {
         <dd>{onde ?? "não informado"}</dd>
         {dpp ? (
           <>
-            <dt className="text-marinho-72">DPP</dt>
+            <dt className="text-marinho-72">
+              <Sigla>DPP</Sigla>
+            </dt>
             <dd>
               <span className="font-mono">{formatarData(dpp)}</span>{" "}
               <span className="text-texto-2 italic">estimativa</span>
@@ -382,19 +371,20 @@ export function ResumoIsadora({ ficha }: { ficha: FichaTela }) {
 
 function BlocoIsadoraAtiva({
   conversaId,
-  horasPausa,
   comTransferencia,
+  cliente,
 }: {
   conversaId: string;
-  horasPausa: number | null;
   comTransferencia: boolean;
+  /** Modo cliente (PRD 11.7): ela não vende nem responde a visita, só acolhe e passa à equipe (A-05). */
+  cliente: boolean;
 }) {
   const [estado, acao, enviando] = useActionState(
     acaoPausarConversa,
     estadoInicialAgente,
   );
   // Com transferência aberta, quem assume é a faixa da transferência (que
-  // também pausa a Isadora): aqui fica só a frase, sem um segundo
+  // também tira a Isadora da conversa): aqui fica só a frase, sem um segundo
   // "Assumir conversa".
   return (
     <BlocoConducao
@@ -408,7 +398,11 @@ function BlocoIsadoraAtiva({
           <Bot />
         </span>
       }
-      titulo="A Isadora está conduzindo esta conversa."
+      titulo={
+        cliente
+          ? "Família cliente: a Isadora só acolhe e passa para a equipe."
+          : "A Isadora está conduzindo esta conversa."
+      }
       acao={
         comTransferencia ? undefined : (
           <form action={acao}>
@@ -434,9 +428,8 @@ function BlocoIsadoraAtiva({
         )
       }
     >
-      {horasPausa
-        ? `Se você assumir, ela fica pausada aqui por ${horasPausa} h ou até você devolver.`
-        : "Se você assumir, ela fica pausada aqui até a pausa vencer ou até você devolver."}
+      Se você assumir, a Isadora sai desta conversa e só volta se alguém da
+      equipe tocar em &ldquo;Devolver à Isadora&rdquo;.
       {estado.erro ? (
         <span role="alert" className="text-alerta mt-1 block">
           {estado.erro}
@@ -513,6 +506,7 @@ function BlocoEncerrada({
     estadoInicialAgente,
   );
   const doLeonardo = motivo === "reuniao_realizada";
+  const assumida = motivo === "assumida_pela_equipe";
 
   return (
     <BlocoConducao
@@ -560,8 +554,10 @@ function BlocoEncerrada({
     >
       {doLeonardo
         ? "A reunião com a Edilaine aconteceu e a conversa é do Leonardo. "
-        : "Esta conversa está com o comercial. "}
-      {motivo && !doLeonardo
+        : assumida
+          ? "Alguém da equipe assumiu esta conversa. "
+          : "Esta conversa está com o comercial. "}
+      {motivo && !doLeonardo && !assumida
         ? `Motivo: ${
             motivo in ROTULO_MOTIVO_HANDOFF
               ? ROTULO_MOTIVO_HANDOFF[motivo as MotivoHandoff].toLowerCase()

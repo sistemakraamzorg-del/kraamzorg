@@ -307,17 +307,20 @@ select is((select destinatarios -> 0 ->> 'especialidade' from relatorio_medico w
 select ok((select aprovado_por = 'a2400000-0000-4000-8000-000000000003' and aprovado_em is not null from relatorio_medico
   where id = (select (r ->> 'id')::uuid from t_r where chave = 'rascunho1')), 'quem aprovou e quando ficam guardados');
 
--- neonatal: o pediatra tem telefone mas não e-mail, então não há para onde enviar por e-mail
+-- neonatal: pediatra sem contato nenhum (a 0052 aceita telefone; aqui o
+-- telefone sai só para provar a recusa e volta logo depois)
 select testes.autenticar_authenticated('a2400000-0000-4000-8000-000000000001', 'aal2');
 insert into t_r select 'neo1', api.salvar_evolucao('d2400000-0000-4000-8000-000000000101', 'neonatal', 'e2400000-0000-4000-8000-000000000101',
   '{"dados":{},"conteudo":{}}'::jsonb, '[]'::jsonb);
 insert into t_r select 'rev2', api.enviar_evolucao_para_revisao((select (r ->> 'id')::uuid from t_r where chave = 'neo1'));
 select testes.encerrar();
+update medico set telefone_e164 = null where id = '12400000-0000-4000-8000-000000000002';
 select testes.autenticar_authenticated('a2400000-0000-4000-8000-000000000003', 'aal2');
 select throws_like(
   format($s$ select api.aprovar_evolucao(%L) $s$, (select (r ->> 'id')::uuid from t_r where chave = 'neo1')),
-  'evolucao:sem_email_do_medico%', 'sem e-mail do pediatra a evolução neonatal não é aprovada');
+  'evolucao:sem_contato_do_medico%', 'sem telefone nem e-mail do pediatra a evolução neonatal não é aprovada');
 select testes.encerrar();
+update medico set telefone_e164 = '+5511900002222' where id = '12400000-0000-4000-8000-000000000002';
 
 -- 3.4 dados do envio e registro do envio
 select testes.autenticar_authenticated('a2400000-0000-4000-8000-000000000001', 'aal2');

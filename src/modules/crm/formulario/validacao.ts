@@ -137,18 +137,53 @@ export function errosEndereco(valores: Valores, prefixo: string): Erros {
   return erros;
 }
 
-export type IdEtapa = "voce" | "endereco" | "pagador" | "final";
+export type IdEtapa = "voce" | "endereco" | "pacote" | "pagador" | "final";
 
 export interface ContextoValidacao {
   pedePagador: boolean;
   /** Hoje em Brasília, "aaaa-mm-dd". */
   hoje: string;
+  /** Contrato da ficha de pedido (0051): pede estado civil, profissão, DPP, pacote e forma. */
+  temFicha?: boolean;
 }
 
-export function etapasDoFormulario(pedePagador: boolean): IdEtapa[] {
-  return pedePagador
-    ? ["voce", "endereco", "pagador", "final"]
-    : ["voce", "endereco", "final"];
+export const ESTADOS_CIVIS = [
+  "solteira",
+  "casada",
+  "uniao_estavel",
+  "divorciada",
+  "separada",
+  "viuva",
+] as const;
+
+export function etapasDoFormulario(
+  pedePagador: boolean,
+  temFicha = false,
+): IdEtapa[] {
+  return [
+    "voce",
+    "endereco",
+    ...(temFicha ? (["pacote"] as const) : []),
+    ...(pedePagador ? (["pagador"] as const) : []),
+    "final",
+  ];
+}
+
+function somarDias(iso: string, dias: number): string {
+  const data = new Date(`${iso}T12:00:00Z`);
+  data.setUTCDate(data.getUTCDate() + dias);
+  return data.toISOString().slice(0, 10);
+}
+
+/** DPP de hoje menos 60 a hoje mais 300 dias, como o banco (0051). */
+export function erroDpp(texto: string, hoje: string): string | null {
+  if (!texto.trim()) return ERROS.obrigatorio;
+  const iso = dataIso(texto);
+  if (!iso) return ERROS.dataFormato;
+  if (iso < somarDias(hoje, -60) || iso > somarDias(hoje, 300)) {
+    return ERROS.dppFora;
+  }
+  return null;
 }
 
 export function validarEtapa(
@@ -173,6 +208,24 @@ export function validarEtapa(
       erroDataNascimento(v("gestante.dataNascimento"), contexto.hoje),
     );
     guardar("gestante.email", erroEmail(v("gestante.email")));
+    if (contexto.temFicha) {
+      if (
+        !(ESTADOS_CIVIS as readonly string[]).includes(v("ficha.estadoCivil"))
+      )
+        erros["ficha.estadoCivil"] = ERROS.estadoCivil;
+      const profissao = v("ficha.profissao").trim();
+      if (profissao.length < 2 || profissao.length > 120)
+        erros["ficha.profissao"] = ERROS.profissao;
+      guardar("ficha.dpp", erroDpp(v("ficha.dpp"), contexto.hoje));
+    }
+  }
+
+  if (etapa === "pacote" && contexto.temFicha) {
+    if (!v("ficha.pacoteVersaoId"))
+      erros["ficha.pacoteVersaoId"] = ERROS.pacote;
+    const forma = v("ficha.formaPagamento");
+    if (forma !== "pix" && forma !== "cartao")
+      erros["ficha.formaPagamento"] = ERROS.formaPagamento;
   }
 
   if (etapa === "endereco") {
@@ -223,7 +276,10 @@ export function validarTudo(
 ): { erros: Erros; primeiraEtapa: IdEtapa | null } {
   let primeiraEtapa: IdEtapa | null = null;
   const erros: Erros = {};
-  for (const etapa of etapasDoFormulario(contexto.pedePagador)) {
+  for (const etapa of etapasDoFormulario(
+    contexto.pedePagador,
+    contexto.temFicha,
+  )) {
     const daEtapa = validarEtapa(etapa, valores, contexto);
     if (Object.keys(daEtapa).length > 0 && !primeiraEtapa) {
       primeiraEtapa = etapa;
@@ -282,6 +338,16 @@ export function montarDados(
       aceito: v("consentimento") === "sim",
       versao: contexto.termoVersao,
     },
+    ficha: contexto.temFicha
+      ? {
+          estadoCivil: v("ficha.estadoCivil"),
+          profissao: v("ficha.profissao").replace(/\s+/g, " "),
+          dpp: dataIso(v("ficha.dpp")) ?? "",
+          pacoteVersaoId: v("ficha.pacoteVersaoId"),
+          formaPagamento:
+            v("ficha.formaPagamento") === "cartao" ? "cartao" : "pix",
+        }
+      : null,
   };
 }
 
@@ -337,6 +403,22 @@ export function errosDoServidor(erros: Record<string, string>): Erros {
       case "consentimento":
         tela.consentimento = ERROS.consentimento;
         break;
+      case "ficha":
+      case "ficha.estado_civil":
+        tela["ficha.estadoCivil"] = ERROS.estadoCivil;
+        break;
+      case "ficha.profissao":
+        tela["ficha.profissao"] = ERROS.profissao;
+        break;
+      case "ficha.dpp":
+        tela["ficha.dpp"] = ERROS.dppFora;
+        break;
+      case "ficha.pacote_versao_id":
+        tela["ficha.pacoteVersaoId"] = ERROS.pacote;
+        break;
+      case "ficha.forma_pagamento":
+        tela["ficha.formaPagamento"] = ERROS.formaPagamento;
+        break;
       default:
         tela["gestante.nomeCompleto"] ??= ERROS.obrigatorio;
     }
@@ -346,6 +428,8 @@ export function errosDoServidor(erros: Record<string, string>): Erros {
 
 /** Em que etapa mora cada campo (para voltar à primeira com erro). */
 export function etapaDoCampo(campo: string): IdEtapa {
+  if (campo === "ficha.pacoteVersaoId" || campo === "ficha.formaPagamento")
+    return "pacote";
   if (campo.startsWith("pagador.")) return "pagador";
   if (campo.startsWith("testemunha.") || campo === "consentimento")
     return "final";

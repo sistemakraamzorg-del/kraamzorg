@@ -72,7 +72,9 @@ describe("FormularioLead: cadastro manual de lead (P15 item 4)", () => {
     const usuario = userEvent.setup();
     render(<FormularioLead />);
 
-    await usuario.click(screen.getByRole("button", { name: "Cadastrar lead" }));
+    await usuario.click(
+      screen.getByRole("button", { name: "Cadastrar família" }),
+    );
     await usuario.type(
       screen.getByLabelText("Nome da família"),
       "Família Teste Dialogo",
@@ -87,7 +89,7 @@ describe("FormularioLead: cadastro manual de lead (P15 item 4)", () => {
 
     await waitFor(() => {
       expect(
-        screen.queryByRole("heading", { name: "Cadastrar lead" }),
+        screen.queryByRole("heading", { name: "Cadastrar família" }),
       ).not.toBeInTheDocument();
     });
 
@@ -107,7 +109,9 @@ describe("FormularioLead: cadastro manual de lead (P15 item 4)", () => {
     const usuario = userEvent.setup();
     render(<FormularioLead />);
 
-    await usuario.click(screen.getByRole("button", { name: "Cadastrar lead" }));
+    await usuario.click(
+      screen.getByRole("button", { name: "Cadastrar família" }),
+    );
     await usuario.type(
       screen.getByLabelText("Nome da família"),
       "Família Teste Sem Telefone",
@@ -126,7 +130,9 @@ describe("FormularioLead: cadastro manual de lead (P15 item 4)", () => {
     const usuario = userEvent.setup();
     render(<FormularioLead />);
 
-    await usuario.click(screen.getByRole("button", { name: "Cadastrar lead" }));
+    await usuario.click(
+      screen.getByRole("button", { name: "Cadastrar família" }),
+    );
     await usuario.type(
       screen.getByLabelText("Nome da família"),
       "Família Teste Telefone Curto",

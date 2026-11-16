@@ -540,6 +540,48 @@
   },
   {
     "maquina": "p2",
+    "de": "novo",
+    "para": "ganho",
+    "automatica": false,
+    "papel_minimo": "comercial"
+  },
+  {
+    "maquina": "p2",
+    "de": "em_conversa_ia",
+    "para": "ganho",
+    "automatica": false,
+    "papel_minimo": "comercial"
+  },
+  {
+    "maquina": "p2",
+    "de": "qualificado",
+    "para": "ganho",
+    "automatica": false,
+    "papel_minimo": "comercial"
+  },
+  {
+    "maquina": "p2",
+    "de": "sessao_venda_agendada",
+    "para": "ganho",
+    "automatica": false,
+    "papel_minimo": "comercial"
+  },
+  {
+    "maquina": "p2",
+    "de": "sessao_venda_realizada",
+    "para": "ganho",
+    "automatica": false,
+    "papel_minimo": "comercial"
+  },
+  {
+    "maquina": "p2",
+    "de": "nutricao",
+    "para": "ganho",
+    "automatica": false,
+    "papel_minimo": "comercial"
+  },
+  {
+    "maquina": "p2",
     "de": "intercorrencia",
     "para": "em_negociacao",
     "automatica": false,

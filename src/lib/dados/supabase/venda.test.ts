@@ -44,6 +44,7 @@ describe("formulário público", () => {
       nomePagador: "Helena Teste",
       nomeTestemunha: null,
       termoVersao: "1-rascunho",
+      ficha: null,
       textos: { abertura: "Oi, Juliana.", corrigir: "Ajuste" },
     });
   });

@@ -40,9 +40,26 @@ export function criarAgenteSupabase({
         case "equipe":
           consulta = consulta.not("agente_encerrado_em", "is", null);
           break;
-        case "pausada":
-          consulta = consulta.gt("agente_pausado_ate", agora);
+        case "pausada": {
+          // Vencida com transferência aberta também é pausa (0053). O recorte
+          // vai ao banco antes do limite, senão pausas antigas empurram as
+          // presas à transferência para fora da página.
+          const comTransferencia = exigir(
+            await cliente
+              .from("handoff")
+              .select("conversa_id")
+              .in("status", ["aberto", "assumido"]),
+            "transferências abertas",
+          ).map((h) => h.conversa_id);
+          consulta = consulta
+            .not("agente_pausado_ate", "is", null)
+            .or(
+              comTransferencia.length
+                ? `agente_pausado_ate.gt.${agora},id.in.(${comTransferencia.join(",")})`
+                : `agente_pausado_ate.gt.${agora}`,
+            );
           break;
+        }
         case "nao_lead":
           consulta = consulta.not(
             "classificacao",
@@ -66,7 +83,19 @@ export function criarAgenteSupabase({
         : [];
       const porConversa = new Map(abertas.map((h) => [h.conversa_id, h.id]));
 
-      return linhas.map((c): ResumoConversa => ({
+      // Pausa vencida só segue valendo com transferência aberta (0053, A-01).
+      const pausada = (c: (typeof linhas)[number]) =>
+        c.agente_pausado_ate !== null &&
+        (porConversa.has(c.id) ||
+          new Date(c.agente_pausado_ate).getTime() > Date.parse(agora));
+      const filtradas =
+        filtro.situacao === "pausada"
+          ? linhas.filter(pausada)
+          : filtro.situacao === "isadora"
+            ? linhas.filter((c) => !pausada(c))
+            : linhas;
+
+      return filtradas.map((c): ResumoConversa => ({
         id: c.id,
         familiaId: c.familia_id,
         nomeFamilia: c.familia?.nome_exibicao ?? null,

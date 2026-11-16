@@ -20,13 +20,16 @@ import type {
   ResumoFamilia,
 } from "../tipos";
 import { criarEquipeDemonstracao, criarPortalDemonstracao } from "./equipe";
+import { consultarLogDemonstracao } from "./log";
 import { PACOTES, REGIOES, TRANSICOES, VERSOES_PACOTE } from "./fixtures";
 import { cartaoDemonstracao, obterLoja, type LojaDemonstracao } from "./loja";
 import {
   criarCobrancaDemonstracao,
   criarContratoDemonstracao,
 } from "./contrato";
-import { criarOperacaoDemonstracao } from "./operacao";
+import { criarPedidoDemonstracao } from "./pedido";
+import { criarOperacaoDemonstracao, obterLojaOperacao } from "./operacao";
+import { obterLojaRelacao } from "./relacao-loja";
 import { criarAssistencialDemonstracao } from "./assistencial";
 import { criarEvolucaoDemonstracao } from "./evolucao";
 import { criarNotaDemonstracao } from "./nota";
@@ -177,7 +180,16 @@ export function criarRepositoriosDemonstracao(
           (o) =>
             !filtro.responsavelId || o.responsavelId === filtro.responsavelId,
         )
-        .map((o) => cartaoDemonstracao(l, o))
+        .map((o) => {
+          const cartao = cartaoDemonstracao(l, o);
+          // Origem só para comercial e diretoria (api.lead_origem); a
+          // demonstração a tira dos leads do marketing, pelo nome.
+          if (!tem("comercial", "diretoria")) return cartao;
+          const lead = obterLojaRelacao().leads.find(
+            (x) => x.nome === cartao.nomeFamilia,
+          );
+          return lead ? { ...cartao, origem: lead.origem } : cartao;
+        })
         .filter((c) => {
           if (filtro.regiaoId) {
             const familia = l.familias.find((f) => f.id === c.familiaId);
@@ -194,6 +206,40 @@ export function criarRepositoriosDemonstracao(
             ),
           );
         });
+    },
+
+    async listarAcompanhamentos(filtro = {}) {
+      // RLS de acompanhamento: comercial, coordenação e diretoria (e MFA).
+      if (bloqueadoPorMfa() || !tem("comercial", "coordenacao", "diretoria"))
+        return [];
+      const busca = filtro.busca?.trim().toLowerCase();
+      const principal = loja();
+      return obterLojaOperacao().acompanhamentos.flatMap((a) => {
+        const f = obterLojaOperacao().familias.find(
+          (x) => x.id === a.familiaId,
+        );
+        if (!f) return [];
+        if (filtro.regiaoId && f.regiaoId !== filtro.regiaoId) return [];
+        if (busca && !f.nome.toLowerCase().includes(busca)) return [];
+        return [
+          {
+            acompanhamentoId: a.id,
+            familiaId: f.id,
+            nomeFamilia: f.nome,
+            estado: a.estado,
+            dpp: f.dpp,
+            dataNascimento: f.dataNascimento,
+            bairro: f.bairro,
+            cidade: f.cidade,
+            uf: f.uf,
+            regiaoId: f.regiaoId,
+            estadoSensivel: f.estadoSensivel,
+            inicioEfetivo: a.inicioEfetivo,
+            previsaoAlta: a.previsaoAlta,
+            atualizadoEm: new Date(principal.criadaEm).toISOString(),
+          },
+        ];
+      });
     },
 
     async contarPorEstagio(pipeline) {
@@ -646,20 +692,27 @@ export function criarRepositoriosDemonstracao(
       const agora = new Date().toISOString();
       const ehLead = (c: (typeof l.conversas)[number]) =>
         ["lead", "cliente", "nao_classificado"].includes(c.classificacao);
+      // Pausa vencida segue valendo com transferência aberta (0053, A-01).
+      const pausada = (c: (typeof l.conversas)[number]) =>
+        Boolean(
+          c.agentePausadoAte &&
+            (c.agentePausadoAte > agora ||
+              l.transferencias.some(
+                (t) =>
+                  t.conversaId === c.id &&
+                  (t.status === "aberto" || t.status === "assumido"),
+              )),
+        );
       return l.conversas
         .filter((c) => !filtro.familiaId || c.familiaId === filtro.familiaId)
         .filter((c) => {
           switch (filtro.situacao) {
             case "isadora":
-              return (
-                ehLead(c) &&
-                !c.agenteEncerradoEm &&
-                (!c.agentePausadoAte || c.agentePausadoAte < agora)
-              );
+              return ehLead(c) && !c.agenteEncerradoEm && !pausada(c);
             case "equipe":
               return Boolean(c.agenteEncerradoEm);
             case "pausada":
-              return Boolean(c.agentePausadoAte && c.agentePausadoAte > agora);
+              return pausada(c);
             case "nao_lead":
               return !ehLead(c);
             default:
@@ -728,6 +781,13 @@ export function criarRepositoriosDemonstracao(
       t.status = "assumido";
       t.assumidoPor = usuarioId;
       t.assumidoEm = new Date().toISOString();
+      // Assumiu, a Isadora sai de vez (0060, gatilho em `handoff`): só
+      // "Devolver à Isadora" a traz de volta.
+      const c = loja().conversas.find((x) => x.id === t.conversaId);
+      if (c && !c.agenteEncerradoEm) {
+        c.agenteEncerradoEm = t.assumidoEm;
+        c.agenteEncerradoMotivo = "assumida_pela_equipe";
+      }
     },
   };
 
@@ -782,6 +842,41 @@ export function criarRepositoriosDemonstracao(
       }
       l.sessoesRevogadasEm[usuarioId] = Date.now();
     },
+
+    async definirPapeis(usuarioId, papeis) {
+      if (!tem("diretoria") || bloqueadoPorMfa()) {
+        throw new ErroRepositorio(
+          "sem_permissao",
+          "demonstração: só a diretoria define papéis",
+        );
+      }
+      const u = loja().usuarios.find((x) => x.id === usuarioId);
+      if (!u) {
+        throw new ErroRepositorio(
+          "recusado",
+          "demonstração: equipe:usuario_inexistente",
+        );
+      }
+      const novos = [...new Set(papeis)];
+      // Mesma regra de api.definir_papeis (0057)
+      if (usuarioId === contexto.usuarioId && !novos.includes("diretoria")) {
+        throw new ErroRepositorio(
+          "recusado",
+          "demonstração: equipe:papel_proprio_diretoria",
+        );
+      }
+      u.papeis = novos;
+    },
+
+    async consultarLog(filtro) {
+      if (!tem("diretoria") || bloqueadoPorMfa()) {
+        throw new ErroRepositorio(
+          "sem_permissao",
+          "demonstração: só a diretoria lê o log",
+        );
+      }
+      return consultarLogDemonstracao(loja(), contexto.usuarioId, filtro);
+    },
   };
 
   return {
@@ -794,6 +889,7 @@ export function criarRepositoriosDemonstracao(
     venda: criarVendaDemonstracao(contexto),
     contratos: criarContratoDemonstracao(contexto),
     cobrancas: criarCobrancaDemonstracao(contexto),
+    pedido: criarPedidoDemonstracao(contexto),
     operacao: criarOperacaoDemonstracao(contexto),
     equipe: criarEquipeDemonstracao(contexto),
     portal: criarPortalDemonstracao(contexto),

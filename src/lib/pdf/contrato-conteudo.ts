@@ -10,12 +10,17 @@
  * dentro do arquivo.
  */
 import type {
+  ClausulaModelo,
   DadosParaContrato,
   ModeloContrato,
   PessoaDoContrato,
+  TipoModeloContrato,
+  TrechoModelo,
 } from "@/lib/dados/tipos-contrato";
+import { ROTULO_ESTADO_CIVIL } from "@/lib/dados/tipos-contrato";
 import type { EnderecoFormulario } from "@/lib/dados/tipos-venda";
 import { formatarData, formatarMoeda } from "@/lib/formatacao";
+import { numeroComExtenso, valorPorExtenso } from "./extenso";
 import { semTravessaoOuMeiaRisca } from "./textos";
 
 export interface ParteContrato {
@@ -27,6 +32,8 @@ export interface ClausulaContrato {
   titulo: string;
   paragrafos: string[];
   itens: string[];
+  paragrafosFinais: string[];
+  grupos: { titulo: string; itens: string[] }[];
   valores: { rotulo: string; valor: string; destaque: boolean }[];
 }
 
@@ -36,7 +43,9 @@ export interface ConteudoContrato {
   versao: string;
   emitidoEm: string;
   variante: "completa" | "presente";
+  modelo: TipoModeloContrato;
   partes: ParteContrato[];
+  preambulo: string | null;
   clausulas: ClausulaContrato[];
   assinaturas: string;
 }
@@ -55,6 +64,9 @@ const ROTULOS = {
   nascimento: "Nascimento",
   email: "E-mail",
   atendimento: "Local do atendimento",
+  estadoCivil: "Estado civil",
+  profissao: "Profissão",
+  representante: "Representante",
 } as const;
 
 export function formatarCpf(cpf: string): string {
@@ -77,6 +89,13 @@ function numeroBr(valor: number): string {
   return new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 }).format(
     valor,
   );
+}
+
+/** 3 → "03h00min", 3,5 → "03h30min": a carga diária como os modelos escrevem. */
+function horasEmHm(horas: number): string {
+  const minutos = Math.round(horas * 60);
+  const dois = (n: number) => String(n).padStart(2, "0");
+  return `${dois(Math.floor(minutos / 60))}h${dois(minutos % 60)}min`;
 }
 
 function preencher(
@@ -119,6 +138,62 @@ function parteDaPessoa(
   };
 }
 
+function trechoVale(
+  t: TrechoModelo,
+  tipo: TipoModeloContrato,
+  comCondicoes: boolean,
+): boolean {
+  return (
+    (!t.modelos || t.modelos.includes(tipo)) &&
+    (!t.condicoesEspeciais || comCondicoes)
+  );
+}
+
+/** Cláusulas que a variante imprime: a de pagamento do presente ou a de valores. */
+export function clausulasDaVariante(
+  modelo: ModeloContrato,
+  presente: boolean,
+): ClausulaModelo[] {
+  return modelo.clausulas.filter(
+    (c) => !(c.somentePresente && !presente) && !(c.valores && presente),
+  );
+}
+
+/**
+ * Corpo da cláusula como texto corrido, com as variáveis do modelo, para a
+ * diretoria trocar caso a caso (0065). Cada parágrafo, item e grupo vira um
+ * bloco separado por linha em branco.
+ */
+export function textoDaClausula(
+  c: ClausulaModelo,
+  modelo: ModeloContrato,
+  tipo: TipoModeloContrato,
+  comCondicoes: boolean,
+): string {
+  const trechos = (lista: TrechoModelo[] | undefined) =>
+    (lista ?? [])
+      .filter((t) => trechoVale(t, tipo, comCondicoes))
+      .map((t) => t.texto);
+  return [
+    c.texto,
+    ...trechos(c.paragrafos),
+    ...(c.comFrentes ? modelo.frentes : trechos(c.itens)),
+    ...trechos(c.paragrafosFinais),
+    ...(c.grupos ?? []).flatMap((g) => [g.titulo, ...g.itens]),
+  ]
+    .map((t) => t.trim())
+    .filter((t) => t !== "")
+    .join("\n\n");
+}
+
+/** Texto trocado em parágrafos: a linha em branco separa um do outro. */
+export function paragrafosDoTexto(texto: string): string[] {
+  return texto
+    .split(/\n\s*\n/)
+    .map((t) => t.trim())
+    .filter((t) => t !== "");
+}
+
 function validarModelo(modelo: ModeloContrato): string[] {
   const erros: string[] = [];
   if (!modelo.versao) erros.push("O modelo do contrato não tem versão.");
@@ -142,17 +217,46 @@ export function montarConteudoContrato(
   if (erros.length > 0) return { ok: false, erros };
 
   const presente = dados.contrato.variante === "presente";
+  const tipo: TipoModeloContrato =
+    dados.contrato.modelo ?? (dados.pacote.gemelar ? "gemelar" : "padrao");
+  const condicoes = dados.contrato.condicoesEspeciais?.trim() || null;
+  const vale = (t: TrechoModelo) => trechoVale(t, tipo, condicoes !== null);
+  const trechos = (lista: TrechoModelo[] | undefined) =>
+    (lista ?? []).filter(vale).map((t) => preencher(t.texto, variaveis, erros));
   const horasTotais = dados.pacote.dias * dados.pacote.horasPorVisita;
   const conta = dados.contrato.conta;
   const variaveis: Record<string, string> = {
     pacote: dados.pacote.nome,
     profissional: modelo.profissional,
     dias: String(dados.pacote.dias),
+    dias_extenso: numeroComExtenso(dados.pacote.dias),
     horas_por_visita: numeroBr(dados.pacote.horasPorVisita),
+    horas_por_visita_hm: horasEmHm(dados.pacote.horasPorVisita),
     horas_totais: numeroBr(horasTotais),
     parcelas: String(conta.parcelas),
     pagador: dados.pagador?.nome ?? "",
+    total: formatarMoeda(conta.totalCentavos),
+    total_extenso: valorPorExtenso(conta.totalCentavos),
+    condicoes_especiais: condicoes ?? "",
   };
+  const contratante = dados.contratante;
+  const qualificacao = [
+    ...(contratante.estadoCivil
+      ? [
+          {
+            rotulo: ROTULOS.estadoCivil,
+            valor: ROTULO_ESTADO_CIVIL[contratante.estadoCivil],
+          },
+        ]
+      : []),
+    ...(contratante.profissao
+      ? [{ rotulo: ROTULOS.profissao, valor: contratante.profissao }]
+      : []),
+  ];
+  const kz = dados.kraamzorg;
+  const representante = [kz.representanteNome, kz.representanteDocumento]
+    .filter((p) => p && p.trim() !== "")
+    .join(", ");
 
   const partes: ParteContrato[] = [
     {
@@ -161,20 +265,22 @@ export function montarConteudoContrato(
         { rotulo: ROTULOS.nome, valor: dados.kraamzorg.razaoSocial },
         { rotulo: ROTULOS.documento, valor: dados.kraamzorg.documento },
         { rotulo: ROTULOS.endereco, valor: dados.kraamzorg.endereco },
+        ...(representante
+          ? [{ rotulo: ROTULOS.representante, valor: representante }]
+          : []),
       ],
     },
-    parteDaPessoa(
-      modelo.partes.contratante,
-      dados.contratante,
-      dados.familia.enderecoAtendimento
+    parteDaPessoa(modelo.partes.contratante, dados.contratante, [
+      ...qualificacao,
+      ...(dados.familia.enderecoAtendimento
         ? [
             {
               rotulo: ROTULOS.atendimento,
               valor: linhaDeEndereco(dados.familia.enderecoAtendimento),
             },
           ]
-        : [],
-    ),
+        : []),
+    ]),
   ];
   // No presente, quem recebe o cuidado não recebe o CPF nem o endereço de
   // quem paga: o nome de quem presenteia aparece só na cláusula de pagamento.
@@ -188,16 +294,48 @@ export function montarConteudoContrato(
     });
   }
 
+  // [0065] Cláusula trocada caso a caso: o texto da diretoria substitui o
+  // corpo (parágrafos, itens e grupos); o bloco de valores continua calculado.
+  const alteradas = dados.contrato.clausulasAlteradas ?? {};
+  for (const titulo of Object.keys(alteradas)) {
+    if (!modelo.clausulas.some((c) => c.titulo === titulo)) {
+      erros.push(
+        `A cláusula "${titulo}" foi trocada neste contrato, mas não existe mais no modelo. Revise as cláusulas do pedido.`,
+      );
+    }
+  }
+
   const clausulas: ClausulaContrato[] = [];
-  for (const c of modelo.clausulas) {
-    if (c.somentePresente && !presente) continue;
-    if (c.valores && presente) continue;
-    const clausula: ClausulaContrato = {
-      titulo: c.titulo,
-      paragrafos: [preencher(c.texto, variaveis, erros)],
-      itens: c.comFrentes ? [...modelo.frentes] : [],
-      valores: [],
-    };
+  for (const c of clausulasDaVariante(modelo, presente)) {
+    const alterada = alteradas[c.titulo];
+    const clausula: ClausulaContrato =
+      alterada !== undefined
+        ? {
+            titulo: c.titulo,
+            paragrafos: paragrafosDoTexto(alterada).map((t) =>
+              preencher(t, variaveis, erros),
+            ),
+            itens: [],
+            paragrafosFinais: [],
+            grupos: [],
+            valores: [],
+          }
+        : {
+            titulo: c.titulo,
+            paragrafos: [
+              ...(c.texto.trim() !== ""
+                ? [preencher(c.texto, variaveis, erros)]
+                : []),
+              ...trechos(c.paragrafos),
+            ],
+            itens: c.comFrentes ? [...modelo.frentes] : trechos(c.itens),
+            paragrafosFinais: trechos(c.paragrafosFinais),
+            grupos: (c.grupos ?? []).map((g) => ({
+              titulo: g.titulo,
+              itens: [...g.itens],
+            })),
+            valores: [],
+          };
     if (c.valores) {
       const v = modelo.valores;
       clausula.valores.push({
@@ -226,11 +364,7 @@ export function montarConteudoContrato(
       });
       clausula.valores.push({
         rotulo: v.forma,
-        valor: preencher(
-          conta.parcelas > 1 ? v.formaParcelada : v.formaUmaVez,
-          variaveis,
-          erros,
-        ),
+        valor: preencher(formaDoContrato(dados, v), variaveis, erros),
         destaque: false,
       });
     }
@@ -248,7 +382,11 @@ export function montarConteudoContrato(
         }).format(agora),
       ) ?? "",
     variante: presente ? "presente" : "completa",
+    modelo: tipo,
     partes,
+    preambulo: modelo.preambulo
+      ? preencher(modelo.preambulo, variaveis, erros)
+      : null,
     clausulas,
     assinaturas: preencher(modelo.assinaturas, variaveis, erros),
   };
@@ -263,6 +401,17 @@ export function montarConteudoContrato(
   return { ok: true, conteudo };
 }
 
+/** Texto da forma de pagamento: a da ficha (Pix ou cartão) ou, sem ela, pelas parcelas. */
+function formaDoContrato(
+  dados: DadosParaContrato,
+  v: ModeloContrato["valores"],
+): string {
+  const forma = dados.contrato.formaPagamento;
+  if (forma === "pix" && v.formaPix) return v.formaPix;
+  if (forma === "cartao" && v.formaCartao) return v.formaCartao;
+  return dados.contrato.conta.parcelas > 1 ? v.formaParcelada : v.formaUmaVez;
+}
+
 /** Todo texto que o documento imprime, na ordem, para auditoria e teste. */
 export function textosDoContrato(c: ConteudoContrato): string[] {
   const textos: string[] = [c.titulo, c.versao, c.emitidoEm];
@@ -271,8 +420,15 @@ export function textosDoContrato(c: ConteudoContrato): string[] {
     textos.push(parte.titulo);
     for (const l of parte.linhas) textos.push(l.rotulo, l.valor);
   }
+  if (c.preambulo) textos.push(c.preambulo);
   for (const cl of c.clausulas) {
-    textos.push(cl.titulo, ...cl.paragrafos, ...cl.itens);
+    textos.push(
+      cl.titulo,
+      ...cl.paragrafos,
+      ...cl.itens,
+      ...cl.paragrafosFinais,
+    );
+    for (const g of cl.grupos) textos.push(g.titulo, ...g.itens);
     for (const v of cl.valores) textos.push(v.rotulo, v.valor);
   }
   textos.push(c.assinaturas);

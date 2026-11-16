@@ -9,4 +9,4 @@ export function idVisita(n: number): string {
   return `00000000-0000-4000-8530-${String(n).padStart(12, "0")}`;
 }
 
-export const TELEFONE_SUPERVISAO_DEMO = "tel:+5511900000099";
+export const TELEFONE_SUPERVISAO_DEMO = "tel:+5511900000098";

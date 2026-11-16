@@ -13,6 +13,8 @@ import {
   BlocoAssinatura,
   CabecalhoDocumento,
   Campo,
+  FolhaDeRosto,
+  estiloPaginaRosto,
   ListaOrdenada,
   Paragrafo,
   RodapeDocumento,
@@ -102,6 +104,15 @@ export function DocumentoEvolucao({
       producer={metadados.producer}
       language={metadados.language}
     >
+      {conteudo.folhaDeRosto ? (
+        <Page size="A4" style={estiloPaginaRosto}>
+          <RodapeDocumento />
+          <FolhaDeRosto
+            titulo={metadados.title}
+            linhas={conteudo.folhaDeRosto.linhas}
+          />
+        </Page>
+      ) : null}
       <Page size="A4" style={estilos.pagina}>
         <CabecalhoDocumento tituloDocumento={metadados.title} />
         <RodapeDocumento />

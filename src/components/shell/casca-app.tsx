@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import Link from "next/link";
+import { Search } from "lucide-react";
 import { descreverPapeis } from "@/lib/auth/papeis";
 import type { SessaoUsuario } from "@/lib/auth/tipos";
 import {
@@ -8,9 +10,12 @@ import {
   rotasPermitidas,
 } from "@/lib/navegacao";
 import type { IdRota, ItemNavegacao } from "@/lib/navegacao";
+import { formatarDiaSemanaEData } from "@/lib/formatacao";
+import { classesChip } from "@/components/mockup";
 import { contagemParaNavegacao } from "@/modules/agente/conversas/lista";
 import { listarFilaTela } from "@/modules/agente/transferencias/dados";
 import { contarTransferenciasCriticas } from "@/modules/agente/formatacao";
+import { ProvedorTour } from "@/modules/tour/provedor-tour";
 import {
   NavegacaoInferior,
   NavegacaoLateral,
@@ -78,6 +83,37 @@ function comContadores(
 }
 
 /**
+ * Chips do topo (`.top-actions` do HTML da cliente): busca, data e o chip
+ * marinho do Copiloto. Flutuam sobre a faixa do cabeçalho de cada tela
+ * (que reserva o espaço à direita), só no computador. A busca abre a lista
+ * de famílias, onde mora o campo de busca; o Copiloto é a rota /copiloto.
+ * Cada chip só aparece para quem pode abrir a rota.
+ */
+function AcoesTopo({ papeis }: { papeis: SessaoUsuario["papeis"] }) {
+  const rotas = rotasPermitidas(papeis);
+  return (
+    <div className="pointer-events-none sticky top-0 z-[calc(var(--z-barra)+1)] hidden h-0 lg:block">
+      <div className="pointer-events-auto absolute top-[14px] right-0 flex items-center gap-[9px]">
+        {rotas.has("familias") ? (
+          <Link href="/familias" className={classesChip()}>
+            <Search aria-hidden="true" className="size-3.5" />
+            Buscar família
+          </Link>
+        ) : null}
+        <span className={classesChip()}>
+          {formatarDiaSemanaEData(new Date())}
+        </span>
+        {rotas.has("copiloto") ? (
+          <Link href="/copiloto" className={classesChip(true)}>
+            Copiloto
+          </Link>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+/**
  * Casca do painel (P10 item 3; DESIGN.md seções 2.9, 3 e 6). No celular:
  * uma coluna, margem de 16 px e a navegação em pílula flutuante. No
  * computador (1024 px ou mais): barra lateral marinho solta das bordas,
@@ -85,6 +121,9 @@ function comContadores(
  *
  * A casca não sabe de que módulo é a tela: cada rota preenche só o próprio
  * conteúdo (src/app/(app)/<rota>/page.tsx).
+ *
+ * O tour guiado (src/modules/tour) mora aqui e na casca da enfermeira: o
+ * provedor fica por cima da navegação, para o tour seguir de tela em tela.
  */
 export async function CascaApp({
   sessao,
@@ -101,14 +140,14 @@ export async function CascaApp({
   const abas = comContadores(abasDe(sessao.papeis), contadores);
 
   return (
-    <>
+    <ProvedorTour papeis={sessao.papeis} usuarioId={sessao.usuarioId}>
       <a
         href="#conteudo"
         className="rounded-pilula bg-acao text-acao-texto fixed top-[-100px] left-4 z-[var(--z-aviso)] px-4 py-3 focus:top-2"
       >
         Pular para o conteúdo
       </a>
-      <div className="lg:grid lg:min-h-dvh lg:grid-cols-[var(--container-lateral)_minmax(0,1fr)]">
+      <div className="lg:grid lg:min-h-dvh lg:grid-cols-[224px_minmax(0,1fr)]">
         <NavegacaoLateral
           grupos={grupos}
           nome={sessao.nome}
@@ -117,13 +156,14 @@ export async function CascaApp({
         <main
           id="conteudo"
           tabIndex={-1}
-          className="max-w-conteudo mx-auto w-full px-4 pb-[calc(var(--altura-abas)+24px+env(safe-area-inset-bottom))] lg:px-8 lg:pb-12"
+          className="max-w-conteudo mx-auto w-full px-4 pb-[calc(var(--altura-abas)+24px+env(safe-area-inset-bottom))] [--reserva-topo:26px] lg:max-w-none lg:px-[26px] lg:pb-[60px] lg:[--reserva-topo:430px]"
         >
+          <AcoesTopo papeis={sessao.papeis} />
           {children}
         </main>
       </div>
       <NavegacaoInferior abas={abas} />
-    </>
+    </ProvedorTour>
   );
 }
 
@@ -131,7 +171,8 @@ export async function CascaApp({
  * Casca do portal da enfermeira (PRD 20.4; telas.md, grupo enfermeira):
  * abas inferiores em qualquer largura, sem barra lateral, conteúdo
  * centralizado em até 720 px. O P38 preenche as telas; o P11 e o P12
- * acrescentam o que é offline.
+ * acrescentam o que é offline. O tour guiado também mora aqui (o da
+ * enfermeira e a parte final do tour de quem tem os dois portais).
  */
 export function CascaEnfermeira({
   sessao,
@@ -141,7 +182,7 @@ export function CascaEnfermeira({
   children: ReactNode;
 }) {
   return (
-    <>
+    <ProvedorTour papeis={sessao.papeis} usuarioId={sessao.usuarioId}>
       <a
         href="#conteudo"
         className="rounded-pilula bg-acao text-acao-texto fixed top-[-100px] left-4 z-[var(--z-aviso)] px-4 py-3 focus:top-2"
@@ -156,6 +197,6 @@ export function CascaEnfermeira({
         {children}
       </main>
       <NavegacaoInferior abas={abasDe(sessao.papeis)} sempre />
-    </>
+    </ProvedorTour>
   );
 }

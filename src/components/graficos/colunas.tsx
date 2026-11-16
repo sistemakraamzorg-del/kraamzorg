@@ -165,8 +165,13 @@ export function Colunas({
   const yZero = TOPO + teto * escala;
   // Poucas colunas ganham passo maior, para o gráfico não ficar estreito nem
   // ser ampliado (e o texto junto) além do tamanho natural.
+  // O rótulo do eixo x (ex: "26/10") é mono de 14 px, cerca de 8,4 unidades
+  // por caractere: a coluna precisa ser ao menos tão larga, senão um rótulo
+  // encosta ou sobrepõe o vizinho quando a fonte real é mais larga.
+  const maiorRotulo = Math.max(0, ...dados.map((d) => d.rotulo.length));
   const passo = Math.max(
     PASSO,
+    Math.ceil(maiorRotulo * 8.4) + 8,
     Math.floor(
       (LARGURA_MINIMA - MARGEM_ESQ - MARGEM_DIR) / Math.max(dados.length, 1),
     ),

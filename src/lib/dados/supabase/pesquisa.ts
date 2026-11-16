@@ -3,6 +3,7 @@ import { criarClienteServico } from "@/lib/db/cliente-servico";
 import type { Json } from "@/lib/db/types";
 import type {
   AberturaPesquisa,
+  EnfermeiraPesquisa,
   PerguntaPesquisa,
   PesquisaPublicaRepositorio,
   RespostasPesquisa,
@@ -63,6 +64,16 @@ function perguntas(valor: Json | undefined): PerguntaPesquisa[] {
   });
 }
 
+function enfermeiras(valor: Json | undefined): EnfermeiraPesquisa[] {
+  return (Array.isArray(valor) ? valor : []).flatMap((e) => {
+    const x = objeto(e);
+    const id = texto(x.id);
+    const nome = texto(x.nome);
+    if (!id || !nome) return [];
+    return [{ id, nome, papel: x.papel === "backup" ? "backup" : "titular" } as const];
+  });
+}
+
 export function aberturaPesquisaDoBanco(valor: Json): AberturaPesquisa {
   const r = objeto(valor);
   if (r.situacao === "limite") {
@@ -75,6 +86,7 @@ export function aberturaPesquisaDoBanco(valor: Json): AberturaPesquisa {
     situacao: "valido",
     nome: texto(r.nome),
     perguntas: perguntas(r.perguntas),
+    enfermeiras: enfermeiras(r.enfermeiras),
     textos: textos(r.textos),
   };
 }
@@ -120,9 +132,15 @@ export function criarPesquisaPublicaSupabase(): PesquisaPublicaRepositorio {
       return aberturaPesquisaDoBanco(exigir(resposta, "pesquisa_abrir"));
     },
     async enviar(token, respostas: RespostasPesquisa, origem) {
+      // A tela manda as enfermeiras escolhidas como "id,id"; o banco quer uma lista.
+      const { enfermeiras: escolhidas, ...demais } = respostas;
+      const lista =
+        typeof escolhidas === "string"
+          ? escolhidas.split(",").filter(Boolean)
+          : [];
       const resposta = await cliente().rpc("pesquisa_enviar", {
         p_token: token,
-        p_respostas: respostas as Json,
+        p_respostas: { ...demais, enfermeiras: lista } as Json,
         p_origem: origem ?? null,
       });
       return envioPesquisaDoBanco(exigir(resposta, "pesquisa_enviar"));

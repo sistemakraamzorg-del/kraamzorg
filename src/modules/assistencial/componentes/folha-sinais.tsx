@@ -25,7 +25,7 @@ import { textos } from "../checklist/textos";
  * etapa. A lista vem de `regra_alerta` (sinais sem campo avaliável no DOC 2)
  * e fica desligada até a coordenação clínica validá-la: enquanto o
  * parâmetro `seletor_sinais_doc3_ativo` for falso, a folha só manda ligar
- * para a supervisão médica. Escolhido o sinal, a conduta aprovada aparece
+ * para a coordenação clínica. Escolhido o sinal, a conduta aprovada aparece
  * na hora; registrar cria o alerta como qualquer outro (coordenação avisada
  * quando houver sinal, ocorrência privada se for saúde mental imediata).
  */

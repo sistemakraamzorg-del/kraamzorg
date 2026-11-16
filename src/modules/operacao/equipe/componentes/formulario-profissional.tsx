@@ -2,12 +2,16 @@
 
 import { useActionState } from "react";
 import { Botao } from "@/components/ui/botao";
+import { CampoSelecao } from "@/components/ui/campo-selecao";
 import { CampoTexto } from "@/components/ui/campo-texto";
 import { EscolhaMultipla } from "@/components/ui/escolha-multipla";
 import { EscolhaUnica } from "@/components/ui/escolha-unica";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import type { Regiao } from "@/lib/dados/tipos";
-import type { ProfissionalEquipe } from "@/lib/dados/tipos-equipe";
+import type {
+  LoginVinculavel,
+  ProfissionalEquipe,
+} from "@/lib/dados/tipos-equipe";
 import { acaoSalvarProfissional } from "../acoes";
 import { estadoInicialEquipe } from "../estado-acoes";
 import { ROTULO_FUNCAO, ROTULO_VINCULO } from "../textos";
@@ -16,16 +20,23 @@ import { textoDeCentavos } from "../valores";
 /**
  * Cadastro da profissional (P37 item 1): conselho e UF, regiões, vínculo,
  * valor da hora e ajuda de deslocamento (em reais na tela, centavos no
- * banco). Salvar leva ao cadastro da profissional com a confirmação. O
- * acesso ao portal (usuário) é ligado pela diretoria; aqui a ligação que já
- * existe só é preservada.
+ * banco). Salvar leva ao cadastro da profissional com a confirmação.
+ *
+ * Login da profissional (Revisão 1, item 9): escolhido entre as pessoas com
+ * papel de enfermeira ou coordenação ainda sem cadastro. É por ele que a
+ * enfermeira vê as famílias designadas a ela. A coordenação liga um login
+ * ao cadastro vazio; trocar ou tirar um login já ligado é só da diretoria (o
+ * banco recusa). Se a lista não carregar (`logins` null), o login atual só é
+ * preservado.
  */
 export function FormularioProfissional({
   profissional,
   regioes,
+  logins,
 }: {
   profissional?: ProfissionalEquipe;
   regioes: Regiao[];
+  logins: LoginVinculavel[] | null;
 }) {
   const [estado, acao, enviando] = useActionState(
     acaoSalvarProfissional,
@@ -39,7 +50,7 @@ export function FormularioProfissional({
       {profissional ? (
         <input type="hidden" name="id" value={profissional.id} />
       ) : null}
-      {profissional?.usuarioId ? (
+      {logins === null && profissional?.usuarioId ? (
         <input type="hidden" name="usuarioId" value={profissional.usuarioId} />
       ) : null}
 
@@ -106,6 +117,28 @@ export function FormularioProfissional({
         erro={campos.telefone}
         descricao="Com o + e o código do país, sem espaços."
       />
+
+      {logins === null ? (
+        <p className="text-tinta-70 text-[12.5px] leading-[1.6]">
+          A lista de logins não carregou agora. O login da profissional fica
+          como está; recarregue a página para trocar.
+        </p>
+      ) : (
+        <CampoSelecao
+          rotulo="Login da profissional"
+          name="usuarioId"
+          vazio="Sem login ligado"
+          defaultValue={profissional?.usuarioId ?? ""}
+          opcoes={logins.map((l) => ({ valor: l.usuarioId, rotulo: l.nome }))}
+          opcional
+          erro={campos.usuarioId}
+          descricao={
+            logins.length === 0
+              ? "Ninguém com papel de enfermeira ou coordenação está sem cadastro. A diretoria inclui o papel em Sessões e acessos."
+              : "É por este login que a enfermeira vê as famílias designadas a ela. Trocar ou tirar um login já ligado é só com a diretoria."
+          }
+        />
+      )}
 
       <EscolhaMultipla
         rotulo="Regiões em que atende"

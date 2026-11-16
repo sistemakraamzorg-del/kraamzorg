@@ -87,7 +87,7 @@ function parametrosDoBanco(valor: Json | undefined): ParametrosChecklist {
   return {
     transcricaoAudioAtiva: booleano(p.transcricao_audio_ativa, false),
     seletorSinaisAtivo: booleano(p.seletor_sinais_doc3_ativo, false),
-    supervisaoTelefone: texto(p.supervisao_medica_telefone) ?? "",
+    coordenacaoTelefone: texto(p.coordenacao_clinica_telefone) ?? "",
     audioUrlAssinadaSegundos: numero(p.audio_url_assinada_segundos) ?? 60,
     audio: {
       duracaoMaxSeg: numero(audio.duracao_max_seg) ?? 0,
@@ -333,8 +333,8 @@ export function criarAssistencialSupabase(
       };
     },
 
-    async telefoneSupervisao() {
-      const resposta = await rpcPendente(cliente, "supervisao_medica_telefone", {});
+    async telefoneCoordenacao() {
+      const resposta = await rpcPendente(cliente, "coordenacao_clinica_telefone", {});
       return typeof resposta === "string" ? resposta : "";
     },
 

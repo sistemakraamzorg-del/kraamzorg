@@ -43,6 +43,8 @@ export async function acaoPedirLinkPortal(
     const publico = await obterRelacaoPublica();
     const busca = await publico.localizarAcessoPortal(email, origem);
     if (busca.situacao === "limite") return { situacao: "limite" };
+    // [Revisão 1] Acesso externo fechado: a família é avisada, sem e-mail.
+    if (busca.situacao === "fechado") return { situacao: "fechado" };
     if (busca.situacao !== "ok") return { situacao: "enviado" };
 
     if (modoDados() === "demonstracao") {

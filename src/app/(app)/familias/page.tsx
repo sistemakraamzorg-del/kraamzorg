@@ -9,7 +9,12 @@ import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { ListaFamilias } from "@/modules/crm/ficha/componentes/lista-familias";
 import { listarFamiliasTela } from "@/modules/crm/ficha/dados";
-import { ORDENS, type OrdemFamilias } from "@/modules/crm/ficha/lista-familias";
+import {
+  FILTROS_FASE,
+  ORDENS,
+  type FiltroFase,
+  type OrdemFamilias,
+} from "@/modules/crm/ficha/lista-familias";
 import type { FamiliaListaTela } from "@/modules/crm/ficha/tipos";
 
 export const metadata: Metadata = { title: "Famílias · Kraamzorg OS" };
@@ -44,6 +49,10 @@ export default async function PaginaFamilias({
   const ordem = ORDENS.some((o) => o.valor === ordemPedida)
     ? (ordemPedida as OrdemFamilias)
     : "nome";
+  const fasePedida = texto(pesquisa, "fase");
+  const filtro = FILTROS_FASE.some((f) => f.valor === fasePedida)
+    ? (fasePedida as FiltroFase)
+    : "todas";
 
   let familias: FamiliaListaTela[] = [];
   let resultadoBusca: FamiliaListaTela[] | undefined;
@@ -61,6 +70,7 @@ export default async function PaginaFamilias({
     <>
       <CabecalhoTela
         titulo="Famílias"
+        subtitulo="Busque pelo nome ou pelo telefone e abra a ficha da família. Cada ficha reúne a linha do tempo, o comercial e as conversas."
         lateral={
           <Botao
             asChild
@@ -68,7 +78,7 @@ export default async function PaginaFamilias({
             tamanho="compacto"
             iconeEsquerda={<Kanban aria-hidden="true" className="size-4" />}
           >
-            <Link href="/pipeline">Ver pelo pipeline</Link>
+            <Link href="/pipeline">Ver por etapa da venda</Link>
           </Botao>
         }
       />
@@ -87,7 +97,7 @@ export default async function PaginaFamilias({
             nivelTitulo="h2"
             ilustracao={<ChaveDeCasa tamanho={104} />}
             titulo="Nenhuma família cadastrada ainda"
-            texto="Quando a primeira família chegar pela Isadora ou for cadastrada no pipeline, ela entra nesta lista, com a ficha a um toque."
+            texto="Quando a primeira família chegar pela Isadora ou for cadastrada em Vendas, ela entra nesta lista, com a ficha a um toque."
           />
         ) : (
           <ListaFamilias
@@ -95,6 +105,7 @@ export default async function PaginaFamilias({
             buscaInicial={busca ?? ""}
             resultadoBusca={resultadoBusca}
             ordemInicial={ordem}
+            filtroInicial={filtro}
             truncada={familias.length >= LIMITE_LISTA}
           />
         )}

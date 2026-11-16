@@ -1,11 +1,19 @@
 import type { Metadata } from "next";
-import { BookOpen, ChartColumn, Clock3, Settings2 } from "lucide-react";
+import Link from "next/link";
+import { z } from "zod";
 import { CabecalhoTela } from "@/components/shell/cabecalho-tela";
-import { TileIcone } from "@/components/ui/tile-icone";
-import type { Tom } from "@/components/ui/tons";
-import { cn } from "@/lib/utils";
+import { AbasPilula } from "@/components/ui/abas-pilula";
+import { Botao } from "@/components/ui/botao";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { exigirSessao } from "@/lib/auth/sessao";
+import { listarConversasTela } from "@/modules/agente/conversas/dados";
+import { obterConversaTela } from "@/modules/agente/conversa-detalhe/dados";
+import type { ConversaDetalheTela } from "@/modules/agente/conversa-detalhe/dados";
+import { listarFilaTela } from "@/modules/agente/transferencias/dados";
+import type {
+  ConversaComPausa,
+  TransferenciaTela,
+} from "@/modules/agente/tipos";
 import { obterBaseConhecimentoTela } from "@/modules/agente/base-conhecimento/dados";
 import { PainelBaseConhecimento } from "@/modules/agente/base-conhecimento/componentes/painel-base-conhecimento";
 import {
@@ -13,177 +21,217 @@ import {
   obterMetricasTela,
   periodoPadrao,
 } from "@/modules/agente/metricas/dados";
-import { PainelMetricas } from "@/modules/agente/metricas/componentes/painel-metricas";
 import { obterRegraRetomadaTela } from "@/modules/agente/regras-retomada/dados";
 import { PainelRegraRetomada } from "@/modules/agente/regras-retomada/componentes/painel-regra-retomada";
+import {
+  AbaConversas,
+  AbaHandoffs,
+  AbaLimites,
+  AbaMetricas,
+  AbaSolicitacoes,
+} from "@/modules/agente/abas/abas-isadora";
 
 export const metadata: Metadata = { title: "Isadora · Kraamzorg OS" };
 
-/**
- * Cada assunto da Isadora num bloco com a cor do que ele é (DESIGN.md,
- * 2.5): os ajustes são o agora (dourado), a retomada é tempo (lavanda), os
- * números são das conversas (argila), a base é o que já foi guardado
- * (areia). O título leva o assunto num tile.
- */
-const FUNDO_SECAO: Record<Tom, string> = {
-  dourado: "bg-dourado-claro",
-  lavanda: "bg-lavanda-clara",
-  argila: "bg-argila-clara",
-  areia: "bg-areia-clara",
-  salvia: "bg-salvia-clara",
-};
+const ABAS = [
+  "conversas",
+  "handoffs",
+  "solicitacoes",
+  "metricas",
+  "limites",
+] as const;
+type Aba = (typeof ABAS)[number];
 
-function Secao({
-  titulo,
-  texto,
-  icone,
-  tom,
-  className,
-  children,
+const sucesso = <T,>(v: T) => ({ ok: true as const, v });
+const falha = () => ({ ok: false as const, v: null });
+
+/**
+ * Tela da Isadora (P27; PRD 11) nas abas do HTML da cliente: Conversas,
+ * Handoffs, Solicitações, Métricas, Limites e FAQs. A aba mora na URL
+ * (`?aba=`). [v4.5] O modo, a lista de teste, as pausas e a janela de
+ * retomada são parâmetros do agente, mantidos pela equipe de implantação.
+ * A pausa e o "devolver à Isadora" ficam na conversa, e a fila completa em
+ * `/conversas?filtro=esperando`. Dono: P27.
+ */
+export default async function PaginaAgente({
+  searchParams,
 }: {
-  titulo: string;
-  texto?: string;
-  icone: React.ReactNode;
-  tom: Tom;
-  className?: string;
-  children: React.ReactNode;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  return (
-    <section
-      className={cn(
-        "rounded-3 flex min-w-0 flex-col gap-4 p-5 lg:p-6",
-        FUNDO_SECAO[tom],
-        className,
-      )}
-    >
-      <div className="flex items-start gap-3">
-        <TileIcone tom={tom} forma="quadrado">
-          {icone}
-        </TileIcone>
-        <div className="flex flex-col gap-1">
-          <h2 className="font-titulo text-2 text-texto font-medium">
-            {titulo}
-          </h2>
-          {texto ? <p className="text-apoio text-texto-2">{texto}</p> : null}
-        </div>
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/**
- * Painel da Isadora no CRM (P27 itens 1, 4 e 5; PRD 11.3, 11.4, 11.12 e
- * 20.5): textos de retomada, base de conhecimento e métricas. [v4.5] O modo,
- * a lista de teste, as pausas e a janela de retomada são parâmetros do
- * agente, mantidos pela equipe de implantação: a tela só explica isso.
- * Conversas e transferências ficam juntas em `/conversas` (item 1 e 2; a
- * fila é o filtro "Esperando alguém", e `/transferencias` leva para lá).
- * Dono: P27.
- */
-export default async function PaginaAgente() {
   const sessao = await exigirSessao("/agente");
   const ehDiretoria = sessao.papeis.includes("diretoria");
+  const pesquisa = await searchParams;
+  const bruto = Array.isArray(pesquisa.aba) ? pesquisa.aba[0] : pesquisa.aba;
+  const aba: Aba = ABAS.find((a) => a === bruto) ?? "conversas";
+  const pedida = Array.isArray(pesquisa.c) ? pesquisa.c[0] : pesquisa.c;
 
-  const [regraR, baseR, metricasR] = await Promise.all([
-    obterRegraRetomadaTela().then(
-      (v) => ({ ok: true as const, v }),
-      () => ({ ok: false as const, v: null }),
+  const [conversasR, filaR] = await Promise.all([
+    listarConversasTela().then(
+      (v) => sucesso<ConversaComPausa[]>(v),
+      () => ({ ok: false as const, v: null as ConversaComPausa[] | null }),
     ),
-    obterBaseConhecimentoTela().then(
-      (v) => ({ ok: true as const, v }),
-      () => ({ ok: false as const, v: null }),
-    ),
-    (async () => {
-      const { desde, ate } = periodoPadrao();
-      return obterMetricasTela(desde, ate);
-    })().then(
-      (v) => ({ ok: true as const, v }),
-      () => ({ ok: false as const, v: null }),
+    listarFilaTela().then(
+      (v) => sucesso<TransferenciaTela[]>(v),
+      () => ({ ok: false as const, v: null as TransferenciaTela[] | null }),
     ),
   ]);
-  const regra = regraR.v;
-  const base = baseR.v;
-  const metricas = metricasR.v;
-  const carregouTudo = regraR.ok && baseR.ok && metricasR.ok;
+  const conversas = conversasR.v;
+  const fila = filaR.v;
+  const contar = (s: ConversaComPausa["situacao"]) =>
+    conversas ? conversas.filter((c) => c.situacao === s).length : null;
+  const recentes = (conversas ?? [])
+    .filter((c) => c.situacao !== "nao_lead")
+    .sort((a, b) =>
+      (b.ultimaEntradaEm ?? b.ultimaSaidaEm ?? "").localeCompare(
+        a.ultimaEntradaEm ?? a.ultimaSaidaEm ?? "",
+      ),
+    )
+    .slice(0, 12);
+
+  let selecionadaId: string | null = null;
+  let detalhe: ConversaDetalheTela | null = null;
+  if (aba === "conversas" && recentes.length > 0) {
+    const valida =
+      pedida && z.uuid().safeParse(pedida).success
+        ? recentes.find((c) => c.id === pedida)
+        : undefined;
+    selecionadaId = (valida ?? recentes[0])?.id ?? null;
+    if (selecionadaId)
+      detalhe = await obterConversaTela(selecionadaId).catch(() => null);
+  }
+
+  let painel: React.ReactNode = null;
+  let faltouAlgo = !conversasR.ok || !filaR.ok;
+
+  if (aba === "metricas") {
+    const [metricasR, limiar] = await Promise.all([
+      (async () => {
+        const { desde, ate } = periodoPadrao();
+        return obterMetricasTela(desde, ate);
+      })().then(sucesso, falha),
+      obterLimiarAmostra().catch(() => null),
+    ]);
+    painel = (
+      <AbaMetricas
+        contadores={{
+          esperando: fila ? fila.length : null,
+          isadora: contar("isadora"),
+          equipe: contar("equipe"),
+          pausada: contar("pausada"),
+        }}
+        metricas={metricasR.v}
+        limiarAmostra={limiar}
+      />
+    );
+  } else if (aba === "limites") {
+    const [regraR, baseR] = await Promise.all([
+      obterRegraRetomadaTela().then(sucesso, falha),
+      obterBaseConhecimentoTela().then(sucesso, falha),
+    ]);
+    const vazio = (t: string) => (
+      <p className="text-tinta-50 text-[12.5px]">{t}</p>
+    );
+    painel = (
+      <AbaLimites
+        ajustes={
+          <p className="text-tinta-70 text-[12.5px] leading-[1.6]">
+            Os horários em que ela responde, os números de teste, as pausas, a
+            retomada e a agenda são ajustados pela equipe técnica, fora do
+            sistema, para a Isadora nunca falar com uma família por um número
+            trocado sem querer. Para pedir uma mudança, fale com a equipe
+            técnica.
+          </p>
+        }
+        retomada={
+          <div className="flex flex-col gap-3">
+            <p className="text-tinta-50 text-[11.5px]">
+              A Isadora manda uma única mensagem para retomar a conversa. As
+              retomadas de 3 e de 14 dias depois viram tarefa para a equipe.
+            </p>
+            {regraR.v ? (
+              <PainelRegraRetomada regra={regraR.v} />
+            ) : (
+              vazio("Não foi possível carregar esta regra agora.")
+            )}
+          </div>
+        }
+        base={
+          baseR.v ? (
+            <PainelBaseConhecimento base={baseR.v} podeAprovar={ehDiretoria} />
+          ) : (
+            vazio("Não foi possível carregar a base agora.")
+          )
+        }
+      />
+    );
+  } else if (aba === "handoffs") {
+    painel = <AbaHandoffs fila={fila} />;
+  } else if (aba === "solicitacoes") {
+    painel = <AbaSolicitacoes />;
+    faltouAlgo = false;
+  } else {
+    painel = (
+      <AbaConversas
+        conversas={recentes.length > 0 ? recentes : conversas}
+        selecionadaId={selecionadaId}
+        detalhe={detalhe}
+      />
+    );
+  }
 
   return (
     <>
       <CabecalhoTela
+        sobretitulo="Atendimento"
         titulo="Isadora"
-        subtitulo="Retomada, base de conhecimento e os números do mês."
+        subtitulo="Quem espera uma resposta da equipe e como estão as conversas."
+        lateral={
+          <Botao asChild tamanho="compacto">
+            <Link href="/conversas?filtro=esperando">Ver quem espera</Link>
+          </Botao>
+        }
       />
-      <div className="flex flex-col gap-6 pt-6">
-        {!carregouTudo ? (
+      <div className="flex flex-col gap-3.5 pt-5">
+        {faltouAlgo ? (
           <FaixaAlerta variante="erro" titulo="Alguma parte não carregou agora">
             Confira a conexão e recarregue a página. Se continuar, avise a
             equipe técnica.
           </FaixaAlerta>
         ) : null}
-
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
-          <Secao
-            icone={<Settings2 />}
-            tom="dourado"
-            titulo="Ajustes da Isadora"
-            texto="Quando ela responde, a lista de teste, as pausas, a retomada e a agenda."
-          >
-            <p className="text-corpo text-texto">
-              Esses ajustes são feitos pela equipe de implantação, fora do
-              aplicativo, para a Isadora nunca falar com uma família por um
-              número trocado sem querer. Para pedir uma mudança, fale com a
-              equipe de implantação.
-            </p>
-          </Secao>
-
-          <Secao
-            icone={<Clock3 />}
-            tom="lavanda"
-            titulo="Retomada de quem parou de responder"
-            texto="A Isadora manda uma única mensagem de retomada. D+3 e D+14 continuam como tarefa humana."
-          >
-            {regra ? (
-              <PainelRegraRetomada regra={regra} />
-            ) : (
-              <p className="text-apoio text-texto-2">
-                Não foi possível carregar esta regra agora.
-              </p>
-            )}
-          </Secao>
-        </div>
-
-        <Secao
-          icone={<ChartColumn />}
-          tom="argila"
-          titulo="Números do mês"
-          texto="Últimos 30 dias, cada número ao lado da meta combinada para os primeiros 60 dias."
-        >
-          {metricas ? (
-            <PainelMetricas
-              metricas={metricas}
-              limiarAmostra={await obterLimiarAmostra()}
-            />
-          ) : (
-            <p className="text-apoio text-texto-2">
-              Não foi possível carregar as métricas agora.
-            </p>
-          )}
-        </Secao>
-
-        <Secao
-          icone={<BookOpen />}
-          tom="areia"
-          titulo="Base de conhecimento"
-          texto="O que a Isadora pode responder. Só o que está aprovado entra na próxima atualização."
-        >
-          {base ? (
-            <PainelBaseConhecimento base={base} podeAprovar={ehDiretoria} />
-          ) : (
-            <p className="text-apoio text-texto-2">
-              Não foi possível carregar a base agora.
-            </p>
-          )}
-        </Secao>
+        <AbasPilula
+          rotulo="Seções da Isadora"
+          ativa={aba}
+          larga="celular"
+          abas={[
+            {
+              valor: "conversas",
+              rotulo: "Conversas",
+              href: "/agente?aba=conversas",
+            },
+            {
+              valor: "handoffs",
+              rotulo: "Transferências",
+              href: "/agente?aba=handoffs",
+              contador: fila ? fila.length : undefined,
+            },
+            {
+              valor: "solicitacoes",
+              rotulo: "Solicitações",
+              href: "/agente?aba=solicitacoes",
+            },
+            {
+              valor: "metricas",
+              rotulo: "Números",
+              href: "/agente?aba=metricas",
+            },
+            {
+              valor: "limites",
+              rotulo: "O que ela responde",
+              href: "/agente?aba=limites",
+            },
+          ]}
+        />
+        {painel}
       </div>
     </>
   );

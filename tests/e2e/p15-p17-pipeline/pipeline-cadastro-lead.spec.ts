@@ -13,9 +13,9 @@ test("comercial cadastra um lead manual, que nasce em Novo", async ({
   await page.goto("/pipeline?pipeline=1");
   await semViolacaoGrave(page);
 
-  await page.getByRole("button", { name: "Cadastrar lead" }).click();
+  await page.getByRole("button", { name: "Cadastrar família" }).click();
   await expect(
-    page.getByRole("heading", { name: "Cadastrar lead" }),
+    page.getByRole("heading", { name: "Cadastrar família" }),
   ).toBeVisible();
 
   await page.getByLabel("Nome da família").fill("Família Teste E2E Cadastro");
@@ -25,7 +25,7 @@ test("comercial cadastra um lead manual, que nasce em Novo", async ({
   await page.getByRole("button", { name: "Cadastrar", exact: true }).click();
 
   await expect(
-    page.getByRole("heading", { name: "Cadastrar lead" }),
+    page.getByRole("heading", { name: "Cadastrar família" }),
   ).toBeHidden();
   // Lista (celular) e quadro (computador) coexistem no DOM; só um aparece.
   await expect(
@@ -39,13 +39,13 @@ test("sem preencher o nome da família, o navegador não deixa enviar", async ({
   await entrarComo(page, "Comercial");
   await page.goto("/pipeline?pipeline=1");
 
-  await page.getByRole("button", { name: "Cadastrar lead" }).click();
+  await page.getByRole("button", { name: "Cadastrar família" }).click();
   await page.getByLabel("Nome do contato").fill("Patrícia");
   await page.getByLabel("Telefone do contato").fill("11912345678");
   await page.getByRole("button", { name: "Cadastrar", exact: true }).click();
 
   // O diálogo continua aberto: o campo obrigatório barrou o envio.
   await expect(
-    page.getByRole("heading", { name: "Cadastrar lead" }),
+    page.getByRole("heading", { name: "Cadastrar família" }),
   ).toBeVisible();
 });

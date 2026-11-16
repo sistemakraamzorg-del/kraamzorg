@@ -10,9 +10,10 @@ export type EstadoNota =
 export interface NotaResumo {
   id: string;
   cobrancaId: string;
-  contratoId: string;
-  familiaId: string;
-  familiaNome: string;
+  /** Nulos para quem só tem o papel contadora (migration 0066): ela vê o tomador, não a família. */
+  contratoId: string | null;
+  familiaId: string | null;
+  familiaNome: string | null;
   /** Quem paga é o tomador da nota (C-10): pode não ser a gestante. */
   tomadorNome: string | null;
   parcela: number;
@@ -45,9 +46,10 @@ export interface ListaNotas {
 export interface NotaDetalhe {
   id: string;
   cobrancaId: string;
-  contratoId: string;
-  familiaId: string;
-  familiaNome: string;
+  /** Nulos para quem só tem o papel contadora (migration 0066): ela vê o tomador, não a família. */
+  contratoId: string | null;
+  familiaId: string | null;
+  familiaNome: string | null;
   tomadorNome: string | null;
   tomadorTemCpf: boolean;
   parcela: number;
@@ -77,7 +79,7 @@ export interface NotaDetalhe {
 export interface DadosEmissaoNota {
   notaId: string;
   cobrancaId: string;
-  familiaId: string;
+  familiaId: string | null;
   status: EstadoNota;
   valorCentavos: number;
   codigoServico: string;

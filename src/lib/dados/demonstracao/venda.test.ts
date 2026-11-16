@@ -390,7 +390,7 @@ describe("reunião marcada pela Isadora (P25b, D-19 e D-20)", () => {
 });
 
 describe("proposta e formulário seguro (P30)", () => {
-  async function propostaDaGruta(condicaoId: string | null) {
+  async function propostaDaGruta(condicaoId: string | null, descontoPct = 0) {
     const { venda } = repos("comercial", "aal2");
     const gruta = familiaPorNome("Gruta").id;
     const oportunidadeId = (await venda.oportunidadeDaFamilia(gruta))!;
@@ -404,8 +404,8 @@ describe("proposta e formulário seguro (P30)", () => {
       paraQuem: "propria",
       pagadorPessoaId: null,
       pagadorNome: null,
-      descontoPct: 0,
-      descontoMotivo: null,
+      descontoPct,
+      descontoMotivo: descontoPct > 0 ? "Família indicada por parceira" : null,
     });
     return { venda, oportunidadeId, salva };
   }
@@ -418,11 +418,33 @@ describe("proposta e formulário seguro (P30)", () => {
     expect(salva.precisaAprovacao).toBe(false);
   });
 
-  it("condição com aprovação barra o link até a diretoria aprovar", async () => {
-    const pix = CONDICOES.find((c) => c.requerAprovacao)!;
+  it("Pix 5% entra sem aprovação (Revisão 1)", async () => {
+    const pix = CONDICOES.find((c) => c.nome === "Pix à vista")!;
     const { venda, oportunidadeId, salva } = await propostaDaGruta(pix.id);
-    expect(salva.precisaAprovacao).toBe(true);
+    expect(salva.precisaAprovacao).toBe(false);
     expect(salva.conta.descontoCentavos).toBe(21000);
+    const link = await venda.gerarLinkFormulario(oportunidadeId);
+    expect(link.estagioP2).toBe("ganho");
+  });
+
+  it("taxa proporcional aos dias: 12 dias pagam o dobro da taxa de 6", async () => {
+    const { venda } = repos("comercial", "aal2");
+    const gruta = familiaPorNome("Gruta").id;
+    const oportunidadeId = (await venda.oportunidadeDaFamilia(gruta))!;
+    const proposta = await venda.obterProposta(oportunidadeId);
+    const taxa = (nome: string) =>
+      proposta.pacotes.find((p) => p.nome === nome)!.taxaCentavos;
+    expect(taxa("Essencial")).toBe(35000);
+    expect(taxa("Continuado")).toBe(70000);
+    expect(proposta.pacotes.every((p) => p.parcelasMaxSemJuros === 4)).toBe(
+      true,
+    );
+  });
+
+  it("desconto fora da tabela barra o link até a diretoria aprovar", async () => {
+    const { venda, oportunidadeId, salva } = await propostaDaGruta(null, 10);
+    expect(salva.precisaAprovacao).toBe(true);
+    expect(salva.conta.descontoCentavos).toBe(42000);
     await expect(venda.gerarLinkFormulario(oportunidadeId)).rejects.toThrow(
       /venda:desconto_sem_aprovacao/,
     );
@@ -577,9 +599,22 @@ describe("paridade com o seed", () => {
     }
   });
 
+  // Parâmetro criado por migration (0050) não está no seed: procura lá também.
+  const migration0050 = readFileSync(
+    path.join(
+      process.cwd(),
+      "supabase",
+      "migrations",
+      "0050_ajustes_revisao1.sql",
+    ),
+    "utf8",
+  );
+
   it("os parâmetros da venda são os mesmos do seed", () => {
     for (const [chave, valor] of Object.entries(PARAMETROS_VENDA)) {
-      const achado = new RegExp(`\\('${chave}', '([^']+)'`).exec(seed);
+      const achado = new RegExp(`\\('${chave}', '([^']+)'`).exec(
+        seed + migration0050,
+      );
       expect(achado, chave).not.toBeNull();
       expect(JSON.parse(achado![1]!), chave).toEqual(valor);
     }

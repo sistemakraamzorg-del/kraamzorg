@@ -278,6 +278,12 @@ export interface PedidoProfissional {
   usuarioId?: string | null;
 }
 
+/** Login que pode ser ligado ao cadastro de uma profissional (0057). */
+export interface LoginVinculavel {
+  usuarioId: string;
+  nome: string;
+}
+
 export interface PedidoDocumento {
   id?: string | null;
   profissionalId: string;
