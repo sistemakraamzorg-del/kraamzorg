@@ -2,7 +2,10 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { despacharNotificacao } from "@/modules/mensageria/notificacoes/despachar";
-import { obterPreferenciasRepositorio } from "@/modules/mensageria/notificacoes/preferencias";
+import {
+  areaLigadaPara,
+  obterPreferenciasRepositorio,
+} from "@/modules/mensageria/notificacoes/preferencias";
 
 export const runtime = "nodejs";
 
@@ -37,6 +40,8 @@ const corpoSchema = z.object({
   emails: z.array(z.email()).max(20).optional(),
   /** Notificação de uma pessoa só: aplica as preferências dela (P18 item 3). */
   usuarioId: z.uuid().optional(),
+  /** [v4.8] Área do aviso (`notificacao.area`); sem ela, o aviso sai sempre. */
+  area: z.string().trim().min(1).max(60).optional(),
 });
 
 function segredoValido(recebido: string | null): boolean {
@@ -73,6 +78,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     emails: corpo.data.emails,
     preferencias,
     usuarioId: corpo.data.usuarioId,
+    // Só aviso de uma pessoa respeita a área; aviso a grupo ou papel sai sempre.
+    areaDesligada: corpo.data.usuarioId
+      ? !(await areaLigadaPara(corpo.data.usuarioId, corpo.data.area))
+      : false,
   });
 
   return NextResponse.json({ resultados });

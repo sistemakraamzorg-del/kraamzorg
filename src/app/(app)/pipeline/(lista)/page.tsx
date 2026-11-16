@@ -127,22 +127,25 @@ export default async function PaginaPipeline({
   try {
     const { configuracoes, usuarios } = await obterRepositorios();
     if (aba <= 2) {
+      // [v4.8, ação 52] As três consultas saem juntas; antes a lista de
+      // pessoas vinha primeiro, sozinha, e as outras duas esperavam por ela.
+      // Nome do responsável só para a Lista e a Tabela; sem permissão de listar, a coluna fica em branco.
+      const usuariosP =
+        visao !== "kanban"
+          ? usuarios.listarUsuarios().catch(() => [])
+          : Promise.resolve([]);
+      let listaUsuarios: Awaited<typeof usuariosP>;
+      [cartoes, regioes, listaUsuarios, colunasP2] = await Promise.all([
+        listarPipelineTela(filtro),
+        configuracoes.listarRegioes(),
+        usuariosP,
+        pipeline === 2 ? lerColunasPipeline() : undefined,
+      ]);
       if (visao !== "kanban") {
-        // Nome do responsável só para a Lista e a Tabela; sem permissão de listar, a coluna fica em branco.
-        try {
-          for (const u of await usuarios.listarUsuarios())
-            nomesResponsaveis.set(u.id, u.nome);
-        } catch {
-          /* coluna Responsável sem nomes */
-        }
+        for (const u of listaUsuarios) nomesResponsaveis.set(u.id, u.nome);
         if (sessao.usuarioId && !nomesResponsaveis.has(sessao.usuarioId))
           nomesResponsaveis.set(sessao.usuarioId, "Você");
       }
-      [cartoes, regioes, colunasP2] = await Promise.all([
-        listarPipelineTela(filtro),
-        configuracoes.listarRegioes(),
-        pipeline === 2 ? lerColunasPipeline() : undefined,
-      ]);
     } else if (aba === 3) {
       const regiaoId = texto(pesquisa, "regiaoId");
       [leitura, regioes] = await Promise.all([

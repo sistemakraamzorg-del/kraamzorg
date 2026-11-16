@@ -15,6 +15,7 @@ import type {
   EstagioPosVenda,
   ListaPosVenda,
   PosVendaItem,
+  RespostasPosVenda,
 } from "@/lib/dados/tipos-ocorrencia";
 import { formatarData, formatarDataHora } from "@/lib/formatacao";
 import { nomeMes } from "@/lib/gestao/formato";
@@ -29,6 +30,7 @@ import {
   acaoAvancarPosVenda,
   acaoGerarLinkPesquisa,
   acaoMarcarPesquisaEnviada,
+  acaoRespostasPosVenda,
 } from "../acoes";
 import {
   estadoInicialOcorrencia,
@@ -49,6 +51,83 @@ import {
  * página `/pesquisa/<código>`. Família em estado sensível ou que pediu para não
  * ser contatada não recebe pesquisa: o cartão diz isso e some o botão.
  */
+
+/**
+ * [v4.8] Tudo o que a família escreveu na pesquisa, pergunta por pergunta
+ * (PRD 6.6): a Kraamzorg lê a resposta inteira, não só a nota. As respostas
+ * só vêm do servidor quando a pessoa pede, e o banco registra a leitura.
+ */
+function TodasAsRespostas({ posVendaId }: { posVendaId: string }) {
+  const [aberto, definirAberto] = React.useState(false);
+  const [dados, definirDados] = React.useState<RespostasPosVenda | null>(null);
+  const [erro, definirErro] = React.useState<string | null>(null);
+  const [carregando, iniciar] = React.useTransition();
+  const idPainel = React.useId();
+
+  function alternar() {
+    if (aberto) {
+      definirAberto(false);
+      return;
+    }
+    definirAberto(true);
+    if (dados) return;
+    definirErro(null);
+    iniciar(async () => {
+      const r = await acaoRespostasPosVenda(posVendaId);
+      if (r.respostas) definirDados(r.respostas);
+      else definirErro(r.erro ?? "Não deu para abrir as respostas agora.");
+    });
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      <Botao
+        variante="secundario"
+        tamanho="compacto"
+        className="self-start"
+        aria-expanded={aberto}
+        aria-controls={idPainel}
+        carregando={carregando}
+        onClick={alternar}
+      >
+        {aberto ? "Fechar as respostas" : "Ver todas as respostas"}
+      </Botao>
+      <div id={idPainel} hidden={!aberto}>
+        {erro ? <FaixaAlerta variante="erro" titulo={erro} /> : null}
+        {dados ? (
+          <dl className="rounded-2 bg-areia-clara flex flex-col gap-3 px-4 py-3">
+            {dados.itens.length === 0 ? (
+              <p className="text-apoio text-texto-2">
+                A família enviou a pesquisa sem escrever nas perguntas abertas.
+              </p>
+            ) : (
+              dados.itens.map((r) => (
+                <div key={r.id} className="flex flex-col gap-0.5">
+                  <dt className="text-apoio text-texto-2">
+                    {r.pergunta ?? "Pergunta que saiu do formulário"}
+                  </dt>
+                  <dd className="text-corpo text-texto wrap-anywhere whitespace-pre-line">
+                    {r.resposta}
+                  </dd>
+                </div>
+              ))
+            )}
+            {dados.enfermeiras.length > 0 ? (
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-apoio text-texto-2">
+                  Enfermeiras que a família indicou
+                </dt>
+                <dd className="text-corpo text-texto">
+                  {dados.enfermeiras.map((e) => e.nome).join(", ")}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+        ) : null}
+      </div>
+    </div>
+  );
+}
 
 function ItemPosVenda({ item }: { item: PosVendaItem }) {
   const [estado, definirEstado] = React.useState<EstadoAcaoOcorrencia>(
@@ -165,6 +244,9 @@ function ItemPosVenda({ item }: { item: PosVendaItem }) {
         <p className="text-apoio text-texto-2">
           {fraseProximoPasso(item.estagio)}
         </p>
+      ) : null}
+      {item.pesquisaRespondidaEm ? (
+        <TodasAsRespostas posVendaId={item.id} />
       ) : null}
 
       {bloqueada ? (

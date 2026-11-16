@@ -66,6 +66,12 @@ import type { Database } from "./types";
  *   token, a validade e o limite de tentativas por dentro e devolve só o
  *   caminho do PDF (src/lib/dados/supabase/link-evolucao.ts).
  *
+ * [v4.8] "rotas_internas": as rotas que o banco chama por pg_net, sem sessão
+ *   de usuário e com segredo no cabeçalho. `/api/interno/notificar` pergunta
+ *   se a pessoa desligou a área do aviso (public.notificacao_area_ligada) e
+ *   `/api/interno/automacao/pesquisa` envia a pesquisa sozinha
+ *   (public.pesquisa_envio_preparar, _liberado e _registrar), tudo da 0078.
+ *
  * Rotas de webhook e jobs futuros (P18) acrescentam o próprio motivo aqui
  * quando chegarem. O teste src/lib/db/cliente-servico.test.ts falha se um
  * arquivo fora da lista de autorizados importar este módulo.
@@ -82,7 +88,8 @@ export type MotivoClienteServico =
   | "webhook_whatsapp"
   | "saude_sistema"
   | "push_servidor"
-  | "link_evolucao";
+  | "link_evolucao"
+  | "rotas_internas";
 
 export function criarClienteServico(motivo: MotivoClienteServico) {
   const chave = process.env.SUPABASE_SERVICE_ROLE_KEY;

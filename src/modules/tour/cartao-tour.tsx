@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type PointerEvent as EventoPonteiro,
   type ReactNode,
 } from "react";
 import Link from "next/link";
@@ -15,6 +16,7 @@ import {
   ArrowRight,
   ChevronDown,
   Clock,
+  GripHorizontal,
   Lightbulb,
   MapPin,
   RotateCcw,
@@ -37,6 +39,11 @@ import { TEXTOS_TOUR } from "./passos";
  *
  * Teclado: Esc fecha, setas esquerda e direita voltam e avançam. O foco vai
  * para o cartão a cada passo.
+ *
+ * [v4.8] O cartão é movível (PRD 20, item 7): a pessoa arrasta a alça do
+ * alto, com o mouse ou com o dedo, para ver o que estava embaixo dele. O
+ * deslocamento vale só para o passo em que foi feito: no passo seguinte o
+ * cartão volta ao lugar padrão.
  */
 
 /** Respiro entre o destaque e o elemento, e entre o cartão e a borda da tela. */
@@ -381,6 +388,40 @@ function posicionar(
   return noCentro(cartao, tela);
 }
 
+/** Quanto a pessoa arrastou o cartão para longe do lugar padrão. */
+export interface Deslocamento {
+  dx: number;
+  dy: number;
+}
+
+/** Passo do teclado ao mover o cartão pela alça. */
+const PASSO_TECLADO = 24;
+
+/**
+ * Segura o cartão arrastado dentro da parte visível da tela, com a margem de
+ * sempre. Cartão maior que a tela fica preso no alto e à esquerda.
+ */
+export function limitarDeslocamento(
+  origem: { top: number; left: number },
+  cartao: { width: number; height: number },
+  tela: { x: number; y: number; width: number; height: number },
+  pedido: Deslocamento,
+): Deslocamento {
+  const prender = (valor: number, min: number, max: number) =>
+    Math.min(Math.max(valor, min), Math.max(min, max));
+  const left = prender(
+    origem.left + pedido.dx,
+    tela.x + MARGEM,
+    tela.x + tela.width - MARGEM - cartao.width,
+  );
+  const top = prender(
+    origem.top + pedido.dy,
+    tela.y + MARGEM,
+    tela.y + tela.height - MARGEM - cartao.height,
+  );
+  return { dx: left - origem.left, dy: top - origem.top };
+}
+
 /** O destaque está dentro da parte visível da tela. */
 function dentroDaTela(alvo: Retangulo, tela: Tela): boolean {
   return (
@@ -426,12 +467,81 @@ export function CartaoTour({
   const [abertoEm, definirAbertoEm] = useState<string | null>(null);
   // Rolagens já feitas neste passo (cada uma acontece uma vez só).
   const rolagensRef = useRef(new Set<string>());
+  // [v4.8] Cartão arrastado: vale só para o passo em que a pessoa arrastou.
+  const [arrasto, definirArrasto] = useState<
+    (Deslocamento & { passoId: string }) | null
+  >(null);
+  const pegadaRef = useRef<{
+    x: number;
+    y: number;
+    de: Deslocamento;
+  } | null>(null);
 
   const aberto = abertoEm === passo.id;
   const atual = medida?.passoId === passo.id ? medida : null;
   const destaque = atual?.destaque ?? null;
   const posicao = atual?.posicao ?? null;
   const emMais = atual?.emMais ?? false;
+  const deslocado: Deslocamento =
+    arrasto?.passoId === passo.id ? arrasto : { dx: 0, dy: 0 };
+
+  /** Move o cartão para o deslocamento pedido, sem deixá-lo sair da tela. */
+  const moverPara = useCallback(
+    (pedido: Deslocamento) => {
+      const cartao = cartaoRef.current;
+      if (!cartao || !posicao) return;
+      const r = cartao.getBoundingClientRect();
+      definirArrasto({
+        passoId: passo.id,
+        ...limitarDeslocamento(
+          posicao,
+          { width: r.width, height: r.height },
+          telaVisivel(),
+          pedido,
+        ),
+      });
+    },
+    [passo.id, posicao],
+  );
+
+  const aoPegar = (evento: EventoPonteiro<HTMLButtonElement>) => {
+    if (evento.button !== 0 && evento.pointerType === "mouse") return;
+    evento.currentTarget.setPointerCapture?.(evento.pointerId);
+    pegadaRef.current = {
+      x: evento.clientX,
+      y: evento.clientY,
+      de: deslocado,
+    };
+  };
+  const aoArrastar = (evento: EventoPonteiro<HTMLButtonElement>) => {
+    const pegada = pegadaRef.current;
+    if (!pegada) return;
+    moverPara({
+      dx: pegada.de.dx + evento.clientX - pegada.x,
+      dy: pegada.de.dy + evento.clientY - pegada.y,
+    });
+  };
+  const aoSoltar = (evento: EventoPonteiro<HTMLButtonElement>) => {
+    pegadaRef.current = null;
+    evento.currentTarget.releasePointerCapture?.(evento.pointerId);
+  };
+  /** Na alça, as setas movem o cartão em vez de trocar de passo. */
+  const aoTeclarNaAlca = (evento: KeyboardEvent<HTMLButtonElement>) => {
+    const passos: Record<string, Deslocamento> = {
+      ArrowLeft: { dx: -PASSO_TECLADO, dy: 0 },
+      ArrowRight: { dx: PASSO_TECLADO, dy: 0 },
+      ArrowUp: { dx: 0, dy: -PASSO_TECLADO },
+      ArrowDown: { dx: 0, dy: PASSO_TECLADO },
+    };
+    const passoDaTecla = passos[evento.key];
+    if (!passoDaTecla) return;
+    evento.preventDefault();
+    evento.stopPropagation();
+    moverPara({
+      dx: deslocado.dx + passoDaTecla.dx,
+      dy: deslocado.dy + passoDaTecla.dy,
+    });
+  };
 
   const primeiro = indice === 0;
   const ultimo = passo.tipo === "encerramento" || indice === total - 1;
@@ -648,8 +758,8 @@ export function CartaoTour({
         style={
           posicao && atual
             ? {
-                top: posicao.top,
-                left: posicao.left,
+                top: posicao.top + deslocado.dy,
+                left: posicao.left + deslocado.dx,
                 width: atual.largura,
                 maxWidth: atual.largura,
                 maxHeight: posicao.alturaMaxima,
@@ -658,9 +768,23 @@ export function CartaoTour({
         }
       >
         <div className="flex items-center justify-between gap-3">
-          <p className="text-apoio text-texto-2 font-mono tabular-nums">
-            {TEXTOS_TOUR.passoDe(indice + 1, total)}
-          </p>
+          {/* [v4.8] A alça: arrastar com o mouse ou com o dedo move o cartão.
+              touch-action: none para o dedo arrastar o cartão, não a página. */}
+          <button
+            type="button"
+            data-tour-alca=""
+            title={TEXTOS_TOUR.mover}
+            aria-label={`${TEXTOS_TOUR.passoDe(indice + 1, total)}. ${TEXTOS_TOUR.mover}. ${TEXTOS_TOUR.moverTeclado}`}
+            onPointerDown={aoPegar}
+            onPointerMove={aoArrastar}
+            onPointerUp={aoSoltar}
+            onPointerCancel={aoSoltar}
+            onKeyDown={aoTeclarNaAlca}
+            className="text-apoio text-texto-2 hover:bg-marinho-08 -ml-2 inline-flex min-h-[44px] flex-1 cursor-grab touch-none items-center gap-2 rounded-[7px] px-2 font-mono tabular-nums select-none active:cursor-grabbing"
+          >
+            <GripHorizontal aria-hidden="true" className="size-4 shrink-0" />
+            <span>{TEXTOS_TOUR.passoDe(indice + 1, total)}</span>
+          </button>
           {!ultimo ? (
             <button
               type="button"

@@ -817,11 +817,11 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   "/pos-venda": {
     titulo: "Pós-venda",
     serve:
-      "Pesquisa de satisfação de quem terminou o cuidado. O NPS é a nota de 0 a 10. Não sai sozinha: no fim do atendimento, a coordenação recebe a tarefa de enviar.",
+      "Pesquisa de satisfação de quem terminou o cuidado. O NPS é a nota de 0 a 10. O sistema envia no fim do atendimento. Fora do horário ou falhando, fica a tarefa.",
     fazer: [
-      "Gere o link da pesquisa da família",
-      "Mande pelo WhatsApp da coordenação e toque em Marcar como enviada",
-      "Leia as respostas e siga a ação de cada nota",
+      "Tarefa de enviar aberta: gere o link e mande pelo WhatsApp",
+      "Em Ver todas as respostas, leia o que a família escreveu",
+      "Siga a ação de cada nota",
     ],
     ondeFica:
       "Os números e os gráficos ficam no alto; as respostas recentes, no meio; as famílias, com Gerar o link da pesquisa, embaixo. No menu, a tela se chama Pós-venda.",
@@ -1421,6 +1421,8 @@ export const TEXTOS_TOUR = {
   comecar: "Começar",
   concluir: "Concluir",
   pular: "Pular o tour",
+  mover: "Arraste para mover este cartão",
+  moverTeclado: "Com o foco aqui, as setas do teclado também movem o cartão.",
   reverTour: "Rever o tour",
   abrirTela: "Abrir esta tela",
   fazerTour: "Fazer o tour",

@@ -15,6 +15,20 @@ export interface NotificacaoInterna {
   canais: CanalNotificacao[];
   lidaEm: string | null;
   criadaEm: string;
+  /** [v4.8] Chave de `parametro.notificacao_areas`; nula = nunca se desliga. */
+  area?: string | null;
+}
+
+/**
+ * [v4.8] Área de notificação que a pessoa liga e desliga (PRD 6.7). As
+ * clínicas (alerta clínico, saúde e freio) vêm sempre ligadas e a tela não
+ * oferece o botão.
+ */
+export interface AreaNotificacao {
+  chave: string;
+  rotulo: string;
+  clinica: boolean;
+  ativa: boolean;
 }
 
 /** Ligado por padrão: uma central que nasce calada não avisa ninguém. */

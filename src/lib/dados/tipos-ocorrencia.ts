@@ -194,6 +194,22 @@ export interface AvaliacoesEnfermeira {
   itens: ItemAvaliacaoEnfermeira[];
 }
 
+/** [v4.8] Uma resposta da pesquisa, com a pergunta como a família leu. */
+export interface RespostaDaPesquisa {
+  id: string;
+  /** Nula quando a pergunta já saiu do formulário: a resposta continua na tela. */
+  pergunta: string | null;
+  resposta: string;
+}
+
+/** [v4.8] Tudo o que a família respondeu na pesquisa de um pós-venda (PRD 6.6). */
+export interface RespostasPosVenda {
+  respondidaEm: string | null;
+  itens: RespostaDaPesquisa[];
+  /** Enfermeiras que a família escolheu na pesquisa (0067). */
+  enfermeiras: { nome: string; papel: "titular" | "backup" }[];
+}
+
 export interface PosVendaRepositorio {
   /** Enfermeira: só as próprias. Coordenação e diretoria: todas; com `profissionalId`, os comentários dela. */
   avaliacoes(profissionalId?: string | null): Promise<AvaliacoesEnfermeira>;
@@ -201,6 +217,8 @@ export interface PosVendaRepositorio {
   gerarLink(posVendaId: string): Promise<ResultadoLinkPesquisa>;
   marcarEnviada(posVendaId: string): Promise<void>;
   avancar(posVendaId: string): Promise<{ estagio: EstagioPosVenda }>;
+  /** [v4.8] Coordenação e diretoria, AAL2; a leitura fica no log (0078). */
+  respostas(posVendaId: string): Promise<RespostasPosVenda>;
 }
 
 // --- Pesquisa pública (sem usuário; só o servidor chama) ----------------------------------

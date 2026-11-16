@@ -39,8 +39,10 @@ function AvisoAjustesDaIsadora() {
     >
       Os horários em que ela responde, os números de teste, as pausas, a
       retomada e a agenda da Edilaine são ajustados fora do sistema, para
-      nenhuma mudança por engano chegar às famílias. Para pedir uma alteração,
-      fale com a equipe técnica.
+      nenhuma mudança por engano chegar às famílias. Por isso esses ajustes não
+      aparecem na lista abaixo e não podem ser editados aqui. Todos os outros
+      parâmetros da lista você edita pelo lápis. Para pedir uma alteração nos da
+      Isadora, fale com a equipe técnica.
     </FaixaAlerta>
   );
 }

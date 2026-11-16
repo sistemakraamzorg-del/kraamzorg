@@ -40,6 +40,12 @@ export interface PedidoDespacho {
   preferencias?: PreferenciasNotificacao;
   /** Quem recebe o aviso no celular (canal "push"): a pessoa da notificação. */
   usuarioId?: string;
+  /**
+   * [v4.8] A pessoa desligou a área deste aviso (PRD 6.7): nenhum canal sai.
+   * Quem chama só marca isto para aviso de uma pessoa e de área que pode ser
+   * desligada; alerta clínico, de saúde e de freio nunca chegam aqui marcados.
+   */
+  areaDesligada?: boolean;
 }
 
 export interface ResultadoCanal {
@@ -63,6 +69,16 @@ export async function despacharNotificacao(
     ? `${pedido.titulo}\n${pedido.corpo}`
     : pedido.titulo;
   const resultados: ResultadoCanal[] = [];
+  if (pedido.areaDesligada) {
+    return pedido.canais
+      .filter((canal) => canal !== "app")
+      .map((canal) => ({
+        canal,
+        destino: "-",
+        ok: false,
+        motivo: "A pessoa desligou os avisos desta área.",
+      }));
+  }
   const ligado = (canal: Exclude<CanalNotificacao, "app">): boolean => {
     if (!pedido.canais.includes(canal)) return false;
     const preferencias = pedido.preferencias;

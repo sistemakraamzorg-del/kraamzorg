@@ -4,6 +4,7 @@ import { Card, CardBody, Eyebrow, Nota } from "@/components/mockup";
 import { CabecalhoTela } from "@/components/shell/cabecalho-tela";
 import { ChaveDeCasa } from "@/components/ilustracoes";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
+import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { exigirSessao } from "@/lib/auth/sessao";
 import {
   AbasConfiguracoes,
@@ -85,6 +86,13 @@ export default async function PaginaConfiguracoes({
   const aba = abas.some((a) => a.chave === abaPedida)
     ? abaPedida!
     : abas[0]!.chave;
+  // [v4.8] A pessoa pediu uma seção que a função dela não edita: a tela diz
+  // isso em vez de só cair em outra aba.
+  const secaoDeOutraFuncao =
+    !vePreco &&
+    !!abaPedida &&
+    abaPedida !== aba &&
+    ABAS_DIRETORIA.find((a) => a.chave === abaPedida);
 
   // Item 7: a proposta manda para cá e o link leva de volta. Só caminho interno de proposta.
   const voltarPedido = (await searchParams).voltar;
@@ -92,8 +100,7 @@ export default async function PaginaConfiguracoes({
     ? voltarPedido[0]
     : voltarPedido;
   const voltarProposta =
-    voltarPara &&
-    /^\/familias\/[0-9a-f-]{36}\/proposta$/.test(voltarPara)
+    voltarPara && /^\/familias\/[0-9a-f-]{36}\/proposta$/.test(voltarPara)
       ? voltarPara
       : null;
 
@@ -119,6 +126,31 @@ export default async function PaginaConfiguracoes({
         <b>Tudo nesta tela a própria Kraamzorg pode mudar,</b> sem pedir nada à
         equipe técnica.
       </Nota>
+      {/* [v4.8] Item que não edita diz por quê (PRD 20, item 8). */}
+      {vePreco ? (
+        <p className="text-apoio text-texto-2 mt-2">
+          Se um item não abrir para edição, o motivo aparece junto dele: ajuste
+          que fica com a equipe técnica ou texto que está em uso e volta para
+          rascunho ao mudar.
+        </p>
+      ) : (
+        <Nota className="mt-2">
+          <b>A sua função edita os termos de alerta.</b> Parâmetros, pacotes e
+          preços, regiões, condições comerciais, mensagens e régua são editados
+          só pela diretoria. Se precisar mudar algum deles, fale com a
+          diretoria.
+        </Nota>
+      )}
+      {secaoDeOutraFuncao ? (
+        <FaixaAlerta
+          variante="info"
+          titulo={`A seção ${secaoDeOutraFuncao.rotulo} é editada só pela diretoria`}
+          className="mt-3.5"
+        >
+          A sua função não tem permissão para ela. Você continua nos termos de
+          alerta.
+        </FaixaAlerta>
+      ) : null}
       <div className="mt-3.5">
         <AbasConfiguracoes abas={abas} ativa={aba} />
       </div>

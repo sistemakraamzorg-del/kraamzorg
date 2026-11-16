@@ -121,8 +121,8 @@ select is(
   (select count(*)::integer from pg_class c join pg_namespace n on n.oid = c.relnamespace
     where n.nspname = 'public' and c.relkind = 'r'
       and c.relname not in (select tabela from excecoes_padrao)),
-  39,
-  'public tem 39 tabelas com colunas padrão (51 do PRD menos as 12 exceções; [v4.3] sessao_venda_opcao e consulta_equipe)'
+  40,
+  'public tem 40 tabelas com colunas padrão (51 do PRD menos as 12 exceções; [v4.3] sessao_venda_opcao e consulta_equipe; [v4.8, 0078] notificacao_preferencia)'
 );
 
 select is_empty(
@@ -153,7 +153,7 @@ select is_empty(
      or a.attnotnull <> es.nao_nulo
      or coalesce(pg_get_expr(d.adbin, d.adrelid), '') <> es.padrao
   $$,
-  'as 39 tabelas têm id uuid default gen_random_uuid(), criado_em e atualizado_em timestamptz not null default now() e criado_por uuid'
+  'as 40 tabelas têm id uuid default gen_random_uuid(), criado_em e atualizado_em timestamptz not null default now() e criado_por uuid'
 );
 
 select is_empty(
@@ -168,7 +168,7 @@ select is_empty(
       where k.conrelid = c.oid and k.contype = 'p' and k.conkey = array[a.attnum]
     )
   $$,
-  'nas 39 tabelas a chave primária é id'
+  'nas 40 tabelas a chave primária é id'
 );
 
 select is_empty(
@@ -184,7 +184,7 @@ select is_empty(
         and k.confrelid = 'public.perfil'::regclass and k.conkey = array[a.attnum]
     )
   $$,
-  'nas 39 tabelas criado_por referencia perfil(id) (P02 item 2)'
+  'nas 40 tabelas criado_por referencia perfil(id) (P02 item 2)'
 );
 
 select hasnt_column('public', 'mensagem', 'atualizado_em', 'mensagem não tem atualizado_em (exceção [v4.2] do PRD 5.2)');

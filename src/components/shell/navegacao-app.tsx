@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut } from "lucide-react";
+import { Bell, LogOut } from "lucide-react";
 import { AbasInferiores } from "@/components/ui/abas-inferiores";
 import { BarraLateral } from "@/components/ui/barra-lateral";
 import { ativo, type GrupoLateral, type ItemNavegacao } from "@/lib/navegacao";
@@ -49,7 +50,11 @@ export function NavegacaoLateral({
   grupos,
   nome,
   papeis,
-}: Omit<NavegacaoAppProps, "abas">) {
+  comNotificacoes = false,
+}: Omit<NavegacaoAppProps, "abas"> & {
+  /** [v4.8] Só quem abre `/mais` (onde a tela mora) vê o link. */
+  comNotificacoes?: boolean;
+}) {
   const caminho = usePathname();
   return (
     <BarraLateral
@@ -90,6 +95,16 @@ export function NavegacaoLateral({
             </div>
           </div>
           <BotaoFazerTour variante="lateral" className="self-start" />
+          {/* [v4.8] Preferências de notificação por área (PRD 6.7). */}
+          {comNotificacoes ? (
+            <Link
+              href="/mais/notificacoes"
+              className="text-texto-inverso hover:bg-lateral-hover -ml-2 inline-flex min-h-8 items-center gap-2 self-start rounded-[7px] px-2 text-[12.5px] font-medium no-underline"
+            >
+              <Bell aria-hidden="true" className="text-dourado-2 size-[15px]" />
+              Notificações
+            </Link>
+          ) : null}
           <form action="/sair" method="post">
             <button
               type="submit"
