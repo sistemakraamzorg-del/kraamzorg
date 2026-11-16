@@ -139,3 +139,14 @@ Roteiro manual, em demonstração (`pnpm dev:demo`):
 2. Detalhe da reunião: "Reagendar" abaixo do link da reunião; some em reunião realizada, cancelada ou com o freio.
 3. Agenda da Edilaine: os horários de hoje que ainda não passaram aparecem.
 4. Celular (390 px): o botão ocupa uma linha própria à direita, com área de toque de 44 px.
+
+## R6b (16/11): reuniões marcadas na Agenda da Edilaine
+
+Ação 4 da ata, fechamento. Branch `r6b-agenda-reagendar`, a partir de `r6-ata-revisao2`. A R6 tinha posto o Reagendar em Reuniões e no detalhe; a tela Agenda da Edilaine (`/sessoes-venda/agenda`) só mostrava horários livres.
+
+- A tela Agenda da Edilaine agora mostra "Reuniões já marcadas": as reuniões ainda por vir, por dia, com o mesmo cartão de Reuniões e o botão Reagendar já existente (`BotaoReagendar`, rota `/sessoes-venda/agenda/reagendar?sessao=<id>`, que abre a conversa da família). Sem nome de família em URL.
+- Onde fica: no computador, numa coluna de 360 px ao lado da grade de horários livres (mesmo padrão de Reuniões, com os pedidos); no celular (390 px), embaixo da grade. Acompanha a semana navegada (segunda a domingo), como os horários livres. Sem o n8n conectado, a tela mostra todas as reuniões por vir embaixo do aviso, porque ali não há semana para navegar.
+- Papel e AAL: nada novo. A página já redireciona quem não é comercial ou diretoria e exige a sessão com AAL2; a leitura é a mesma de Reuniões (`api.sessoes_venda`, que já recusa quem não tem papel, no banco). Reunião com o freio acionado aparece sem Reagendar (`podeReagendar`). Falha ao ler as reuniões mostra um aviso e não derruba a grade de horários.
+- Código: `componentes/proximas-reunioes.tsx` (a lista por dia com o Reagendar, agora usada em Reuniões e na Agenda), `gruposDaSemana` em `agenda-semana.ts`, `ReunioesMarcadas` na página. O verbete do tour de Reuniões cita a lista nova.
+- Banco e dados: sem migration (a 0083 ficou sem uso). `api.sessoes_venda` e `venda.listarSessoes` já existiam nas duas camadas, supabase e demonstração.
+- Testes: `componentes/proximas-reunioes.test.tsx` (Reagendar por reunião marcada, id só na URL, freio sem Reagendar, filtro da semana). Não rodei e2e (proibido nesta rodada); o spec `tests/e2e/p29-p30-venda/agenda-edilaine.spec.ts` segue como estava.

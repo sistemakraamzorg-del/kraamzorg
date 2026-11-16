@@ -1,3 +1,4 @@
+import type { GrupoDia } from "./agenda";
 import type { HorarioLivre } from "./agenda-edilaine";
 
 /**
@@ -31,6 +32,15 @@ export function somarDias(data: string, dias: number): string {
 export function segundaDaSemana(data: string): string {
   const semana = new Date(ancora(data)).getUTCDay();
   return somarDias(data, semana === 0 ? -6 : 1 - semana);
+}
+
+/** Os dias de reunião marcada que caem na semana (segunda a domingo). */
+export function gruposDaSemana(
+  grupos: GrupoDia[],
+  segunda: string,
+): GrupoDia[] {
+  const domingo = somarDias(segunda, 6);
+  return grupos.filter((g) => g.dia >= segunda && g.dia <= domingo);
 }
 
 /** Horários agrupados por dia, na ordem, com o título do dia. */
