@@ -5,6 +5,7 @@ import { obterSessao } from "@/lib/auth/sessao";
 import { rpcPendente } from "@/lib/dados/supabase/comum";
 import { criarClienteServico } from "@/lib/db/cliente-servico";
 import { criarClienteServidor } from "@/lib/db/cliente-servidor";
+import type { Prioridade } from "@/lib/dados/tipos";
 import {
   PREFERENCIAS_PADRAO,
   type AreaNotificacao,
@@ -76,19 +77,100 @@ export class ErroAreaNotificacao extends Error {}
  * Áreas da demonstração: espelho do valor de `parametro.notificacao_areas`
  * que a 0078 grava. No Supabase a lista vem sempre do parâmetro.
  */
-const AREAS_DEMONSTRACAO: Omit<AreaNotificacao, "ativa">[] = [
+const AREAS_DEMONSTRACAO: (Omit<AreaNotificacao, "ativa"> & {
+  /** Começos de link da área (o que `privado.notificacao_area` casa). */
+  links: string[];
+})[] = [
   {
     chave: "clinico",
     rotulo: "Alertas clínicos, de saúde e de freio",
     clinica: true,
+    links: [
+      "/alertas",
+      "/alertas-clinicos",
+      "/transferencias",
+      "/conversas",
+      "/agente",
+      "/prenatal",
+      "/ocorrencias",
+      "/familias",
+    ],
   },
-  { chave: "assistencial", rotulo: "Assistencial", clinica: false },
-  { chave: "comercial", rotulo: "Comercial", clinica: false },
-  { chave: "financeiro", rotulo: "Financeiro", clinica: false },
-  { chave: "operacao", rotulo: "Operação", clinica: false },
-  { chave: "pos_venda", rotulo: "Pós-venda", clinica: false },
-  { chave: "sistema", rotulo: "Sistema", clinica: false },
+  {
+    chave: "assistencial",
+    rotulo: "Assistencial",
+    clinica: false,
+    links: ["/evolucoes", "/minhas-evolucoes"],
+  },
+  {
+    chave: "comercial",
+    rotulo: "Comercial",
+    clinica: false,
+    links: [
+      "/pipeline",
+      "/sessoes-venda",
+      "/sessoes",
+      "/marketing",
+      "/parceiros",
+      "/medicos",
+    ],
+  },
+  {
+    chave: "financeiro",
+    rotulo: "Financeiro",
+    clinica: false,
+    links: ["/financeiro", "/cobrancas", "/notas"],
+  },
+  {
+    chave: "operacao",
+    rotulo: "Operação",
+    clinica: false,
+    links: [
+      "/radar",
+      "/agenda",
+      "/equipe",
+      "/talentos",
+      "/capacidade",
+      "/hoje",
+      "/minhas-familias",
+      "/ofertas",
+    ],
+  },
+  {
+    chave: "pos_venda",
+    rotulo: "Pós-venda",
+    clinica: false,
+    links: ["/pos-venda"],
+  },
+  {
+    chave: "sistema",
+    rotulo: "Sistema",
+    clinica: false,
+    links: ["/configuracoes", "/auditoria"],
+  },
 ];
+
+/**
+ * Área de um aviso pelo começo do link, como `privado.notificacao_area`
+ * (0078): o mais comprido vence, área clínica ganha, prioridade máxima e
+ * link fora de qualquer área não têm área (nunca se desligam).
+ */
+function areaDoLinkDemonstracao(
+  link: string,
+  prioridade: Prioridade,
+): string | null {
+  if (prioridade === "maxima") return null;
+  const casadas = AREAS_DEMONSTRACAO.flatMap((a) =>
+    a.links
+      .filter(
+        (p) =>
+          link === p || link.startsWith(`${p}/`) || link.startsWith(`${p}?`),
+      )
+      .map((p) => ({ chave: a.chave, clinica: a.clinica, tamanho: p.length })),
+  );
+  if (casadas.length === 0 || casadas.some((c) => c.clinica)) return null;
+  return casadas.sort((a, b) => b.tamanho - a.tamanho)[0]!.chave;
+}
 
 /**
  * usuarioId -> áreas desligadas. Em globalThis, como a loja de demonstração:
@@ -207,6 +289,51 @@ export async function areaLigadaPara(
     const { data, error } = await cliente.rpc("notificacao_area_ligada", {
       p_usuario_id: usuarioId,
       p_area: area,
+    });
+    return error ? true : data !== false;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * O aviso sai para esta pessoa? Ponto único da preferência por área no
+ * despacho de push, WhatsApp interno e e-mail (R6b, ação 46). A área vem
+ * pronta (`area`) ou sai do `link`, no banco, do mesmo jeito do gatilho da
+ * 0078; nenhuma chave de área mora fora do banco. Sem área, sem link ou se a
+ * consulta falhar, sai: o alerta clínico, de saúde e de freio nunca se
+ * desliga, e na dúvida o aviso chega.
+ */
+export async function avisoLigadoPara(
+  usuarioId: string,
+  aviso: {
+    area?: string | null;
+    link?: string | null;
+    prioridade?: Prioridade;
+  },
+): Promise<boolean> {
+  const prioridade = aviso.prioridade ?? "normal";
+  // Prioridade máxima nunca se desliga, venha o aviso com área ou com link.
+  if (prioridade === "maxima") return true;
+  if (aviso.area) return areaLigadaPara(usuarioId, aviso.area);
+  if (!aviso.link) return true;
+  if (modoDados() === "demonstracao") {
+    return areaLigadaPara(
+      usuarioId,
+      areaDoLinkDemonstracao(aviso.link, prioridade),
+    );
+  }
+  try {
+    const cliente = criarClienteServico("rotas_internas") as unknown as {
+      rpc(
+        nome: string,
+        args: Record<string, unknown>,
+      ): PromiseLike<{ data: unknown; error: unknown }>;
+    };
+    const { data, error } = await cliente.rpc("notificacao_ligada_por_link", {
+      p_usuario_id: usuarioId,
+      p_link: aviso.link,
+      p_prioridade: prioridade,
     });
     return error ? true : data !== false;
   } catch {

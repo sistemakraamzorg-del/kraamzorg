@@ -17,6 +17,28 @@ export interface NotificacaoInterna {
   criadaEm: string;
   /** [v4.8] Chave de `parametro.notificacao_areas`; nula = nunca se desliga. */
   area?: string | null;
+  /** [R6b] Quem já leu (só na demonstração; no banco é `notificacao.lido_por`). */
+  lidoPor?: string[];
+}
+
+/**
+ * [R6b] Um aviso como a central mostra para quem está logado: sem o corpo
+ * (pode trazer detalhe de saúde) e com o "lido" da própria pessoa.
+ */
+export interface AvisoCentral {
+  id: string;
+  prioridade: Prioridade;
+  titulo: string;
+  link: string | null;
+  area: string | null;
+  lida: boolean;
+  criadaEm: string;
+}
+
+/** [R6b] O que o sino e a tela Notificações leem: os avisos e quantos faltam ler. */
+export interface CentralNotificacoes {
+  naoLidas: number;
+  avisos: AvisoCentral[];
 }
 
 /**

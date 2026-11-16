@@ -1097,6 +1097,8 @@ select set_eq(
             -- 0078 (R6): preferências de notificação e respostas da pesquisa
             ('api.minhas_preferencias_notificacao'), ('api.definir_preferencia_notificacao'),
             ('api.respostas_pos_venda'),
+            -- 0081 (R6b): a central de notificações na tela
+            ('api.minhas_notificacoes'), ('api.marcar_notificacoes_lidas'),
             -- 0071b (R6, pipeline) e 0072b (R6, nomes)
             ('api.pipeline_colunas'), ('api.pipeline_pendencias'), ('api.nomes_de_clientes') $$,
   'authenticated executa exatamente a lista do ADR 0002 seção 6');

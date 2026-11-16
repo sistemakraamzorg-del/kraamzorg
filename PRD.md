@@ -1332,7 +1332,8 @@ create table notificacao (                      -- [v4.1] central interna
   link text,
   canais text[] not null default '{app}',      -- app, push, whatsapp_interno, email
   lida_em timestamptz,
-  area text                                    -- [v4.8] chave de parametro.notificacao_areas; nula = nunca se desliga
+  area text,                                   -- [v4.8] chave de parametro.notificacao_areas; nula = nunca se desliga
+  lido_por uuid[] not null default '{}'        -- [v4.8, R6b] quem já leu, uma entrada por pessoa; gravado só por api.marcar_notificacoes_lidas
 );
 
 -- [v4.8] Cada usuário desliga as notificações das áreas que não acompanha. Sem linha = ligada.
@@ -2339,7 +2340,7 @@ Divergências entre fontes, com o padrão adotado [confirmar]:
 Regras de implementação:
 - [v4.5] `parametro` com `restrito = true` (os parâmetros do agente, 6.8): nenhum papel do app lê, cria ou altera, nem a diretoria. As políticas de `select`, `insert` e `update` exigem `restrito = false`; o gatilho marca `restrito` nas chaves `agente_*`, `agenda_*` e na lista do 6.8, e o histórico de `api.log_auditoria` omite as linhas dessas chaves. Quem mantém é a equipe de implantação, fora do app. As funções `agente.*` do n8n continuam lendo.
 - Papéis em `usuario_papel`; uma pessoa pode ter vários. [v4.8] Decisão de 10/11: a Edilaine tem todos os papéis, inclusive `enfermeira`, porque precisa poder atender quando necessário (o papel de enfermeira exige o vínculo com o cadastro de `profissional`); o Leonardo tem todos, menos `enfermeira`. Antes: Leonardo com diretoria, comercial e financeiro; Edilaine com diretoria e coordenação. A atribuição é feita por usuário na tela de acessos (`api.definir_papeis`) ou por roteiro de implantação; nenhum dado pessoal dos dois entra no seed.
-- [v4.8] Notificações: cada usuário liga e desliga as áreas que acompanha (`notificacao_preferencia`, 6.7). As clínicas não se desligam. Desligar uma área não muda permissão nem esconde a tela: só deixa de avisar.
+- [v4.8] Notificações: cada usuário liga e desliga as áreas que acompanha (`notificacao_preferencia`, 6.7). As clínicas não se desligam. Desligar uma área não muda permissão nem esconde a tela: só deixa de avisar. A central na tela (o sino, nas cascas da equipe e da enfermeira) mostra só o que é endereçado a quem lê (a ele, ou ao papel dele), sem o corpo do aviso, e guarda o lido por pessoa (`notificacao.lido_por`): o aviso de um papel que uma pessoa leu segue novo para as colegas. A preferência por área vale também para o aviso no celular, o WhatsApp interno e o e-mail de aviso a uma pessoa; o aviso a grupo ou a papel sai sempre. A contadora fica fora da central (O-22).
 - [v4.8] Conversas com vários atendentes (6.4): a etiqueta de quem atende e a menção não criam permissão; só recebe menção quem a linha "Conversas do WhatsApp e handoffs" já deixa ler.
 - [v4.8] `sugestao_extracao` e `consulta_prenatal_transcricao` seguem a transcrição de origem (6.3, 6.5).
 - Funções auxiliares `privado.tem_papel(papel)` e `privado.familias_atribuidas()` usadas nas políticas. [v4.2] `privado.familias_atribuidas()` devolve as famílias com designação aceita da profissional logada, com `profissional.ativa = true`, cujo acompanhamento está em estado anterior ao encerramento ou foi encerrado há no máximo `parametro.acesso_enfermeira_pos_encerramento_dias` (padrão 7, para fechar a evolução). O pgTAP do P07 prova que a enfermeira perde o acesso 8 dias depois do encerramento e na hora em que a profissional é desativada [confirmar: Edilaine, prazo]. As duas são `security definer`, senão a política de `usuario_papel` entra em recursão.

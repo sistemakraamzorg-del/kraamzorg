@@ -14,7 +14,8 @@ import { ErroRepositorio } from "@/lib/dados/erros";
 import { USUARIOS } from "@/lib/dados/demonstracao/fixtures";
 import { obterLoja, reiniciarLoja } from "@/lib/dados/demonstracao/loja";
 import {
-  listarNotificacoes,
+  lerCentral,
+  notificacoesDemoParaTestes,
   reiniciarNotificacoesDemoParaTestes,
 } from "@/modules/mensageria/notificacoes/central";
 import {
@@ -213,14 +214,15 @@ describe("transferência por menção", () => {
     expect(obterLoja().eventos.length).toBe(eventosAntes + 1);
 
     // quem marcou não recebe o aviso; a pessoa marcada recebe
-    expect(await listarNotificacoes()).toHaveLength(0);
+    expect((await lerCentral()).avisos).toHaveLength(0);
     await logarComo("Perfil Teste Coordenacao");
-    const avisos = await listarNotificacoes();
+    const avisos = (await lerCentral()).avisos;
     expect(avisos).toHaveLength(1);
-    expect(avisos[0]?.usuarioId).toBe(COORDENACAO);
     expect(avisos[0]?.link).toBe(`/conversas/${idConversaAurora}`);
+    const gravado = notificacoesDemoParaTestes();
+    expect(gravado[0]?.usuarioId).toBe(COORDENACAO);
     // sem o recado e sem nome de família no aviso
-    const textoAviso = `${avisos[0]?.titulo} ${avisos[0]?.corpo}`;
+    const textoAviso = `${gravado[0]?.titulo} ${gravado[0]?.corpo}`;
     expect(textoAviso).not.toContain("Recado fictício");
     expect(textoAviso).not.toContain("Aurora");
   });
@@ -290,7 +292,7 @@ describe("transferência por menção", () => {
     });
     await transferirConversa(idConversaHorizonte, COORDENACAO, null);
     await logarComo("Perfil Teste Coordenacao");
-    expect((await listarNotificacoes())[0]?.canais).toEqual(["app"]);
+    expect(notificacoesDemoParaTestes()[0]?.canais).toEqual(["app"]);
   });
 
   it("marcar quem já atende não cria outra passagem", async () => {

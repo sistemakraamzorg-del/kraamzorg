@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { descreverPapeis } from "@/lib/auth/papeis";
@@ -11,10 +11,12 @@ import {
 } from "@/lib/navegacao";
 import type { IdRota, ItemNavegacao } from "@/lib/navegacao";
 import { formatarDiaSemanaEData } from "@/lib/formatacao";
+import { cn } from "@/lib/utils";
 import { classesChip } from "@/components/mockup";
 import { contagemParaNavegacao } from "@/modules/agente/conversas/lista";
 import { listarFilaTela } from "@/modules/agente/transferencias/dados";
 import { contarTransferenciasCriticas } from "@/modules/agente/formatacao";
+import { SinoCentral } from "@/modules/mensageria/notificacoes/componentes/sino-central";
 import { ProvedorTour } from "@/modules/tour/provedor-tour";
 import {
   NavegacaoInferior,
@@ -83,30 +85,59 @@ function comContadores(
 }
 
 /**
- * Chips do topo (`.top-actions` do HTML da cliente): busca, data e o chip
- * marinho do Copiloto. Flutuam sobre a faixa do cabeçalho de cada tela
- * (que reserva o espaço à direita), só no computador. A busca abre a lista
- * de famílias, onde mora o campo de busca; o Copiloto é a rota /copiloto.
- * Cada chip só aparece para quem pode abrir a rota.
+ * A central de notificações (o sino) é de todo papel da equipe e da
+ * enfermeira. A contadora fica de fora (O-22): ela só recebe os avisos das
+ * notas, e a conta dela não passa pelas funções da central.
+ */
+function temCentralDeAvisos(papeis: SessaoUsuario["papeis"]): boolean {
+  return papeis.some((papel) => papel !== "contadora");
+}
+
+/** O sino, dentro de um `Suspense` para a consulta não segurar a tela. */
+function Sino({ hrefTela }: { hrefTela: string }) {
+  return (
+    <Suspense fallback={null}>
+      <SinoCentral hrefTela={hrefTela} />
+    </Suspense>
+  );
+}
+
+/**
+ * Topo flutuante (`.top-actions` do HTML da cliente): no computador, busca,
+ * data e o chip marinho do Copiloto; em qualquer largura, o sino das
+ * notificações [R6b]. Flutuam sobre a faixa do cabeçalho de cada tela (que
+ * reserva o espaço à direita). A busca abre a lista de famílias, onde mora o
+ * campo de busca; o Copiloto é a rota /copiloto. Cada chip só aparece para
+ * quem pode abrir a rota.
  */
 function AcoesTopo({ papeis }: { papeis: SessaoUsuario["papeis"] }) {
   const rotas = rotasPermitidas(papeis);
+  const comSino = temCentralDeAvisos(papeis);
   return (
-    <div className="pointer-events-none sticky top-0 z-[calc(var(--z-barra)+1)] hidden h-0 lg:block">
-      <div className="pointer-events-auto absolute top-[14px] right-0 flex items-center gap-[9px]">
-        {rotas.has("familias") ? (
-          <Link href="/familias" className={classesChip()}>
-            <Search aria-hidden="true" className="size-3.5" />
-            Buscar família
-          </Link>
-        ) : null}
-        <span className={classesChip()}>
-          {formatarDiaSemanaEData(new Date())}
-        </span>
-        {rotas.has("copiloto") ? (
-          <Link href="/copiloto" className={classesChip(true)}>
-            Copiloto
-          </Link>
+    <div className="pointer-events-none sticky top-0 z-[calc(var(--z-barra)+1)] h-0">
+      <div className="pointer-events-auto absolute top-2 right-0 flex items-center gap-[9px] lg:top-[9px]">
+        <div className="hidden items-center gap-[9px] lg:flex">
+          {rotas.has("familias") ? (
+            <Link href="/familias" className={classesChip()}>
+              <Search aria-hidden="true" className="size-3.5" />
+              Buscar família
+            </Link>
+          ) : null}
+          <span className={classesChip()}>
+            {formatarDiaSemanaEData(new Date())}
+          </span>
+          {rotas.has("copiloto") ? (
+            <Link href="/copiloto" className={classesChip(true)}>
+              Copiloto
+            </Link>
+          ) : null}
+        </div>
+        {comSino ? (
+          <Sino
+            hrefTela={
+              rotas.has("mais") ? "/mais/notificacoes" : "/perfil/notificacoes"
+            }
+          />
         ) : null}
       </div>
     </div>
@@ -157,7 +188,11 @@ export async function CascaApp({
         <main
           id="conteudo"
           tabIndex={-1}
-          className="max-w-conteudo mx-auto w-full px-4 pb-[calc(var(--altura-abas)+24px+env(safe-area-inset-bottom))] [--reserva-topo:26px] lg:max-w-none lg:px-[26px] lg:pb-[60px] lg:[--reserva-topo:430px]"
+          className={cn(
+            "max-w-conteudo mx-auto w-full px-4 pb-[calc(var(--altura-abas)+24px+env(safe-area-inset-bottom))] [--reserva-topo:26px] lg:max-w-none lg:px-[26px] lg:pb-[60px] lg:[--reserva-topo:480px]",
+            temCentralDeAvisos(sessao.papeis) &&
+              "[--reserva-sino:52px] lg:[--reserva-sino:0px]",
+          )}
         >
           <AcoesTopo papeis={sessao.papeis} />
           {children}
@@ -193,8 +228,13 @@ export function CascaEnfermeira({
       <main
         id="conteudo"
         tabIndex={-1}
-        className="max-w-portal mx-auto w-full px-4 pb-[calc(var(--altura-abas)+24px+env(safe-area-inset-bottom))]"
+        className="max-w-portal mx-auto w-full px-4 pb-[calc(var(--altura-abas)+24px+env(safe-area-inset-bottom))] [--reserva-sino:52px]"
       >
+        <div className="pointer-events-none sticky top-0 z-[calc(var(--z-barra)+1)] h-0">
+          <div className="pointer-events-auto absolute top-2 right-0">
+            <Sino hrefTela="/perfil/notificacoes" />
+          </div>
+        </div>
         {children}
       </main>
       <NavegacaoInferior abas={abasDe(sessao.papeis)} sempre />
