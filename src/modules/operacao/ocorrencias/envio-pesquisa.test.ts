@@ -37,6 +37,7 @@ import type { Mensageiro, PedidoEnvio } from "@/lib/messaging";
 import { acaoRespostasPosVenda } from "./acoes";
 import {
   enviarPesquisaAutomatica,
+  obterPortaEnvioPesquisa,
   reiniciarEnviosDemoParaTestes,
   type PortaEnvioPesquisa,
   type PreparoEnvio,
@@ -288,6 +289,40 @@ describe("envio automático da pesquisa", () => {
     });
     expect(r).toEqual({ enviado: false, motivo: "falha_no_envio" });
     expect(registrar).toHaveBeenCalledWith("e1", false, "falha_no_envio");
+  });
+
+  it("captura de homologação não é envio: registra como não enviado e a tarefa humana segue aberta", async () => {
+    aprovarConvite();
+    const p = aguardandoEnvio();
+    const r = await enviarPesquisaAutomatica(p.id, "https://app.exemplo", {
+      // O que o cloud_api devolve sem credencial em homologação: ok, mas só capturado.
+      mensageiro: () => ({
+        canal: "cloud_api",
+        enviar: async (pedido) => ({
+          ok: true,
+          canal: "cloud_api",
+          modo: "enviado",
+          texto: pedido.texto,
+          capturado: true,
+        }),
+      }),
+    });
+    expect(r).toEqual({ enviado: false, motivo: "capturado" });
+    expect(p.estagio).toBe("protocolo_ultimo_dia_concluido");
+    expect(p.enviadaEm).toBeFalsy();
+    // O link que ninguém recebeu deixa de valer.
+    expect(p.token).toBeNull();
+  });
+
+  it("mensagem que saiu com o registro recusado pelo banco não volta como resultado limpo", async () => {
+    aprovarConvite();
+    const p = aguardandoEnvio();
+    const demo = obterPortaEnvioPesquisa();
+    const r = await enviarPesquisaAutomatica(p.id, "https://app.exemplo", {
+      porta: { ...demo, registrar: async () => false },
+      mensageiro: () => mensageiroDeTeste([]),
+    });
+    expect(r).toEqual({ enviado: true, motivo: "registro_recusado" });
   });
 });
 

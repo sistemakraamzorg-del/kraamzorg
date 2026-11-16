@@ -110,7 +110,7 @@ const SLA_HORAS: Record<PrioridadeOcorrencia, number> = {
   alta: 24,
   maxima: 4,
 };
-const PARAMETROS_PESQUISA = {
+export const PARAMETROS_PESQUISA = {
   validadeDias: 30,
   tentativasMax: 5,
   janelaMinutos: 15,

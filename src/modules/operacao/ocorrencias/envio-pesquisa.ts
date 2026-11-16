@@ -1,5 +1,8 @@
 import "server-only";
-import { obterLojaOcorrencias } from "@/lib/dados/demonstracao/ocorrencia";
+import {
+  obterLojaOcorrencias,
+  PARAMETROS_PESQUISA,
+} from "@/lib/dados/demonstracao/ocorrencia";
 import { obterLoja } from "@/lib/dados/demonstracao/loja";
 import { modoDados } from "@/lib/dados/modo";
 import { criarClienteServico } from "@/lib/db/cliente-servico";
@@ -50,11 +53,12 @@ export type PreparoEnvio =
 export interface PortaEnvioPesquisa {
   preparar(posVendaId: string): Promise<PreparoEnvio>;
   liberado(execucaoId: string): Promise<{ pode: boolean; motivo: string }>;
+  /** Falso quando o banco recusou o registro (a execução já não era a reservada). */
   registrar(
     execucaoId: string,
     enviado: boolean,
     motivo: string | null,
-  ): Promise<void>;
+  ): Promise<boolean>;
 }
 
 export interface ResultadoEnvioAutomatico {
@@ -118,15 +122,21 @@ export async function enviarPesquisaAutomatica(
         };
       },
     );
-    enviado = resultado.ok;
     if (!resultado.ok) motivo ??= resultado.codigo ?? "falha_no_envio";
+    // Captura de homologação (cloud_api sem credencial) não é envio: a família
+    // não recebeu nada, então a tarefa humana tem de continuar aberta.
+    else if (resultado.capturado) motivo = "capturado";
+    else enviado = true;
   } catch {
     motivo = "falha_no_envio";
   }
-  await porta.registrar(preparo.execucaoId, enviado, motivo);
-  return enviado
-    ? { enviado: true }
-    : { enviado: false, motivo: motivo ?? undefined };
+  const registrado = await porta.registrar(preparo.execucaoId, enviado, motivo);
+  if (!enviado) return { enviado: false, motivo: motivo ?? undefined };
+  // A mensagem saiu, mas o banco não aceitou o registro: o pós-venda não andou
+  // e a tarefa segue aberta. Quem chamou precisa saber, para não contar como limpo.
+  return registrado === false
+    ? { enviado: true, motivo: "registro_recusado" }
+    : { enviado: true };
 }
 
 export function obterPortaEnvioPesquisa(): PortaEnvioPesquisa {
@@ -187,16 +197,22 @@ function portaSupabase(): PortaEnvioPesquisa {
       return { pode: r.pode === true, motivo: texto(r.motivo) };
     },
     async registrar(execucaoId, enviado, motivo) {
-      await chamar("pesquisa_envio_registrar", {
+      const r = await chamar("pesquisa_envio_registrar", {
         p_execucao_id: execucaoId,
         p_enviado: enviado,
         p_motivo: motivo,
       });
+      return r.ok === true;
     },
   };
 }
 
 // --- Demonstração: as mesmas regras sobre a loja em memória -------------------
+//
+// ponytail: só os testes passam por aqui. Na demonstração os pós-vendas são
+// fixos (nenhum evento abre um), então nada chama o envio automático: a ação
+// 47 só acontece com o banco real. Se a demonstração ganhar o encerramento do
+// atendimento, é chamar `enviarPesquisaAutomatica` naquele ponto.
 
 /** execucaoId -> pós-venda reservado. Uma tentativa automática por pós-venda. */
 const reservasDemo = new Map<string, string>();
@@ -240,7 +256,9 @@ function portaDemonstracao(): PortaEnvioPesquisa {
       const freio = freioDemo(p.familiaId);
       if (freio) return nao(freio);
       p.token = `demo-${crypto.randomUUID().replaceAll("-", "")}`;
-      p.expiraEm = new Date(Date.now() + 30 * 24 * 3_600_000).toISOString();
+      p.expiraEm = new Date(
+        Date.now() + PARAMETROS_PESQUISA.validadeDias * 24 * 3_600_000,
+      ).toISOString();
       const nome = contato.nome.split(" ")[0] ?? "";
       return {
         enviar: true,
@@ -268,7 +286,7 @@ function portaDemonstracao(): PortaEnvioPesquisa {
     },
     async registrar(execucaoId, enviado) {
       const p = achar(reservasDemo.get(execucaoId) ?? "");
-      if (!p) return;
+      if (!p) return false;
       if (enviado && p.estagio === "protocolo_ultimo_dia_concluido") {
         p.enviadaEm = new Date().toISOString();
         p.estagio = "pesquisa_enviada";
@@ -277,6 +295,7 @@ function portaDemonstracao(): PortaEnvioPesquisa {
         p.token = null;
         p.expiraEm = null;
       }
+      return true;
     },
   };
 }

@@ -301,6 +301,9 @@ insert into matriz values
   ('public.handoff',                 '{comercial,coordenacao,diretoria}', 'perfil'),
   ('public.tarefa',                  '{comercial,enfermeira,financeiro,marketing,coordenacao,diretoria,contadora}', 'perfil'),
   ('public.notificacao',             '{comercial,enfermeira,financeiro,marketing,coordenacao,diretoria,contadora}', 'perfil'),
+  -- [0078] cada pessoa lê só as próprias linhas, em qualquer AAL (não é dado sensível);
+  -- as pessoas deste teste não gravaram preferência, então todo papel conta zero
+  ('public.notificacao_preferencia', '{}', 'perfil'),
   ('public.evento_familia',          '{comercial,financeiro,coordenacao,diretoria}', 'perfil'),
   -- operação e assistencial
   ('public.profissional',            '{enfermeira,financeiro,coordenacao,diretoria}', 'perfil'),
@@ -1076,7 +1079,9 @@ select set_eq(
             ('api.anexar_documento_profissional'), ('api.talento_anexos'), ('api.talento_anexar'),
             ('api.talento_anexo_caminho'),
             ('api.medicos_buscar'), ('api.medico_salvar'), ('api.medico_ligar_familia'), ('api.familia_medicos'),
-            ('api.avaliacoes_enfermeira'), ('api.prenatal_marcar_nao_realizada') $$,
+            ('api.avaliacoes_enfermeira'), ('api.prenatal_marcar_nao_realizada'),
+            ('api.minhas_preferencias_notificacao'), ('api.definir_preferencia_notificacao'),
+            ('api.respostas_pos_venda') $$,
   'authenticated executa exatamente a lista do ADR 0002 seção 6');
 
 select is_empty(

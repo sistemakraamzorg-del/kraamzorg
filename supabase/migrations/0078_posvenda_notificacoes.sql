@@ -7,7 +7,12 @@
 --   ação 46  cada pessoa desliga as notificações das áreas que não acompanha.
 --            notificacao.area, parametro.notificacao_areas e a tabela
 --            notificacao_preferencia. Área clínica, aviso de prioridade máxima
---            e aviso sem área nunca se desligam: o banco recusa.
+--            e aviso sem área nunca se desligam: o banco recusa. O piso
+--            clínico (a chave "clinico" e os começos de link clínicos) é fixo
+--            em privado.notificacao_regras: editar o parâmetro não o derruba.
+--            Quem consulta a preferência hoje é a lista de avisos da tela
+--            Notificações (select direto em notificacao, RLS da 0007) e a
+--            rota interna de despacho (public.notificacao_area_ligada).
 --   ação 47  envio automático da pesquisa quando o pós-venda abre, ligado por
 --            parametro.pesquisa_envio_automatico. O banco só pede o envio à
 --            rota interna do app; quem envia é o adaptador de mensageria, com
@@ -46,7 +51,7 @@ insert into public.parametro (chave, valor, descricao) values
       {"chave": "pos_venda", "rotulo": "Pós-venda", "links": ["/pos-venda"]},
       {"chave": "sistema", "rotulo": "Sistema", "links": ["/configuracoes", "/auditoria"]}
     ]',
-   '[0078] Áreas de notificação que cada pessoa pode desligar. Cada área tem a chave, o rótulo da tela e os começos de link que pertencem a ela. Área com "clinica" não se desliga. Aviso de prioridade máxima, aviso sem link e aviso cujo link não está em nenhuma área também nunca se desligam. [confirmar: Leonardo, O-22]')
+   '[0078] Áreas de notificação que cada pessoa pode desligar. Cada área tem a chave, o rótulo da tela e os começos de link que pertencem a ela. Área com "clinica" não se desliga. Aviso de prioridade máxima, aviso sem link e aviso cujo link não está em nenhuma área também nunca se desligam. A área "clinico" e os links clínicos são fixos no banco (privado.notificacao_regras): tirar a marca ou mover um link clínico daqui não muda nada. [confirmar: Leonardo, O-22]')
 on conflict (chave) do nothing;
 
 
@@ -60,15 +65,29 @@ comment on column public.notificacao.area is '[v4.8] Chave de parametro.notifica
 -- Regras de parametro.notificacao_areas, uma linha por começo de link. "clinica"
 -- vale para qualquer valor diferente de false: marca mal escrita conta como
 -- clínica (falha para o lado de nunca desligar).
+--
+-- O piso clínico NÃO mora no parâmetro, que a diretoria edita em Configurações:
+-- a chave "clinico" é sempre clínica e os começos de link abaixo pertencem
+-- sempre a ela, esteja o parâmetro como estiver (mesmo caminho da 0029, que
+-- fixa em função as chaves que a tela não pode mexer). São as telas de alerta
+-- clínico, saúde, freio, transferência e ocorrência (0014, 0023, 0053, 0060),
+-- mais a ficha da família (/familias), para onde apontam os avisos de saúde e
+-- de freio que não são de prioridade máxima.
+-- Link novo dessas origens entra aqui, em migration, nunca só no parâmetro.
 create or replace function privado.notificacao_regras() returns table (chave text, rotulo text, clinica boolean, prefixo text)
   language sql
   stable
   security definer
   set search_path = ''
   as $$
+  select 'clinico', null::text, true, f.prefixo
+    from pg_catalog.unnest(array['/alertas', '/alertas-clinicos', '/transferencias', '/conversas',
+                                 '/agente', '/prenatal', '/ocorrencias', '/familias']::text[]) as f(prefixo)
+  union all
   select a.item ->> 'chave',
          coalesce(a.item ->> 'rotulo', a.item ->> 'chave'),
-         (a.item ? 'clinica') and (a.item -> 'clinica') is distinct from 'false'::jsonb,
+         a.item ->> 'chave' = 'clinico'
+           or ((a.item ? 'clinica') and (a.item -> 'clinica') is distinct from 'false'::jsonb),
          l.prefixo
     from public.parametro p
     cross join lateral pg_catalog.jsonb_array_elements(
@@ -79,7 +98,7 @@ create or replace function privado.notificacao_regras() returns table (chave tex
      and pg_catalog.jsonb_typeof(a.item) = 'object'
      and coalesce(a.item ->> 'chave', '') <> ''
 $$;
-comment on function privado.notificacao_regras() is '[0078] parametro.notificacao_areas aberto em linhas (chave, rótulo, clínica, começo de link). Sem grant.';
+comment on function privado.notificacao_regras() is '[0078] parametro.notificacao_areas aberto em linhas (chave, rótulo, clínica, começo de link), mais o piso clínico fixo: a chave clinico e os começos de link clínicos são sempre clínicos, não importa o que o parâmetro diga. Sem grant.';
 
 -- Área que pode ser desligada: existe no parâmetro e não é clínica.
 create or replace function privado.notificacao_area_desligavel(p_area text) returns boolean
@@ -146,11 +165,13 @@ create table if not exists public.notificacao_preferencia (
   id uuid primary key default gen_random_uuid(),
   criado_em timestamptz not null default now(),
   atualizado_em timestamptz not null default now(),
+  criado_por uuid references public.perfil(id),
   usuario_id uuid not null references public.perfil(id),
   area text not null check (pg_catalog.length(area) between 1 and 60),
   ativa boolean not null default true,
   unique (usuario_id, area)
 );
+create index if not exists notificacao_preferencia_criado_por_idx on public.notificacao_preferencia (criado_por);
 comment on table public.notificacao_preferencia is '[v4.8] Cada pessoa desliga as notificações das áreas que não acompanha (PRD 6.7). Sem linha = ligada. Área clínica não aceita ativa = false. Desligar não muda permissão nem esconde tela: só deixa de avisar.';
 
 alter table public.notificacao_preferencia enable row level security;
@@ -222,7 +243,7 @@ create or replace function api.minhas_preferencias_notificacao() returns jsonb
              'chave', a.chave, 'rotulo', a.rotulo, 'clinica', a.clinica,
              'ativa', a.clinica or privado.notificacao_ligada(auth.uid(), a.chave))
              order by a.clinica desc, a.rotulo)
-      from (select r.chave, pg_catalog.min(r.rotulo) as rotulo, pg_catalog.bool_or(r.clinica) as clinica
+      from (select r.chave, coalesce(pg_catalog.min(r.rotulo), r.chave) as rotulo, pg_catalog.bool_or(r.clinica) as clinica
               from privado.notificacao_regras() r group by r.chave) a), '[]'::jsonb) end
 $$;
 comment on function api.minhas_preferencias_notificacao() is '[0078] Áreas de notificação com o rótulo, a marca de clínica e se estão ligadas para quem chama. Qualquer pessoa logada, só as próprias.';
@@ -247,33 +268,19 @@ begin
     perform pg_catalog.set_config('app.origem', 'app', true);
   end if;
   -- o gatilho guardar recusa desligar área clínica
-  insert into public.notificacao_preferencia (usuario_id, area, ativa)
-  values (v_uid, p_area, p_ativa)
+  insert into public.notificacao_preferencia (usuario_id, area, ativa, criado_por)
+  values (v_uid, p_area, p_ativa, v_uid)
   on conflict (usuario_id, area) do update set ativa = excluded.ativa;
   return pg_catalog.jsonb_build_object('area', p_area, 'ativa', p_ativa);
 end;
 $$;
 comment on function api.definir_preferencia_notificacao(text, boolean) is '[0078] Liga ou desliga uma área de notificação para quem chama. Área clínica não se desliga (P0001). Qualquer pessoa logada e ativa, só a própria preferência.';
 
--- Central: os avisos que a pessoa pode ler (mesma regra da política ler de
--- notificacao, 0007), menos os das áreas que ela desligou.
-create or replace function api.minhas_notificacoes(p_limite integer default 50) returns jsonb
-  language sql
-  stable
-  security invoker
-  set search_path = ''
-  as $$
-  select coalesce(pg_catalog.jsonb_agg(pg_catalog.to_jsonb(x) order by x.criado_em desc), '[]'::jsonb)
-    from (select n.id, n.usuario_id, n.papel, n.prioridade, n.titulo, n.corpo, n.link, n.canais,
-                 n.lida_em, n.criado_em, n.area
-            from public.notificacao n
-           where n.area is null
-              or not exists (select 1 from public.notificacao_preferencia np
-                              where np.usuario_id = (select auth.uid()) and np.area = n.area and not np.ativa)
-           order by n.criado_em desc
-           limit least(greatest(coalesce(p_limite, 50), 1), 200)) x
-$$;
-comment on function api.minhas_notificacoes(integer) is '[0078] Avisos da central para quem chama: security invoker, então vale a RLS de notificacao (0007); somem só os de área que a pessoa desligou. Aviso sem área aparece sempre.';
+-- A central não tem função própria: a tela lê public.notificacao direto, com a
+-- RLS da 0007, e tira no filtro da consulta as áreas que a pessoa desligou
+-- (coluna area). Uma versão anterior deste arquivo criava
+-- api.minhas_notificacoes; se alguém chegou a colar aquela versão, ela sai aqui.
+drop function if exists api.minhas_notificacoes(integer);
 
 -- Para a rota interna de despacho (push, WhatsApp interno, e-mail): sem sessão.
 create or replace function public.notificacao_area_ligada(p_usuario_id uuid, p_area text) returns boolean
@@ -431,10 +438,18 @@ begin
   if v_exec is null then
     return pg_catalog.jsonb_build_object('enviar', false, 'motivo', 'freio_ou_automacao_desligada');
   end if;
+  -- Entre este preparo e o registro há um envio HTTP, em outra transação. O
+  -- motor (privado.processar_automacoes, a cada 5 minutos) marca como executada
+  -- toda execução agendada e vencida cujo executor não é o agente, e a
+  -- automação "pesquisa" é humano_tarefa: sem isto ele fecharia a reserva no
+  -- meio do envio e o registro seria recusado depois de a mensagem sair. Com a
+  -- data no infinito o motor não a enxerga; o freio (freio_reavaliar) continua
+  -- abortando pela família. O registro devolve a data ao instante real.
+  update public.automacao_execucao e set agendada_para = 'infinity' where e.id = v_exec;
   v_pode := privado.pode_enviar_mensagem(v_f.id, 'marketing', v_canal);
   if not coalesce((v_pode ->> 'pode')::boolean, false) then
     update public.automacao_execucao e
-       set status = 'falhou',
+       set status = 'falhou', agendada_para = pg_catalog.clock_timestamp(),
            payload = e.payload || pg_catalog.jsonb_build_object('motivo', coalesce(v_pode ->> 'motivo', 'desconhecido'))
      where e.id = v_exec;
     return pg_catalog.jsonb_build_object('enviar', false, 'motivo', coalesce(v_pode ->> 'motivo', 'desconhecido'));
@@ -470,7 +485,7 @@ begin
                 order by w.aprovado_em desc, w.id limit 1));
 end;
 $$;
-comment on function public.pesquisa_envio_preparar(uuid) is '[0078] Prepara o envio automático da pesquisa: parâmetro ligado, pós-venda aguardando envio, uma tentativa só (reserva em automacao_execucao), texto pesquisa_convite aprovado, privado.pode_executar e privado.pode_enviar_mensagem no canal vigente. Devolve telefone, texto com @@LINK@@ e o token (só o sha256 fica no banco), ou o motivo de não enviar. Só service_role.';
+comment on function public.pesquisa_envio_preparar(uuid) is '[0078] Prepara o envio automático da pesquisa: parâmetro ligado, pós-venda aguardando envio, uma tentativa só (reserva em automacao_execucao, com agendada_para no infinito até o registro, para o motor de automações não a fechar no meio do envio), texto pesquisa_convite aprovado, privado.pode_executar e privado.pode_enviar_mensagem no canal vigente. Devolve telefone, texto com @@LINK@@ e o token (só o sha256 fica no banco), ou o motivo de não enviar. Só service_role.';
 
 -- O freio de novo, no instante de sair (invariante 3).
 create or replace function public.pesquisa_envio_liberado(p_execucao_id uuid) returns jsonb
@@ -533,6 +548,7 @@ begin
      where pv.id = v_pv.id and pv.estagio = 'protocolo_ultimo_dia_concluido';
     update public.automacao_execucao e
        set status = case when e.status = 'agendada' then 'falhou'::public.status_execucao else e.status end,
+           agendada_para = pg_catalog.clock_timestamp(),
            payload = e.payload || pg_catalog.jsonb_build_object(
                        'motivo', pg_catalog.left(coalesce(p_motivo, 'desconhecido'), 80))
      where e.id = v_e.id;
@@ -563,6 +579,7 @@ begin
     update public.conversa c set ultima_saida_em = pg_catalog.now() where c.id = v_conversa;
   end if;
 
+  update public.automacao_execucao e set agendada_para = pg_catalog.clock_timestamp() where e.id = v_e.id;
   perform privado.venda_automacao_concluir(v_e.id);
   perform privado.venda_log('pesquisa_enviada_automaticamente', 'pos_venda', v_pv.id::text, null,
     pg_catalog.jsonb_build_object('canal', v_e.payload ->> 'canal'));
@@ -586,11 +603,9 @@ revoke execute on function privado.pesquisa_pedir_envio()                       
 
 revoke execute on function api.minhas_preferencias_notificacao()                         from public, anon, service_role;
 revoke execute on function api.definir_preferencia_notificacao(text, boolean)            from public, anon, service_role;
-revoke execute on function api.minhas_notificacoes(integer)                              from public, anon, service_role;
 revoke execute on function api.respostas_pos_venda(uuid)                                 from public, anon, service_role;
 grant execute on function api.minhas_preferencias_notificacao()                          to authenticated;
 grant execute on function api.definir_preferencia_notificacao(text, boolean)             to authenticated;
-grant execute on function api.minhas_notificacoes(integer)                               to authenticated;
 grant execute on function api.respostas_pos_venda(uuid)                                  to authenticated;
 
 revoke execute on function public.notificacao_area_ligada(uuid, text)                    from public, anon, authenticated;

@@ -2,7 +2,7 @@
 -- pesquisa (ação 47) e todas as respostas da pesquisa (ação 48).
 -- ESCRITO, NÃO RODADO nesta sessão (a etapa seguinte roda o pgTAP).
 begin;
-select plan(50);
+select plan(58);
 
 insert into auth.users (id, email) values
   ('a7800000-0000-4000-8000-000000000001', 'comercial.p78@exemplo.invalid'),
@@ -86,22 +86,41 @@ select throws_ok($s$ insert into notificacao_preferencia (usuario_id, area, ativ
                      values ('a7800000-0000-4000-8000-000000000003', 'financeiro', false) $s$,
   '42501', null, 'ninguém grava a preferência de outra pessoa');
 select is((select count(*)::integer from notificacao_preferencia), 1, 'a pessoa lê só a própria linha');
-select ok(not exists (select 1 from jsonb_array_elements(api.minhas_notificacoes()) n where n ->> 'titulo' = 'Aviso comercial 078'),
-  'a central esconde o aviso da área desligada');
-select ok(exists (select 1 from jsonb_array_elements(api.minhas_notificacoes()) n where n ->> 'titulo' = 'handoff_aviso_reenviado'),
-  'o aviso sem área (transferência) continua na central');
+select is((select criado_por from notificacao_preferencia), 'a7800000-0000-4000-8000-000000000001'::uuid,
+  'a preferência guarda quem a criou (coluna padrão do PRD 5.2)');
+-- a central é select direto em notificacao (RLS da 0007); o app tira as áreas desligadas pela coluna area
+select is((select area from notificacao where titulo = 'Aviso comercial 078'), 'comercial',
+  'a pessoa lê a área do aviso que pode ver: é por ela que a tela esconde o que foi desligado');
 reset role;
 
 select testes.autenticar_authenticated('a7800000-0000-4000-8000-000000000003', 'aal2');
 select is((select count(*)::integer from notificacao_preferencia), 0, 'outra pessoa não lê a preferência alheia');
-select ok(exists (select 1 from jsonb_array_elements(api.minhas_notificacoes()) n where n ->> 'titulo' = 'Aviso financeiro 078'),
-  'quem não desligou continua recebendo');
 reset role;
 
 select testes.autenticar_service_role();
 select is(public.notificacao_area_ligada('a7800000-0000-4000-8000-000000000001', 'comercial'), false, 'despacho: área desligada pela pessoa');
 select is(public.notificacao_area_ligada('a7800000-0000-4000-8000-000000000001', 'clinico'), true, 'despacho: área clínica sempre ligada');
 select is(public.notificacao_area_ligada('a7800000-0000-4000-8000-000000000001', null), true, 'despacho: aviso sem área sempre sai');
+reset role;
+
+-- o piso clínico não mora no parâmetro: alguém tira a marca de clínica e leva
+-- o link do alerta clínico para uma área comum, pela tela de Configurações
+update parametro set valor = '[
+     {"chave": "clinico", "rotulo": "Alertas clínicos", "links": ["/conversas"]},
+     {"chave": "comercial", "rotulo": "Comercial", "links": ["/pipeline", "/alertas-clinicos", "/ocorrencias", "/familias"]},
+     {"chave": "financeiro", "rotulo": "Financeiro", "links": ["/financeiro", "/cobrancas"]}
+   ]' where chave = 'notificacao_areas';
+select is(privado.notificacao_area('/alertas-clinicos', 'normal'), null,
+  'parâmetro adulterado: o link do alerta clínico continua sem área, mesmo movido para uma área comum');
+select is(privado.notificacao_area('/ocorrencias/abc', 'alta'), null,
+  'parâmetro adulterado: ocorrência continua sem área');
+select is(privado.notificacao_area('/familias/abc', 'alta'), null,
+  'parâmetro adulterado: aviso que aponta para a ficha da família continua sem área');
+select is(privado.notificacao_area('/pipeline', 'normal'), 'comercial',
+  'parâmetro adulterado: a área comum continua valendo para os links dela');
+select testes.autenticar_authenticated('a7800000-0000-4000-8000-000000000001', 'aal1');
+select throws_ok($s$ select api.definir_preferencia_notificacao('clinico', false) $s$,
+  'P0001', null, 'parâmetro adulterado: a área clínica sem a marca continua sem poder ser desligada');
 reset role;
 
 -- =============================================================================
@@ -187,9 +206,21 @@ select testes.caso78(4);
 select testes.autenticar_service_role();
 create temp table preparo78b as
   select public.pesquisa_envio_preparar('d7800000-0000-4000-8000-000000000304') as r;
+reset role;
+-- o motor de automações (pg_cron, a cada 5 minutos) roda entre o preparo e o
+-- registro, enquanto a rota do app ainda está enviando: não pode fechar a reserva
+select lives_ok($s$ select privado.processar_automacoes() $s$, 'o motor de automações roda no meio do envio');
+select is((select status::text from automacao_execucao where id = (select (r ->> 'execucao_id')::uuid from preparo78b)),
+  'agendada', 'o motor não marca como executada a reserva de um envio em andamento');
+select testes.autenticar_service_role();
+select is(public.pesquisa_envio_liberado((select (r ->> 'execucao_id')::uuid from preparo78b)) ->> 'pode', 'true',
+  'depois do motor, a reconsulta do freio ainda libera o envio');
 select is(public.pesquisa_envio_registrar((select (r ->> 'execucao_id')::uuid from preparo78b), true) ->> 'enviado', 'true',
   'envio que saiu é registrado como enviado');
 reset role;
+select ok((select status = 'executada' and agendada_para < 'infinity'::timestamptz from automacao_execucao
+            where id = (select (r ->> 'execucao_id')::uuid from preparo78b)),
+  'registrado o envio, a execução fica executada e com a data real');
 select is((select estagio::text from pos_venda where id = 'd7800000-0000-4000-8000-000000000304'), 'pesquisa_enviada',
   'envio que saiu anda o pipeline 4 para pesquisa enviada');
 select is((select count(*)::integer from tarefa t

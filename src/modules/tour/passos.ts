@@ -816,7 +816,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   "/pos-venda": {
     titulo: "Pós-venda",
     serve:
-      "Pesquisa de satisfação de quem terminou o cuidado. O NPS é a nota de 0 a 10. O sistema envia no fim do atendimento. Se não conseguir, a coordenação recebe a tarefa.",
+      "Pesquisa de satisfação de quem terminou o cuidado. O NPS é a nota de 0 a 10. O sistema envia no fim do atendimento. Fora do horário ou falhando, fica a tarefa.",
     fazer: [
       "Tarefa de enviar aberta: gere o link e mande pelo WhatsApp",
       "Em Ver todas as respostas, leia o que a família escreveu",

@@ -90,8 +90,14 @@ const AREAS_DEMONSTRACAO: Omit<AreaNotificacao, "ativa">[] = [
   { chave: "sistema", rotulo: "Sistema", clinica: false },
 ];
 
-/** usuarioId -> áreas desligadas. */
-const desligadasDemo = new Map<string, Set<string>>();
+/**
+ * usuarioId -> áreas desligadas. Em globalThis, como a loja de demonstração:
+ * a ação que grava e a página que lê precisam enxergar o mesmo estado, e ele
+ * tem de sobreviver à recarga de módulo do `next dev`.
+ */
+const desligadasDemo = ((
+  globalThis as unknown as Record<string, Map<string, Set<string>> | undefined>
+).__kraamzorgAreasDesligadas ??= new Map<string, Set<string>>());
 
 /** Só para testes: volta as áreas da demonstração ao estado inicial. */
 export function reiniciarAreasDemoParaTestes(): void {

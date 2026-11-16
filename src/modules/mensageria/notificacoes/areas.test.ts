@@ -2,6 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+let clienteFalso: unknown = null;
+vi.mock("@/lib/db/cliente-servidor", () => ({
+  criarClienteServidor: async () => clienteFalso,
+}));
 vi.mock("@/lib/auth/sessao", () => {
   let atual: { usuarioId: string; papeis: string[] } | null = null;
   return {
@@ -127,6 +131,33 @@ describe("áreas de notificação", () => {
     expect(titulos).toContain("Proposta aceita");
     expect(titulos).toContain("Alerta clínico imediato");
     expect(titulos).not.toContain("Cobrança em atraso");
+  });
+
+  it("com o banco, as áreas desligadas saem no filtro da consulta e a clínica nunca entra nele", async () => {
+    process.env.KZ_DADOS = "supabase";
+    const filtros: string[] = [];
+    const consulta = {
+      select: () => consulta,
+      or: (f: string) => (filtros.push(f), consulta),
+      order: () => consulta,
+      limit: async () => ({ data: [], error: null }),
+    };
+    clienteFalso = {
+      from: () => consulta,
+      schema: () => ({
+        rpc: async () => ({
+          data: [
+            { chave: "financeiro", rotulo: "F", clinica: false, ativa: false },
+            { chave: "comercial", rotulo: "C", clinica: false, ativa: true },
+            { chave: "clinico", rotulo: "X", clinica: true, ativa: false },
+            { chave: "a,b)", rotulo: "Y", clinica: false, ativa: false },
+          ],
+          error: null,
+        }),
+      }),
+    };
+    expect(await listarNotificacoes()).toEqual([]);
+    expect(filtros).toEqual(["area.is.null,area.not.in.(financeiro)"]);
   });
 
   it("o despacho de uma área desligada não manda push, WhatsApp interno nem e-mail", async () => {

@@ -95,13 +95,13 @@ function TodasAsRespostas({ posVendaId }: { posVendaId: string }) {
       <div id={idPainel} hidden={!aberto}>
         {erro ? <FaixaAlerta variante="erro" titulo={erro} /> : null}
         {dados ? (
-          dados.itens.length === 0 ? (
-            <p className="text-apoio text-texto-2">
-              A família enviou a pesquisa sem escrever nas perguntas abertas.
-            </p>
-          ) : (
-            <dl className="rounded-2 bg-areia-clara flex flex-col gap-3 px-4 py-3">
-              {dados.itens.map((r) => (
+          <dl className="rounded-2 bg-areia-clara flex flex-col gap-3 px-4 py-3">
+            {dados.itens.length === 0 ? (
+              <p className="text-apoio text-texto-2">
+                A família enviou a pesquisa sem escrever nas perguntas abertas.
+              </p>
+            ) : (
+              dados.itens.map((r) => (
                 <div key={r.id} className="flex flex-col gap-0.5">
                   <dt className="text-apoio text-texto-2">
                     {r.pergunta ?? "Pergunta que saiu do formulário"}
@@ -110,19 +110,19 @@ function TodasAsRespostas({ posVendaId }: { posVendaId: string }) {
                     {r.resposta}
                   </dd>
                 </div>
-              ))}
-              {dados.enfermeiras.length > 0 ? (
-                <div className="flex flex-col gap-0.5">
-                  <dt className="text-apoio text-texto-2">
-                    Enfermeiras que a família indicou
-                  </dt>
-                  <dd className="text-corpo text-texto">
-                    {dados.enfermeiras.map((e) => e.nome).join(", ")}
-                  </dd>
-                </div>
-              ) : null}
-            </dl>
-          )
+              ))
+            )}
+            {dados.enfermeiras.length > 0 ? (
+              <div className="flex flex-col gap-0.5">
+                <dt className="text-apoio text-texto-2">
+                  Enfermeiras que a família indicou
+                </dt>
+                <dd className="text-corpo text-texto">
+                  {dados.enfermeiras.map((e) => e.nome).join(", ")}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
         ) : null}
       </div>
     </div>
