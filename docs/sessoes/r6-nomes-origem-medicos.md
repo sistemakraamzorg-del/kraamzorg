@@ -49,7 +49,7 @@ Revisão:
 
 - Título da aba e da tela "Parceiros médicos": a reunião não tratou dele, fica como está.
 - `mensagem_modelo.parceiros_aviso_vedacao`: não foi tocado, espera o jurídico (O-14).
-- Quadro de tarefas por equipe (`TarefaEquipe.familia`) e cartão de oferta da enfermeira (`Oferta.familia`): as funções do banco devolvem só o nome, sem o id da família, então a regra central não alcança. Continuam com o nome de cadastro. Corrigir pede recriar essas funções SQL; a oferta sai da tela por outra frente (F3).
+- Quadro de tarefas por equipe e cartão de oferta da enfermeira: ficaram com o nome de cadastro nesta frente. Resolvido na R6b (abaixo), exceto a oferta, que fica assim de propósito.
 - Tela de duplicatas (`crm/deduplicacao`): continua com o nome de cadastro, que é o que se compara ao mesclar.
 - Títulos de tarefa já gravados no banco com "Família X" no texto não mudam (são dado, não exibição).
 - Exportação de marketing (CSV): continua com o nome de cadastro.
@@ -104,3 +104,32 @@ supabase test db   # inclui supabase/tests/072_origem_nomes_clientes.sql
 ```
 
 Roteiro manual (demonstração, 390 px e computador): abrir Clientes e ver a lista pelo nome da paciente em ordem alfabética; buscar pelo primeiro nome; abrir a ficha e o quadro de vendas; cadastrar um lead com origem "Outro" e texto; abrir Médicos e conferir que não há filtro nem selo de parceiro; em Parceiros médicos, registrar uma indicação escolhendo um médico que não está na lista de relacionamento e conferir que a família fica com a origem da especialidade dele.
+
+## R6b (16/11) · ação 38, o que sobrou
+
+Frente `r6b-nomes-restantes`, a partir de `r6-ata-revisao2`. PRD sem mudança: D-27 já diz "em toda lista, cartão e cabeçalho"; aqui só se fecham superfícies que a regra central não alcançava.
+
+### O que mudou
+
+- **Quadro de tarefas por equipe.** `api.tarefas_por_equipe` passa a devolver `familia_id` em cada tarefa (migration `0082_tarefas_equipe_familia_id.sql`, `create or replace`, mesma assinatura e jsonb de retorno, mesmos grants e a mesma checagem de coordenação e diretoria em AAL2 antes de tudo). `TarefaEquipe.familia` virou `familiaNome`, com `familiaId` ao lado: assim a fábrica troca pelo nome da paciente no ponto único (`nome-cliente.ts`), nas duas camadas (supabase e demonstração). Antes da 0082 aplicada o banco não manda o id: `familiaId` fica nulo e a tela mostra o nome de cadastro, sem erro.
+- **Radar, nascidos e lista do pré-natal.** Achado da varredura: `RadarFamilia`, `RadarNasceu` e `ConsultaPrenatalResumo` guardavam o nome da família em `nome`, ao lado de `familiaId`. A regra central só troca `nomeFamilia`, `familiaNome` e `nomeExibicao` (trocar `nome` solto seria arriscado: há objetos com `familiaId` e `nome` de outra pessoa), então essas três telas ainda mostravam "Família X". O campo virou `nomeFamilia` nos três tipos, no mapeador do banco, na demonstração, nas telas (radar em lista e em cronograma, cartão da consulta, lista de nascidos, início da gestão, aviso de chegadas do pré-natal) e na ordenação, que agora segue o nome mostrado. Sem migration: as funções do banco já devolviam `familia_id` e `nome`.
+- **Conferidos, sem mudança** (já cobertos pela R6, com asserção no teste): cabeçalho do documento de evolução (`familiaId` e `familiaNome`), pagamentos da equipe e extrato (0072b).
+- **Oferta da enfermeira (`Oferta.familia`): de propósito, não muda.** O pgTAP `024_seguranca_onda` exige que a oferta não traga `familia_id` antes do aceite, e `api.nomes_de_clientes` só devolve nome à enfermeira nas famílias atribuídas (`privado.familias_atribuidas` conta só designação `aceita`). Pôr o id não trocaria nada e poria um id onde a regra proíbe; resolver o nome dentro de `api.minhas_ofertas` mostraria o nome completo da paciente antes do aceite. A oferta fica com o nome de cadastro, e a oferta pelo app está desligada por padrão (O-21).
+- **Ficam com o nome de cadastro de propósito:** duplicatas (`crm/deduplicacao`), exportação CSV de marketing, portal da própria família (`PortalFamiliaCompleto.nomeFamilia`).
+
+### Decisões
+
+- Renomear o campo em vez de ensinar `nome` à regra central: a regra continua cega a campos genéricos, e o compilador acusa qualquer uso esquecido.
+- Título de tarefa já gravado com "Família X" no texto não é reescrito (é dado). No quadro, a linha com o nome da paciente aparece ao lado, porque o título não traz mais o mesmo nome.
+- Rótulos de coluna e de campo "Família" ficam como a R6 deixou; o que mudou é o valor.
+
+### Testes
+
+- pgTAP novo `supabase/tests/082_tarefas_equipe_familia_id.sql` (13 testes): comercial, contadora, conta sem papel e coordenação ou diretoria em AAL1 recusados (42501); coordenação e diretoria em AAL2 recebem `familia_id` e o nome de cadastro, nulo na tarefa sem família; segurança da função preservada. A suíte inteira de pgTAP (64 arquivos, 5924 testes) passou num banco local novo com as migrations até a 0082.
+- Vitest: mapeador de `tarefasEquipeDoBanco`, `nome-cliente.test.ts` (as três formas novas, e a demonstração de ponta a ponta com quadro, radar e consultas).
+
+### Pendências
+
+- Aplicar à mão a `0082` (qualquer momento depois da 0072b); `src/lib/db/types.ts` não muda (retorno continua `Json`).
+- Roteiro manual (demonstração, 390 px e computador): em Tarefas da equipe, a linha de cada tarefa e o painel "Família" mostram a paciente; em Radar e em Pré-natal, os cartões e o cronograma mostram a paciente, em ordem alfabética onde há ordenação.
+- Texto livre dentro de `titulo`, `corpo` e `resumo` de tarefa, notificação e evento ainda leva o nome de cadastro quando foi gravado assim.

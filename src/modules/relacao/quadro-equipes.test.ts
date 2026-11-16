@@ -24,7 +24,8 @@ function tarefa(parcial: Partial<TarefaEquipe>): TarefaEquipe {
     vencida: false,
     equipe: "comercial",
     responsavel: null,
-    familia: null,
+    familiaId: null,
+    familiaNome: null,
     ...parcial,
   };
 }

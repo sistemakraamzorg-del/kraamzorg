@@ -30,7 +30,7 @@ export function agruparConsultas(
   }
   const porData = (a: ConsultaPrenatalResumo, b: ConsultaPrenatalResumo) =>
     (a.agendadaPara ?? "9").localeCompare(b.agendadaPara ?? "9") ||
-    a.nome.localeCompare(b.nome);
+    a.nomeFamilia.localeCompare(b.nomeFamilia);
   grupos.agendadas.sort(porData);
   grupos.urgentes.sort(porData);
   grupos.concluidas.sort((a, b) =>

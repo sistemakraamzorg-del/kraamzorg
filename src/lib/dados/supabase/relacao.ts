@@ -507,7 +507,9 @@ export function tarefasEquipeDoBanco(valor: Json): VisaoTarefasEquipe {
         vencida: bool(t.vencida),
         equipe: String(t.equipe),
         responsavel: texto(t.responsavel),
-        familia: texto(t.familia),
+        // Antes da 0082 o banco não manda familia_id: fica nulo e a tela usa o nome de cadastro.
+        familiaId: texto(t.familia_id),
+        familiaNome: texto(t.familia),
       };
     }),
   };

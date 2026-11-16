@@ -55,7 +55,7 @@ function ItemFamilia({ f }: { f: RadarFamilia }) {
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2">
       <div className="flex min-w-0 flex-1 basis-60 flex-col">
         <span className="text-corpo text-texto font-semibold">
-          {f.nome}
+          {f.nomeFamilia}
           {f.gemelar ? " (gemelar)" : ""}
         </span>
         <span className="text-mini text-texto-2">
@@ -110,7 +110,7 @@ function ItemNasceu({ n }: { n: RadarNasceu }) {
       data-sem-titular={sem ? "" : undefined}
     >
       <div className="flex min-w-0 flex-1 basis-60 flex-col">
-        <span className="text-corpo text-texto font-semibold">{n.nome}</span>
+        <span className="text-corpo text-texto font-semibold">{n.nomeFamilia}</span>
         <span className="text-mini text-texto-2">
           {`Nasceu em ${formatarData(n.dataNascimento) ?? n.dataNascimento}. `}
           {n.estagioP2 === "atendimento_liberado"

@@ -48,12 +48,12 @@ function diaBrasilia(somar = 0): string {
 async function idDaFamilia(nome: string): Promise<string> {
   const { operacao } = repos("coordenacao");
   const consultas = await operacao.listarConsultas();
-  const achada = consultas.find((c) => c.nome === `Família Teste ${nome}`);
+  const achada = consultas.find((c) => c.nomeFamilia === `Família Teste ${nome}`);
   if (achada) return achada.familiaId;
   const radar = await operacao.radar(null);
   const noRadar =
-    radar.familias.find((f) => f.nome === `Família Teste ${nome}`) ??
-    radar.nasceram.find((f) => f.nome === `Família Teste ${nome}`);
+    radar.familias.find((f) => f.nomeFamilia === `Família Teste ${nome}`) ??
+    radar.nasceram.find((f) => f.nomeFamilia === `Família Teste ${nome}`);
   if (!noRadar) throw new Error(nome);
   return noRadar.familiaId;
 }
@@ -220,8 +220,8 @@ describe("consulta pré-natal e entrevista (P35)", () => {
   it("o aviso das 34 semanas é só da coordenação; o comercial vê apenas o estado", async () => {
     const coord = repos("coordenacao").operacao;
     const lista = await coord.listarConsultas();
-    const antúrio = lista.find((c) => c.nome === "Família Teste Antúrio");
-    const begonia = lista.find((c) => c.nome === "Família Teste Begônia");
+    const antúrio = lista.find((c) => c.nomeFamilia === "Família Teste Antúrio");
+    const begonia = lista.find((c) => c.nomeFamilia === "Família Teste Begônia");
     expect(antúrio?.chegouAlerta).toBe(true);
     expect(antúrio?.igSemanas).toBeGreaterThanOrEqual(
       PARAMETROS_OPERACAO.prenatal_semanas_alerta,
@@ -673,7 +673,7 @@ describe("radar, nascimento e alta (P36)", () => {
   it("o radar traz janela, quem está sem contato, o check-in na data da DPP e a ocupação", async () => {
     const radar = await repos("coordenacao").operacao.radar(null);
     const por = (n: string) =>
-      radar.familias.find((f) => f.nome === `Família Teste ${n}`)!;
+      radar.familias.find((f) => f.nomeFamilia === `Família Teste ${n}`)!;
     // [v4.8] D-28: o check-in nasce na data da DPP. Hortênsia ainda tem 5
     // dias pela frente; Ipê já passou da data e segue com o check-in aberto.
     expect(por("Hortênsia")).toMatchObject({
@@ -691,13 +691,13 @@ describe("radar, nascimento e alta (P36)", () => {
     expect(por("Lírio").titular).toBeNull();
     // [v4.8] D-25: quem nasceu e está sem enfermeira aparece na lista dos nascidos.
     expect(
-      radar.nasceram.find((n) => n.nome === "Família Teste Tulipa"),
+      radar.nasceram.find((n) => n.nomeFamilia === "Família Teste Tulipa"),
     ).toMatchObject({ titular: null });
     // Não entra no radar quem já nasceu; entra na lista dos que aguardam a alta.
     expect(
-      radar.familias.some((f) => f.nome === "Família Teste Margarida"),
+      radar.familias.some((f) => f.nomeFamilia === "Família Teste Margarida"),
     ).toBe(false);
-    expect(radar.nasceram.map((n) => n.nome)).toContain(
+    expect(radar.nasceram.map((n) => n.nomeFamilia)).toContain(
       "Família Teste Margarida",
     );
     expect(radar.ocupacao.length).toBeGreaterThan(0);

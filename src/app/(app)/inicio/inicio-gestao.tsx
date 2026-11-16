@@ -847,7 +847,7 @@ function CorpoDoDia({
                       icone={<Baby />}
                       titulo={
                         <>
-                          <b>{n.nome}.</b> {linhaNasceu(n)}.
+                          <b>{n.nomeFamilia}.</b> {linhaNasceu(n)}.
                         </>
                       }
                     />

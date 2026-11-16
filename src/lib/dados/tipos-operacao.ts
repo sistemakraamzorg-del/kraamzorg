@@ -25,7 +25,8 @@ export type EstadoAcompanhamento = Enums<"estado_acompanhamento">;
 export interface ConsultaPrenatalResumo {
   consultaId: string;
   familiaId: string;
-  nome: string;
+  /** Nome a exibir da família: a fábrica troca pelo da paciente (D-27). */
+  nomeFamilia: string;
   status: StatusConsulta;
   urgente: boolean;
   agendadaPara: string | null;
@@ -266,7 +267,8 @@ export interface DesignadaNoRadar {
 
 export interface RadarFamilia {
   familiaId: string;
-  nome: string;
+  /** Nome a exibir da família: a fábrica troca pelo da paciente (D-27). */
+  nomeFamilia: string;
   cidade: string | null;
   uf: string | null;
   regiaoId: string | null;
@@ -293,7 +295,8 @@ export interface RadarFamilia {
 
 export interface RadarNasceu {
   familiaId: string;
-  nome: string;
+  /** Nome a exibir da família: a fábrica troca pelo da paciente (D-27). */
+  nomeFamilia: string;
   regiaoId: string | null;
   dataNascimento: string;
   estagioP2: EstagioP2;

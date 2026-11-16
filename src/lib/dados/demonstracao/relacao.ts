@@ -1076,7 +1076,8 @@ export function criarRelacaoDemonstracao(
             vencida: x.vencida,
             equipe: x.equipe,
             responsavel: x.responsavel?.nome ?? null,
-            familia:
+            familiaId: x.t.familiaId ?? null,
+            familiaNome:
               principal.familias.find((f) => f.id === x.t.familiaId)?.nome ??
               null,
           })),

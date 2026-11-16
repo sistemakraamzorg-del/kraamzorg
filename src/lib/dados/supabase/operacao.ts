@@ -73,7 +73,7 @@ export function consultaResumoDoBanco(valor: Json): ConsultaPrenatalResumo {
   return {
     consultaId: String(r.consulta_id),
     familiaId: String(r.familia_id),
-    nome: String(r.nome ?? ""),
+    nomeFamilia: String(r.nome ?? ""),
     status: String(r.status) as StatusConsulta,
     urgente: r.urgente === true,
     agendadaPara: texto(r.agendada_para),
@@ -327,7 +327,7 @@ export function radarDoBanco(valor: Json): Radar {
       const f = objeto(item);
       return {
         familiaId: String(f.familia_id),
-        nome: String(f.nome ?? ""),
+        nomeFamilia: String(f.nome ?? ""),
         cidade: texto(f.cidade),
         uf: texto(f.uf),
         regiaoId: texto(f.regiao_id),
@@ -356,7 +356,7 @@ export function radarDoBanco(valor: Json): Radar {
       const n = objeto(item);
       return {
         familiaId: String(n.familia_id),
-        nome: String(n.nome ?? ""),
+        nomeFamilia: String(n.nome ?? ""),
         regiaoId: texto(n.regiao_id),
         dataNascimento: String(n.data_nascimento),
         estagioP2: String(n.estagio_p2) as EstagioP2,

@@ -133,7 +133,7 @@ function DetalheTarefa({
           {ROTULO_EQUIPE[tarefa.equipe] ?? tarefa.equipe}
         </Linha>
         <Linha rotulo="Família">
-          {tarefa.familia ?? "Não ligada a uma família"}
+          {tarefa.familiaNome ?? "Não ligada a uma família"}
         </Linha>
         <Linha rotulo="Prazo">
           {quando ? (
@@ -226,8 +226,8 @@ function CartaoTarefa({
 }) {
   // O título quase sempre já traz a família; repetir só quando não traz.
   const familiaFora =
-    tarefa.familia && !tarefa.titulo.includes(tarefa.familia)
-      ? tarefa.familia
+    tarefa.familiaNome && !tarefa.titulo.includes(tarefa.familiaNome)
+      ? tarefa.familiaNome
       : null;
   return (
     <li
@@ -792,7 +792,7 @@ export function ListaTarefasEquipe({ tarefas }: { tarefas: TarefaEquipe[] }) {
               {tarefa.titulo}
             </p>
             <p className="text-mini text-texto-2">
-              {[tarefa.responsavel ?? "Sem responsável", tarefa.familia]
+              {[tarefa.responsavel ?? "Sem responsável", tarefa.familiaNome]
                 .filter(Boolean)
                 .join(" · ")}
             </p>

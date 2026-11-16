@@ -180,6 +180,23 @@ describe("tarefas, manuais e talentos", () => {
     expect(v.equipes[0]).toEqual({ equipe: "coordenacao", abertas: 3, emAndamento: 1, vencidas: 1, semResponsavel: 0, concluidas7d: 2 });
   });
 
+  it("tarefa por equipe leva o id da família ao lado do nome de cadastro (D-27)", () => {
+    const base = { id: "t1", titulo: "Ligar", tipo: "outro", prioridade: "normal", status: "aberta", vence_em: null, vencida: false, equipe: "comercial", responsavel: null };
+    const v = tarefasEquipeDoBanco({
+      equipes: [],
+      pessoas: [],
+      tarefas: [
+        { ...base, familia_id: "f1", familia: "Família Teste" },
+        { ...base, id: "t2" },
+        // banco ainda sem a 0082: só o nome de cadastro
+        { ...base, id: "t3", familia: "Família Antiga" },
+      ],
+    });
+    expect(v.tarefas[0]).toMatchObject({ familiaId: "f1", familiaNome: "Família Teste" });
+    expect(v.tarefas[1]).toMatchObject({ familiaId: null, familiaNome: null });
+    expect(v.tarefas[2]).toMatchObject({ familiaId: null, familiaNome: "Família Antiga" });
+  });
+
   it("manual traz o histórico de versões e se a pessoa já leu", () => {
     const m = manualDoBanco({
       id: "m1",

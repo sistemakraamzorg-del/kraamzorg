@@ -42,7 +42,7 @@ describe("cronograma", () => {
   it("bebê nascido sem titular destaca a semana do nascimento; com enfermeira, não", () => {
     const nasceu = {
       familiaId: "n1",
-      nome: "Família Teste Nasceu",
+      nomeFamilia: "Família Teste Nasceu",
       regiaoId: "r1",
       dataNascimento: "2026-10-06",
       estagioP2: "bebe_nasceu" as const,

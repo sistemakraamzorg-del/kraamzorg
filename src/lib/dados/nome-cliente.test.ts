@@ -24,6 +24,8 @@ import {
 import { comNomesDeClientes, exibirNomes } from "./nomes-a-exibir";
 import { baseDoBanco } from "./supabase/evolucao";
 import { extratoDoBanco, pagamentoDoBanco } from "./supabase/gestao";
+import { consultaResumoDoBanco } from "./supabase/operacao";
+import { tarefasEquipeDoBanco } from "./supabase/relacao";
 import { criarFonteDeNomesSupabase } from "./supabase/nomes-de-clientes";
 
 /**
@@ -117,6 +119,40 @@ describe("a regra do nome a exibir", () => {
     expect(
       comNomesAExibir(extrato, nomes).linhas.map((l) => l.familiaNome),
     ).toEqual(["Daniela Teste Um", null]);
+  });
+
+  it("alcança o quadro de tarefas por equipe, o radar e a lista de consultas pré-natais", () => {
+    const quadro = tarefasEquipeDoBanco({
+      equipes: [],
+      pessoas: [],
+      tarefas: [
+        { id: "t-1", familia_id: F1, familia: "Família Teste Um" },
+        { id: "t-2", familia_id: F2, familia: "Família Teste Dois" },
+        { id: "t-3" },
+      ],
+    });
+    expect(
+      comNomesAExibir(quadro, nomes).tarefas.map((t) => t.familiaNome),
+    ).toEqual(["Daniela Teste Um", "Família Teste Dois", null]);
+
+    const consulta = consultaResumoDoBanco({
+      consulta_id: "c-1",
+      familia_id: F1,
+      nome: "Família Teste Um",
+    });
+    expect(comNomesAExibir(consulta, nomes).nomeFamilia).toBe(
+      "Daniela Teste Um",
+    );
+    const aguarda = {
+      familiaId: F1,
+      nomeFamilia: "Família Teste Um",
+      titular: { nome: "Profissional Teste", designacaoId: "d-1" },
+    };
+    // a enfermeira titular não é a paciente: o nome dela fica como está
+    expect(comNomesAExibir(aguarda, nomes)).toEqual({
+      ...aguarda,
+      nomeFamilia: "Daniela Teste Um",
+    });
   });
 
   it("troca o nome do objeto que é a família (chave familia, ou a raiz quando pedido)", () => {
@@ -340,6 +376,74 @@ describe("demonstração: o mesmo nome em toda tela", () => {
     const tarefas = await repos.tarefas.listarTarefas({});
     for (const t of tarefas.filter((x) => x.familiaId === aurora.id)) {
       expect(t.nomeFamilia).toBe("Marina Teste Aurora");
+    }
+  });
+
+  it("o quadro de tarefas da equipe, o radar e as consultas pré-natais mostram a paciente", async () => {
+    const u = USUARIOS.find((x) => x.nome === "Perfil Teste Coordenacao")!;
+    const sessao: SessaoUsuario = {
+      usuarioId: u.id,
+      nome: u.nome,
+      email: u.email,
+      papeis: [...u.papeis],
+      ativo: true,
+      aal: "aal2",
+      aalPossivel: "aal2",
+    };
+    const repos = await criarRepositorios("demonstracao", sessao);
+    const cru = criarRepositoriosDemonstracao({
+      usuarioId: u.id,
+      papeis: [...u.papeis],
+      aal: "aal2",
+    });
+    const resolver = resolverNomesDemonstracao();
+    const esperado = (id: string, cadastro: string) => resolver(id, cadastro);
+
+    const quadro = await repos.relacao.tarefasEquipe.visao();
+    const quadroCru = await cru.relacao.tarefasEquipe.visao();
+    const comFamilia = quadroCru.tarefas.filter((t) => t.familiaId);
+    expect(comFamilia.length).toBeGreaterThan(0);
+    for (const t of comFamilia) {
+      const saida = quadro.tarefas.find((x) => x.id === t.id)!;
+      expect(saida.familiaNome).toBe(esperado(t.familiaId!, t.familiaNome!));
+    }
+    expect(
+      quadro.tarefas.some(
+        (t) => t.familiaNome && !t.familiaNome.startsWith("Família Teste"),
+      ),
+    ).toBe(true);
+
+    const radar = await repos.operacao.radar(null);
+    const radarCru = await cru.operacao.radar(null);
+    for (const f of radarCru.familias) {
+      expect(radar.familias.find((x) => x.familiaId === f.familiaId)?.nomeFamilia).toBe(
+        esperado(f.familiaId, f.nomeFamilia),
+      );
+    }
+    for (const n of radarCru.nasceram) {
+      expect(radar.nasceram.find((x) => x.familiaId === n.familiaId)?.nomeFamilia).toBe(
+        esperado(n.familiaId, n.nomeFamilia),
+      );
+    }
+    // as famílias do radar da demonstração não têm mãe cadastrada: com um nome
+    // conhecido para uma delas, a troca chega à lista e à ordem que a tela usa
+    const alvo = radarCru.familias[0]!;
+    const comMae = await exibirNomes(radarCru, async () =>
+      resolverDoMapa(new Map([[alvo.familiaId, "Daniela Teste Radar"]])),
+    );
+    expect(
+      comMae.familias.find((x) => x.familiaId === alvo.familiaId)?.nomeFamilia,
+    ).toBe("Daniela Teste Radar");
+    expect(
+      comMae.familias.filter((x) => x.nomeFamilia === "Daniela Teste Radar"),
+    ).toHaveLength(1);
+
+    const consultas = await repos.operacao.listarConsultas();
+    const consultasCru = await cru.operacao.listarConsultas();
+    for (const c of consultasCru) {
+      expect(consultas.find((x) => x.consultaId === c.consultaId)?.nomeFamilia).toBe(
+        esperado(c.familiaId, c.nomeFamilia),
+      );
     }
   });
 

@@ -160,7 +160,7 @@ export function montarCronograma(radar: Radar): Cronograma {
   }
 
   const barras: BarraFamilia[] = familiasComJanela
-    .sort((a, b) => a.d - b.d || a.f.nome.localeCompare(b.f.nome, "pt-BR"))
+    .sort((a, b) => a.d - b.d || a.f.nomeFamilia.localeCompare(b.f.nomeFamilia, "pt-BR"))
     .map(({ f, de, ate, d }) => {
       const esq = Math.max(0, pct(de));
       const dir = Math.min(100, pct(ate + 1));

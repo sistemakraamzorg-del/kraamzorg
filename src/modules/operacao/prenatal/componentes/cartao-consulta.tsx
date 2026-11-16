@@ -46,7 +46,7 @@ export function CartaoConsulta({
         </TileIcone>
         <div className="flex min-w-0 flex-1 flex-col gap-0.5">
           <h3 className="text-corpo text-texto font-semibold">
-            {consulta.nome}
+            {consulta.nomeFamilia}
           </h3>
           <p className="text-apoio text-texto-2">
             {consulta.ig ? (
@@ -94,7 +94,7 @@ export function CartaoConsulta({
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <h3 className="font-titulo text-2 text-texto font-medium">
-            {consulta.nome}
+            {consulta.nomeFamilia}
           </h3>
           {consulta.urgente ? <Selo variante="alerta">Urgente</Selo> : null}
         </div>

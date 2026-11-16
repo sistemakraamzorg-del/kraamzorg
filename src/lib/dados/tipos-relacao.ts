@@ -589,7 +589,10 @@ export interface TarefaEquipe {
   vencida: boolean;
   equipe: string;
   responsavel: string | null;
-  familia: string | null;
+  /** Família da tarefa; nulo quando não é ligada a uma. */
+  familiaId: string | null;
+  /** Nome a exibir: a fábrica troca o nome de cadastro pelo da paciente (D-27). */
+  familiaNome: string | null;
 }
 
 export interface VisaoTarefasEquipe {

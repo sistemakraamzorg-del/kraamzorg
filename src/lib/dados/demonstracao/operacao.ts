@@ -694,7 +694,7 @@ export function criarOperacaoDemonstracao(
     return {
       consultaId: c.id,
       familiaId: f.id,
-      nome: f.nome,
+      nomeFamilia: f.nome,
       status: c.status,
       urgente: c.urgente,
       agendadaPara: c.agendadaPara,
@@ -808,7 +808,7 @@ export function criarOperacaoDemonstracao(
             Number(a.status === "realizada") -
               Number(b.status === "realizada") ||
             (a.agendadaPara ?? "9").localeCompare(b.agendadaPara ?? "9") ||
-            a.nome.localeCompare(b.nome),
+            a.nomeFamilia.localeCompare(b.nomeFamilia),
         );
     },
 
@@ -1449,7 +1449,7 @@ export function criarOperacaoDemonstracao(
               : null;
           return {
             familiaId: f.id,
-            nome: f.nome,
+            nomeFamilia: f.nome,
             cidade: f.cidade,
             uf: f.uf,
             regiaoId: f.regiaoId,
@@ -1486,7 +1486,7 @@ export function criarOperacaoDemonstracao(
           };
         })
         .sort(
-          (x, y) => x.dpp.localeCompare(y.dpp) || x.nome.localeCompare(y.nome),
+          (x, y) => x.dpp.localeCompare(y.dpp) || x.nomeFamilia.localeCompare(y.nomeFamilia),
         );
       const nasceram = l.familias
         .filter(
@@ -1504,7 +1504,7 @@ export function criarOperacaoDemonstracao(
         )
         .map((f) => ({
           familiaId: f.id,
-          nome: f.nome,
+          nomeFamilia: f.nome,
           regiaoId: f.regiaoId,
           dataNascimento: f.dataNascimento!,
           estagioP2: f.estagioP2,

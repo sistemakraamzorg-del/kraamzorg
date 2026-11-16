@@ -33,7 +33,7 @@ function familia(
 ): RadarFamilia {
   return {
     familiaId: `f-${nome}`,
-    nome,
+    nomeFamilia: nome,
     cidade: "São Paulo",
     uf: "SP",
     regiaoId: "r1",
@@ -85,7 +85,7 @@ function radar(familias: RadarFamilia[]): Radar {
     nasceram: [
       {
         familiaId: "n1",
-        nome: "N1",
+        nomeFamilia: "N1",
         regiaoId: "r1",
         dataNascimento: "2026-09-28",
         estagioP2: "bebe_nasceu",
@@ -94,7 +94,7 @@ function radar(familias: RadarFamilia[]): Radar {
       },
       {
         familiaId: "n2",
-        nome: "N2",
+        nomeFamilia: "N2",
         regiaoId: "r2",
         dataNascimento: "2026-09-28",
         estagioP2: "bebe_nasceu",
@@ -117,9 +117,9 @@ describe("agruparRadar", () => {
       familia("B", { passouDaJanela: true }),
       familia("C"),
     ]);
-    expect(g.naJanela.map((f) => f.nome)).toEqual(["A"]);
-    expect(g.passaramDaJanela.map((f) => f.nome)).toEqual(["B"]);
-    expect(g.adiante.map((f) => f.nome)).toEqual(["C"]);
+    expect(g.naJanela.map((f) => f.nomeFamilia)).toEqual(["A"]);
+    expect(g.passaramDaJanela.map((f) => f.nomeFamilia)).toEqual(["B"]);
+    expect(g.adiante.map((f) => f.nomeFamilia)).toEqual(["C"]);
   });
 });
 
@@ -137,8 +137,8 @@ describe("filtro por praça", () => {
   it("sem filtro devolve tudo; com filtro, só a praça", () => {
     expect(filtrarPorPraca(r, null)).toBe(r);
     const f = filtrarPorPraca(r, "r2");
-    expect(f.familias.map((x) => x.nome)).toEqual(["B"]);
-    expect(f.nasceram.map((x) => x.nome)).toEqual(["N2"]);
+    expect(f.familias.map((x) => x.nomeFamilia)).toEqual(["B"]);
+    expect(f.nasceram.map((x) => x.nomeFamilia)).toEqual(["N2"]);
     expect(f.ocupacao.map((x) => x.regiao)).toEqual(["Londrina"]);
   });
 });
