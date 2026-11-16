@@ -7,6 +7,7 @@ import type {
   NumeroPipeline,
   PapelPessoa,
 } from "@/lib/dados/tipos";
+import type { PendenciasVenda } from "./colunas";
 import type { OrigemLead } from "./estagios";
 import type { SituacaoSessaoNaoRealizada } from "./sessao-nao-realizada";
 
@@ -32,6 +33,12 @@ export interface CartaoPipelineTela extends CartaoOportunidade {
   tempoNoEstagio: string;
   /** Preenchido só para quem está na coluna "Sessão não realizada". */
   situacaoSessao: SituacaoSessaoNaoRealizada | null;
+  /**
+   * Assinatura e pagamento, lidos dos fatos (PRD 7.2 [v4.8]). Só nos estágios
+   * da coluna "Aguardando assinatura e pagamento"; nulo nos outros e quando
+   * o papel não lê contrato e cobrança (PRD 13): o cartão fica sem etiqueta.
+   */
+  pendencias: PendenciasVenda | null;
 }
 
 export interface ColunaPipeline {

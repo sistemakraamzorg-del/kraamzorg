@@ -9,6 +9,8 @@ import type { Papel } from "@/lib/auth/papeis";
 import type { NumeroPipeline } from "@/lib/dados/tipos";
 import { acaoTransicionar } from "../acoes";
 import { estadoInicialPipeline } from "../estado-acoes";
+import { rotuloColuna } from "../colunas";
+import type { ColunaConfig } from "../colunas";
 import { ORDEM_P1, ORDEM_P2, rotuloEstagio } from "../estagios";
 import { ROTULO_COLUNA_SESSAO_NAO_REALIZADA } from "../sessao-nao-realizada";
 import type { CartaoPipelineTela } from "../tipos";
@@ -16,7 +18,7 @@ import { CartaoOportunidadePipeline } from "./cartao-oportunidade";
 import { DetalheOportunidade } from "./detalhe-oportunidade";
 import { FolhaPerda } from "./folha-perda";
 import { FolhaSaidaIntercorrencia } from "./folha-saida-intercorrencia";
-import { decidirSoltar } from "./soltar";
+import { decidirSoltarNaColuna } from "./soltar";
 import { CLASSE_COLUNA, CLASSE_QUADRO, CabecalhoColuna } from "./visual-quadro";
 
 type Estagio = (typeof ORDEM_P1)[number] | (typeof ORDEM_P2)[number];
@@ -26,14 +28,17 @@ type Estagio = (typeof ORDEM_P1)[number] | (typeof ORDEM_P2)[number];
 const CHAVE_SESSAO_NAO_REALIZADA = "sessao_nao_realizada";
 
 interface GrupoQuadro {
-  /** Estágio do banco, ou a chave da coluna de sessão não realizada. */
+  /** Primeiro estágio da coluna, ou a chave da coluna de sessão não realizada. */
   estagio: Estagio | typeof CHAVE_SESSAO_NAO_REALIZADA;
+  /** Estágios do banco que a coluna agrupa (vazio na coluna de sessão). */
+  estagios: readonly Estagio[];
   rotulo: string;
   cartoes: CartaoPipelineTela[];
 }
 
 /**
- * Quadro kanban do pipeline: colunas por estágio, cartões arrastáveis
+ * Quadro kanban do pipeline: colunas por estágio (no pipeline 2, colunas de
+ * exibição que podem agrupar estágios, PRD 7.2 [v4.8]), cartões arrastáveis
  * (API nativa de arrastar e soltar) e o menu "Mover para" como alternativa
  * para toque e teclado. Soltar usa a mesma ação do menu (`acaoTransicionar`,
  * que passa por `privado.transicionar`), com atualização otimista que volta
@@ -44,12 +49,14 @@ export function QuadroPipeline({
   pipeline,
   cartoes,
   papeis,
+  colunas,
 }: {
   pipeline: NumeroPipeline;
   cartoes: CartaoPipelineTela[];
   papeis: readonly Papel[];
+  /** Colunas de exibição do pipeline 2 (`parametro.pipeline_colunas`), já consertadas. */
+  colunas?: readonly ColunaConfig[];
 }) {
-  const ordem = pipeline === 1 ? ORDEM_P1 : ORDEM_P2;
   const campo = pipeline === 1 ? "estagioP1" : "estagioP2";
   // Estágio mostrado enquanto a ação ainda não voltou (otimista).
   const [otimista, definirOtimista] = React.useState<Record<string, Estagio>>(
@@ -93,36 +100,56 @@ export function QuadroPipeline({
   // Revisão 1 (15/10): a coluna de sessão não realizada leva quem tem
   // situação (regra em sessao-nao-realizada.ts), logo depois de "Sessão
   // agendada". Não é estágio do banco: não recebe cartão arrastado.
+  // Pipeline 2: as colunas vêm do parâmetro e podem juntar estágios.
+  const definicoes: { estagios: readonly Estagio[]; rotulo: string; visivel: boolean }[] =
+    pipeline === 2 && colunas
+      ? colunas.map((c) => ({
+          estagios: c.estagios,
+          rotulo: rotuloColuna(c),
+          visivel: c.visivel,
+        }))
+      : (pipeline === 1 ? ORDEM_P1 : ORDEM_P2).map((estagio) => ({
+          estagios: [estagio],
+          rotulo: rotuloEstagio(pipeline, estagio),
+          visivel: true,
+        }));
   const grupos: GrupoQuadro[] = [];
-  for (const estagio of ordem) {
-    grupos.push({
-      estagio,
-      rotulo: rotuloEstagio(pipeline, estagio),
-      cartoes: efetivos.filter(
-        (c) =>
-          c.situacaoSessao === null &&
-          c[campo] === estagio &&
-          // K-08: perda gestacional não é perda comercial; fica na ficha, sem cartão em Perdido.
-          !(estagio === "perdido" && c.motivoPerda === "perda_gestacional"),
-      ),
-    });
-    if (pipeline === 1 && estagio === "sessao_venda_agendada") {
+  for (const definicao of definicoes) {
+    const doGrupo = efetivos.filter(
+      (c) =>
+        c.situacaoSessao === null &&
+        definicao.estagios.includes(c[campo] as Estagio) &&
+        // K-08: perda gestacional não é perda comercial; fica na ficha, sem cartão em Perdido.
+        !(c[campo] === "perdido" && c.motivoPerda === "perda_gestacional"),
+    );
+    // Coluna escondida só some enquanto estiver vazia: nenhuma família
+    // desaparece do quadro por causa da configuração.
+    if (definicao.visivel || doGrupo.length > 0) {
+      grupos.push({
+        estagio: definicao.estagios[0]!,
+        estagios: definicao.estagios,
+        rotulo: definicao.rotulo,
+        cartoes: doGrupo,
+      });
+    }
+    if (pipeline === 1 && definicao.estagios[0] === "sessao_venda_agendada") {
       grupos.push({
         estagio: CHAVE_SESSAO_NAO_REALIZADA,
+        estagios: [],
         rotulo: ROTULO_COLUNA_SESSAO_NAO_REALIZADA,
         cartoes: efetivos.filter((c) => c.situacaoSessao !== null),
       });
     }
   }
 
-  function aoSoltar(destino: Estagio) {
+  function aoSoltar(destino: readonly Estagio[]) {
     const em = arrastando;
     definirArrastando(null);
     definirAlvo(null);
     if (!em) return;
     const cartao = efetivos.find((c) => c.oportunidadeId === em.id);
     if (!cartao) return;
-    const decisao = decidirSoltar(pipeline, em.origem, destino);
+    const decisao = decidirSoltarNaColuna(pipeline, em.origem, destino);
     if (decisao.tipo === "nada") return;
     if (decisao.tipo === "recusado") {
       definirAviso(
@@ -187,16 +214,18 @@ export function QuadroPipeline({
       >
         {grupos.map((grupo) => {
           const virtual = grupo.estagio === CHAVE_SESSAO_NAO_REALIZADA;
+          const daPropriaColuna =
+            arrastando !== null && grupo.estagios.includes(arrastando.origem);
           const permitido =
             !virtual &&
             arrastando !== null &&
-            decidirSoltar(pipeline, arrastando.origem, grupo.estagio as Estagio)
-              .tipo !== "recusado" &&
-            arrastando.origem !== grupo.estagio;
+            !daPropriaColuna &&
+            decidirSoltarNaColuna(pipeline, arrastando.origem, grupo.estagios)
+              .tipo !== "recusado";
           const n = grupo.cartoes.length;
           const recolhida =
             pipeline === 2 &&
-            grupo.estagio === "atendimento_liberado" &&
+            grupo.estagios.includes("atendimento_liberado") &&
             !liberadosAbertos;
           const por = (k: string) =>
             grupo.cartoes.filter((c) => c.classificacao === k).length;
@@ -221,7 +250,7 @@ export function QuadroPipeline({
               }}
               onDrop={(e) => {
                 e.preventDefault();
-                if (!virtual) aoSoltar(grupo.estagio as Estagio);
+                if (!virtual) aoSoltar(grupo.estagios);
                 else if (arrastando) {
                   definirArrastando(null);
                   definirAlvo(null);
@@ -232,7 +261,7 @@ export function QuadroPipeline({
               }}
               className={`${CLASSE_COLUNA} motion-safe:transition-[box-shadow,opacity] motion-safe:duration-140 ${
                 destacado ? "border-dourado bg-dourado-claro" : ""
-              } ${arrastando && !permitido && arrastando.origem !== grupo.estagio ? "opacity-60" : ""}`}
+              } ${arrastando && !permitido && !daPropriaColuna ? "opacity-60" : ""}`}
             >
               <CabecalhoColuna
                 id={`titulo-${grupo.estagio}`}

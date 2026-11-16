@@ -32,3 +32,22 @@ export function decidirSoltar(
     return { tipo: "saida_intercorrencia", para: destino };
   return { tipo: "mover", para: destino };
 }
+
+/**
+ * Soltar numa coluna que agrupa vários estágios (PRD 7.2 [v4.8]): vale o
+ * primeiro estágio da coluna, na ordem dela, para onde o cartão pode ir.
+ * Soltar na própria coluna não faz nada: dentro dela quem anda o estágio é o
+ * contrato, a cobrança ou o menu "Mover para".
+ */
+export function decidirSoltarNaColuna(
+  pipeline: NumeroPipeline,
+  origem: Estagio | null,
+  estagios: readonly Estagio[],
+): DecisaoSoltar {
+  if (!origem || estagios.includes(origem)) return { tipo: "nada" };
+  for (const estagio of estagios) {
+    const decisao = decidirSoltar(pipeline, origem, estagio);
+    if (decisao.tipo !== "recusado") return decisao;
+  }
+  return { tipo: "recusado" };
+}

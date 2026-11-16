@@ -1,4 +1,11 @@
 import type { NumeroPipeline } from "@/lib/dados/tipos";
+import {
+  etiquetasDePendencia,
+  indiceDaColuna,
+  rotuloColuna,
+  temPendenciaDeVenda,
+} from "./colunas";
+import type { ColunaConfig } from "./colunas";
 import { ORDEM_P1, ORDEM_P2, rotuloEstagio } from "./estagios";
 import {
   ROTULO_COLUNA_SESSAO_NAO_REALIZADA,
@@ -69,11 +76,17 @@ const ROTULO_CLASSIFICACAO = {
   frio: "Frio",
 } as const;
 
-/** Posição da etapa; a coluna virtual de sessão não realizada fica logo depois de "sessao_venda_agendada". */
+/**
+ * Posição da etapa; a coluna virtual de sessão não realizada fica logo depois
+ * de "sessao_venda_agendada". No pipeline 2, com as colunas de exibição, vale
+ * a posição da coluna (a mesma ordem do Kanban, PRD 7.2 [v4.8]).
+ */
 function posicaoDaEtapa(
   pipeline: NumeroPipeline,
   c: CartaoPipelineTela,
+  colunas?: readonly ColunaConfig[],
 ): number {
+  if (pipeline === 2 && colunas) return indiceDaColuna(colunas, c.estagioP2);
   const ordem: readonly string[] = pipeline === 1 ? ORDEM_P1 : ORDEM_P2;
   const estagio = pipeline === 1 ? c.estagioP1 : c.estagioP2;
   if (pipeline === 1 && c.situacaoSessao !== null) {
@@ -87,11 +100,28 @@ export function montarLinhas(
   cartoes: readonly CartaoPipelineTela[],
   nomes: ReadonlyMap<string, string>,
   localidade: (bairro: string | null, cidade: string | null) => string | null,
+  /** Colunas de exibição do pipeline 2; sem elas, uma etapa por estágio. */
+  colunas?: readonly ColunaConfig[],
 ): LinhaPipeline[] {
   return cartoes.map((c) => {
     const estagio = pipeline === 1 ? c.estagioP1 : c.estagioP2;
+    const coluna =
+      pipeline === 2 && colunas
+        ? colunas[indiceDaColuna(colunas, c.estagioP2)]
+        : undefined;
+    // Entre o contrato e a venda realizada, a etiqueta vem dos fatos
+    // (assinatura e pagamento), nunca do estágio; sem leitura, fica em branco.
+    const comPendencia = pipeline === 2 && temPendenciaDeVenda(c.estagioP2);
     const etiquetaP2 =
-      pipeline === 2 ? etiquetaDoEstagio(c.estagioP2, "atendimento") : null;
+      pipeline === 2 && !comPendencia
+        ? etiquetaDoEstagio(c.estagioP2, "atendimento")
+        : null;
+    const etiquetaPendencia =
+      comPendencia && c.pendencias
+        ? etiquetasDePendencia(c.pendencias)
+            .map((e) => e.texto)
+            .join(" · ")
+        : null;
     const sensivel = c.estadoSensivel !== "normal";
     const classificacao = c.classificacao
       ? ROTULO_CLASSIFICACAO[c.classificacao]
@@ -100,22 +130,26 @@ export function montarLinhas(
       oportunidadeId: c.oportunidadeId,
       familiaId: c.familiaId,
       familia: c.nomeFamilia,
-      posicaoEtapa: posicaoDaEtapa(pipeline, c),
+      posicaoEtapa: posicaoDaEtapa(pipeline, c, colunas),
       etapa:
         c.situacaoSessao !== null
           ? ROTULO_COLUNA_SESSAO_NAO_REALIZADA
-          : estagio
-            ? rotuloEstagio(pipeline, estagio)
-            : "—",
+          : coluna
+            ? rotuloColuna(coluna)
+            : estagio
+              ? rotuloEstagio(pipeline, estagio)
+              : "—",
       situacaoSessao: c.situacaoSessao
         ? ROTULO_SITUACAO_SESSAO[c.situacaoSessao]
         : null,
       // Família em freio não leva palavra de venda (DESIGN.md, 11.8).
       etiqueta: sensivel
         ? ""
-        : etiquetaP2
-          ? ROTULO_ETIQUETA[etiquetaP2]
-          : (classificacao ?? ""),
+        : comPendencia
+          ? (etiquetaPendencia ?? "")
+          : etiquetaP2
+            ? ROTULO_ETIQUETA[etiquetaP2]
+            : (classificacao ?? ""),
       responsavel: c.responsavelId ? (nomes.get(c.responsavelId) ?? "") : "",
       ultimaInteracao: c.atualizadoEm,
       proximaAcao: c.proximoContatoEm,

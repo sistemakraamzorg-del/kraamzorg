@@ -243,3 +243,81 @@ describe("pré-condição das fixtures", () => {
     expect(FAMILIAS.find((f) => f.nome.endsWith("Flor"))).toBeTruthy();
   });
 });
+
+describe("colunas e etiquetas do quadro de vendas (R6, ações 8 e 10; PRD 7.2 [v4.8])", () => {
+  it("quem lê o quadro lê as colunas, mesmo sem ler a tabela de parâmetros", async () => {
+    const { lerColunasPipeline } = await import("./dados");
+    const { COLUNAS_P2_PADRAO } = await import("./colunas");
+    await logarComo("Perfil Teste Comercial", "aal1");
+    expect(await lerColunasPipeline()).toEqual(
+      COLUNAS_P2_PADRAO.map((c) => ({ ...c })),
+    );
+  });
+
+  it("a ordem que a diretoria grava no parâmetro vale para o comercial e a coordenação", async () => {
+    const { lerColunasPipeline } = await import("./dados");
+    const { CHAVE_PIPELINE_COLUNAS, moverColuna, rotuloColuna } =
+      await import("./colunas");
+    await logarComo("Perfil Teste Diretoria");
+    const padrao = await lerColunasPipeline();
+    const parametro = obterLoja().parametros.find(
+      (p) => p.chave === CHAVE_PIPELINE_COLUNAS,
+    )!;
+    parametro.valor = moverColuna(padrao, 0, 1) as never;
+
+    await logarComo("Perfil Teste Coordenacao");
+    const lidas = await lerColunasPipeline();
+    expect(lidas.slice(0, 2).map(rotuloColuna)).toEqual([
+      "Negociação",
+      "Proposta enviada",
+    ]);
+  });
+
+  it("parâmetro estragado não derruba o quadro: volta o padrão", async () => {
+    const { lerColunasPipeline } = await import("./dados");
+    const { CHAVE_PIPELINE_COLUNAS, COLUNAS_P2_PADRAO } =
+      await import("./colunas");
+    obterLoja().parametros.find(
+      (p) => p.chave === CHAVE_PIPELINE_COLUNAS,
+    )!.valor = "texto solto";
+    await logarComo("Perfil Teste Comercial", "aal1");
+    expect((await lerColunasPipeline()).length).toBe(COLUNAS_P2_PADRAO.length);
+  });
+
+  it("as etiquetas vêm do contrato e da cobrança, só para quem os lê e com MFA", async () => {
+    const { reiniciarLojaVenda } =
+      await import("@/lib/dados/demonstracao/venda");
+    reiniciarLojaVenda();
+    const horizonte = async () =>
+      (await listarPipelineTela({ pipeline: 2, busca: "Horizonte" }))[0];
+
+    await logarComo("Perfil Teste Comercial", "aal2");
+    expect((await horizonte())?.estagioP2).toBe("assinado");
+    expect((await horizonte())?.pendencias).toEqual({
+      contratoAssinado: true,
+      pagamentoConfirmado: false,
+    });
+
+    // sem MFA, e coordenação (PRD 13: não lê contrato nem cobrança): sem etiqueta
+    await logarComo("Perfil Teste Comercial", "aal1");
+    expect((await horizonte())?.pendencias).toBeNull();
+    await logarComo("Perfil Teste Coordenacao");
+    expect((await horizonte())?.pendencias).toBeNull();
+  });
+
+  it("fora da coluna de assinatura e pagamento o cartão não leva etiquetas", async () => {
+    await logarComo("Perfil Teste Diretoria");
+    const cartoes = await listarPipelineTela({ pipeline: 2 });
+    expect(cartoes.length).toBeGreaterThan(0);
+    const comEtiqueta = [
+      "contrato_gerado",
+      "aguardando_assinatura",
+      "assinado",
+      "cobranca_gerada",
+    ];
+    for (const c of cartoes) {
+      if (!comEtiqueta.includes(c.estagioP2 ?? ""))
+        expect(c.pendencias).toBeNull();
+    }
+  });
+});
