@@ -39,6 +39,8 @@ export interface LeadDemo {
   id: string;
   nome: string;
   origem: OrigemLead;
+  /** [v4.8] Texto livre de quando a origem é "outro" (D-26). */
+  origemOutro?: string | null;
   codigoOrigem: string | null;
   utm: Record<string, string> | null;
   /** aaaa-mm-dd no fuso da operação. */

@@ -128,18 +128,25 @@ export async function familiasComTransferenciaAberta(
  * saíram do grant de `familia`, ADR 0002). Qualquer falha (papel sem acesso,
  * função fora do ar) devolve mapa vazio: o cartão só fica sem o selo.
  */
+type OrigemDoCartao = Pick<CartaoOportunidade, "origem" | "origemOutro">;
+
 async function origensDasFamilias(
   cliente: ContextoSupabase["cliente"],
   familiaIds: string[],
-): Promise<Map<string, CartaoOportunidade["origem"]>> {
-  const mapa = new Map<string, CartaoOportunidade["origem"]>();
+): Promise<Map<string, OrigemDoCartao>> {
+  const mapa = new Map<string, OrigemDoCartao>();
   if (familiaIds.length === 0) return mapa;
   try {
     const { data, error } = await cliente
       .schema("api")
       .rpc("lead_origem", { familias: familiaIds });
     if (error || !data) return mapa;
-    for (const l of data) mapa.set(l.familia_id, l.origem);
+    // origem_outro só existe depois da 0072b; antes dela fica sem o texto
+    for (const l of data)
+      mapa.set(l.familia_id, {
+        origem: l.origem,
+        origemOutro: l.origem_outro ?? null,
+      });
   } catch {
     // sem origem: cartão sem selo
   }
@@ -193,7 +200,7 @@ export function criarFamiliasSupabase(
       );
       return linhas.map((linha) => ({
         ...cartaoDaLinha(linha, abertas),
-        origem: origens.get(linha.familia_id),
+        ...origens.get(linha.familia_id),
       }));
     },
 

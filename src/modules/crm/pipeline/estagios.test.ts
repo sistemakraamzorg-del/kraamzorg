@@ -180,3 +180,41 @@ describe("proximoPasso", () => {
     expect(proximoPasso(1, "perdido")).toBeNull();
   });
 });
+
+describe("origem do lead (PRD 6.2, D-26)", () => {
+  it("o cadastro oferece obstetra e pediatra no lugar de indicação médica", async () => {
+    const { ORIGENS_LEAD, ORIGENS_LEAD_FORMULARIO, ROTULO_ORIGEM_LEAD } =
+      await import("./estagios");
+    expect(ORIGENS_LEAD_FORMULARIO).toContain("indicacao_obstetra");
+    expect(ORIGENS_LEAD_FORMULARIO).toContain("indicacao_pediatra");
+    expect(ORIGENS_LEAD_FORMULARIO).toContain("outro");
+    expect(ORIGENS_LEAD_FORMULARIO).not.toContain("indicacao_medica");
+    // o valor antigo continua no enum e com rótulo, para o histórico
+    expect(ORIGENS_LEAD).toContain("indicacao_medica");
+    expect(ROTULO_ORIGEM_LEAD.indicacao_medica).toBe("Indicação médica");
+    expect(ROTULO_ORIGEM_LEAD.indicacao_obstetra).toBe("Indicação do obstetra");
+    expect(ROTULO_ORIGEM_LEAD.indicacao_pediatra).toBe("Indicação do pediatra");
+    expect(ROTULO_ORIGEM_LEAD.outro).toBe("Outro");
+  });
+
+  it("o texto livre só é gravado com a origem outro, e em branco vira nulo", async () => {
+    const { origemOutroParaGravar } = await import("./estagios");
+    expect(origemOutroParaGravar("outro", "  Palestra na maternidade ")).toBe(
+      "Palestra na maternidade",
+    );
+    expect(origemOutroParaGravar("outro", "   ")).toBeNull();
+    expect(origemOutroParaGravar("outro", undefined)).toBeNull();
+    expect(origemOutroParaGravar("indicacao_obstetra", "sobrou")).toBeNull();
+  });
+
+  it("o rótulo junta o texto livre só em outro", async () => {
+    const { rotuloOrigemLead } = await import("./estagios");
+    expect(rotuloOrigemLead("outro", "Feira de gestantes")).toBe(
+      "Outro: Feira de gestantes",
+    );
+    expect(rotuloOrigemLead("outro", null)).toBe("Outro");
+    expect(rotuloOrigemLead("indicacao_pediatra", "sobrou")).toBe(
+      "Indicação do pediatra",
+    );
+  });
+});

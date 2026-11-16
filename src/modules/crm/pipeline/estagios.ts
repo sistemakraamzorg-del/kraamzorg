@@ -519,13 +519,50 @@ export const ROTULO_ORIGEM_LEAD: Record<(typeof ORIGENS_LEAD)[number], string> =
     google: "Google",
     site: "Site",
     indicacao_medica: "Indicação médica",
+    indicacao_obstetra: "Indicação do obstetra",
+    indicacao_pediatra: "Indicação do pediatra",
     indicacao_cliente: "Indicação de cliente",
     indicacao_amigo: "Indicação de amigo ou família",
     presente: "Presente de padrinhos",
     evento: "Evento",
-    outro: "Outra origem",
+    outro: "Outro",
     desconhecida: "Não informada",
   };
+
+/**
+ * [v4.8] D-26: o que o cadastro oferece. "Indicação médica" sai da lista (no
+ * lugar dela entram a do obstetra e a do pediatra) e continua no enum só
+ * para as famílias já cadastradas.
+ */
+export const ORIGENS_LEAD_FORMULARIO: readonly OrigemLead[] =
+  ORIGENS_LEAD.filter((origem) => origem !== "indicacao_medica");
+
+/** Tamanho do texto livre de "Outro" (o mesmo limite da coluna, 0072b). */
+export const ORIGEM_OUTRO_MAXIMO = 200;
+
+/**
+ * O que vai em `familia.origem_outro`: o texto livre, sem espaço nas pontas,
+ * só quando a origem é "outro"; nas demais, e em branco, nulo. O texto
+ * nunca vira valor de enum.
+ */
+export function origemOutroParaGravar(
+  origem: OrigemLead,
+  texto: string | null | undefined,
+): string | null {
+  if (origem !== "outro") return null;
+  return texto?.trim() || null;
+}
+
+/** Rótulo da origem para a tela: "Outro: palestra na maternidade". */
+export function rotuloOrigemLead(
+  origem: OrigemLead,
+  origemOutro?: string | null,
+): string {
+  const livre = origemOutroParaGravar(origem, origemOutro);
+  return livre
+    ? `${ROTULO_ORIGEM_LEAD[origem]}: ${livre}`
+    : ROTULO_ORIGEM_LEAD[origem];
+}
 
 export const PAPEIS_PESSOA = Constants.public.Enums.papel_pessoa;
 

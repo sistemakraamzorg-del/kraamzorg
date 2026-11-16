@@ -185,10 +185,22 @@ export function criarRepositoriosDemonstracao(
           // Origem só para comercial e diretoria (api.lead_origem); a
           // demonstração a tira dos leads do marketing, pelo nome.
           if (!tem("comercial", "diretoria")) return cartao;
-          const lead = obterLojaRelacao().leads.find(
-            (x) => x.nome === cartao.nomeFamilia,
-          );
-          return lead ? { ...cartao, origem: lead.origem } : cartao;
+          // pelo id (cadastro manual) ou pelo nome de cadastro da família,
+          // nunca pelo nome a exibir, que é o da paciente (D-27).
+          const nomeDeCadastro = l.familias.find(
+            (f) => f.id === o.familiaId,
+          )?.nome;
+          const leads = obterLojaRelacao().leads;
+          const lead =
+            leads.find((x) => x.id === o.familiaId) ??
+            leads.find((x) => x.nome === nomeDeCadastro);
+          return lead
+            ? {
+                ...cartao,
+                origem: lead.origem,
+                origemOutro: lead.origemOutro ?? null,
+              }
+            : cartao;
         })
         .filter((c) => {
           if (filtro.regiaoId) {

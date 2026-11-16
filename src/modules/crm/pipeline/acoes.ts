@@ -7,7 +7,13 @@ import { ErroRepositorio } from "@/lib/dados/erros";
 import type { EstadoAcaoPipeline } from "./estado-acoes";
 import type { MotivoPerda, NumeroPipeline } from "@/lib/dados/tipos";
 import { criarLeadManual, marcarPerdido, transicionarEstagio } from "./dados";
-import { MOTIVOS_PERDA, ORIGENS_LEAD, PAPEIS_PESSOA } from "./estagios";
+import {
+  MOTIVOS_PERDA,
+  ORIGEM_OUTRO_MAXIMO,
+  ORIGENS_LEAD,
+  origemOutroParaGravar,
+  PAPEIS_PESSOA,
+} from "./estagios";
 
 function mensagemErro(erro: unknown, contexto: string): string {
   if (erro instanceof ErroRepositorio) {
@@ -129,6 +135,14 @@ export async function acaoCriarLead(
         .optional()
         .or(z.literal("")),
       origem: z.enum(ORIGENS_LEAD),
+      origemOutro: z
+        .string()
+        .trim()
+        .max(
+          ORIGEM_OUTRO_MAXIMO,
+          `Escreva a origem em até ${ORIGEM_OUTRO_MAXIMO} letras.`,
+        )
+        .optional(),
       nomeContato: z.string().trim().min(2, "Escreva o nome do contato."),
       papelContato: z.enum(PAPEIS_PESSOA),
       telefoneE164: z.string().trim().min(8, "Escreva o telefone de contato."),
@@ -139,6 +153,7 @@ export async function acaoCriarLead(
       cidadeInformada: formulario.get("cidadeInformada") || undefined,
       dpp: formulario.get("dpp") || undefined,
       origem: formulario.get("origem"),
+      origemOutro: formulario.get("origemOutro") || undefined,
       nomeContato: formulario.get("nomeContato"),
       papelContato: formulario.get("papelContato"),
       telefoneE164: formulario.get("telefoneE164"),
@@ -157,6 +172,10 @@ export async function acaoCriarLead(
       cidadeInformada: dados.data.cidadeInformada,
       dpp: dados.data.dpp || undefined,
       origem: dados.data.origem,
+      origemOutro: origemOutroParaGravar(
+        dados.data.origem,
+        dados.data.origemOutro,
+      ),
       nomeContato: dados.data.nomeContato,
       papelContato: dados.data.papelContato,
       telefoneE164: dados.data.telefoneE164,

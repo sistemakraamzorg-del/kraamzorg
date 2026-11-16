@@ -12,7 +12,7 @@ import { Selo } from "@/components/ui/selo";
 import { formatarData, localidade } from "@/lib/formatacao";
 import type { Papel } from "@/lib/auth/papeis";
 import type { NumeroPipeline } from "@/lib/dados/tipos";
-import { ROTULO_ORIGEM_LEAD, rotuloEstagio } from "../estagios";
+import { rotuloEstagio, rotuloOrigemLead } from "../estagios";
 import { calcularIdadeGestacional, hojeBrasilia } from "../idade-gestacional";
 import type { CartaoPipelineTela } from "../tipos";
 import { BotaoProximoPasso } from "./botao-proximo-passo";
@@ -124,7 +124,9 @@ export function DetalheOportunidade({
               </Linha>
             ) : null}
             {cartao.origem ? (
-              <Linha rotulo="Origem">{ROTULO_ORIGEM_LEAD[cartao.origem]}</Linha>
+              <Linha rotulo="Origem">
+                {rotuloOrigemLead(cartao.origem, cartao.origemOutro)}
+              </Linha>
             ) : null}
             {!sensivel && cartao.score !== null ? (
               <Linha rotulo="Pontuação">

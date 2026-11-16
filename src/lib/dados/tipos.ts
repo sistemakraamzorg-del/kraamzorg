@@ -64,6 +64,8 @@ export interface CartaoOportunidade {
   /** Origem do lead (`api.lead_origem`, só comercial e diretoria). Ausente
    * quando o papel não lê a origem ou a função não respondeu: sem selo. */
   origem?: Enums<"origem_lead"> | null;
+  /** [v4.8] Texto livre de quando a origem é "outro" (D-26). */
+  origemOutro?: string | null;
 }
 
 /** Cartão do pipeline 3 (acompanhamento em casa). Só leitura: o estado muda

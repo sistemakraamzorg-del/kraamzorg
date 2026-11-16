@@ -17,10 +17,12 @@ import { CampoSelecao } from "./campo-selecao";
 import { acaoCriarLead } from "../acoes";
 import { estadoInicialPipeline } from "../estado-acoes";
 import {
-  ORIGENS_LEAD,
+  ORIGEM_OUTRO_MAXIMO,
+  ORIGENS_LEAD_FORMULARIO,
   PAPEIS_PESSOA,
   ROTULO_ORIGEM_LEAD,
   ROTULO_PAPEL_PESSOA,
+  type OrigemLead,
 } from "../estagios";
 
 /**
@@ -30,10 +32,15 @@ import {
  */
 export function FormularioLead() {
   const [aberto, definirAberto] = React.useState(false);
+  // [v4.8] D-26: "Outro" abre a caixa de texto livre.
+  const [origem, definirOrigem] = React.useState<OrigemLead>("desconhecida");
   const [estado, acao, enviando] = useActionState(
     async (_anterior: typeof estadoInicialPipeline, formulario: FormData) => {
       const resultado = await acaoCriarLead(estadoInicialPipeline, formulario);
-      if (resultado.sucesso) definirAberto(false);
+      if (resultado.sucesso) {
+        definirAberto(false);
+        definirOrigem("desconhecida");
+      }
       return resultado;
     },
     estadoInicialPipeline,
@@ -57,7 +64,12 @@ export function FormularioLead() {
       >
         <form action={acao} className="flex flex-col gap-4">
           <CampoTexto rotulo="Nome da família" name="nomeFamilia" required />
-          <CampoTexto rotulo="Nome do contato" name="nomeContato" required />
+          <CampoTexto
+            rotulo="Nome do contato"
+            name="nomeContato"
+            required
+            descricao="Se for a paciente, escreva o nome completo: é ele que aparece nas listas."
+          />
           <CampoSelecao
             rotulo="Quem é o contato"
             name="papelContato"
@@ -92,12 +104,24 @@ export function FormularioLead() {
           <CampoSelecao
             rotulo="Origem"
             name="origem"
-            defaultValue="outro"
-            opcoes={ORIGENS_LEAD.map((origem) => ({
-              valor: origem,
-              rotulo: ROTULO_ORIGEM_LEAD[origem],
+            value={origem}
+            onChange={(evento) =>
+              definirOrigem(evento.target.value as OrigemLead)
+            }
+            opcoes={ORIGENS_LEAD_FORMULARIO.map((opcao) => ({
+              valor: opcao,
+              rotulo: ROTULO_ORIGEM_LEAD[opcao],
             }))}
           />
+          {origem === "outro" ? (
+            <CampoTexto
+              rotulo="Qual foi a origem"
+              name="origemOutro"
+              maxLength={ORIGEM_OUTRO_MAXIMO}
+              opcional
+              descricao="Escreva com as palavras da família, por exemplo uma palestra ou um grupo."
+            />
+          ) : null}
           {estado.erro ? (
             <FaixaAlerta variante="erro" titulo={estado.erro} />
           ) : null}

@@ -29,6 +29,8 @@ export const ROTULO_ORIGEM: Record<OrigemLead, string> = {
   google: "Google",
   site: "Site",
   indicacao_medica: "Indicação médica",
+  indicacao_obstetra: "Indicação do obstetra",
+  indicacao_pediatra: "Indicação do pediatra",
   indicacao_cliente: "Indicação de cliente",
   indicacao_amigo: "Indicação de amigo",
   presente: "Presente",

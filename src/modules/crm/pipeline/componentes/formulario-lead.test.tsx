@@ -152,4 +152,66 @@ describe("FormularioLead: cadastro manual de lead (P15 item 4)", () => {
       l.familias.some((f) => f.nome === "Família Teste Telefone Curto"),
     ).toBe(false);
   });
+
+  // [v4.8] D-26 (ações 41 e 42 da Revisão 2)
+  it("oferece obstetra e pediatra, sem indicação médica, e Outro abre o texto livre", async () => {
+    const usuario = userEvent.setup();
+    render(<FormularioLead />);
+    await usuario.click(
+      screen.getByRole("button", { name: "Cadastrar família" }),
+    );
+
+    const origem = screen.getByLabelText("Origem") as HTMLSelectElement;
+    const rotulos = [...origem.options].map((o) => o.text);
+    expect(rotulos).toContain("Indicação do obstetra");
+    expect(rotulos).toContain("Indicação do pediatra");
+    expect(rotulos).not.toContain("Indicação médica");
+    expect(screen.queryByLabelText(/Qual foi a origem/)).toBeNull();
+
+    await usuario.selectOptions(origem, "outro");
+    await usuario.type(
+      screen.getByLabelText(/Qual foi a origem/),
+      "Grupo de gestantes do bairro",
+    );
+    await usuario.type(
+      screen.getByLabelText("Nome da família"),
+      "Família Teste Origem Livre",
+    );
+    await usuario.type(
+      screen.getByLabelText("Nome do contato"),
+      "Renata Teste Origem Livre",
+    );
+    await usuario.type(
+      screen.getByLabelText("Telefone do contato"),
+      "11966664444",
+    );
+    await usuario.click(screen.getByRole("button", { name: "Cadastrar" }));
+    await waitFor(() => {
+      expect(
+        screen.queryByRole("heading", { name: "Cadastrar família" }),
+      ).not.toBeInTheDocument();
+    });
+
+    const { obterLojaRelacao } =
+      await import("@/lib/dados/demonstracao/relacao-loja");
+    const familia = obterLoja().familias.find(
+      (f) => f.nome === "Família Teste Origem Livre",
+    );
+    const lead = obterLojaRelacao().leads.find((x) => x.id === familia?.id);
+    expect(lead?.origem).toBe("outro");
+    expect(lead?.origemOutro).toBe("Grupo de gestantes do bairro");
+  });
+
+  it("trocar de Outro para outra origem some com a caixa de texto", async () => {
+    const usuario = userEvent.setup();
+    render(<FormularioLead />);
+    await usuario.click(
+      screen.getByRole("button", { name: "Cadastrar família" }),
+    );
+    const origem = screen.getByLabelText("Origem");
+    await usuario.selectOptions(origem, "outro");
+    expect(screen.getByLabelText(/Qual foi a origem/)).toBeInTheDocument();
+    await usuario.selectOptions(origem, "indicacao_obstetra");
+    expect(screen.queryByLabelText(/Qual foi a origem/)).toBeNull();
+  });
 });
