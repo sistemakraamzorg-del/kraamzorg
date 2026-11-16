@@ -41,7 +41,10 @@ import type { Database } from "./types";
  *   baixa manual no bucket privado `documentos` (P31 e P32,
  *   src/lib/armazenamento/supabase.ts), sempre depois de a rota ou a ação
  *   conferir papel e AAL2 do usuário. Quem abre o arquivo recebe URL
- *   assinada de 60 segundos.
+ *   assinada de 60 segundos. [R6, 0074] Vale também para o áudio da visita
+ *   no bucket privado `audios-visita` (src/lib/checklist/armazenamento-audio.ts):
+ *   o banco confere papel, AAL2 e família antes (api.registrar_anexo_audio,
+ *   api.audio_da_visita_para_ouvir, api.iniciar_transcricao_audio).
  *
  * - "webhook_whatsapp": a rota `/api/webhooks/whatsapp` grava o estado de
  *   entrega (enviada, entregue, lida, falhou) que a Cloud API devolve

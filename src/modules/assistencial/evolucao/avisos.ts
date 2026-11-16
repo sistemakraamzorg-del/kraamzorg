@@ -29,17 +29,21 @@ export async function enderecoDoApp(): Promise<string> {
  * O aviso é cortesia: qualquer falha aqui fica calada, porque a entrega e a
  * aprovação já valeram no banco. Na demonstração nada sai.
  *
+ * Devolve se algum canal de fora do app de fato saiu (aparelho com aviso
+ * ligado e VAPID configurado, ou WhatsApp interno aceito). Quem chama usa
+ * isso para não dizer na tela que avisou quando ninguém foi avisado.
+ *
  * ponytail: despacho direto daqui porque nenhum gatilho do banco chama
  * /api/interno/notificar ainda. Quando existir um despacho geral de
  * `notificacao`, este sai, senão o aviso chega em dobro.
  */
 export async function despacharAvisoEvolucao(
   aviso: AvisoEvolucao | null,
-): Promise<void> {
-  if (!aviso || modoDados() === "demonstracao") return;
+): Promise<boolean> {
+  if (!aviso || modoDados() === "demonstracao") return false;
   try {
     const canais = aviso.canais.filter((c) => c !== "app");
-    if (canais.length === 0) return;
+    if (canais.length === 0) return false;
     const usuarioId = aviso.usuarioId ?? undefined;
     let whatsappInterno: { telefoneOuJid: string }[] = [];
     if (!usuarioId && canais.includes("whatsapp_interno")) {
@@ -47,7 +51,7 @@ export async function despacharAvisoEvolucao(
       const telefone = (await assistencial.telefoneCoordenacao()).trim();
       if (telefone) whatsappInterno = [{ telefoneOuJid: telefone }];
     }
-    await despacharNotificacao({
+    const resultados = await despacharNotificacao({
       titulo: aviso.titulo,
       corpo: aviso.link ? `${await enderecoDoApp()}${aviso.link}` : null,
       canais,
@@ -57,7 +61,9 @@ export async function despacharAvisoEvolucao(
         ? await obterPreferenciasRepositorio().obter(usuarioId)
         : undefined,
     });
+    return resultados.some((r) => r.ok);
   } catch {
     // Sem aviso externo desta vez; a notificação segue gravada no app.
+    return false;
   }
 }

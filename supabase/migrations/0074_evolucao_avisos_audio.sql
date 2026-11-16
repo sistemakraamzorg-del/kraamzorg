@@ -15,6 +15,11 @@
 --    visitas, para a coordenação e a diretoria ouvirem pela evolução. A
 --    transcrição só aparece e só é gravada com parametro.transcricao_audio_ativa
 --    ligado (L-04: falso até a aprovação da controladora).
+-- 4. Ação 34: cria o bucket privado audios-visita, onde o áudio da visita é
+--    guardado. Nenhuma migration criava (pendência do P39). Mesmo padrão do
+--    bucket documentos (0063): SEM política de storage.objects para
+--    authenticated ou anon; o servidor do app grava e lê com a chave de
+--    serviço, depois de api.* conferir papel, AAL2 e família.
 --
 -- Idempotente: pode ser colada de novo no SQL Editor.
 -- =============================================================================
@@ -309,6 +314,21 @@ begin
 end;
 $$;
 comment on function api.gravar_transcricao_audio(uuid, text) is '[0074] Guarda a transcrição de um áudio que está em transcrição (ou marca erro, com texto vazio). Recusa com parametro.transcricao_audio_ativa em falso (L-04). A coluna transcricao segue oculta no log de auditoria (0005). Coordenação, AAL2.';
+
+-- --- 6. Bucket privado do áudio da visita (ação 34) ---------------------------
+-- Só onde existe o schema storage (ambiente sem Docker não tem). Tamanho e
+-- tipos aceitos ficam fora do bucket de propósito: moram em
+-- parametro.audio_visita e o servidor confere antes de gravar.
+do $$
+begin
+  if to_regclass('storage.buckets') is not null then
+    insert into storage.buckets (id, name, public)
+    values ('audios-visita', 'audios-visita', false)
+    on conflict (id) do nothing;
+    -- se alguém criou à mão em homologação: garante que é privado
+    update storage.buckets set public = false where id = 'audios-visita';
+  end if;
+end $$;
 
 -- --- Permissões ---------------------------------------------------------------
 revoke execute on function privado.transcricao_audio_ativa()                from public, anon, authenticated, service_role;

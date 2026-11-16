@@ -21,6 +21,34 @@ import { comSugestoes } from "./montar";
  * tela só traduz "sem permissão" em uma frase.
  */
 
+/**
+ * Quantos documentos a coordenação já aprovou e ainda esperam o envio ao
+ * médico (ação 36 da Revisão 2). É o alerta de retorno dentro do app, na tela
+ * inicial da enfermeira: vale mesmo sem aviso no aparelho, e some sozinho
+ * quando ela envia. Qualquer falha vira zero: a tela inicial nunca cai por
+ * causa dele.
+ */
+export async function contarEvolucoesProntasParaEnviar(): Promise<number> {
+  try {
+    const { evolucoes } = await obterRepositorios();
+    const { acompanhamentos } = await evolucoes.listar("abertas");
+    return acompanhamentos
+      .flatMap((a) => a.documentos)
+      .filter((d) => d.status === "aprovado" || d.status === "erro_envio")
+      .length;
+  } catch {
+    return 0;
+  }
+}
+
+/** Frase do alerta acima; nula quando não há nada esperando o envio. */
+export function fraseEvolucoesProntas(quantas: number): string | null {
+  if (quantas <= 0) return null;
+  return quantas === 1
+    ? "A coordenação aprovou 1 evolução. Já pode enviar ao médico."
+    : `A coordenação aprovou ${quantas} evoluções. Já pode enviar aos médicos.`;
+}
+
 export type TelaListaEvolucoes =
   { situacao: "sem_permissao" } | { situacao: "ok"; lista: ListaEvolucoes };
 

@@ -760,9 +760,17 @@ export function criarAssistencialDemonstracao(
       const a = loja().audios.find((x) => x.id === audioId);
       if (!a) {
         // [0074] Áudio de exemplo das famílias com evolução (outra loja da
-        // demonstração): quem lista é `evolucoes.audios`, que já conferiu o acesso.
-        const exemplo = obterLojaEvolucao().audios.find((x) => x.id === audioId);
+        // demonstração). Mesma regra de `api.audio_da_visita_para_ouvir`:
+        // coordenação e diretoria em todos, enfermeira só no que ela atende.
+        const evolucao = obterLojaEvolucao();
+        const exemplo = evolucao.audios.find((x) => x.id === audioId);
         if (!exemplo) throw recusa("audio_inexistente");
+        const visita = evolucao.visitas.find((v) => v.id === exemplo.visitaId);
+        const dona = evolucao.acompanhamentos.find(
+          (x) => x.id === visita?.acompanhamentoId,
+        )?.profissionalUsuarioId;
+        if (!veTudo() && dona !== contexto.usuarioId)
+          throw recusa("visita_de_outra_profissional");
         return {
           arquivoPath: exemplo.arquivoPath,
           validadeSeg: loja().parametros.audioUrlAssinadaSegundos,

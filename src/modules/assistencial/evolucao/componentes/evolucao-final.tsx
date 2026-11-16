@@ -324,8 +324,10 @@ export function EvolucaoFinal({
 
         {status === "em_revisao" && !ehCoordenacao ? (
           <p className="text-corpo text-texto-2">
-            Entregue para a aprovação da coordenação. Quando ela aprovar, você recebe um aviso e
-            o botão Compartilhar relatório aparece aqui.
+            Entregue para a aprovação da coordenação. Quando ela aprovar, o
+            documento aparece como aprovado na sua lista e o botão Compartilhar
+            relatório aparece aqui. Com o aviso do aparelho ligado, você também
+            recebe um aviso.
           </p>
         ) : null}
 

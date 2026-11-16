@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { obterArmazenamento, caminhoEvolucao } from "@/lib/armazenamento";
 import { exigirSessao } from "@/lib/auth/sessao";
+import { codigoDominio } from "@/lib/dados/erros";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import { renderizarEvolucao, type ConteudoEvolucao } from "@/lib/pdf";
 import { despacharAvisoEvolucao, enderecoDoApp } from "./avisos";
@@ -18,6 +19,23 @@ import { transcreverAudio } from "./transcricao-audio";
 
 const FRASE_TELA_VELHA = "Atualize a tela e tente de novo.";
 const LIMITE_TEXTO = 20_000;
+
+/**
+ * A tela só diz que avisou quando um canal de fora do app saiu de verdade
+ * (`despacharAvisoEvolucao`). Sem isso (aparelho sem aviso ligado, telefone
+ * da coordenação vazio, ambiente sem VAPID, demonstração), diz onde o
+ * documento aparece e que vale avisar por fora se houver pressa, sem afirmar
+ * um aviso que não aconteceu.
+ */
+const FRASES_AVISO = {
+  entregaAvisada: "A coordenação foi avisada.",
+  entregaSemAviso:
+    "O documento já está na lista da coordenação. Se tiver pressa, avise a coordenação.",
+  aprovacaoAvisada:
+    "A enfermeira foi avisada de que já pode enviar o relatório ao médico.",
+  aprovacaoSemAviso:
+    "O documento já aparece como aprovado na lista da enfermeira e na tela inicial dela. Se tiver pressa, avise a enfermeira.",
+} as const;
 
 function revalidar(): void {
   revalidatePath("/evolucoes", "layout");
@@ -82,13 +100,12 @@ export async function acaoSalvarEvolucaoFinal(
       };
     }
     if (entregar) {
-      await despacharAvisoEvolucao(
+      const avisou = await despacharAvisoEvolucao(
         await evolucoes.enviarParaRevisao(salvo.id, salvo.versao),
       );
       revalidar();
       return {
-        sucesso:
-          "Salvo e entregue. A coordenação foi avisada. Quando ela aprovar, você recebe um aviso e o botão Compartilhar relatório aparece aqui.",
+        sucesso: `Salvo e entregue. ${avisou ? FRASES_AVISO.entregaAvisada : FRASES_AVISO.entregaSemAviso} Quando ela aprovar, o botão Compartilhar relatório aparece aqui.`,
       };
     }
     revalidar();
@@ -106,16 +123,18 @@ export async function acaoAprovarEvolucaoFinal(
   await exigirSessao();
   const id = z.uuid().safeParse(relatorioId);
   if (!id.success) return { erro: FRASE_TELA_VELHA };
+  let avisou: boolean;
   try {
     const { evolucoes } = await obterRepositorios();
-    await despacharAvisoEvolucao(await evolucoes.aprovar(id.data, versao));
+    avisou = await despacharAvisoEvolucao(
+      await evolucoes.aprovar(id.data, versao),
+    );
   } catch (erro) {
     return { erro: fraseErroEvolucao(erro, "aprovar o documento") };
   }
   revalidar();
   return {
-    sucesso:
-      "Aprovado. A enfermeira foi avisada de que já pode enviar o relatório ao médico.",
+    sucesso: `Aprovado. ${avisou ? FRASES_AVISO.aprovacaoAvisada : FRASES_AVISO.aprovacaoSemAviso}`,
   };
 }
 
@@ -195,6 +214,17 @@ const FRASES_TRANSCRICAO = {
     "A transcrição não saiu agora. O áudio continua guardado; tente de novo em instantes.",
 } as const;
 
+/** Recusas do banco na transcrição (0074, "audio:<código>"). */
+const FRASES_RECUSA_AUDIO: Record<string, string> = {
+  transcricao_desligada: FRASES_TRANSCRICAO.desligada,
+  ja_transcrito:
+    "Este áudio já foi transcrito. Atualize a tela para ver o texto.",
+  fora_da_transcricao:
+    "A transcrição deste áudio foi encerrada por outro pedido. Atualize a tela e, se o texto não aparecer, peça de novo.",
+  inexistente:
+    "Este áudio não está mais disponível. Atualize a tela e tente de novo.",
+};
+
 /**
  * Transcreve um áudio do atendimento (0074). Só a coordenação, e só com
  * `parametro.transcricao_audio_ativa` ligado: quem recusa é o banco, antes
@@ -216,6 +246,11 @@ export async function acaoTranscreverAudio(
       ? { sucesso: "Transcrição pronta. Confira o texto ouvindo o áudio." }
       : { erro: FRASES_TRANSCRICAO[r.motivo] };
   } catch (erro) {
-    return { erro: fraseErroEvolucao(erro, "transcrever o áudio") };
+    const codigo = codigoDominio(erro, "audio");
+    return {
+      erro:
+        (codigo && FRASES_RECUSA_AUDIO[codigo]) ??
+        fraseErroEvolucao(erro, "transcrever o áudio"),
+    };
   }
 }

@@ -18,7 +18,8 @@ export const runtime = "nodejs";
  * `POST /api/visitas/[visitaId]/audio` (P39 item 6): anexa um áudio à visita.
  * A sessão precisa ser da profissional da visita (ou da coordenação) em
  * AAL2; quem confere isso é o banco, por `api.registrar_anexo_audio`, e o
- * checklist da visita (que a RLS só devolve a quem pode ver). Tipo,
+ * checklist da visita (que a RLS só devolve a quem pode ver). Diretoria só
+ * ouve: é recusada aqui, antes de o arquivo subir. Tipo,
  * tamanho e duração vêm do parâmetro `audio_visita`. O arquivo vai para o
  * storage privado em `visitas/<visita>/<arquivo>`, sem nome de paciente. A
  * transcrição fica desligada (parâmetro `transcricao_audio_ativa`, L-04).
@@ -48,6 +49,10 @@ export async function POST(
       },
       { status: 403 },
     );
+  }
+
+  if (!sessao.papeis.some((p) => p === "enfermeira" || p === "coordenacao")) {
+    return NextResponse.json({ erro: "sem permissão" }, { status: 403 });
   }
 
   let formulario: FormData;
@@ -103,12 +108,20 @@ export async function POST(
       new Uint8Array(await arquivo.arrayBuffer()),
       tipoBase(arquivo.type),
     );
-    const { id } = await assistencial.registrarAudio(
-      visitaId,
-      caminho,
-      duracaoSeg,
-    );
-    return NextResponse.json({ id, status: "pendente" });
+    // Quem confere a profissional da visita é o banco, no registro. O arquivo
+    // sobe antes (o registro exige o caminho) e sai se o banco recusar, para
+    // não sobrar áudio sem dono no storage.
+    try {
+      const { id } = await assistencial.registrarAudio(
+        visitaId,
+        caminho,
+        duracaoSeg,
+      );
+      return NextResponse.json({ id, status: "pendente" });
+    } catch (erro) {
+      await armazenamento.remover(caminho);
+      throw erro;
+    }
   } catch (erro) {
     if (erro instanceof ErroRepositorio && erro.codigo === "sem_permissao") {
       return NextResponse.json({ erro: "sem permissão" }, { status: 403 });

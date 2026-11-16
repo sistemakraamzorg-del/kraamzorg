@@ -29,6 +29,8 @@ const AUTORIZADOS = new Set([
   // Armazenamento privado do PDF do contrato e do comprovante (P31 e P32,
   // motivo armazenamento_privado).
   "src/lib/armazenamento/supabase.ts",
+  // Áudio da visita no bucket privado audios-visita (R6, 0074, mesmo motivo).
+  "src/lib/checklist/armazenamento-audio.ts",
   // Cloud API do WhatsApp (P18b, motivo webhook_whatsapp), saúde do sistema
   // (P14, motivo saude_sistema) e envio de Web Push (P11, motivo
   // push_servidor): rotas do servidor sem sessão de usuário.

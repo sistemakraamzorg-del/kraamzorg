@@ -69,6 +69,11 @@ public = false
 file_size_limit = "4MiB"
 allowed_mime_types = ["application/pdf", "image/png", "image/jpeg", "application/xml"]
 
+# Áudio da visita (P39 e R6, migration 0074): visitas/<visita>/<arquivo>.
+# Privado; tamanho e tipos vêm de parametro.audio_visita, conferidos no servidor.
+[storage.buckets.audios-visita]
+public = false
+
 [edge_runtime]
 enabled = false
 

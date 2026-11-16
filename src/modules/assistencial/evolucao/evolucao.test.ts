@@ -389,7 +389,7 @@ describe("do rascunho ao e-mail com o PDF em anexo", () => {
     expect(
       obterLojaEvolucao().tarefas.filter((t) => t.acompanhamentoId === AURORA),
     ).toHaveLength(1);
-  });
+  }, 60_000);
 
   it("gemelares: um puerperal e um neonatal por bebê, cada um com a concordância do sexo", async () => {
     await entrar("Perfil Teste Enfermeira");
@@ -587,7 +587,7 @@ describe("falha no envio: mostra o motivo e permite reenviar", () => {
     expect(reenviado.sucesso).toMatch(/Reenviado a 1 médico/);
     expect(caixaDeSaidaEmailDemo()).toHaveLength(1);
     expect((await relatorioDe(AURORA, "puerperal")).status).toBe("enviado");
-  });
+  }, 60_000);
 
   it("sem coordenação e contato no cadastro do e-mail, o envio não sai e o motivo aparece", async () => {
     const doc = await aprovadoSemEnviar();

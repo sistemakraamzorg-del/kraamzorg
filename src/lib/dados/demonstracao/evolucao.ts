@@ -18,6 +18,7 @@ import type {
   ResultadoSalvarEvolucao,
   TipoEvolucao,
 } from "../tipos-evolucao";
+import { obterLojaAssistencial } from "./assistencial";
 import { DEFINICAO_DOC2 } from "./assistencial-fixtures";
 import {
   criarLojaEvolucao,
@@ -526,6 +527,34 @@ export function criarEvolucaoDemonstracao(
           .filter((v) => v.acompanhamentoId === a.id)
           .map((v) => [v.id, v]),
       );
+      // ponytail: a ficha da visita e a evolução são lojas separadas na
+      // demonstração, com ids diferentes para a mesma família de exemplo. O
+      // áudio gravado de verdade na ficha entra aqui casado pelo nome da
+      // família, com o id da visita da loja assistencial (é por ela que o
+      // Ouvir abre). Esses áudios não têm transcrição na demonstração; se um
+      // dia as lojas forem uma só, este bloco sai.
+      const assistencial = obterLojaAssistencial();
+      const familiasDaFicha = new Set(
+        assistencial.familias
+          .filter((f) => f.nomeExibicao === a.familiaNome)
+          .map((f) => f.id),
+      );
+      const gravados = assistencial.audios.flatMap((x) => {
+        const v = assistencial.visitas.find((y) => y.id === x.visitaId);
+        if (!v || !familiasDaFicha.has(v.familiaId)) return [];
+        return [
+          {
+            id: x.id,
+            visitaId: x.visitaId,
+            diaNumero: v.diaNumero,
+            data: v.data,
+            duracaoSeg: x.duracaoSeg,
+            status: "pendente" as const,
+            criadoEm: x.criadoEm,
+            transcricao: null,
+          },
+        ];
+      });
       return {
         transcricaoAtiva: l.transcricaoAudioAtiva,
         urlAssinadaSegundos: l.audioUrlAssinadaSegundos,
@@ -544,6 +573,7 @@ export function criarEvolucaoDemonstracao(
               transcricao: l.transcricaoAudioAtiva ? x.transcricao : null,
             };
           })
+          .concat(gravados)
           .sort(
             (x, y) =>
               x.diaNumero - y.diaNumero || x.criadoEm.localeCompare(y.criadoEm),
@@ -566,7 +596,8 @@ export function criarEvolucaoDemonstracao(
       if (!loja().transcricaoAudioAtiva)
         throw recusaAudio("transcricao_desligada");
       const a = audioDemo(audioId);
-      if (a.status !== "transcrevendo") throw recusaAudio("fora_da_transcricao");
+      if (a.status !== "transcrevendo")
+        throw recusaAudio("fora_da_transcricao");
       const limpo = transcricao?.trim() || null;
       a.transcricao = limpo ? limpo.slice(0, 20_000) : a.transcricao;
       a.status = limpo ? "transcrito" : "erro";
@@ -656,8 +687,9 @@ export function criarEvolucaoDemonstracao(
       if (!["aprovado", "erro_envio", "enviado"].includes(r.status))
         throw recusa("nao_aprovada");
       if (pdfPath !== `evolucoes/${r.id}.pdf`) throw recusa("caminho_invalido");
-      const token = Buffer.from(crypto.getRandomValues(new Uint8Array(18)))
-        .toString("base64url");
+      const token = Buffer.from(
+        crypto.getRandomValues(new Uint8Array(18)),
+      ).toString("base64url");
       const expiraEm = new Date(Date.now() + 30 * 86_400_000).toISOString();
       l.linksEvolucao.push({ token, relatorioId: r.id, expiraEm });
       if (r.status !== "enviado") {
@@ -672,11 +704,13 @@ export function criarEvolucaoDemonstracao(
       const vars: Record<string, string> = {
         medico:
           l.medicos.find(
-            (m) => m.familiaId === a.familiaId && m.especialidade === especialidade,
+            (m) =>
+              m.familiaId === a.familiaId && m.especialidade === especialidade,
           )?.nome ?? "",
         enfermeira:
           l.profissionais.find((p) => p.id === r.profissionalId)?.nome ?? "",
-        paciente: l.pessoas.find((p) => p.familiaId === a.familiaId)?.nome ?? "",
+        paciente:
+          l.pessoas.find((p) => p.familiaId === a.familiaId)?.nome ?? "",
         // Puerperal não tem bebê próprio: leva o(s) da família.
         bebe:
           nomeBebe(r.bebeId)?.nome ??

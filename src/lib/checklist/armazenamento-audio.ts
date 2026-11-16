@@ -1,17 +1,27 @@
 import "server-only";
-import { criarClienteServidor } from "@/lib/db/cliente-servidor";
+import { criarClienteServico } from "@/lib/db/cliente-servico";
 import { modoDados } from "@/lib/dados/modo";
 import { BUCKET_AUDIOS } from "./audio";
 
 /**
  * Onde o áudio da visita fica (P39 item 6): bucket privado `audios-visita`
- * do Supabase Storage, com URL assinada curta (o parâmetro
- * `audio_url_assinada_segundos`, 60 s). Na demonstração, a memória do
- * processo. Só o servidor toca aqui: o navegador nunca recebe credencial de
- * storage, só a URL assinada.
+ * do Supabase Storage (criado pela migration 0074), com URL assinada curta (o
+ * parâmetro `audio_url_assinada_segundos`, 60 s). Na demonstração, a memória
+ * do processo. Só o servidor toca aqui: o navegador nunca recebe credencial
+ * de storage, só a URL assinada.
+ *
+ * Mesmo padrão do bucket `documentos` (0063): não há política de
+ * storage.objects para quem está logado, então o servidor usa a chave de
+ * serviço, e só DEPOIS de o banco conferir papel, AAL2 e família
+ * (`api.registrar_anexo_audio`, `api.audio_da_visita_para_ouvir`,
+ * `api.iniciar_transcricao_audio`). Quem chama este adaptador responde por
+ * essa ordem; no envio, o arquivo sobe antes do registro e é apagado se o
+ * banco recusar.
  */
 export interface ArmazenamentoAudio {
   guardar(caminho: string, bytes: Uint8Array, tipo: string): Promise<void>;
+  /** Apaga o arquivo que o banco recusou registrar. Falha fica calada. */
+  remover(caminho: string): Promise<void>;
   /** URL para ouvir que vale `segundos`. */
   urlAssinada(caminho: string, segundos: number): Promise<string>;
   /** Bytes do áudio, só para o servidor (transcrição, 0074); nulo se não existe. */
@@ -44,7 +54,8 @@ function audioDeExemplo(): { bytes: Uint8Array; tipo: string } {
   v.setUint32(40, amostras, true);
   for (let i = 0; i < amostras; i += 1) {
     const some = Math.min(1, i / 800, (amostras - i) / 800);
-    bytes[44 + i] = 128 + Math.round(40 * some * Math.sin((i * 2 * Math.PI * 330) / taxa));
+    bytes[44 + i] =
+      128 + Math.round(40 * some * Math.sin((i * 2 * Math.PI * 330) / taxa));
   }
   return { bytes, tipo: "audio/wav" };
 }
@@ -62,6 +73,9 @@ function armazenamentoEmMemoria(): ArmazenamentoAudio {
     async guardar(caminho, bytes, tipo) {
       mapa.set(caminho, { bytes, tipo });
     },
+    async remover(caminho) {
+      mapa.delete(caminho);
+    },
     async urlAssinada(caminho) {
       const guardado = mapa.get(caminho) ?? audioDeExemplo();
       return `data:${guardado.tipo};base64,${Buffer.from(guardado.bytes).toString("base64")}`;
@@ -72,26 +86,45 @@ function armazenamentoEmMemoria(): ArmazenamentoAudio {
   };
 }
 
-function armazenamentoSupabase(
-  cliente: Awaited<ReturnType<typeof criarClienteServidor>>,
-): ArmazenamentoAudio {
-  const balde = cliente.storage.from(BUCKET_AUDIOS);
+/** Só `visitas/<visita>/<arquivo>.<ext>`: a chave de serviço não toca em mais nada. */
+const CAMINHO_DE_AUDIO =
+  /^visitas\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.[a-z0-9]{2,5}$/;
+
+function armazenamentoSupabase(): ArmazenamentoAudio {
+  const balde = (caminho: string) => {
+    if (!CAMINHO_DE_AUDIO.test(caminho)) {
+      throw new Error("storage: caminho fora do padrão");
+    }
+    return criarClienteServico("armazenamento_privado").storage.from(
+      BUCKET_AUDIOS,
+    );
+  };
   return {
     async guardar(caminho, bytes, tipo) {
-      const { error } = await balde.upload(caminho, bytes, {
+      const { error } = await balde(caminho).upload(caminho, bytes, {
         contentType: tipo,
         upsert: false,
       });
       if (error) throw new Error(`storage: ${error.message}`);
     },
+    async remover(caminho) {
+      try {
+        await balde(caminho).remove([caminho]);
+      } catch {
+        // O arquivo fica para a rotina de retenção; o erro original é o que importa.
+      }
+    },
     async urlAssinada(caminho, segundos) {
-      const { data, error } = await balde.createSignedUrl(caminho, segundos);
+      const { data, error } = await balde(caminho).createSignedUrl(
+        caminho,
+        segundos,
+      );
       if (error || !data)
         throw new Error(`storage: ${error?.message ?? "sem URL"}`);
       return data.signedUrl;
     },
     async ler(caminho) {
-      const { data, error } = await balde.download(caminho);
+      const { data, error } = await balde(caminho).download(caminho);
       if (error || !data) return null;
       return {
         bytes: new Uint8Array(await data.arrayBuffer()),
@@ -103,5 +136,5 @@ function armazenamentoSupabase(
 
 export async function criarArmazenamentoAudio(): Promise<ArmazenamentoAudio> {
   if (modoDados() === "demonstracao") return armazenamentoEmMemoria();
-  return armazenamentoSupabase(await criarClienteServidor());
+  return armazenamentoSupabase();
 }

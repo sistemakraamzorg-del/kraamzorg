@@ -28,12 +28,22 @@ import { reiniciarArmazenamentoMemoria } from "@/lib/armazenamento/memoria";
 import { criarArmazenamentoAudio } from "@/lib/checklist/armazenamento-audio";
 import { USUARIOS } from "@/lib/dados/demonstracao/fixtures";
 import {
+  criarAssistencialDemonstracao,
+  obterLojaAssistencial,
+  reiniciarLojaAssistencial,
+} from "@/lib/dados/demonstracao/assistencial";
+import { PROFISSIONAL_OUTRA } from "@/lib/dados/demonstracao/assistencial-fixtures";
+import {
   obterLojaEvolucao,
   reiniciarLojaEvolucao,
 } from "@/lib/dados/demonstracao/evolucao";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import { audiosDoBanco, avisoDoBanco } from "@/lib/dados/supabase/evolucao";
-import { obterTelaDocumento } from "./dados";
+import {
+  contarEvolucoesProntasParaEnviar,
+  fraseEvolucoesProntas,
+  obterTelaDocumento,
+} from "./dados";
 import { estadoInicialEvolucao } from "./estado-acoes";
 import {
   acaoAprovarEvolucaoFinal,
@@ -138,11 +148,27 @@ describe("ação 36: avisos da entrega e da aprovação", () => {
 
   it("a aprovação avisa a enfermeira do documento, no app e no aparelho, de que já pode enviar ao médico", async () => {
     const enfermeira = await entrar("Perfil Teste Enfermeira");
+    expect(await contarEvolucoesProntasParaEnviar()).toBe(0);
     const doc = await salvar(true);
     await entrar("Perfil Teste Coordenacao");
     const r = await acaoAprovarEvolucaoFinal(doc.id, doc.versao);
     expect(r.erro).toBeUndefined();
-    expect(r.sucesso).toMatch(/enfermeira foi avisada/);
+    // Na demonstração nenhum canal de fora sai: a tela não diz que avisou.
+    expect(r.sucesso).not.toMatch(/foi avisada/);
+    expect(r.sucesso).toMatch(/aprovado na lista da enfermeira/);
+    expect(r.sucesso).toMatch(/Se tiver pressa, avise a enfermeira/);
+
+    // O alerta de retorno dentro do app: a tela inicial da enfermeira conta o
+    // que foi aprovado e espera o envio, com ou sem aviso no aparelho.
+    await entrar("Perfil Teste Enfermeira");
+    expect(await contarEvolucoesProntasParaEnviar()).toBe(1);
+    expect(fraseEvolucoesProntas(1)).toMatch(/aprovou 1 evolução/);
+    expect(fraseEvolucoesProntas(0)).toBeNull();
+    // Depois que ela compartilha, o documento vira enviado e o alerta some.
+    await (
+      await obterRepositorios()
+    ).evolucoes.compartilhar(doc.id, `evolucoes/${doc.id}.pdf`);
+    expect(await contarEvolucoesProntasParaEnviar()).toBe(0);
 
     const loja = obterLojaEvolucao();
     const aviso = loja.notificacoes.at(-1)!;
@@ -208,7 +234,9 @@ describe("ação 37: PDF só da versão aprovada", () => {
 
     doc = await salvar(true);
     expect(doc.status).toBe("em_revisao");
-    expect((await abrirPdfEvolucao(AURORA, "puerperal", true)).status).toBe(409);
+    expect((await abrirPdfEvolucao(AURORA, "puerperal", true)).status).toBe(
+      409,
+    );
     expect((await abrirPdfEvolucao(AURORA, "puerperal", false)).status).toBe(
       409,
     );
@@ -237,7 +265,10 @@ describe("ação 37: PDF só da versão aprovada", () => {
 
 describe("ações 34 e 35: áudio do atendimento e transcrição desligada", () => {
   it("coordenação e diretoria veem os áudios das visitas pela evolução, por dia, e ouvem por URL curta", async () => {
-    for (const perfil of ["Perfil Teste Coordenacao", "Perfil Teste Diretoria"]) {
+    for (const perfil of [
+      "Perfil Teste Coordenacao",
+      "Perfil Teste Diretoria",
+    ]) {
       await entrar(perfil);
       const tela = await obterTelaDocumento(AURORA, "puerperal");
       if (tela.situacao !== "ok") throw new Error(tela.situacao);
@@ -257,6 +288,69 @@ describe("ações 34 e 35: áudio do atendimento e transcrição desligada", () 
       ).urlAssinada(arquivoPath, 60);
       expect(url.startsWith("data:audio/wav;base64,")).toBe(true);
     }
+  });
+
+  it("o áudio que a enfermeira grava na ficha da visita aparece na evolução da mesma família", async () => {
+    reiniciarLojaAssistencial();
+    await entrar("Perfil Teste Enfermeira");
+    // Visita de hoje da Família Teste Aurora na loja da ficha (dia 4 de 6).
+    const visita = obterLojaAssistencial().visitas.find(
+      (v) => v.diaNumero === 4 && v.estado === "iniciada",
+    )!;
+    const caminho = `visitas/${visita.id}/${crypto.randomUUID()}.webm`;
+    const armazenamento = await criarArmazenamentoAudio();
+    await armazenamento.guardar(caminho, new Uint8Array([9, 9]), "audio/webm");
+    const { assistencial } = await obterRepositorios();
+    const { id } = await assistencial.registrarAudio(visita.id, caminho, 30);
+
+    await entrar("Perfil Teste Coordenacao");
+    const { audios } = await (
+      await obterRepositorios()
+    ).evolucoes.audios(AURORA);
+    expect(audios.map((a) => a.diaNumero)).toEqual([1, 2, 4]);
+    const gravado = audios.find((a) => a.id === id)!;
+    expect(gravado.visitaId).toBe(visita.id);
+    const ouvir = await (
+      await obterRepositorios()
+    ).assistencial.audioParaOuvir(id);
+    expect(ouvir.arquivoPath).toBe(caminho);
+    expect(await armazenamento.urlAssinada(caminho, 60)).toMatch(
+      /^data:audio\/webm;base64,/,
+    );
+    // Outra família não recebe o áudio.
+    const outra = obterLojaEvolucao().acompanhamentos.find(
+      (a) => a.familiaNome !== "Família Teste Aurora",
+    )!;
+    const daOutra = await (
+      await obterRepositorios()
+    ).evolucoes.audios(outra.id);
+    expect(daOutra.audios.some((a) => a.id === id)).toBe(false);
+    reiniciarLojaAssistencial();
+  });
+
+  it("o áudio de exemplo segue o acesso à família: outra enfermeira não ouve", async () => {
+    const exemplo = obterLojaEvolucao().audios[0]!;
+    const outra = criarAssistencialDemonstracao({
+      usuarioId: PROFISSIONAL_OUTRA.usuarioId,
+      papeis: ["enfermeira"],
+      aal: "aal2",
+    });
+    await expect(outra.audioParaOuvir(exemplo.id)).rejects.toThrow(
+      /visita_de_outra_profissional/,
+    );
+  });
+
+  it("recusa do banco na transcrição vira frase própria", async () => {
+    obterLojaEvolucao().transcricaoAudioAtiva = true;
+    process.env.OPENAI_API_KEY = "chave-de-teste";
+    process.env.OPENAI_MODELO_TRANSCRICAO = "modelo-de-teste";
+    const audio = obterLojaEvolucao().audios[0]!;
+    audio.status = "transcrito";
+    await entrar("Perfil Teste Coordenacao");
+    expect((await acaoTranscreverAudio(audio.id)).erro).toMatch(
+      /já foi transcrito/,
+    );
+    expect(buscar).not.toHaveBeenCalled();
   });
 
   it("quem não é da assistência não lista os áudios", async () => {
@@ -292,7 +386,10 @@ describe("ações 34 e 35: áudio do atendimento e transcrição desligada", () 
     process.env.OPENAI_API_KEY = "chave-de-teste";
     process.env.OPENAI_MODELO_TRANSCRICAO = "modelo-de-teste";
     const audio = obterLojaEvolucao().audios[0]!;
-    for (const perfil of ["Perfil Teste Enfermeira", "Perfil Teste Diretoria"]) {
+    for (const perfil of [
+      "Perfil Teste Enfermeira",
+      "Perfil Teste Diretoria",
+    ]) {
       await entrar(perfil);
       expect((await acaoTranscreverAudio(audio.id)).erro).toMatch(
         /Só a coordenação/,

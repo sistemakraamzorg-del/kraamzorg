@@ -290,6 +290,22 @@ select ok(
   and has_function_privilege('authenticated', 'api.audios_do_acompanhamento(uuid)', 'execute'),
   'anon e service_role fora; authenticated só nas funções de api');
 
+-- Bucket do áudio (ação 34): existe e é privado, e ninguém logado tem política
+-- em storage.objects para ele. Só onde há o schema storage.
+create function pg_temp.bucket_audio_privado() returns boolean language plpgsql as $f$
+declare v boolean;
+begin
+  if to_regclass('storage.buckets') is null then return true; end if;
+  execute $q$
+    select exists (select 1 from storage.buckets b where b.id = 'audios-visita' and b.public = false)
+       and not exists (select 1 from pg_catalog.pg_policies p
+                        where p.schemaname = 'storage' and p.tablename = 'objects'
+                          and (coalesce(p.qual, '') || coalesce(p.with_check, '')) like '%audios-visita%')
+  $q$ into v;
+  return v;
+end $f$;
+select ok(pg_temp.bucket_audio_privado(), 'bucket audios-visita privado e sem política para quem está logado');
+
 select * from finish();
 
 rollback;

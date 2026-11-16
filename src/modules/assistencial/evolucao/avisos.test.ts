@@ -4,7 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const estado = vi.hoisted(() => ({
   modo: "supabase" as "supabase" | "demonstracao",
   telefone: "+5511900000000",
-  despachar: vi.fn(async (_pedido: unknown) => []),
+  despachar: vi.fn(
+    async (_pedido: unknown): Promise<{ canal: string; ok: boolean }[]> => [],
+  ),
   preferencias: vi.fn(async (usuarioId: string) => ({
     usuarioId,
     push: true,
@@ -95,18 +97,34 @@ describe("despacharAvisoEvolucao (ação 36)", () => {
     });
   });
 
-  it("sem aviso, só com o canal app ou na demonstração, nada é despachado", async () => {
-    await despacharAvisoEvolucao(null);
-    await despacharAvisoEvolucao({ ...ENTREGA, canais: ["app"] });
+  it("sem aviso, só com o canal app ou na demonstração, nada é despachado e a resposta é que não avisou", async () => {
+    expect(await despacharAvisoEvolucao(null)).toBe(false);
+    expect(await despacharAvisoEvolucao({ ...ENTREGA, canais: ["app"] })).toBe(
+      false,
+    );
     estado.modo = "demonstracao";
-    await despacharAvisoEvolucao(ENTREGA);
+    expect(await despacharAvisoEvolucao(ENTREGA)).toBe(false);
     expect(estado.despachar).not.toHaveBeenCalled();
+  });
+
+  it("só diz que avisou quando algum canal de fora do app saiu de verdade", async () => {
+    // Enfermeira sem aviso ligado no aparelho, ou ambiente sem VAPID.
+    estado.despachar.mockResolvedValue([{ canal: "push", ok: false }]);
+    expect(await despacharAvisoEvolucao(APROVACAO)).toBe(false);
+    // Telefone da coordenação vazio: nenhum resultado.
+    estado.despachar.mockResolvedValue([]);
+    expect(await despacharAvisoEvolucao(ENTREGA)).toBe(false);
+    estado.despachar.mockResolvedValue([
+      { canal: "push", ok: false },
+      { canal: "whatsapp_interno", ok: true },
+    ]);
+    expect(await despacharAvisoEvolucao(ENTREGA)).toBe(true);
   });
 
   it("falha no despacho nunca derruba a entrega nem a aprovação", async () => {
     estado.despachar.mockRejectedValue(new Error("provedor fora do ar"));
-    await expect(despacharAvisoEvolucao(ENTREGA)).resolves.toBeUndefined();
+    await expect(despacharAvisoEvolucao(ENTREGA)).resolves.toBe(false);
     estado.telefoneCoordenacao.mockRejectedValue(new Error("sem banco"));
-    await expect(despacharAvisoEvolucao(ENTREGA)).resolves.toBeUndefined();
+    await expect(despacharAvisoEvolucao(ENTREGA)).resolves.toBe(false);
   });
 });
