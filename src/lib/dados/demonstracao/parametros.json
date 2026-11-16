@@ -353,6 +353,22 @@
     "restrito": true
   },
   {
+    "chave": "transcricao_extracao_ativa",
+    "valor": false,
+    "descricao": "[v4.8] PRD 6.3, 21.3 e L-06: busca de dados na transcrição das reuniões por IA. Mandar a transcrição a um provedor de IA é envio de dado a terceiro: só liga com a aprovação escrita da controladora. Desligada, a tela mostra a transcrição e nenhuma sugestão."
+  },
+  {
+    "chave": "transcricao_extracao_campos",
+    "valor": [
+      "C.sexo_do_bebe",
+      "C.nome_do_bebe",
+      "B.data_provavel_do_parto",
+      "C.endereco_completo",
+      "A.como_chegou"
+    ],
+    "descricao": "[v4.8] PRD 6.3: campos da entrevista pré-natal (DOC 1) que a extração pode sugerir, como \"bloco.campo\". Nenhum campo clínico entra sem aprovação da Edilaine. A idade gestacional nunca entra: é calculada pela DPP."
+  },
+  {
     "chave": "validador_listas",
     "valor": {
       "escassez": [

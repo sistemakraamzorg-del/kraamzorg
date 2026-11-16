@@ -39,6 +39,7 @@ import {
 } from "./ocorrencia";
 import { criarGestaoDemonstracao } from "./gestao";
 import { criarRelacaoDemonstracao } from "./relacao";
+import { criarTranscricaoDemonstracao } from "./transcricao";
 import { criarVendaDemonstracao, dadosContratoDemonstracao } from "./venda";
 
 /**
@@ -900,5 +901,6 @@ export function criarRepositoriosDemonstracao(
     notas: criarNotaDemonstracao(contexto),
     gestao: criarGestaoDemonstracao(contexto),
     relacao: criarRelacaoDemonstracao(contexto),
+    transcricao: criarTranscricaoDemonstracao(contexto),
   };
 }

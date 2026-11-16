@@ -17,6 +17,7 @@ import { criarOcorrenciaSupabase, criarPosVendaSupabase } from "./ocorrencia";
 import { criarOperacaoSupabase } from "./operacao";
 import { criarPortalSupabase } from "./portal";
 import { criarRelacaoSupabase } from "./relacao";
+import { criarTranscricaoSupabase } from "./transcricao";
 import { criarTarefasSupabase } from "./tarefas";
 import { criarUsuariosSupabase } from "./usuarios";
 import { criarVendaSupabase } from "./venda";
@@ -48,5 +49,6 @@ export function criarRepositoriosSupabase(
     notas: criarNotaSupabase(contexto),
     gestao: criarGestaoSupabase(contexto),
     relacao: criarRelacaoSupabase(contexto),
+    transcricao: criarTranscricaoSupabase(contexto),
   };
 }
