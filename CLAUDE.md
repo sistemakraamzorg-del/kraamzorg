@@ -33,7 +33,7 @@ Banco e dados
 - Todo estado é enum. Mudança de estágio só por `privado.transicionar()`. Update direto de estágio é recusado pelo banco, de propósito.
 - Dinheiro em centavos (`integer`). Datas em `date` ou `timestamptz`, fuso `America/Sao_Paulo`. Telefone em E.164.
 - Idade gestacional nunca é gravada: calcule com `ig(dpp, data)`.
-- As quatro datas (`dpp` estimativa; `data_nascimento`, `data_alta` e `data_inicio_efetivo` fatos) nunca se confundem. Nenhuma automação de operação dispara pela DPP.
+- As quatro datas (`dpp` estimativa; `data_nascimento`, `data_alta` e `data_inicio_efetivo` fatos) nunca se confundem. **[v4.8]** Nenhuma mensagem à família e nenhuma etapa de operação (estágio dos pipelines 2 e 3, designação, agenda, visita, início do acompanhamento, cobrança) dispara pela DPP. Aviso e tarefa internos calculados pela DPP são permitidos (alerta das 34 semanas, check-in na data da DPP): falam só com a equipe e nunca mudam esses estágios sozinhos. O planejamento comercial do pipeline 1 (régua e reentrada de nutrição pela semana gestacional) continua (PRD 6.10, item 3).
 - `registro_atendimento` é append-only. Correção vira `registro_adendo`. Sem UPDATE, sem DELETE.
 - RLS em toda tabela. Tabela assistencial não tem `select` direto: leitura por `assistencial.ler_*`, que grava `log_auditoria` antes de devolver.
 - Função `security definer` sempre com `set search_path = ''` e nomes qualificados (`public.familia`, `extensions.unaccent`).
@@ -80,13 +80,13 @@ Agente e n8n
 
 **[v4.2]** Direção visual e de experiência em `docs/design/DESIGN.md` (tokens, iconografia, componentes, microcopy) e `docs/design/fluxos.md` (fluxos A a E, tela a tela). Protótipo de referência em `docs/prototipo/`. O PRD trava paleta, fontes e regras de acessibilidade; o DESIGN.md e o fluxos.md dizem a direção, a hierarquia e o padrão de componente. Sessão de tela que tenha um grupo correspondente no protótipo lê os dois antes de codar (PROMPTS.md lista qual grupo em cada sessão).
 
-Tokens só em `src/app/globals.css` (`@theme` do Tailwind v4). Nenhuma tela inventa cor, fonte, raio ou sombra.
+Tokens só em `src/app/globals.css` (`@theme` do Tailwind v4). Nenhuma tela inventa cor, fonte, raio ou sombra. **[v4.7]** O visual segue o HTML de referência da cliente (`Mockup Inicial HTML`), com a paleta da marca misturada a ele (70% guia, 30% HTML); as primitivas do HTML estão em `src/components/mockup/index.tsx`. Detalhes no PRD 20.2.
 
 | Token | Valor | Uso |
 | :-- | :-- | :-- |
-| `marinho` | #0F1F36 | Texto principal, ação primária, barra lateral |
-| `dourado` | #BC9C5D | Destaque, ícones, bordas ativas. Texto sobre dourado sempre marinho |
-| `areia` | #E8DAC5 | Superfícies secundárias |
+| `marinho` | #0F1F34 | Texto principal, ação primária, barra lateral **[v4.7]** |
+| `dourado` | #B89757 | Destaque, ícones, bordas ativas. Texto sobre dourado sempre marinho **[v4.7]** |
+| `areia` | #E7DAC4 | Superfícies secundárias **[v4.7]** |
 | `creme` | #FCF8ED | Fundo das telas |
 | `branco` | #FFFFFF | Cartões |
 | `sucesso` | #4B7358 | Concluído, sincronizado |

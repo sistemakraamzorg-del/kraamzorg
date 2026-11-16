@@ -61,6 +61,28 @@ export interface CartaoOportunidade {
   motivoPerda: MotivoPerda | null;
   atualizadoEm: string;
   transferenciaAberta: boolean;
+  /** Origem do lead (`api.lead_origem`, só comercial e diretoria). Ausente
+   * quando o papel não lê a origem ou a função não respondeu: sem selo. */
+  origem?: Enums<"origem_lead"> | null;
+}
+
+/** Cartão do pipeline 3 (acompanhamento em casa). Só leitura: o estado muda
+ * por registros e automações, nunca por arrastar. */
+export interface CartaoAcompanhamento {
+  acompanhamentoId: string;
+  familiaId: string;
+  nomeFamilia: string;
+  estado: Enums<"estado_acompanhamento">;
+  dpp: string | null;
+  dataNascimento: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  uf: string | null;
+  regiaoId: string | null;
+  estadoSensivel: EstadoSensivel;
+  inicioEfetivo: string | null;
+  previsaoAlta: string | null;
+  atualizadoEm: string;
 }
 
 export interface FiltroFamilias {
@@ -265,6 +287,47 @@ export interface UsuarioSistema {
   ativo: boolean;
   /** Último login registrado no Supabase Auth; null se nunca entrou. */
   ultimoAcessoEm: string | null;
+}
+
+/**
+ * Consulta do log de auditoria pela diretoria (api.log_auditoria_consulta,
+ * 0066, Auditoria 2 S-06). Período obrigatório (início incluído, fim de
+ * fora), em ISO; a página começa em 1.
+ */
+export interface FiltroLog {
+  desde: string;
+  ate: string;
+  usuarioId?: string | null;
+  acao?: string | null;
+  entidade?: string | null;
+  pagina: number;
+}
+
+/** Um registro do log: quem fez o quê, em qual dado. Nunca os valores, só o nome dos campos. */
+export interface LinhaLog {
+  id: number;
+  quando: string;
+  usuarioId: string | null;
+  /** Nome de quem fez; null quando foi o sistema (automação, webhook). */
+  quem: string | null;
+  acao: string;
+  entidade: string;
+  entidadeId: string | null;
+  origem: string | null;
+  campos: string[];
+}
+
+export interface PaginaLog {
+  itens: LinhaLog[];
+  total: number;
+  pagina: number;
+  porPagina: number;
+  /** O que aparece no período, para os filtros. */
+  opcoes: {
+    pessoas: { id: string; nome: string }[];
+    acoes: string[];
+    entidades: string[];
+  };
 }
 
 export interface PedidoConvite {

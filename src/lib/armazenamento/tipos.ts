@@ -15,6 +15,8 @@ export interface ArmazenamentoPrivado {
     contentType: string,
     substituir: boolean,
   ): Promise<void>;
+  /** Apaga o arquivo (troca de anexo). Sem erro se ele não existe. */
+  remover(caminho: string): Promise<void>;
   /** Lê o arquivo (envio do PDF à Autentique). Nulo se não existe. */
   ler(caminho: string): Promise<Uint8Array | null>;
   /**

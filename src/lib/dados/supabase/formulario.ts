@@ -3,6 +3,7 @@ import { criarClienteServico } from "@/lib/db/cliente-servico";
 import type { Json } from "@/lib/db/types";
 import type { FormularioContratoRepositorio } from "../repositorios";
 import type {
+  AberturaFicha,
   AberturaFormulario,
   DadosFormularioContrato,
   ResultadoEnvioFormulario,
@@ -40,6 +41,38 @@ const numeroOuNulo = (v: Json | undefined) =>
 const textoOuNulo = (v: Json | undefined) =>
   typeof v === "string" ? v : null;
 
+const numero = (v: Json | undefined) =>
+  typeof v === "number" ? v : Number(v ?? 0) || 0;
+
+/** A chave ficha do invólucro de 0051 (só quando o contrato nasceu da ficha). */
+export function fichaDoBanco(valor: Json | undefined): AberturaFicha | null {
+  if (!valor || typeof valor !== "object" || Array.isArray(valor)) return null;
+  const f = objeto(valor);
+  const forma = f.forma_pagamento;
+  return {
+    pacotes: (Array.isArray(f.pacotes) ? f.pacotes : []).map((p) => {
+      const x = objeto(p);
+      return {
+        pacoteVersaoId: String(x.pacote_versao_id),
+        nome: String(x.nome ?? ""),
+        linha: textoOuNulo(x.linha),
+        dias: numero(x.dias),
+        gemelar: x.gemelar === true,
+        horasPorVisita: numero(x.horas_por_visita),
+        valorCentavos: numero(x.valor_centavos),
+        parcelasMaxSemJuros: numero(x.parcelas_max_sem_juros) || 1,
+        destaque: textoOuNulo(x.destaque),
+        taxaCentavos: numero(x.taxa_centavos),
+      };
+    }),
+    pixDescontoPct: numero(f.pix_desconto_pct),
+    pacoteVersaoId: textoOuNulo(f.pacote_versao_id),
+    formaPagamento: forma === "pix" || forma === "cartao" ? forma : null,
+    gemelar: f.gemelar === true,
+    dpp: textoOuNulo(f.dpp),
+  };
+}
+
 export function aberturaDoBanco(valor: Json): AberturaFormulario {
   const r = objeto(valor);
   if (r.situacao === "limite") {
@@ -61,6 +94,7 @@ export function aberturaDoBanco(valor: Json): AberturaFormulario {
     nomeTestemunha: textoOuNulo(objeto(r.testemunha).nome),
     termoVersao: textoOuNulo(r.termo_versao),
     textos: textos(r.textos),
+    ficha: fichaDoBanco(r.ficha),
   };
 }
 
@@ -124,6 +158,17 @@ export function dadosParaBanco(dados: DadosFormularioContrato): Json {
       aceito: dados.consentimento.aceito,
       versao: dados.consentimento.versao,
     },
+    ...(dados.ficha
+      ? {
+          ficha: {
+            estado_civil: dados.ficha.estadoCivil,
+            profissao: dados.ficha.profissao,
+            dpp: dados.ficha.dpp,
+            pacote_versao_id: dados.ficha.pacoteVersaoId,
+            forma_pagamento: dados.ficha.formaPagamento,
+          },
+        }
+      : {}),
   };
 }
 

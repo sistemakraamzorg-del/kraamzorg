@@ -32,9 +32,15 @@ export const PARAMETROS_EQUIPE: Record<string, Json> = {
     max_atraso_horas: 48,
   },
   documento_profissional_tipos: [
-    "Carteira do conselho",
+    "Carteira do COREN",
+    "Diploma de enfermagem",
+    "Pós-graduação",
+    "Currículo",
+    "CPF",
+    "Foto",
     "Contrato de prestação de serviço",
     "Comprovante de vacinação",
+    "MEI",
   ],
   janela_dpp_dias: { antes: 21, depois: 14 },
   acesso_enfermeira_pos_encerramento_dias: 7,
@@ -215,6 +221,8 @@ export interface DocumentoDemo {
   tipo: string;
   numero: string | null;
   validade: string | null;
+  /** Caminho do arquivo no armazenamento em memória (0063). */
+  arquivoPath?: string | null;
 }
 
 export interface BloqueioDemo {

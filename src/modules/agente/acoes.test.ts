@@ -89,10 +89,10 @@ const idTransferenciaCedro = "00000000-0000-4000-8010-000000000002"; // aberto, 
 const idConversaBruma = "00000000-0000-4000-8009-000000000003"; // lead, sem pausa, handoff de perda aberto
 const idTransferenciaBruma = "00000000-0000-4000-8010-000000000001"; // aberto, perda
 
-describe("acaoAssumirTransferencia: assumir pausa a Isadora (aceite do P27)", () => {
-  it("assumir a transferência grava a pausa da Isadora na conversa, pelo prazo do parâmetro", async () => {
+describe("acaoAssumirTransferencia: assumiu, a Isadora não volta (Auditoria 2, item 40)", () => {
+  it("assumir a transferência tira a Isadora de vez, sem prazo", async () => {
     const antes = obterLoja().conversas.find((c) => c.id === idConversaBruma);
-    expect(antes?.agentePausadoAte).toBeNull();
+    expect(antes?.agenteEncerradoEm).toBeNull();
 
     const resultado = await acaoAssumirTransferencia(
       {},
@@ -103,32 +103,11 @@ describe("acaoAssumirTransferencia: assumir pausa a Isadora (aceite do P27)", ()
     );
 
     expect(resultado.erro).toBeUndefined();
+    expect(resultado.sucesso).toContain("não volta a responder");
     const depois = obterLoja().conversas.find((c) => c.id === idConversaBruma);
-    expect(depois?.agentePausadoAte).toBeTruthy();
-    const horas = obterLoja().parametros.find(
-      (p) => p.chave === "agente_pausa_humano_horas",
-    )?.valor as number;
-    const restanteH =
-      (new Date(depois!.agentePausadoAte!).getTime() - Date.now()) / 3_600_000;
-    expect(restanteH).toBeGreaterThan(horas - 0.1);
-    expect(restanteH).toBeLessThanOrEqual(horas);
-  });
-
-  it("a duração da pausa segue o parâmetro, nunca um número fixo no código", async () => {
-    const parametro = obterLoja().parametros.find(
-      (p) => p.chave === "agente_pausa_humano_horas",
-    );
-    parametro!.valor = 6;
-    await acaoPausarConversa(
-      {},
-      formulario({ conversaId: idConversaAurora, origem: "assumir" }),
-    );
-    const ate = obterLoja().conversas.find(
-      (c) => c.id === idConversaAurora,
-    )?.agentePausadoAte;
-    const restanteH = (new Date(ate!).getTime() - Date.now()) / 3_600_000;
-    expect(restanteH).toBeGreaterThan(5.9);
-    expect(restanteH).toBeLessThanOrEqual(6);
+    expect(depois?.agenteEncerradoEm).toBeTruthy();
+    expect(depois?.agenteEncerradoMotivo).toBe("assumida_pela_equipe");
+    expect(depois?.agentePausadoAte).toBeNull();
   });
 
   it("vindo da fila (abrirConversa=1), leva direto para a conversa", async () => {
@@ -144,10 +123,13 @@ describe("acaoAssumirTransferencia: assumir pausa a Isadora (aceite do P27)", ()
     ).rejects.toThrow(`NEXT_REDIRECT /conversas/${idConversaBruma}`);
   });
 
-  it("em humano_comercial não grava pausa: a Isadora já não responde ali", async () => {
+  it("conversa já em humano_comercial mantém o motivo que tinha", async () => {
     const l = obterLoja();
     const t = l.transferencias.find((x) => x.id === idTransferenciaHorizonte)!;
     t.status = "aberto";
+    const motivoAntes = l.conversas.find(
+      (c) => c.id === idConversaHorizonte,
+    )?.agenteEncerradoMotivo;
     const resultado = await acaoAssumirTransferencia(
       {},
       formulario({
@@ -158,7 +140,7 @@ describe("acaoAssumirTransferencia: assumir pausa a Isadora (aceite do P27)", ()
     expect(resultado.sucesso).toContain("não volta a responder");
     const conversa = l.conversas.find((c) => c.id === idConversaHorizonte);
     expect(conversa?.agentePausadoAte).toBeNull();
-    expect(conversa?.agenteEncerradoEm).toBeTruthy();
+    expect(conversa?.agenteEncerradoMotivo).toBe(motivoAntes);
   });
 });
 
@@ -188,29 +170,41 @@ describe("acaoAssumirTransferencia (fila, P22)", () => {
 });
 
 describe("acaoPausarConversa (assumir/pausar sem handoff, C5)", () => {
-  it("'assumir' pausa a conversa e grava o motivo com o nome de quem pediu", async () => {
+  it("'assumir' tira a Isadora de vez, sem gravar pausa", async () => {
     const resultado = await acaoPausarConversa(
       {},
       formulario({ conversaId: idConversaAurora, origem: "assumir" }),
     );
-    expect(resultado.sucesso).toBeTruthy();
+    expect(resultado.sucesso).toContain("não volta a responder");
     const conversa = obterLoja().conversas.find(
       (c) => c.id === idConversaAurora,
     );
-    expect(conversa?.agentePausadoAte).toBeTruthy();
-    const { pausaMotivoDemonstracao } = await import("./repositorio");
-    expect(pausaMotivoDemonstracao(idConversaAurora)).toContain(
-      "Perfil Teste Comercial",
-    );
+    expect(conversa?.agenteEncerradoMotivo).toBe("assumida_pela_equipe");
+    expect(conversa?.agentePausadoAte).toBeNull();
   });
 
-  it("'pausar' também pausa, com texto diferente de 'assumir'", async () => {
+  it("'pausar' pausa com o nome de quem pediu, pelo prazo do parâmetro", async () => {
+    const parametro = obterLoja().parametros.find(
+      (p) => p.chave === "agente_pausa_humano_horas",
+    );
+    parametro!.valor = 6;
     await acaoPausarConversa(
       {},
       formulario({ conversaId: idConversaAurora, origem: "pausar" }),
     );
+    const conversa = obterLoja().conversas.find(
+      (c) => c.id === idConversaAurora,
+    );
+    expect(conversa?.agenteEncerradoEm).toBeNull();
+    const restanteH =
+      (new Date(conversa!.agentePausadoAte!).getTime() - Date.now()) /
+      3_600_000;
+    expect(restanteH).toBeGreaterThan(5.9);
+    expect(restanteH).toBeLessThanOrEqual(6);
     const { pausaMotivoDemonstracao } = await import("./repositorio");
-    expect(pausaMotivoDemonstracao(idConversaAurora)).toContain("Pausada por");
+    expect(pausaMotivoDemonstracao(idConversaAurora)).toContain(
+      "Pausada por Perfil Teste Comercial",
+    );
   });
 
   it("origem inválida é recusada pela validação, sem gravar nada", async () => {
@@ -230,7 +224,7 @@ describe("acaoRetomarPausaManual (Devolver agora)", () => {
   it("limpa a pausa manual de uma conversa", async () => {
     await acaoPausarConversa(
       {},
-      formulario({ conversaId: idConversaAurora, origem: "assumir" }),
+      formulario({ conversaId: idConversaAurora, origem: "pausar" }),
     );
     const resultado = await acaoRetomarPausaManual(
       {},

@@ -173,13 +173,15 @@ from (values
 ) as v(chave, nome, linha, dias, gemelar, pagina_pdf, ordem)
 join seed_pacote p on p.chave = v.chave;
 
--- Versão vigente desde 01/03/2026 (PRD 3.2). destaque fica nulo nos cinco
+-- Versão vigente desde 01/03/2026 (PRD 3.2), com o cartão em até 4x sem juros
+-- da Revisão 1 (15/10; em produção a 0050 abre uma versão nova, aqui o seed
+-- já nasce com 4x). destaque fica nulo nos cinco
 -- pacotes: o texto extraído do PDF é ambíguo sobre qual cartão leva "mais
 -- escolhido" ou "recomendado" (PRD 3.2, [confirmar: Leonardo ou Drop]) e o
 -- padrão adotado até a confirmação é não citar selo nenhum.
 insert into pacote_versao (pacote_id, valor_centavos, horas_por_visita, parcelas_max_sem_juros,
                            destaque, vigencia_inicio, vigencia_fim)
-select p.id, v.valor, v.horas, 3, null, date '2026-03-01', null
+select p.id, v.valor, v.horas, 4, null, date '2026-03-01', null
 from (values
   ('essencial',          420000, 3.0),
   ('imersao',             780000, 6.0),
@@ -206,8 +208,8 @@ join seed_pacote p on p.chave = v.chave;
 insert into condicao_comercial (nome, tipo, valor, requer_aprovacao, ativa, observacao) values
   ('3x sem juros no cartão', 'parcelamento', 3.00, false, true,
    'Padrão de todos os pacotes (PRD 3.2). Exceção acima de 3x só com aprovação registrada (C-05).'),
-  ('Pix à vista', 'desconto_pct', 5.00, true, true,
-   'Onboarding cita 5% automático; adotado com aprovação obrigatória até confirmar (C-04, PRD 22.2).');
+  ('Pix à vista', 'desconto_pct', 5.00, false, true,
+   'Revisão 1 (15/10, decisão do Gabriel em 21/10): 5% automático no Pix, sem aprovação (C-04, PRD 22.2).');
 
 
 -- =============================================================================
@@ -217,6 +219,8 @@ insert into condicao_comercial (nome, tipo, valor, requer_aprovacao, ativa, obse
 insert into parametro (chave, valor, descricao) values
   ('agente_modo', '"desligado"',
    'PRD 11.3, 22.1 T-01: desligado em produção até a conta do WhatsApp ser restaurada e o adaptador cloud_api estar pronto. Seed local usa teste (ver observação abaixo).'),
+  ('whatsapp_canal_agente', '"uazapi"',
+   'PRD 4.1, 22.4 O-18: canal de envio do agente. Seed de desenvolvimento e homologação usa uazapi (número comum, texto livre vale, a cadência de follow-up sai sem a janela de 24 horas). Produção usa cloud_api (padrão da migration 0048): texto livre fora da janela nunca sai.'),
   ('agente_whitelist', '["+5511900000001","+5511900000002"]',
    'Números autorizados no modo teste (PRD 11.7). Só dado sintético.'),
   ('agente_pausa_handoff_horas', '48',
@@ -367,12 +371,11 @@ on conflict (chave) do update set valor = excluded.valor, descricao = excluded.d
 
 -- --- P31 e P32 (0019_contrato_cobranca): contrato e cobrança ---
 insert into parametro (chave, valor, descricao) values
-  ('contrato_modelo', '{"versao": "C-11 provisório", "aprovado": false, "titulo": "Contrato de prestação de serviços de cuidado domiciliar pós-parto", "aviso_rascunho": "Modelo provisório, ainda sem a revisão do jurídico e da Kraamzorg.", "profissional": "enfermeira obstétrica ou neonatal", "partes": {"contratada": "CONTRATADA", "contratante": "CONTRATANTE", "pagador": "PAGADOR(A)", "testemunha": "TESTEMUNHA"}, "frentes": ["A mãe: presença atenta à recuperação física e ao bem-estar emocional, com espaço para tirar as dúvidas do dia a dia.", "O bebê: acompanhamento próximo da rotina, do sono, da alimentação e dos cuidados diários.", "A amamentação: apoio técnico e humano, todos os dias, sem imposição.", "A família: orientação ao parceiro e a quem estiver ajudando, para que ninguém aprenda essa fase sozinho."], "valores": {"pacote": "Valor do pacote", "desconto": "Desconto", "taxa": "Taxa de deslocamento", "total": "Total", "forma": "Forma de pagamento", "forma_uma_vez": "Pix ou cartão à vista, pelo link de pagamento enviado depois da assinatura.", "forma_parcelada": "Pix ou cartão em até {parcelas} vezes sem juros, pelo link de pagamento enviado depois da assinatura."}, "clausulas": [{"titulo": "1. Objeto", "texto": "A CONTRATADA presta à CONTRATANTE o serviço de cuidado domiciliar pós-parto, no pacote {pacote}, por meio de {profissional} da equipe da Kraamzorg, no endereço de atendimento informado pela CONTRATANTE."}, {"titulo": "2. Como o cuidado acontece", "texto": "São {dias} dias de visita, com {horas_por_visita} horas por visita, num total de {horas_totais} horas de cuidado. Cada visita cuida de quatro frentes ao mesmo tempo, com uma coordenação só:", "com_frentes": true}, {"titulo": "3. Pré-natal online", "texto": "O pacote inclui uma consulta de pré-natal online, na qual a equipe e a família montam juntas o plano de cuidado."}, {"titulo": "4. Início do atendimento", "texto": "O atendimento começa a partir da alta hospitalar, e não do nascimento. A data provável do parto é uma estimativa e não define o início. A data de início é combinada com a família quando a alta acontece."}, {"titulo": "5. Valor e pagamento", "valores": true, "texto": "O valor do contrato e a forma de pagamento são os abaixo."}, {"titulo": "5. Pagamento", "somente_presente": true, "texto": "O pagamento deste contrato é feito por {pagador}, que presenteia a CONTRATANTE. Os valores são tratados entre a CONTRATADA e quem paga e não constam neste documento."}, {"titulo": "6. Compromissos da CONTRATADA", "texto": "Prestar o cuidado com a mesma enfermeira do primeiro ao último dia, sempre que possível, seguindo o protocolo da coordenação de enfermagem, e acionar a rede médica indicada quando houver sinal de alerta."}, {"titulo": "7. Compromissos da CONTRATANTE", "texto": "Informar com verdade os dados de saúde e do endereço de atendimento, garantir um adulto de referência na casa durante as visitas e avisar a equipe, com antecedência, se precisar remarcar uma visita."}, {"titulo": "8. Dados pessoais e sigilo", "texto": "Os dados pessoais e de saúde da CONTRATANTE e do bebê são tratados com sigilo, apenas para prestar o cuidado contratado, conforme a Lei Geral de Proteção de Dados, e ficam acessíveis só à equipe que precisa deles."}, {"titulo": "9. Cancelamento e devolução", "texto": "Cancelamento, remarcação e devolução seguem a política da Kraamzorg vigente na data da assinatura, entregue à CONTRATANTE junto com este contrato. Texto a definir com a diretoria e o jurídico."}, {"titulo": "10. Foro", "texto": "As partes elegem o foro do domicílio da CONTRATANTE para resolver qualquer questão deste contrato. Texto a confirmar com o jurídico."}], "assinaturas": "Assinam este contrato, por meio da plataforma de assinatura eletrônica Autentique, a CONTRATANTE e a CONTRATADA e, como testemunha, quando houver, a pessoa indicada pela CONTRATANTE."}',
-   'P31 item 1, PRD 22.2 C-11: modelo provisório do contrato (cláusulas, quatro frentes, rótulos de valores, variante de presente). Texto de contrato: a diretoria edita; "aprovado" só passa a verdadeiro quando o jurídico e o Leonardo aprovarem, e sem ele o envio fora do sandbox da Autentique é recusado [confirmar: Leonardo e jurídico].'),
-  ('contrato_kraamzorg', '{"signatario_nome": "Representante Kraamzorg de Teste", "signatario_email": "assinatura.kraamzorg@exemplo.invalid", "razao_social": "Kraamzorg Brasil", "documento": "CNPJ a confirmar no cadastro da empresa", "endereco": "Endereço a confirmar no cadastro da empresa"}',
-   'P31 item 2: quem assina pela Kraamzorg na Autentique e os dados da contratada que o contrato imprime. Fictício no seed; a diretoria preenche com os dados reais [confirmar: Leonardo].'),
+  ('contrato_kraamzorg', '{"signatario_nome": "Representante Kraamzorg de Teste", "signatario_email": "assinatura.kraamzorg@exemplo.invalid", "razao_social": "KRAAMZORG BRASIL LTDA", "documento": "CNPJ 65.294.246/0001-69", "endereco": "Rua Doutor Fadlo Haidar, 75, Sala 66, Vila Olímpia, São Paulo/SP, CEP 04545-050"}',
+   'P31 item 2: quem assina pela Kraamzorg na Autentique e os dados da contratada que o contrato imprime. Razão social, CNPJ e endereço reais (públicos, 0058); signatário fictício no seed, a diretoria preenche o real [confirmar: Leonardo].'),
   ('cobranca', '{"vencimento_dias": 3, "descricao_item": "Cuidado domiciliar pós-parto", "prenatal_urgente_semanas": 34, "comprovante_max_bytes": 3145728}',
-   'P32: dias até o vencimento da cobrança depois da assinatura, descrição do item enviada à InfinitePay (C-16: cuidado domiciliar pós-parto), semanas da simulação de pagamento da demonstração (o banco usa parametro.prenatal_semanas_alerta para o pré-natal urgente) e tamanho máximo do comprovante da baixa manual, em bytes [confirmar: Leonardo, vencimento].');
+   'P32: dias até o vencimento da cobrança depois da assinatura, descrição do item enviada à InfinitePay (C-16: cuidado domiciliar pós-parto), semanas da simulação de pagamento da demonstração (o banco usa parametro.prenatal_semanas_alerta para o pré-natal urgente) e tamanho máximo do comprovante da baixa manual, em bytes [confirmar: Leonardo, vencimento].')
+on conflict (chave) do update set valor = public.parametro.valor || excluded.valor, descricao = excluded.descricao;
 
 
 -- --- P37 e P38 (0022_agenda_portal): agenda, equipe e portal da enfermeira ---
@@ -385,7 +388,7 @@ insert into parametro (chave, valor, descricao) values
   ('visita_registro_horario', '{"tolerancia_futuro_minutos":5,"max_atraso_horas":48}',
    'P38, PRD 15: a hora de chegada e de saída vem do aparelho quando não há sinal. Aceita até tantos minutos à frente do relógio do servidor (diferença entre relógios) e até tantas horas de atraso do envio [confirmar: Edilaine, prazo].'),
   ('documento_profissional_tipos',
-   '["Carteira do conselho","Contrato de prestação de serviço","Comprovante de vacinação"]',
+   '["Carteira do COREN","Diploma de enfermagem","Pós-graduação","Currículo","CPF","Foto","Contrato de prestação de serviço","Comprovante de vacinação","MEI"]',
    'P37, PRD 6.5 O-02: sugestões de tipo no cadastro de documentos com validade da profissional. Lista provisória, o campo aceita outro tipo [confirmar: Edilaine, lista].')
 on conflict (chave) do update set valor = excluded.valor, descricao = excluded.descricao;
 
@@ -546,7 +549,7 @@ insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, statu
    'Oi, {nome}, aqui é o Leonardo. Que bom ter vocês com a gente! Para eu preparar o contrato, preenche os dados neste formulário seguro, leva uns 3 minutos: {link}. Depois disso o contrato chega por e-mail pela Autentique, a plataforma de assinatura, e pode abrir com tranquilidade.',
    array['nome','link'], 'rascunho'),
   ('link_pagamento', 'whatsapp', 'familia',
-   'Contrato assinado, obrigado! Aqui está o link de pagamento: {link}. Dá para pagar no cartão em até 3x sem juros ou no Pix.',
+   'Contrato assinado, obrigado! Aqui está o link de pagamento: {link}. Dá para pagar no cartão em até 4x sem juros ou no Pix.',
    array['link'], 'rascunho'),
   ('pagamento_confirmado', 'whatsapp', 'familia',
    'Pagamento confirmado, {nome}. Obrigado pela confiança. Por volta das 34 semanas a Edilaine vai te chamar para o pré-natal online, e é nesse encontro que vocês montam juntos o plano de cuidado.',
@@ -829,6 +832,18 @@ insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, statu
   ('formulario_ajuda_testemunha', 'site', 'familia',
    'Quem vai estar com você nesses dias pode assinar o contrato como testemunha. Se preferir, deixe em branco.',
    array[]::text[], 'rascunho'),
+  ('formulario_ajuda_pacote', 'site', 'familia',
+   'O pacote que vocês escolheram com a equipe já vem marcado. Se quiser trocar, escolha outro; a equipe confere tudo antes do contrato.',
+   array[]::text[], 'rascunho'),
+  ('formulario_ajuda_pagamento', 'site', 'familia',
+   'O link de pagamento chega junto com o contrato. No Pix o valor já sai com o desconto; no cartão, as parcelas não têm juros.',
+   array[]::text[], 'rascunho'),
+  ('formulario_ajuda_dpp', 'site', 'familia',
+   'A data que o médico estimou. Ela serve para a equipe se organizar; o cuidado começa depois da alta, e não nessa data.',
+   array[]::text[], 'rascunho'),
+  ('formulario_ajuda_profissao', 'site', 'familia',
+   'Vai na qualificação do contrato, junto com o estado civil.',
+   array[]::text[], 'rascunho'),
   ('formulario_consentimento', 'site', 'familia',
    'Autorizo a Kraamzorg Brasil a usar estes dados para preparar e cumprir o contrato do acompanhamento pós-parto. Sei que posso pedir para ver ou corrigir meus dados quando quiser.',
    array[]::text[], 'rascunho'),
@@ -871,8 +886,11 @@ insert into regua_faixa (ordem, semana_min, semana_max, objetivo, gatilho_comerc
 
 -- Dez termos aprovados no onboarding (9.6), ativos. "perdi o bebê" e
 -- "perdi um bebê" com ação bloqueio_total e mensagem perda; "UTI" com
--- alerta_internacao; os demais com handoff_saude e alerta_saude. Sinônimos
--- propostos entram inativos, aguardando aprovação da Edilaine (PRD 11.11).
+-- alerta_internacao; os demais com handoff_saude e alerta_saude.
+-- [auditoria 14/10, A-03 e A-06] Os nove sinônimos propostos ficam ativos
+-- (OK do Gabriel em 27/10). As variações novas entram inativas, aguardando a
+-- Edilaine (PRD 11.11). O filtro compara por palavra inteira, então cada
+-- flexão é uma linha.
 insert into termo_alerta (termo, acao, mensagem_chave, ativo) values
   ('sangramento', 'handoff_saude', 'alerta_saude', true),
   ('visão embaçada', 'handoff_saude', 'alerta_saude', true),
@@ -888,16 +906,27 @@ insert into termo_alerta (termo, acao, mensagem_chave, ativo) values
   -- "já perdi um bebê antes" (perda de gestação anterior), que "perdi o
   -- bebê" sozinho não cobre.
   ('perdi um bebê', 'bloqueio_total', 'perda', true),
-  -- Sinônimos propostos [clínico], inativos até a Edilaine aprovar (PRD 11.11)
-  ('óbito', 'bloqueio_total', 'perda', false),
-  ('natimorto', 'bloqueio_total', 'perda', false),
-  ('faleceu', 'bloqueio_total', 'perda', false),
-  ('não resistiu', 'bloqueio_total', 'perda', false),
-  ('sem batimento', 'bloqueio_total', 'perda', false),
-  ('desmaiou', 'handoff_saude', 'alerta_saude', false),
-  ('desmaio', 'handoff_saude', 'alerta_saude', false),
-  ('ficou roxo', 'handoff_saude', 'alerta_saude', false),
-  ('não respira', 'handoff_saude', 'alerta_saude', false);
+  -- Sinônimos propostos [clínico], ativos desde a auditoria de 14/10 (A-03)
+  ('óbito', 'bloqueio_total', 'perda', true),
+  ('natimorto', 'bloqueio_total', 'perda', true),
+  ('faleceu', 'bloqueio_total', 'perda', true),
+  ('não resistiu', 'bloqueio_total', 'perda', true),
+  ('sem batimento', 'bloqueio_total', 'perda', true),
+  ('desmaiou', 'handoff_saude', 'alerta_saude', true),
+  ('desmaio', 'handoff_saude', 'alerta_saude', true),
+  ('ficou roxo', 'handoff_saude', 'alerta_saude', true),
+  ('não respira', 'handoff_saude', 'alerta_saude', true),
+  -- Variações [clínico], inativas até a Edilaine aprovar (A-06, PRD 11.11)
+  ('natimorta', 'bloqueio_total', 'perda', false),
+  ('nasceu morto', 'bloqueio_total', 'perda', false),
+  ('nasceu morta', 'bloqueio_total', 'perda', false),
+  ('sem batimentos', 'bloqueio_total', 'perda', false),
+  ('desmaiei', 'handoff_saude', 'alerta_saude', false),
+  ('ficou roxa', 'handoff_saude', 'alerta_saude', false),
+  ('ficou roxinho', 'handoff_saude', 'alerta_saude', false),
+  ('não está respirando', 'handoff_saude', 'alerta_saude', false),
+  ('parou de respirar', 'handoff_saude', 'alerta_saude', false),
+  ('sangrando', 'handoff_saude', 'alerta_saude', false);
 
 
 -- =============================================================================
@@ -1098,7 +1127,7 @@ insert into regra_alerta (id, grupo, descricao, severidade, conduta, campo, cond
    '2.5.ingurgitadas', null, 'v1-2026-09', false),
   ('PU-12', 'puerpera', 'Fissuras mamilares graves ou com sinais inflamatórios', 'prioritario',
    'Comunicar supervisão médica e seguir orientação.',
-   '2.7.nts', null, 'v1-2026-09', false),
+   '2.7.nts_direita', null, 'v1-2026-09', false),
   -- Saúde mental materna (PRD 9.3)
   ('SM-01', 'saude_mental', 'Ideação suicida ou autoagressiva', 'imediato',
    'Não deixar a puérpera sozinha, acionar supervisão médica imediatamente e orientar busca de atendimento emergencial. Escala para a coordenação com prioridade máxima e cria ocorrência privada.',
@@ -1173,7 +1202,7 @@ insert into regra_alerta (id, grupo, descricao, severidade, conduta, campo, cond
    null, null, 'v1-2026-09', false),
   ('AM-04', 'amamentacao', 'Fissuras profundas', 'prioritario',
    'Comunicar supervisão médica e avaliar consultoria especializada.',
-   '2.7.nts', null, 'v1-2026-09', false),
+   '2.7.nts_direita', null, 'v1-2026-09', false),
   ('AM-05', 'amamentacao', 'Dor persistente à amamentação', 'prioritario',
    'Comunicar supervisão médica e avaliar consultoria especializada.',
    '2.6.evn', null, 'v1-2026-09', false),
@@ -1593,12 +1622,92 @@ join seed_visita sv on sv.chave = v.acomp_chave || ':' || v.dia;
 insert into registro_atendimento (visita_id, profissional_id, instrumento_versao, dados, resumo_descritivo,
                                   assinado_em, assinatura)
 select sv.id, vi.profissional_id, 'v1-2026-09',
-       jsonb_build_object('bloco_2', jsonb_build_object('temperatura', 36.5, 'dor_escala', 1, 'observacao', 'Sem intercorrências.')),
+       -- Mesmo formato que a enfermeira grava pelo portal (DOC 2): um objeto por bloco, com o
+       -- id do bloco como chave ("1", "2.1", "3.1"...), e os blocos do recém-nascido ("3",
+       -- "3.1", "3.2") como lista, um item por bebê. É o que a evolução lê para pré-preencher.
+       jsonb_build_object(
+         '1', jsonb_build_object(
+                'data', to_char(vi.data, 'YYYY-MM-DD'), 'horario', to_char(vi.hora_prevista + interval '4 minutes', 'HH24:MI'),
+                'acompanhante_presente', jsonb_build_object('resposta', true,
+                                           'texto', case when vi.dia_numero % 2 = 0 then 'Avó materna' else 'Parceiro' end),
+                'pontualidade_confirmada', true, 'higienizacao_das_maos', true,
+                'apresentacao_acolhimento_familia', true)
+              || case when vi.dia_numero > 1 then jsonb_build_object('relato_desde_ultima_visita', true) else '{}'::jsonb end,
+         '2', jsonb_build_object(
+                'bem_estar_geral_preservado', true,
+                'queixa_de_dor', case when vi.dia_numero <= 2 then jsonb_build_object('resposta', true, 'texto', 'Local da cirurgia ou períneo')
+                                      else jsonb_build_object('resposta', false) end,
+                'dor_intensidade', greatest(0, 5 - vi.dia_numero), 'sangramento_loquios_esperado', true),
+         '2.1', jsonb_build_object(
+                'pressao_arterial', jsonb_build_object('partes', jsonb_build_object('sistolica', 108 + vi.dia_numero * 2, 'diastolica', 70 + vi.dia_numero)),
+                'temperatura', case when vi.dia_numero = 2 then 38.4 else 36.4 + (vi.dia_numero % 3) * 0.2 end, 'frequencia_cardiaca', 72 + vi.dia_numero),
+         '2.4', jsonb_build_object(
+                'higiene_intima_orientada', true, 'sono_repouso_adequados', vi.dia_numero <> 2,
+                'alimentacao_hidratacao_adequadas', true, 'eliminacoes_evacuacao_presentes', vi.dia_numero > 1),
+         '2.5', jsonb_build_object('turgidas_ou_secretantes', true, 'flacidas', false, 'ingurgitadas', vi.dia_numero = 2),
+         '2.6', jsonb_build_object('dor_mamilos_amamentar', vi.dia_numero <= 3, 'evn', greatest(0, 4 - vi.dia_numero),
+                                   'intervencoes_para_dor', 'Compressa morna e pega corrigida'),
+         '2.7', jsonb_build_object('lesao_mamilar', case when vi.dia_numero in (2, 3) then 'esquerda' else 'nao' end,
+                                   'nts_esquerda', case when vi.dia_numero in (2, 3) then 2 else 0 end, 'interrupcao_adequada_succao', true),
+         '2.8', jsonb_build_object('latch', jsonb_build_object('valor', least(10, 6 + vi.dia_numero),
+                                                               'complemento', case when 6 + vi.dia_numero <= 7 then 'regular' else 'otimo' end),
+                                   'teste_da_linguinha', 'normal'),
+         '2.9', jsonb_build_object('fbm_aplicada', case when vi.dia_numero in (2, 3) then jsonb_build_array('analgesia') else jsonb_build_array('nao_aplicada') end),
+         '2.10', jsonb_build_object('bicos_artificiais', false, 'forros_e_conchas', false, 'bomba_de_extracao', false),
+         '2.11', jsonb_build_object('succoes_por_dia', 'mais_de_8'),
+         '2.12', jsonb_build_object('producao_de_leite', 'normal'),
+         '2.13', jsonb_build_object('sente_se_apoiada', least(10, 6 + vi.dia_numero), 'quem_mais_apoia', 'Parceiro')
+       )
+       || jsonb_build_object(
+         '3', f.b3, '3.1', f.b31, '3.2', f.b32,
+         '4', jsonb_build_object('massagem_extracao_leite', true, 'correcao_pega_posicao', vi.dia_numero <= 3,
+                                 'livre_demanda_reforcada', true, 'colica_disquesia', vi.dia_numero >= 3,
+                                 'posturas_de_conforto', vi.dia_numero >= 2, 'sinais_de_fome', vi.dia_numero = 1,
+                                 'manobra_de_desengasgo', vi.dia_numero = 2),
+         '5', jsonb_build_object('sono_seguro_orientado', vi.dia_numero = 1, 'sinais_janelas_sono_explicados', vi.dia_numero = 2,
+                                 'organizacao_rotina_familiar', vi.dia_numero >= 3),
+         '6', jsonb_build_object('orientacoes_ao_parceiro', vi.dia_numero <= 2, 'duvidas_esclarecidas', true),
+         '7', jsonb_build_object('escuta_ativa_emocoes_validadas', true,
+                                 'sinais_sofrimento_emocional', jsonb_build_object('resposta', false)),
+         '8', jsonb_build_object('ambiente_organizado', true, 'alinhamento_dia_seguinte', vi.dia_numero < ac.dias_contratados),
+         '9', jsonb_build_object('contato_medico_necessario', false))
+       || case when coalesce(f.cesarea, false)
+               then jsonb_build_object('2.2', jsonb_build_object('cesarea_sem_sinais_infeccao', true,
+                      'episiotomia_laceracao_sem_alteracoes', true, 'orientacoes_cuidado_reforcadas', true))
+               else '{}'::jsonb end
+       || case when vi.dia_numero <= 3
+               then jsonb_build_object('2.3', jsonb_build_object('medicacoes_em_uso', 'Paracetamol 750 mg, se dor'))
+               else '{}'::jsonb end
+       || case when vi.dia_numero = ac.dias_contratados
+               then jsonb_build_object('ultimo_dia', jsonb_build_object(
+                      'contato_obstetra', 'Dra. Teste Obstetra, contato por e-mail',
+                      'contato_pediatra', 'Dr. Teste Pediatra, contato por e-mail',
+                      'resumo_encerramento', 'Família segura na rotina e com os sinais de alerta revisados.'))
+               else '{}'::jsonb end,
        'Visita do dia ' || vi.dia_numero || ' do acompanhamento sintético de teste, sem intercorrências relevantes.',
        vi.checkout_em,
        encode(extensions.digest('registro-teste:' || sv.chave || ':' || vi.checkout_em::text, 'sha256'), 'hex')
 from seed_visita sv
 join visita vi on vi.id = sv.id
+join acompanhamento ac on ac.id = vi.acompanhamento_id
+cross join lateral (
+  select bool_or(b.tipo_parto = 'cesarea') as cesarea,
+         coalesce(jsonb_agg(jsonb_build_object(
+           'bebe_id', b.id, 'cor_da_pele_icterica', case when vi.dia_numero <= 2 then 'zona_i' else 'ausente' end,
+           'respiracao_sem_sinais_esforco', true, 'choro_habitual', true,
+           'atividade_responsividade_preservadas', true) order by b.ordem), '[]'::jsonb) as b3,
+         coalesce(jsonb_agg(jsonb_build_object(
+           'bebe_id', b.id, 'temperatura', 36.6 + (vi.dia_numero % 2) * 0.2, 'frequencia_cardiaca', 132,
+           'frequencia_respiratoria', 42,
+           'peso', coalesce(b.peso_alta_g, b.peso_nascimento_g, 3000) + vi.dia_numero * 35) order by b.ordem), '[]'::jsonb) as b31,
+         coalesce(jsonb_agg(jsonb_build_object(
+           'bebe_id', b.id, 'troca_fraldas_avaliacao_diurese', jsonb_build_object('resposta', true, 'texto', 'Diurese presente'),
+           'banho_orientado_realizado', vi.dia_numero % 3 = 1,
+           'coto_umbilical_avaliado', jsonb_build_object('resposta', true,
+              'texto', case when vi.dia_numero >= 5 then 'em mumificação, seco' else 'úmido, sem sinais flogísticos' end),
+           'vestimenta_adequada_clima', true) order by b.ordem), '[]'::jsonb) as b32
+  from bebe b where b.familia_id = ac.familia_id
+) f
 where sv.chave like 'jade:%' and vi.checkout_em is not null;
 
 -- Um registro do dia 2 de Jade com alerta clínico imediato: febre confirmada
@@ -1755,7 +1864,7 @@ from (values
   ('vendas', 'entrada', 'cliente', 'Oi, gostaria de saber mais sobre o acompanhamento de vocês', now() - interval '2 hours'),
   ('vendas', 'saida', 'ia', 'Oi, Marina! Que alegria saber que você está esperando bebê 🤍 Me conta, de quantas semanas você está?', now() - interval '2 hours' + interval '2 minutes'),
   ('cliente', 'entrada', 'cliente', 'Oi! A enfermeira vem amanhã de manhã mesmo?', now() - interval '1 days'),
-  ('cliente', 'saida', 'ia', 'Isso mesmo, Renata! Amanhã de manhã, no mesmo horário combinado. Qualquer coisa me avisa por aqui.', now() - interval '1 days' + interval '5 minutes'),
+  ('cliente', 'saida', 'ia', 'Obrigada por avisar, Renata! Já estou passando para a equipe do atendimento, que confirma o horário da visita com você.', now() - interval '1 days' + interval '5 minutes'),
   ('humano_nominal', 'entrada', 'cliente', 'Infelizmente perdi o bebê essa semana', now() - interval '2 days'),
   ('humano_nominal', 'saida', 'sistema', 'Sinto muito, de coração. Se em algum momento precisar da gente, estamos aqui.', now() - interval '2 days' + interval '1 minutes'),
   ('nao_lead', 'entrada', 'cliente', 'Boa tarde, vi a vaga de enfermeira obstétrica, como faço para me candidatar?', now() - interval '6 hours'),

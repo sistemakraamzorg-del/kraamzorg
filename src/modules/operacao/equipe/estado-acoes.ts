@@ -13,6 +13,8 @@ export interface EstadoAcaoEquipe {
   sucesso?: string;
   /** Erro de um campo específico (nome do campo no formulário). */
   campos?: Record<string, string>;
+  /** O que foi digitado, devolvido com o erro para o campo não ficar vazio. */
+  valores?: Record<string, string>;
   /** Visitas que caem em dias de um bloqueio recém-salvo. */
   visitasAfetadas?: VisitaAfetada[];
 }

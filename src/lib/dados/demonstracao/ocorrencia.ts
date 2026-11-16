@@ -1,9 +1,16 @@
 import { exigeMfa, type Papel } from "@/lib/auth/papeis";
 import type { NivelAutenticacao } from "@/lib/auth/tipos";
 import { ErroRepositorio } from "../erros";
+import {
+  ID_PROFISSIONAL_SUL_1,
+  ID_PROFISSIONAL_SUL_2,
+  PROFISSIONAIS,
+} from "./equipe-fixtures";
 import { garantirDemonstracaoPermitida } from "../modo";
 import type {
   AberturaPesquisa,
+  AvaliacoesEnfermeira,
+  EnfermeiraPesquisa,
   EstagioPosVenda,
   EventoHistorico,
   ListaOcorrencias,
@@ -79,8 +86,17 @@ interface LojaOcorrencias {
   posVendas: PosVendaDemo[];
   acoes: AcaoDemo[];
   tentativas: { origem: string; em: number }[];
+  /** Enfermeiras que a família escolheu na pesquisa (privado.pos_venda_enfermeira, 0067). */
+  vinculos: {
+    posVendaId: string;
+    profissionalId: string;
+    papel: "titular" | "backup";
+  }[];
   notificacoes: { papel: Papel; titulo: string }[];
 }
+
+const texto = (v: string | number | boolean | undefined): string | null =>
+  typeof v === "string" && v.trim() !== "" ? v.trim() : null;
 
 export const TOKEN_DEMO_PESQUISA = "demo-pesquisa-dalia-token-0001";
 
@@ -313,7 +329,11 @@ function criarLoja(): LojaOcorrencias {
         expiraEm: null,
         enviadaEm: iso(-70),
         respondidaEm: iso(-60),
-        respostas: { nps: 10, destaque: "A presença todos os dias." },
+        respostas: {
+          nps: 10,
+          destaque: "A presença todos os dias.",
+          sugestao: "Mais um retorno depois da alta.",
+        },
         nps: 10,
         classificacao: "promotor",
         depoimento: true,
@@ -341,6 +361,18 @@ function criarLoja(): LojaOcorrencias {
     ],
     acoes: [],
     tentativas: [],
+    vinculos: [
+      {
+        posVendaId: id(13),
+        profissionalId: ID_PROFISSIONAL_SUL_2,
+        papel: "titular",
+      },
+      {
+        posVendaId: id(13),
+        profissionalId: ID_PROFISSIONAL_SUL_1,
+        papel: "backup",
+      },
+    ],
     notificacoes: [],
   };
 }
@@ -716,6 +748,78 @@ export function criarPosVendaDemonstracao(
   }
 
   return {
+    async avaliacoes(profissionalId): Promise<AvaliacoesEnfermeira> {
+      if (!contexto.usuarioId) {
+        throw new ErroRepositorio("sem_permissao", "demonstração: sem sessão");
+      }
+      const gestao = tem("coordenacao", "diretoria");
+      if (!gestao && !tem("enfermeira")) {
+        throw new ErroRepositorio(
+          "sem_permissao",
+          "demonstração: papel sem acesso",
+        );
+      }
+      if (exigeMfa(contexto.papeis) && contexto.aal !== "aal2") {
+        throw new ErroRepositorio("sem_permissao", "demonstração: exige MFA");
+      }
+      let alvo = profissionalId ?? null;
+      if (!gestao) {
+        const propria = PROFISSIONAIS.find(
+          (x) => x.usuarioId === contexto.usuarioId,
+        );
+        if (!propria || (alvo && alvo !== propria.id)) {
+          throw new ErroRepositorio(
+            "sem_permissao",
+            "demonstração: só as próprias",
+          );
+        }
+        alvo = propria.id;
+      }
+      const l = obterLojaOcorrencias();
+      const dela = (profId: string) =>
+        l.vinculos
+          .filter((v) => v.profissionalId === profId)
+          .flatMap((v) => {
+            const pv = l.posVendas.find((x) => x.id === v.posVendaId);
+            return pv && pv.nps !== null && pv.respondidaEm ? [{ v, pv }] : [];
+          });
+      const resumo = PROFISSIONAIS.filter(
+        (x) => x.funcao !== "coordenacao" && (alvo ? x.id === alvo : true),
+      )
+        .map((x) => {
+          const linhas = dela(x.id);
+          const notas = linhas.map((y) => y.pv.nps as number);
+          return {
+            profissionalId: x.id,
+            nome: x.nome,
+            respostas: notas.length,
+            media: notas.length
+              ? Math.round(
+                  (notas.reduce((a, b) => a + b, 0) / notas.length) * 10,
+                ) / 10
+              : null,
+            promotores: linhas.filter((y) => y.pv.classificacao === "promotor")
+              .length,
+            detratores: linhas.filter((y) => y.pv.classificacao === "detrator")
+              .length,
+          };
+        })
+        .filter((x) => alvo || x.respostas > 0);
+      const itens = alvo
+        ? dela(alvo)
+            .sort((a, b) =>
+              (b.pv.respondidaEm ?? "").localeCompare(a.pv.respondidaEm ?? ""),
+            )
+            .map(({ v, pv }) => ({
+              mes: (pv.respondidaEm ?? "").slice(0, 7),
+              nota: pv.nps as number,
+              papel: v.papel,
+              destaque: texto(pv.respostas?.destaque),
+              sugestao: texto(pv.respostas?.sugestao),
+            }))
+        : [];
+      return { resumo, itens };
+    },
     async listar(situacao): Promise<ListaPosVenda> {
       autorizar();
       const todos = obterLojaOcorrencias().posVendas.filter(
@@ -828,6 +932,22 @@ function classificar(nps: number): NonNullable<PosVendaItem["classificacao"]> {
   return "detrator";
 }
 
+/** Designações aceitas de cada família do exemplo: titular primeiro, backup depois. */
+function enfermeirasDe(p: PosVendaDemo): EnfermeiraPesquisa[] {
+  if (p.token !== TOKEN_DEMO_PESQUISA) {
+    return [];
+  }
+  return [
+    [ID_PROFISSIONAL_SUL_2, "titular"],
+    [ID_PROFISSIONAL_SUL_1, "backup"],
+  ].flatMap(([profId, papel]) => {
+    const pr = PROFISSIONAIS.find((x) => x.id === profId);
+    return pr
+      ? [{ id: pr.id, nome: pr.nome, papel: papel as "titular" | "backup" }]
+      : [];
+  });
+}
+
 export function criarPesquisaPublicaDemonstracao(): PesquisaPublicaRepositorio {
   garantirDemonstracaoPermitida();
 
@@ -889,6 +1009,7 @@ export function criarPesquisaPublicaDemonstracao(): PesquisaPublicaRepositorio {
         situacao: "valido",
         nome: primeiroNome(p),
         perguntas: PERGUNTAS_PESQUISA,
+        enfermeiras: enfermeirasDe(p),
         textos: TEXTOS_PESQUISA,
       };
     },
@@ -942,6 +1063,18 @@ export function criarPesquisaPublicaDemonstracao(): PesquisaPublicaRepositorio {
           erros[pergunta.id] = "invalido";
         }
       }
+      // Enfermeiras escolhidas ("id,id"): só as que atenderam esta família.
+      const escolhidas =
+        typeof respostas.enfermeiras === "string"
+          ? respostas.enfermeiras.split(",").filter(Boolean)
+          : [];
+      const permitidas = enfermeirasDe(p);
+      if (
+        escolhidas.length > 5 ||
+        escolhidas.some((e) => !permitidas.some((x) => x.id === e))
+      ) {
+        erros.enfermeiras = "invalido";
+      }
       if (Object.keys(erros).length > 0) return { situacao: "corrigir", erros };
 
       const nps = limpo.nps as number;
@@ -956,6 +1089,13 @@ export function criarPesquisaPublicaDemonstracao(): PesquisaPublicaRepositorio {
       p.estagio = "classificado";
 
       const l = obterLojaOcorrencias();
+      for (const e of permitidas.filter((x) => escolhidas.includes(x.id))) {
+        l.vinculos.push({
+          posVendaId: p.id,
+          profissionalId: e.id,
+          papel: e.papel,
+        });
+      }
       const familia = obterLoja().familias.find((f) => f.id === p.familiaId);
       const nome = familia?.nome ?? "família";
       const em = (dias: number) =>

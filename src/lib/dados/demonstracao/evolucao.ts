@@ -4,6 +4,7 @@ import { prazosDoAtendimento, situacaoDoPrazo } from "../prazo-evolucao";
 import { ErroRepositorio } from "../erros";
 import { garantirDemonstracaoPermitida } from "../modo";
 import type {
+  AberturaLinkEvolucao,
   AcompanhamentoEvolucao,
   BaseEvolucao,
   DadosEnvioEvolucao,
@@ -474,9 +475,9 @@ export function criarEvolucaoDemonstracao(
         (m) =>
           m.familiaId === a.familiaId &&
           m.especialidade === especialidade &&
-          m.email,
+          (m.email || m.telefoneE164),
       );
-      if (medicos.length === 0) throw recusa("sem_email_do_medico");
+      if (medicos.length === 0) throw recusa("sem_contato_do_medico");
       r.status = "aprovado";
       r.aprovadoPor = usuarioId;
       r.aprovadoEm = new Date().toISOString();
@@ -560,6 +561,51 @@ export function criarEvolucaoDemonstracao(
       }
     },
 
+    async compartilhar(relatorioId, pdfPath) {
+      const usuarioId = exigirSessao("enfermeira", "coordenacao");
+      const l = loja();
+      const r = relatorio(relatorioId);
+      const a = acesso(r.acompanhamentoId, true);
+      if (!["aprovado", "erro_envio", "enviado"].includes(r.status))
+        throw recusa("nao_aprovada");
+      if (pdfPath !== `evolucoes/${r.id}.pdf`) throw recusa("caminho_invalido");
+      const token = Buffer.from(crypto.getRandomValues(new Uint8Array(18)))
+        .toString("base64url");
+      const expiraEm = new Date(Date.now() + 30 * 86_400_000).toISOString();
+      l.linksEvolucao.push({ token, relatorioId: r.id, expiraEm });
+      if (r.status !== "enviado") {
+        r.status = "enviado";
+        r.enviadoEm = new Date().toISOString();
+        r.pdfPath = pdfPath;
+        r.erroEnvio = null;
+        r.versao += 1;
+      }
+      void usuarioId;
+      const especialidade = r.tipo === "puerperal" ? "obstetra" : "pediatra";
+      const vars: Record<string, string> = {
+        medico:
+          l.medicos.find(
+            (m) => m.familiaId === a.familiaId && m.especialidade === especialidade,
+          )?.nome ?? "",
+        enfermeira:
+          l.profissionais.find((p) => p.id === r.profissionalId)?.nome ?? "",
+        paciente: l.pessoas.find((p) => p.familiaId === a.familiaId)?.nome ?? "",
+        // Puerperal não tem bebê próprio: leva o(s) da família.
+        bebe:
+          nomeBebe(r.bebeId)?.nome ??
+          l.bebes
+            .filter((b) => b.familiaId === a.familiaId)
+            .map((b) => b.nome)
+            .join(" e "),
+        link: "@@LINK@@",
+      };
+      const texto = l.textosCompartilhar[r.tipo].replace(
+        /\{(\w+)\}/g,
+        (_, chave: string) => vars[chave] ?? "",
+      );
+      return { token, expiraEm, texto };
+    },
+
     async caminhoPdf(relatorioId) {
       exigirSessao("enfermeira", "coordenacao", "diretoria");
       const r = relatorio(relatorioId);
@@ -568,4 +614,18 @@ export function criarEvolucaoDemonstracao(
       return r.pdfPath;
     },
   };
+}
+
+/** [15/10] Abertura do link curto na demonstração (sem sessão). */
+export function abrirLinkEvolucaoDemonstracao(
+  token: string,
+): AberturaLinkEvolucao {
+  const l = obterLojaEvolucao();
+  const link = l.linksEvolucao.find(
+    (x) => x.token === token && x.expiraEm > new Date().toISOString(),
+  );
+  const r = link && l.relatorios.find((x) => x.id === link.relatorioId);
+  return r?.pdfPath && r.status === "enviado"
+    ? { situacao: "valido", pdfPath: r.pdfPath }
+    : { situacao: "invalido" };
 }

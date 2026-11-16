@@ -26,7 +26,7 @@ import {
   podeConduzirAgenda,
 } from "@/modules/crm/sessao-venda/dados";
 
-export const metadata: Metadata = { title: "Sessões de venda · Kraamzorg OS" };
+export const metadata: Metadata = { title: "Reuniões · Kraamzorg OS" };
 
 /**
  * Agenda das conversas de orientação (P29 item 4): comercial, coordenação
@@ -52,7 +52,7 @@ export default async function PaginaSessoesVenda() {
   if (!sessoes) {
     return (
       <>
-        <CabecalhoTela titulo="Sessões de venda" />
+        <CabecalhoTela titulo="Reuniões" />
         <div className="pt-6">
           <FaixaAlerta variante="erro" titulo="A agenda não abriu agora">
             Confira a conexão e recarregue a página. Nenhuma conversa foi
@@ -69,11 +69,26 @@ export default async function PaginaSessoesVenda() {
 
   return (
     <>
-      <CabecalhoTela titulo="Sessões de venda" />
+      <CabecalhoTela
+        titulo="Reuniões"
+        lateral={
+          podeMarcar ? (
+            <Botao asChild variante="secundario" tamanho="compacto">
+              <Link href="/sessoes-venda/agenda">
+                <CalendarDays aria-hidden="true" className="size-4" />
+                Agenda da Edilaine
+              </Link>
+            </Botao>
+          ) : null
+        }
+      />
       {/* A frase da agenda num bloco de tempo (DESIGN.md, 2.5: lavanda é a
           agenda), com o calendário num tile: é a primeira coisa que a
           pessoa lê ao abrir a tela. */}
-      <div className="rounded-3 bg-lavanda-media mt-3 flex items-start gap-4 p-5 lg:p-6">
+      <div
+        data-tour="/sessoes-venda:resumo"
+        className="rounded-3 bg-lavanda-media mt-3 flex items-start gap-4 p-5 lg:p-6"
+      >
         <TileIcone tom="branco" forma="quadrado" tamanho="g">
           <CalendarDays />
         </TileIcone>
@@ -91,6 +106,7 @@ export default async function PaginaSessoesVenda() {
         <div className="flex min-w-0 flex-col gap-10">
           {agenda.pedemRegistro.length > 0 ? (
             <SecaoBloco
+              data-tour="/sessoes-venda:registro"
               idTitulo="pedem-registro"
               titulo="Esperam o registro de como foi"
               icone={<ClipboardPen />}
@@ -108,6 +124,7 @@ export default async function PaginaSessoesVenda() {
           ) : null}
 
           <SecaoBloco
+            data-tour="/sessoes-venda:proximas"
             idTitulo="proximas"
             titulo="Próximas conversas"
             icone={<CalendarDays />}
@@ -179,6 +196,7 @@ export default async function PaginaSessoesVenda() {
         {pedidos.length > 0 ? (
           <aside className="-order-1 lg:order-none">
             <SecaoBloco
+              data-tour="/sessoes-venda:pedidos"
               idTitulo="pedidos"
               titulo="Pedidos de conversa"
               icone={<MessageCircle />}
@@ -195,11 +213,22 @@ export default async function PaginaSessoesVenda() {
                       {t.nomeFamilia ?? "Família sem nome no cadastro"}
                     </p>
                     <p className="text-corpo text-texto">{t.resumo}</p>
-                    <Botao asChild tamanho="compacto" className="self-start">
-                      <Link href={`/sessoes-venda/nova?transferencia=${t.id}`}>
-                        Marcar a conversa
-                      </Link>
-                    </Botao>
+                    <div className="flex flex-wrap gap-2">
+                      <Botao asChild tamanho="compacto">
+                        <Link
+                          href={`/sessoes-venda/agenda?transferencia=${t.id}${t.familiaId ? `&familia=${t.familiaId}` : ""}`}
+                        >
+                          Ver horários livres
+                        </Link>
+                      </Botao>
+                      <Botao asChild variante="secundario" tamanho="compacto">
+                        <Link
+                          href={`/sessoes-venda/nova?transferencia=${t.id}`}
+                        >
+                          Marcar a conversa
+                        </Link>
+                      </Botao>
+                    </div>
                   </li>
                 ))}
               </ul>

@@ -1,11 +1,7 @@
 import "server-only";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import { modoDados } from "@/lib/dados/modo";
-import { pausaVenceuComTransferenciaAberta } from "../formatacao";
-import {
-  estadoAgentePorConversa,
-  notificacaoOkDemonstracao,
-} from "../repositorio";
+import { notificacaoOkDemonstracao } from "../repositorio";
 import { ROTULO_MOTIVO_HANDOFF } from "../tipos";
 import type { TransferenciaTela } from "../tipos";
 
@@ -39,35 +35,18 @@ export async function obterTelefonePlantao(): Promise<string | null> {
  * demonstração, o estado do aviso ao grupo que a base não guarda por
  * transferência (loja-extra.ts).
  */
-export async function listarFilaTela(
-  agora: Date = new Date(),
-): Promise<TransferenciaTela[]> {
+export async function listarFilaTela(): Promise<TransferenciaTela[]> {
   const { agente } = await obterRepositorios();
   const transferencias = await agente.listarTransferencias({
     status: ["aberto", "assumido"],
   });
 
-  const idsConversa = [
-    ...new Set(
-      transferencias
-        .map((t) => t.conversaId)
-        .filter((id): id is string => Boolean(id)),
-    ),
-  ];
-  const estados = await estadoAgentePorConversa(idsConversa);
-
-  return transferencias.map((t) => {
-    const estado = t.conversaId ? estados[t.conversaId] : undefined;
-    return {
-      ...t,
-      motivoRotulo: ROTULO_MOTIVO_HANDOFF[t.motivo],
-      notificacaoOk:
-        modoDados() === "demonstracao"
-          ? (notificacaoOkDemonstracao(t.id) ?? t.notificacaoOk)
-          : t.notificacaoOk,
-      pausaVenceu: estado
-        ? pausaVenceuComTransferenciaAberta(estado, true, agora)
-        : false,
-    };
-  });
+  return transferencias.map((t) => ({
+    ...t,
+    motivoRotulo: ROTULO_MOTIVO_HANDOFF[t.motivo],
+    notificacaoOk:
+      modoDados() === "demonstracao"
+        ? (notificacaoOkDemonstracao(t.id) ?? t.notificacaoOk)
+        : t.notificacaoOk,
+  }));
 }

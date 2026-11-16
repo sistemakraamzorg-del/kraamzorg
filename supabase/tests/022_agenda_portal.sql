@@ -542,6 +542,8 @@ select matches(testes.p37_erro($$ select api.salvar_profissional(null, 'X', 'enf
   '^equipe:valor_invalido', 'valor negativo é recusado');
 select matches(testes.p37_erro($$ select api.salvar_profissional(null, 'X', 'enfermeira_obstetrica', null, null, null, '{}', 'mei', 100, 0, true, 'a2200000-0000-4000-8000-000000000003') $$),
   '^equipe:usuario_ja_vinculado', 'o usuário já ligado a outra profissional é recusado');
+-- [0057] tirar o login já ligado é só da diretoria (pgTAP 057 cobre a recusa à coordenação)
+select testes.autenticar_authenticated('a2200000-0000-4000-8000-000000000002', 'aal2');
 insert into t_r select 'prof_alt', api.salvar_profissional((select (r ->> 'id')::uuid from t_r where chave = 'prof_nova'), 'Profissional Teste Nova', 'enfermeira_neonatal',
   'SP', 'TESTE-0100', '+5511900002299', array['b2200000-0000-4000-8000-000000000001'::uuid], 'pj', 11000, 0, false, null);
 select is((select r ->> 'nova' from t_r where chave = 'prof_alt'), 'false', 'altera a profissional existente');

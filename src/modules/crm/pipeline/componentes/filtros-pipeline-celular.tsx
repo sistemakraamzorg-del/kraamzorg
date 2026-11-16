@@ -40,6 +40,9 @@ export function FiltrosPipelineCelular({
   const ocultosDosFiltros = (
     <>
       <input type="hidden" name="pipeline" value={pipeline} />
+      {valores.visao ? (
+        <input type="hidden" name="visao" value={valores.visao} />
+      ) : null}
       {valores.regiaoId ? (
         <input type="hidden" name="regiaoId" value={valores.regiaoId} />
       ) : null}
@@ -51,6 +54,13 @@ export function FiltrosPipelineCelular({
         />
       ) : null}
       {valores.minhas ? <input type="hidden" name="minhas" value="1" /> : null}
+      {valores.situacaoSessao ? (
+        <input
+          type="hidden"
+          name="situacaoSessao"
+          value={valores.situacaoSessao}
+        />
+      ) : null}
       {valores.semanasMin ? (
         <input type="hidden" name="semanasMin" value={valores.semanasMin} />
       ) : null}
@@ -105,20 +115,27 @@ export function FiltrosPipelineCelular({
             ) : null}
           </Botao>
         </DialogoGatilho>
-        <DialogoConteudo titulo="Filtrar o pipeline" rotuloFechar="Fechar">
+        <DialogoConteudo titulo="Filtrar as vendas" rotuloFechar="Fechar">
           <form
             method="get"
             action="/pipeline"
             className="mt-2 flex flex-col gap-4"
           >
             <input type="hidden" name="pipeline" value={pipeline} />
+            {valores.visao ? (
+              <input type="hidden" name="visao" value={valores.visao} />
+            ) : null}
             {valores.busca ? (
               <input type="hidden" name="busca" value={valores.busca} />
             ) : null}
-            <CamposFiltroPipeline regioes={regioes} valores={valores} />
+            <CamposFiltroPipeline
+              pipeline={pipeline}
+              regioes={regioes}
+              valores={valores}
+            />
             <DialogoRodape>
               <Link
-                href={`/pipeline?pipeline=${pipeline}`}
+                href={`/pipeline?pipeline=${pipeline}${valores.visao ? `&visao=${valores.visao}` : ""}`}
                 className="text-apoio text-texto-2 min-h-toque inline-flex items-center underline underline-offset-2 hover:no-underline"
               >
                 Limpar filtros

@@ -62,3 +62,15 @@ export function frasePorOndeParou(
     ? `Etapa ${c.etapa} de ${totalEtapas}${quando ? `, parou em ${quando}` : ""}`
     : "Entrevista em andamento";
 }
+
+/** Agendada com a data no passado e sem registro (auditoria 2, O-07). */
+export function dataDaConsultaPassou(
+  c: Pick<ConsultaPrenatalResumo, "status" | "agendadaPara">,
+  agora: number = Date.now(),
+): boolean {
+  return (
+    c.status === "agendada" &&
+    c.agendadaPara !== null &&
+    Date.parse(c.agendadaPara) < agora
+  );
+}

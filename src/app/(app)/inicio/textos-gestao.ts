@@ -179,10 +179,10 @@ export function fraseRadar(semana: number, nasceram: number): string {
 
 export function fraseSessoes(pedemRegistro: number, proximas: number): string {
   if (pedemRegistro === 0 && proximas === 0) {
-    return "Nenhuma conversa de orientação espera registro nem está marcada.";
+    return "Nenhuma reunião com família espera registro nem está marcada.";
   }
   if (pedemRegistro === 0) {
-    return `Nenhuma conversa espera registro. ${plural(proximas, "conversa marcada", "conversas marcadas")} pela frente.`;
+    return `Nenhuma reunião espera registro. ${plural(proximas, "reunião marcada", "reuniões marcadas")} pela frente.`;
   }
-  return `${pedemRegistro === 1 ? "Uma conversa já passou do horário e espera" : `${pedemRegistro} conversas já passaram do horário e esperam`} o registro de como foi.`;
+  return `${pedemRegistro === 1 ? "Uma reunião já passou do horário e espera" : `${pedemRegistro} reuniões já passaram do horário e esperam`} o registro de como foi.`;
 }

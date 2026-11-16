@@ -162,6 +162,10 @@ export interface PacoteProposta {
   horasPorVisita: number;
   valorCentavos: number;
   parcelasMaxSemJuros: number;
+  /** Revisão 1: pacote fora do padrão, criado pela diretoria para uma proposta. */
+  sobMedida: boolean;
+  /** Revisão 1: taxa da cidade proporcional aos dias do pacote (0050). */
+  taxaCentavos: number;
 }
 
 export interface CondicaoProposta {
@@ -237,6 +241,7 @@ export interface Proposta {
       uf: string;
       atendida: boolean;
       requerConfirmacao: boolean;
+      /** Taxa base da cidade; a da proposta vem por pacote (taxaCentavos). */
       taxaCentavos: number;
     } | null;
   };
@@ -308,6 +313,42 @@ export interface DadosFormularioContrato {
   } | null;
   testemunha: { nomeCompleto: string; email: string } | null;
   consentimento: { aceito: boolean; versao: string };
+  /** Só quando o contrato nasceu da ficha de pedido (0051). */
+  ficha?: DadosFicha | null;
+}
+
+/** O que a família escolhe e informa na ficha de pedido (0051). */
+export interface DadosFicha {
+  estadoCivil: string;
+  profissao: string;
+  /** aaaa-mm-dd */
+  dpp: string;
+  pacoteVersaoId: string;
+  formaPagamento: "pix" | "cartao";
+}
+
+/** Pacote vigente oferecido na ficha, com a taxa da cidade para os dias dele. */
+export interface PacoteFicha {
+  pacoteVersaoId: string;
+  nome: string;
+  linha: string | null;
+  dias: number;
+  gemelar: boolean;
+  horasPorVisita: number;
+  valorCentavos: number;
+  parcelasMaxSemJuros: number;
+  destaque: string | null;
+  taxaCentavos: number;
+}
+
+export interface AberturaFicha {
+  pacotes: PacoteFicha[];
+  pixDescontoPct: number;
+  pacoteVersaoId: string | null;
+  formaPagamento: "pix" | "cartao" | null;
+  gemelar: boolean;
+  /** aaaa-mm-dd, a estimativa que a família já informou. */
+  dpp: string | null;
 }
 
 /** Textos formulario_* de mensagem_modelo, sem o prefixo, já preenchidos. */
@@ -322,6 +363,10 @@ export type TextosFormulario = Partial<
     | "ajuda_atendimento"
     | "ajuda_pagador"
     | "ajuda_testemunha"
+    | "ajuda_pacote"
+    | "ajuda_pagamento"
+    | "ajuda_dpp"
+    | "ajuda_profissao"
     | "consentimento"
     | "privacidade"
     | "corrigir"
@@ -346,6 +391,8 @@ export type AberturaFormulario =
       nomeTestemunha: string | null;
       termoVersao: string | null;
       textos: TextosFormulario;
+      /** Só quando o contrato nasceu da ficha de pedido (0051). */
+      ficha?: AberturaFicha | null;
     };
 
 export type ResultadoEnvioFormulario =

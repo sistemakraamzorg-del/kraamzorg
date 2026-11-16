@@ -31,14 +31,18 @@ export default async function PaginaCobrancas({
   let tela: TelaListaCobrancas | null = null;
   try {
     tela = await obterTelaListaCobrancas(usuario, situacao);
-  } catch {
+  } catch (erro) {
+    console.error(
+      "[tela-erro] /cobrancas",
+      erro instanceof Error ? erro.message : erro,
+    );
     tela = null;
   }
 
   return (
     <>
       <CabecalhoTela titulo="Cobranças" />
-      <div className="flex flex-col gap-6 pt-6">
+      <div className="flex flex-col gap-3.5 pt-6">
         {!tela ? (
           <FaixaAlerta variante="erro" titulo="As cobranças não abriram agora">
             Confira a conexão e recarregue a página. Nada foi alterado.
@@ -52,7 +56,7 @@ export default async function PaginaCobrancas({
                 strokeWidth={1.75}
               />
               As cobranças mostram valores e pagamentos, por isso pedem o código
-              do aplicativo (MFA) antes de abrir.
+              do aplicativo de verificação antes de abrir.
             </p>
             <Botao
               asChild
@@ -70,13 +74,17 @@ export default async function PaginaCobrancas({
         ) : tela.situacao === "sem_permissao" ? (
           <FaixaAlerta
             variante="info"
-            titulo="As cobranças não estão com o seu papel"
+            titulo="As cobranças não fazem parte da sua função"
           >
-            As cobranças são do financeiro e da diretoria. O comercial vê o
-            status de cada uma no contrato da família.
+            As cobranças são do financeiro e da diretoria. O comercial vê a
+            situação de cada uma no contrato da família.
           </FaixaAlerta>
         ) : (
-          <ListaCobrancasTela lista={tela.lista} situacao={situacao} />
+          <ListaCobrancasTela
+            lista={tela.lista}
+            todas={tela.todas}
+            situacao={situacao}
+          />
         )}
       </div>
     </>

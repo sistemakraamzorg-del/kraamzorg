@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import {
+  caminhoAnexoCandidata,
   caminhoComprovante,
+  caminhoDocumentoProfissional,
+  lerAnexoEnviado,
   caminhoContrato,
   caminhoEvolucao,
   caminhoNota,
@@ -135,6 +138,14 @@ describe("armazenamento em memória (demonstração)", () => {
     process.env.NEXT_PUBLIC_APP_ENV = original.NEXT_PUBLIC_APP_ENV;
   });
 
+  it("remove o arquivo da memória", async () => {
+    const mem = criarArmazenamentoMemoria();
+    const caminho = caminhoAnexoCandidata(ID, "pdf", "abcdefgh12345678");
+    await mem.salvar(caminho, new Uint8Array([0x25, 0x50, 0x44, 0x46, 1]), "application/pdf", false);
+    await mem.remover(caminho);
+    expect(await mem.ler(caminho)).toBeNull();
+  });
+
   it("grava, lê e abre; o contrato pode ser regravado, o comprovante não", async () => {
     const a = criarArmazenamentoMemoria();
     const caminho = caminhoContrato(ID, false);
@@ -173,5 +184,37 @@ describe("armazenamento em memória (demonstração)", () => {
     await expect(
       criarArmazenamentoMemoria().ler(caminhoContrato(ID, false)),
     ).rejects.toThrow();
+  });
+});
+
+describe("anexos de documento da equipe e de candidata (0063)", () => {
+  const DOC = "e6300000-0000-4000-8000-000000000001";
+
+  it("monta o caminho só com ids e confere o formato", () => {
+    const doc = caminhoDocumentoProfissional(ID, DOC, "pdf", "abcdefgh12");
+    expect(doc).toBe(`profissionais/${ID}/documentos/${DOC}-abcdefgh12.pdf`);
+    expect(caminhoValido(doc)).toBe(true);
+    const anexo = caminhoAnexoCandidata(ID, "jpg", codigoAleatorio());
+    expect(caminhoValido(anexo)).toBe(true);
+    for (const ruim of [
+      `profissionais/${ID}/documentos/${DOC}.pdf`,
+      `profissionais/Maria-Teste/documentos/${DOC}-abcdefgh12.pdf`,
+      `candidatas/${ID}/curto.pdf`,
+      `candidatas/${ID}/abcdefgh12345678.exe`,
+      `candidatas/${ID}/../x/abcdefgh12345678.pdf`,
+    ]) {
+      expect(caminhoValido(ruim)).toBe(false);
+    }
+  });
+
+  it("confere tamanho e tipo pelo conteúdo, não pela extensão", async () => {
+    const pdf = new File([new TextEncoder().encode("%PDF-1.4 teste")], "curriculo.exe");
+    expect(await lerAnexoEnviado(pdf, 1000)).toMatchObject({ ok: true, extensao: "pdf" });
+    const grande = new File([new Uint8Array(2000).fill(0x25)], "a.pdf");
+    expect(await lerAnexoEnviado(grande, 1000)).toMatchObject({ ok: false });
+    const disfarce = new File([new TextEncoder().encode("MZ executavel")], "a.pdf", {
+      type: "application/pdf",
+    });
+    expect(await lerAnexoEnviado(disfarce, null)).toMatchObject({ ok: false });
   });
 });

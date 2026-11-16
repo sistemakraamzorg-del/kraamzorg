@@ -65,6 +65,7 @@ export default async function PaginaPesquisa({
       chaveRascunho={chaveRascunho}
       nome={abertura.nome}
       perguntas={abertura.perguntas}
+      enfermeiras={abertura.enfermeiras}
       textos={abertura.textos}
       siteKey={configuracaoTurnstile().siteKey}
     />

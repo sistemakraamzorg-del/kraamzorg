@@ -27,6 +27,12 @@ export function criarArmazenamentoSupabase(): ArmazenamentoPrivado {
       if (error) throw new Error("armazenamento: não gravou o arquivo");
     },
 
+    async remover(caminho) {
+      if (!caminhoValido(caminho)) return;
+      const { error } = await storage().remove([caminho]);
+      if (error) throw new Error("armazenamento: não apagou o arquivo");
+    },
+
     async ler(caminho) {
       if (!caminhoValido(caminho)) return null;
       const { data, error } = await storage().download(caminho);

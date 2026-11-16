@@ -4,11 +4,11 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 
 /**
- * Barra lateral (DESIGN.md, 2.9 e seção 6). Computador, marinho, solta 12
- * px das bordas com raio 28, como um bloco que segura a navegação. Símbolo
- * e nome do sistema no topo; grupos com título em frase; itens de 44 px em
- * pílula; o ativo vira uma pílula creme com o ícone e o texto em marinho.
- * Mostra só o que o papel pode abrir.
+ * Barra lateral no desenho do HTML da cliente (`.side`): coluna marinho de
+ * 224 px, colada nas bordas, com o símbolo e o nome do sistema no topo (com
+ * divisor), grupos com rótulo de 9 px em caixa alta, itens de 12,5 px, o
+ * ativo em dourado translúcido com filete na esquerda e selos de contagem
+ * dourado (neutro) e vermelho (alerta). Mostra só o que o papel pode abrir.
  *
  * Este componente é estático (sem papel): os grupos e itens vêm sempre por
  * propriedade. Os grupos por papel (Comercial, Operação, Experiência,
@@ -29,6 +29,8 @@ export interface ItemBarraLateral {
   contadorAlerta?: boolean;
   /** Rótulo completo do contador para o leitor de tela (ex: "2 alertas"). Sem isto, "Alertas" e "2" viram um nome acessível só "Alertas2". */
   rotuloContador?: string;
+  /** Marca do tour guiado (`data-tour`): o caminho da rota, para o destaque do passo. */
+  idTour?: string;
 }
 
 export interface GrupoBarraLateral {
@@ -39,8 +41,8 @@ export interface GrupoBarraLateral {
 export interface BarraLateralProps {
   /** Nome do sistema, ao lado do símbolo (ex: "Kraamzorg OS"). */
   nomeMarca: string;
-  /** Caminho do símbolo em `/public/brand` (provisório até o SVG oficial). */
-  simboloSrc: string;
+  /** Caminho do símbolo para fundo escuro (versão negativa do guia da marca, inteiro), em `/public/brand`. */
+  logoSrc: string;
   grupos: GrupoBarraLateral[];
   /** Rótulo acessível da navegação (ex: "Navegação principal"). O nome da marca não é o rótulo da navegação. */
   rotulo: string;
@@ -55,7 +57,7 @@ export interface BarraLateralProps {
 
 export function BarraLateral({
   nomeMarca,
-  simboloSrc,
+  logoSrc,
   grupos,
   rotulo,
   rodape,
@@ -67,79 +69,90 @@ export function BarraLateral({
     <nav
       aria-label={rotulo}
       className={cn(
-        "bg-marinho text-texto-inverso rounded-3 shadow-2 flex flex-col gap-6 overflow-y-auto px-3 py-6",
-        posicao === "fixa" &&
-          "sticky top-3 m-3 h-[calc(100dvh-24px)] w-[calc(var(--container-lateral)-24px)]",
+        "bg-marinho text-texto-inverso flex flex-col overflow-hidden py-3.5",
+        posicao === "fixa" ? "sticky top-0 h-dvh w-[224px]" : "rounded-3",
         visivelEm === "computador" && "hidden lg:flex",
         className,
       )}
     >
-      <div className="flex items-center gap-3 px-3">
+      <div className="border-texto-inverso/10 mb-3 flex shrink-0 items-center gap-2.5 border-b px-[18px] pt-0.5 pb-4">
+        {/* O símbolo é o arquivo oficial do guia da marca, inteiro e sem moldura de corte: nenhuma tela redesenha a logo. */}
         <Image
-          src={simboloSrc}
+          src={logoSrc}
           alt=""
-          width={36}
-          height={27}
+          aria-hidden="true"
+          width={29}
+          height={36}
           priority
-          className="h-auto w-9 shrink-0"
+          className="h-9 w-auto shrink-0"
         />
-        <span className="font-titulo text-marca font-medium">{nomeMarca}</span>
+        <span aria-hidden="true" className="font-titulo flex flex-col">
+          <span className="text-creme text-[11px] tracking-[0.2em]">
+            KRAAMZORG
+          </span>
+          <span className="text-dourado-2 mt-0.5 text-[7.5px] tracking-[0.24em]">
+            BRASIL · OS
+          </span>
+        </span>
+        <span className="sr-only">{nomeMarca}</span>
       </div>
 
-      {grupos.map((grupo) => {
-        const idGrupo = `barra-lateral-grupo-${grupo.titulo.toLowerCase().replace(/\s+/g, "-")}`;
-        return (
-          <div key={grupo.titulo} className="flex flex-col gap-0.5">
-            <span
-              id={idGrupo}
-              className="text-mini text-texto-inverso-2 px-4 pb-1"
-            >
-              {grupo.titulo}
-            </span>
-            <ul aria-labelledby={idGrupo} className="flex flex-col gap-0.5">
-              {grupo.itens.map((item) => (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    aria-current={item.ativo ? "page" : undefined}
-                    className={cn(
-                      "min-h-toque rounded-pilula text-apoio ease-estado flex items-center gap-3 px-4 font-medium no-underline transition-colors duration-140",
-                      "[&>svg]:size-5",
-                      item.ativo
-                        ? "bg-creme text-marinho [&>svg]:text-marinho font-semibold"
-                        : "text-texto-inverso hover:bg-lateral-hover [&>svg]:text-texto-inverso-2",
-                    )}
-                  >
-                    {item.icone}
-                    <span>{item.rotulo}</span>
-                    {item.contador ? (
-                      <span
-                        aria-hidden="true"
-                        className={cn(
-                          "text-mini ml-auto font-mono",
-                          item.contadorAlerta
-                            ? "rounded-pilula bg-areia text-marinho px-2"
-                            : item.ativo
-                              ? "text-marinho"
-                              : "text-texto-inverso-2",
-                        )}
-                      >
-                        {item.contador}
-                      </span>
-                    ) : null}
-                    {item.contador && item.rotuloContador ? (
-                      <span className="sr-only">, {item.rotuloContador}</span>
-                    ) : null}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        );
-      })}
+      <div className="rolagem-fina-inversa flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2.5">
+        {grupos.map((grupo) => {
+          const idGrupo = `barra-lateral-grupo-${grupo.titulo.toLowerCase().replace(/\s+/g, "-")}`;
+          return (
+            <div key={grupo.titulo} className="flex flex-col">
+              <span
+                id={idGrupo}
+                className="text-texto-inverso-2 px-2 pt-2.5 pb-1 text-[9px] font-semibold tracking-[0.16em] uppercase"
+              >
+                {grupo.titulo}
+              </span>
+              <ul aria-labelledby={idGrupo} className="flex flex-col">
+                {grupo.itens.map((item) => (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      title={item.rotulo}
+                      aria-current={item.ativo ? "page" : undefined}
+                      data-tour={item.idTour}
+                      className={cn(
+                        "ease-estado flex w-full items-center gap-[9px] rounded-[7px] px-[9px] py-1.5 text-left text-[12.5px] no-underline transition-[background-color,color] duration-140",
+                        "[&>svg]:size-[15px] [&>svg]:shrink-0",
+                        item.ativo
+                          ? "bg-dourado-2/15 text-creme [&>svg]:text-dourado-2 font-medium shadow-[inset_2px_0_0_var(--dourado-2)]"
+                          : "text-texto-inverso/80 hover:bg-texto-inverso/8 hover:text-creme [&>svg]:text-texto-inverso-2",
+                      )}
+                    >
+                      {item.icone}
+                      <span className="min-w-0 truncate">{item.rotulo}</span>
+                      {item.contador ? (
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            "ml-auto min-w-[18px] shrink-0 rounded-full px-1.5 py-px text-center text-[10px] font-bold",
+                            item.contadorAlerta
+                              ? "bg-alerta text-branco"
+                              : "bg-dourado text-marinho",
+                          )}
+                        >
+                          {item.contador}
+                        </span>
+                      ) : null}
+                      {item.contador && item.rotuloContador ? (
+                        <span className="sr-only">, {item.rotuloContador}</span>
+                      ) : null}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
 
       {rodape ? (
-        <div className="border-marinho-claro text-apoio mt-auto border-t px-1 pt-4">
+        <div className="border-texto-inverso/10 mt-2 shrink-0 border-t px-[18px] pt-3.5">
           {rodape}
         </div>
       ) : null}

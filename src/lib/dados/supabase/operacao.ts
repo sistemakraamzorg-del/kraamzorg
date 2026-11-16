@@ -465,6 +465,12 @@ export function criarOperacaoSupabase({
       return { estagioP2: estagioDoResultado(r) };
     },
 
+    async marcarConsultaNaoRealizada(consultaId) {
+      await chamar("prenatal_marcar_nao_realizada", {
+        consulta_id: consultaId,
+      });
+    },
+
     async alocacao(familiaId) {
       return alocacaoDoBanco(
         await chamar("alocacao_familia", { familia_id: familiaId }),

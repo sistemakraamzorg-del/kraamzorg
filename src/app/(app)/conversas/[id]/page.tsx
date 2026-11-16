@@ -49,7 +49,6 @@ export default async function PaginaConversa({
     ficha,
     formularioContrato,
     comercialRespondeNoApp,
-    horasPausaHumano,
     textoNaoLead,
   } = tela;
   const nome =
@@ -121,7 +120,6 @@ export default async function PaginaConversa({
             <FaixaEstadoConversa
               conversa={conversa}
               comTransferencia={Boolean(transferenciaAberta)}
-              horasPausaHumano={horasPausaHumano}
               textoNaoLead={textoNaoLead}
               ficha={ficha}
             />

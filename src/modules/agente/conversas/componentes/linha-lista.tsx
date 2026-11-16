@@ -128,11 +128,6 @@ function SelosDeFalha({ t }: { t: TransferenciaDaLinha }) {
           Aviso não saiu
         </Selo>
       ) : null}
-      {t.pausaVenceu && !sensivel ? (
-        <Selo variante="alerta" icone={<ClockAlert />}>
-          Pausa venceu, a Isadora voltou
-        </Selo>
-      ) : null}
     </>
   );
 }

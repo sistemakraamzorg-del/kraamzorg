@@ -205,13 +205,6 @@ export function CartaoTransferencia({
         </FaixaAlerta>
       ) : null}
 
-      {transferencia.pausaVenceu && !sensivel ? (
-        <FaixaAlerta variante="erro" titulo="A Isadora voltou a responder">
-          A pausa venceu com esta transferência aberta. Ela não retoma o assunto
-          transferido; assuma para responder a família.
-        </FaixaAlerta>
-      ) : null}
-
       <div className="flex flex-wrap items-center gap-2">
         {assumida ? (
           <>

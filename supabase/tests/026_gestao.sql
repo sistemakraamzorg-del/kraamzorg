@@ -173,21 +173,21 @@ select pg_temp.nova_familia('c2600000-0000-4000-8000-000000000004', 'Família Te
 select results_eq(
   $$ select familias_esperadas, familias_p90, ocupacao_pct, prob_excesso_pct, nivel
      from privado.capacidade_semanal('2031-03-03', '2031-03-03', 'b2600000-0000-4000-8000-000000000001') $$,
-  $$ values (4.00::numeric, 4, 114.3::numeric, 100.0::numeric, 'sobrevenda'::text) $$,
+  $$ values (4.00::numeric, 4, 133.3::numeric, 100.0::numeric, 'sobrevenda'::text) $$,
   'quatro famílias começando na mesma semana num limite de três: sobrevenda com certeza');
 
 update contrato set status = 'cancelado' where id = 'c2600000-0000-4000-8000-000000000004';
 select results_eq(
   $$ select familias_esperadas, ocupacao_pct, prob_excesso_pct, nivel
      from privado.capacidade_semanal('2031-03-03', '2031-03-03', 'b2600000-0000-4000-8000-000000000001') $$,
-  $$ values (3.00::numeric, 85.7::numeric, 0.0::numeric, 'atencao'::text) $$,
-  'três famílias no limite de três: sem sobrevenda, mas ocupação de 85,7% pede atenção');
+  $$ values (3.00::numeric, 100.0::numeric, 0.0::numeric, 'atencao'::text) $$,
+  'três famílias no limite de três: sem sobrevenda, mas ocupação de 100% (três famílias ÷ limite de três, 0053) pede atenção');
 
 update contrato set status = 'cancelado' where id = 'c2600000-0000-4000-8000-000000000003';
 select results_eq(
   $$ select familias_esperadas, familias_p90, ocupacao_pct, profissionais_ativas, capacidade_equipe, cobertura, nivel
      from privado.capacidade_semanal('2031-03-03', '2031-03-03', 'b2600000-0000-4000-8000-000000000001') $$,
-  $$ values (2.00::numeric, 2, 57.1::numeric, 2, 4, 'ok'::text, 'folga'::text) $$,
+  $$ values (2.00::numeric, 2, 66.7::numeric, 2, 4, 'ok'::text, 'folga'::text) $$,
   'duas famílias e duas profissionais livres: a equipe cobre o pior caso e a reserva de backup, folga');
 
 insert into bloqueio_agenda (profissional_id, inicio, fim, motivo)
@@ -211,10 +211,10 @@ select is((select nivel from privado.capacidade_semanal('2031-03-10', '2031-03-1
 select is((select count(*)::integer from privado.capacidade_semanal('2031-03-03', '2031-04-27', 'b2600000-0000-4000-8000-000000000001')), 8,
   'entre 03/03 e 27/04 são oito semanas por região');
 
--- limite de alerta vem do parâmetro: com 60%, duas famílias (57,1%) passam a 'folga' e com 50% viram atenção
+-- limite de alerta vem do parâmetro: com 85%, duas famílias (66,7%) estão em 'folga' e com 50% viram atenção
 update parametro set valor = '50' where chave = 'capacidade_alerta_pct';
 select is((select nivel from privado.capacidade_semanal('2031-03-03', '2031-03-03', 'b2600000-0000-4000-8000-000000000001')), 'atencao',
-  'o limite de alerta é o parâmetro: com 50%, 57,1% é atenção');
+  'o limite de alerta é o parâmetro: com 50%, 66,7% é atenção');
 update parametro set valor = '85' where chave = 'capacidade_alerta_pct';
 
 delete from parametro where chave = 'sobrevenda_prob_pct';

@@ -56,6 +56,8 @@ export interface Pacote {
   paginaPdf: number | null;
   ordem: number;
   ativo: boolean;
+  /** Revisão 1: fora do padrão, só para proposta (nunca na Isadora). */
+  sobMedida: boolean;
 }
 
 export interface VersaoPacote {
@@ -81,6 +83,7 @@ export interface PedidoNovoPacote {
   dias: number;
   gemelar: boolean;
   paginaPdf: number | null;
+  sobMedida: boolean;
   valorCentavos: number;
   horasPorVisita: number;
   parcelasMaxSemJuros: number;

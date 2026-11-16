@@ -3,6 +3,7 @@
 import * as React from "react";
 import { useFormularioSemReset } from "@/modules/relacao/usar-formulario";
 import { Botao } from "@/components/ui/botao";
+import { CampoArquivo } from "@/components/ui/campo-arquivo";
 import { CampoTexto } from "@/components/ui/campo-texto";
 import {
   VerificacaoTurnstile,
@@ -16,6 +17,9 @@ const ERRO_CAMPO: Record<string, string> = {
   invalido: "Confira este campo.",
   obrigatorio: "Este campo é necessário.",
   muito_longo: "O texto passou do limite.",
+  arquivo_tamanho: "Este arquivo é grande demais. Envie um menor.",
+  arquivo_tipo: "Envie um arquivo PDF, PNG ou JPG.",
+  arquivo_quantidade: "Envie no máximo dois arquivos: o currículo e um diploma.",
 };
 
 /**
@@ -53,6 +57,12 @@ export function FormularioCandidatura({
         className="rounded-2 bg-salvia-clara text-3 text-texto max-w-[60ch] px-4 py-3"
       >
         {textos.recebido}
+        {estado.arquivos === "falhou" ? (
+          <span className="block pt-2">
+            Os arquivos não subiram. A equipe pede o currículo quando falar com
+            você.
+          </span>
+        ) : null}
       </p>
     );
   }
@@ -128,6 +138,18 @@ export function FormularioCandidatura({
         maxLength={1500}
         opcional
         erro={campo("apresentacao")}
+      />
+      <CampoArquivo
+        rotulo="Currículo"
+        name="curriculo"
+        opcional
+        erro={campo("curriculo") ?? campo("arquivos")}
+      />
+      <CampoArquivo
+        rotulo="Diploma ou certificado"
+        name="diploma"
+        opcional
+        erro={campo("diploma")}
       />
       <label className="text-corpo text-texto min-h-toque flex items-start gap-3">
         <input

@@ -13,7 +13,7 @@ export type ResultadoPedidoLink =
       /** Só na demonstração (sem e-mail de verdade): o link aparece na tela. */
       linkDemonstracao?: string;
     }
-  | { situacao: "limite" | "verificacao" | "invalido" | "erro" };
+  | { situacao: "limite" | "verificacao" | "invalido" | "erro" | "fechado" };
 
 export interface EstadoConfirmacao {
   erro?: string;

@@ -31,7 +31,7 @@
 
 begin;
 
-select plan(59);
+select plan(60);
 
 
 -- -----------------------------------------------------------------------------
@@ -562,6 +562,10 @@ select enum_has_labels('public', 'handoff_motivo',
         'parceiro_medico','midia_recebida','validacao_resposta','estado_sensivel_escreveu','outro',
         'audio_nao_transcrito','reuniao_realizada'],
   'handoff_motivo tem os rótulos do PRD, com audio_nao_transcrito [v4.2] e reuniao_realizada [v4.3] no fim');
+
+select enum_has_labels('public', 'papel_usuario',
+  array['comercial','enfermeira','financeiro','marketing','coordenacao','diretoria','contadora'],
+  'papel_usuario: os seis papéis do PRD 13 e a contadora no fim (0066a, Auditoria 2 item 51)');
 
 select enum_has_labels('public', 'status_profissional',
   array['em_visita','em_atendimento','reservada','backup','oferta_pendente','folga','livre'],

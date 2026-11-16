@@ -8,6 +8,7 @@ import type {
   PapelPessoa,
 } from "@/lib/dados/tipos";
 import type { OrigemLead } from "./estagios";
+import type { SituacaoSessaoNaoRealizada } from "./sessao-nao-realizada";
 
 /** Filtros da tela de pipeline (P15 item 1): estende o filtro do repositório
  * com o que a tela resolve sozinha (semanas, "só as minhas"). */
@@ -21,12 +22,16 @@ export interface FiltroPipelineTela {
   minhas?: boolean;
   semanasMin?: number;
   semanasMax?: number;
+  /** Só as da coluna "Sessão não realizada" com esta situação (P1). */
+  situacaoSessao?: SituacaoSessaoNaoRealizada;
 }
 
 /** Cartão com o que a tela calcula por cima do repositório (P15 item 3). */
 export interface CartaoPipelineTela extends CartaoOportunidade {
   idadeGestacional: string | null;
   tempoNoEstagio: string;
+  /** Preenchido só para quem está na coluna "Sessão não realizada". */
+  situacaoSessao: SituacaoSessaoNaoRealizada | null;
 }
 
 export interface ColunaPipeline {

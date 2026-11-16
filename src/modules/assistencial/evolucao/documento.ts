@@ -39,11 +39,11 @@ export function rotuloDocumento(
   bebeNome: string | null,
   totalBebes: number,
 ): string {
-  if (tipo === "puerperal") return "Evolução puerperal";
-  if (bebeNome) return `Evolução neonatal de ${bebeNome}`;
+  if (tipo === "puerperal") return "Evolução final da puérpera";
+  if (bebeNome) return `Evolução final do recém-nascido ${bebeNome}`;
   return totalBebes > 1
-    ? `Evolução neonatal do bebê ${bebeOrdem}`
-    : "Evolução neonatal";
+    ? `Evolução final do recém-nascido ${bebeOrdem}`
+    : "Evolução final do recém-nascido";
 }
 
 export type VarianteSelo =
