@@ -381,7 +381,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
     ],
     ondeFica:
       "A busca e os filtros ficam no alto da lista; a conversa escolhida abre ao lado, com a transferência no topo quando houver.",
-    dica: "O número ao lado de Conversas, no menu, conta as conversas que esperam alguém da equipe.",
+    dica: "O número ao lado de Conversas, no menu, conta as conversas que esperam alguém da equipe. Seu nome aparece nas respostas, só para a equipe, quando você envia pelo botão Abrir no WhatsApp sem mudar o texto e dentro do prazo que a tela informa; o que é escrito direto no celular aparece como Equipe.",
     detalhes: [
       {
         nome: "busca",

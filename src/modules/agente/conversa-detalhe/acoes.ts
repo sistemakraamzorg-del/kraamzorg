@@ -12,6 +12,7 @@ import { criarVerificadorFreio } from "@/modules/mensageria/tarefas/verificador-
 import {
   obterAtendimentoGeral,
   obterDestinoResposta,
+  registrarIntencaoResposta,
   transferirConversa,
 } from "../atendimento";
 import type { CanalResposta } from "../tipos";
@@ -168,6 +169,9 @@ export async function acaoEnviarMensagemConversa(
     // link; quem envia é a pessoa, no WhatsApp do aparelho, e a mensagem
     // volta para cá pelo número da Kraamzorg. Gravar aqui duplicaria o
     // registro e diria que a família recebeu algo que ainda não saiu.
+    // Só guarda a intenção (quem vai enviar, com este texto): se a mensagem
+    // voltar igual dentro da validade, leva o nome de quem pediu o link.
+    await registrarIntencaoResposta(conversaId, texto).catch(() => {});
     return {
       sucesso:
         "Pronto para enviar. Toque em Enviar no WhatsApp para a família receber.",
@@ -195,6 +199,30 @@ export async function acaoEnviarMensagemConversa(
   revalidatePath(`/conversas/${conversaId}`);
   revalidatePath("/conversas");
   return { sucesso: `Enviado por ${sessao.nome.split(" ")[0]}.` };
+}
+
+/**
+ * A pessoa tocou em "Abrir no WhatsApp" (resposta manual, D-29): guarda a
+ * intenção de envio, para a mensagem que voltar igual pelo webhook, dentro da
+ * validade, aparecer com o nome dela e não como "Equipe". Melhor esforço: o
+ * link do WhatsApp abre de qualquer jeito, e se a intenção não ficar gravada a
+ * mensagem só chega como "Equipe". Nada é enviado e nenhum texto é guardado
+ * (o banco guarda só o HMAC).
+ */
+export async function acaoRegistrarIntencaoResposta(
+  conversaId: string,
+  texto: string,
+): Promise<void> {
+  await exigirSessao("/conversas");
+  const dados = z
+    .object({ conversaId: z.string().min(1), texto: z.string().trim().min(1) })
+    .safeParse({ conversaId, texto });
+  if (!dados.success) return;
+  try {
+    await registrarIntencaoResposta(dados.data.conversaId, dados.data.texto);
+  } catch {
+    // sem a 0086 no banco, sem validade no parâmetro ou sem acesso: nada a fazer
+  }
 }
 
 /**

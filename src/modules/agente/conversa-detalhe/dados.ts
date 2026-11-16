@@ -14,6 +14,7 @@ import type { FichaTela } from "@/modules/crm/ficha/tipos";
 import {
   obterAtendimentoDaConversa,
   obterAtendimentoGeral,
+  obterMinutosIntencaoResposta,
 } from "../atendimento";
 import {
   colegasParaMencao,
@@ -49,6 +50,11 @@ export interface ConversaDetalheTela {
   /** `mensagem_modelo.formulario_contrato`, com o status para a tela avisar rascunho. */
   formularioContrato: { texto: string; aprovado: boolean } | null;
   comercialRespondeNoApp: boolean;
+  /**
+   * Por quantos minutos vale a intenção de envio do "Abrir no WhatsApp"
+   * (`parametro.conversa_resposta_intencao`); null sem validade configurada.
+   */
+  minutosIntencaoResposta: number | null;
   /** Texto de encaminhamento de não lead (`mensagem_modelo.nao_lead_*`). */
   textoNaoLead: string | null;
 }
@@ -122,6 +128,7 @@ export async function obterConversaTela(
     parametroResposta,
     atendimentoGeral,
     atendimento,
+    minutosIntencaoResposta,
     sessao,
   ] = await Promise.all([
     obterConversaPorId(conversaId),
@@ -133,6 +140,7 @@ export async function obterConversaTela(
     configuracoes.lerParametro("comercial_resposta_no_app"),
     obterAtendimentoGeral(),
     obterAtendimentoDaConversa(conversaId),
+    obterMinutosIntencaoResposta(),
     obterSessao(),
   ]);
 
@@ -213,6 +221,7 @@ export async function obterConversaTela(
       atendimentoGeral.config.canal !== "manual" &&
       (atendimentoGeral.config.respostaNoApp ||
         parametroResposta?.valor === true),
+    minutosIntencaoResposta,
     textoNaoLead: modeloNaoLead?.texto ?? null,
   };
 }

@@ -11,6 +11,8 @@ import {
   ATENDIMENTO_PADRAO,
   lerAtendimentoDaConversa,
   lerAtendimentoGeral,
+  normalizarTextoResposta,
+  validadeIntencaoMinutos,
 } from "./atendimento-regras";
 import { obterLojaExtra } from "./loja-extra";
 import type {
@@ -280,6 +282,143 @@ export async function transferirConversa(
     para_perfil_id: paraPerfilId,
     nota: recado,
   });
+}
+
+// --- Resposta manual com autor: a intenção de envio ----------------------------
+
+/**
+ * A pessoa tocou em "Abrir no WhatsApp" com este texto (`api.registrar_intencao_resposta`,
+ * 0086). Se a mensagem humana voltar pelo webhook nesta conversa, com o mesmo
+ * texto e dentro da validade (`parametro.conversa_resposta_intencao`), ela
+ * recebe o nome de quem tocou. Não envia nada nem muda a conversa. O banco
+ * guarda só o HMAC do texto.
+ */
+export async function registrarIntencaoResposta(
+  conversaId: string,
+  texto: string,
+): Promise<void> {
+  const sessao = await exigirQuemAtende();
+  const normalizado = normalizarTextoResposta(texto);
+  if (!normalizado) {
+    throw new ErroRepositorio("recusado", "intenção: texto vazio");
+  }
+
+  if (modoDados() === "demonstracao") {
+    if (!obterLoja().conversas.some((c) => c.id === conversaId)) {
+      throw new ErroRepositorio("nao_encontrado", "demonstração: conversa");
+    }
+    const minutos = validadeIntencaoMinutos(
+      parametroDemo("conversa_resposta_intencao"),
+    );
+    if (minutos === null) {
+      throw new ErroRepositorio(
+        "recusado",
+        "demonstração: falta a validade da intenção de envio",
+      );
+    }
+    const extra = obterLojaExtra();
+    const agora = Date.now();
+    extra.intencoes = extra.intencoes.filter((i) => i.expiraEm >= agora);
+    const viva = extra.intencoes.find(
+      (i) =>
+        !i.usada &&
+        i.conversaId === conversaId &&
+        i.perfilId === sessao.usuarioId &&
+        i.textoNormalizado === normalizado,
+    );
+    const expiraEm = agora + minutos * 60_000;
+    if (viva) viva.expiraEm = expiraEm;
+    else {
+      extra.intencoes.push({
+        conversaId,
+        perfilId: sessao.usuarioId,
+        textoNormalizado: normalizado,
+        expiraEm,
+        usada: false,
+      });
+    }
+    return;
+  }
+
+  const cliente = await criarClienteServidor();
+  await rpcPendente(cliente, "registrar_intencao_resposta", {
+    conversa_id: conversaId,
+    texto,
+  });
+}
+
+/**
+ * Por quantos minutos vale a intenção de envio, para a tela dizer quando o
+ * nome aparece (`api.intencao_resposta_minutos`, 0086). O comercial não lê
+ * `parametro`, então vem por função. Null quando não há validade (sem a 0086
+ * no banco, sem acesso ou parâmetro inválido): a tela não promete prazo.
+ */
+export async function obterMinutosIntencaoResposta(): Promise<number | null> {
+  if (modoDados() === "demonstracao") {
+    const sessao = await obterSessao();
+    if (!sessao || !atende(sessao.papeis)) return null;
+    return validadeIntencaoMinutos(parametroDemo("conversa_resposta_intencao"));
+  }
+  try {
+    const cliente = await criarClienteServidor();
+    const minutos = await rpcPendente(cliente, "intencao_resposta_minutos", {});
+    return validadeIntencaoMinutos({ validade_minutos: minutos });
+  } catch (erro) {
+    if (semFuncaoOuSemAcesso(erro)) return null;
+    throw erro;
+  }
+}
+
+/**
+ * Só demonstração: o par de `agente.registrar_mensagem` para a mensagem que a
+ * equipe digitou no aparelho e voltou pelo número da Kraamzorg. Não existe
+ * webhook na demonstração, então nada na tela chama isto; fica para a regra
+ * ser a mesma nas duas camadas e testada. Casa com a intenção viva da mesma
+ * conversa e do mesmo texto, de uma pessoa só que ainda atende; com zero ou
+ * duas pessoas a mensagem fica sem autor ("Equipe").
+ */
+export function receberMensagemDoAparelhoDemonstracao(
+  conversaId: string,
+  texto: string,
+  agora: number = Date.now(),
+): { mensagemId: string; autorPerfilId: string | null } {
+  const l = obterLoja();
+  const conversa = l.conversas.find((c) => c.id === conversaId);
+  if (!conversa) {
+    throw new ErroRepositorio("nao_encontrado", "demonstração: conversa");
+  }
+  const extra = obterLojaExtra();
+  const normalizado = normalizarTextoResposta(texto);
+  const candidatas = extra.intencoes.filter(
+    (i) =>
+      !i.usada &&
+      i.conversaId === conversaId &&
+      i.textoNormalizado === normalizado &&
+      i.expiraEm > agora &&
+      l.usuarios.some(
+        (u) => u.id === i.perfilId && u.ativo && atende(u.papeis),
+      ),
+  );
+  const unica =
+    new Set(candidatas.map((i) => i.perfilId)).size === 1
+      ? candidatas[0]
+      : undefined;
+  if (unica) unica.usada = true;
+
+  const mensagemId = crypto.randomUUID();
+  const enviadaEm = new Date(agora).toISOString();
+  l.mensagens.push({
+    id: mensagemId,
+    conversaId,
+    direcao: "saida",
+    enviadoPor: "humano",
+    tipo: "texto",
+    conteudo: texto,
+    enviadaEm,
+  });
+  conversa.ultimaSaidaEm = enviadaEm;
+  if (unica) registrarAutorDemonstracao(mensagemId, unica.perfilId);
+  return { mensagemId, autorPerfilId: unica?.perfilId ?? null };
 }
 
 // --- Destino da resposta, lido no servidor -------------------------------------

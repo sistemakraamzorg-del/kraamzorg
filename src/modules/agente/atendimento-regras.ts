@@ -39,6 +39,31 @@ export const ATENDIMENTO_CONVERSA_PADRAO: AtendimentoDaConversa = {
   mencoes: [],
 };
 
+/**
+ * Texto da resposta como a intenção de envio o compara (0086): espaço e quebra
+ * de linha repetidos viram um espaço e as pontas saem, porque o WhatsApp pode
+ * mexer nisso ao enviar. Acento, maiúscula e pontuação contam. É a mesma
+ * conta que `privado.texto_resposta_hmac` faz no banco.
+ */
+export function normalizarTextoResposta(texto: string): string {
+  return texto.replace(/\s+/g, " ").trim();
+}
+
+/**
+ * Validade da intenção de envio, em minutos, de
+ * `parametro.conversa_resposta_intencao.validade_minutos`. Null quando falta
+ * ou não é um inteiro maior que zero (a mesma regra de
+ * `privado.intencao_resposta_minutos`): sem validade, não há intenção. Sem
+ * piso nem teto aqui; quem manda é o valor do parâmetro.
+ */
+export function validadeIntencaoMinutos(valor: unknown): number | null {
+  const minutos = (valor as { validade_minutos?: unknown } | null)
+    ?.validade_minutos;
+  return typeof minutos === "number" && Number.isInteger(minutos) && minutos > 0
+    ? minutos
+    : null;
+}
+
 function objeto(valor: unknown): Record<string, unknown> {
   return valor && typeof valor === "object" && !Array.isArray(valor)
     ? (valor as Record<string, unknown>)

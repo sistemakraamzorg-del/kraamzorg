@@ -43,6 +43,18 @@ export interface LojaAgenteExtra {
   autorMensagem: Record<string, string>;
   /** Passagens entre colegas (`privado.conversa_mencao`). */
   mencoes: (MencaoBruta & { conversaId: string })[];
+  /**
+   * [0086] Intenções de envio da resposta manual
+   * (`privado.conversa_resposta_intencao`). No banco só o HMAC do texto é
+   * guardado; aqui o texto normalizado fica em memória, só na demonstração.
+   */
+  intencoes: {
+    conversaId: string;
+    perfilId: string;
+    textoNormalizado: string;
+    expiraEm: number;
+    usada: boolean;
+  }[];
 }
 
 const CHAVE_GLOBAL = "__kraamzorgLojaAgenteExtra";
@@ -133,6 +145,7 @@ function criarLojaExtra(agora = Date.now()): LojaAgenteExtra {
       ),
     ),
     mencoes: [],
+    intencoes: [],
     // Uma transferência nasce com o aviso ao grupo falhado (faixa vermelha,
     // protótipo `comercial-inicio.html`), para o estado ter exemplo na
     // demonstração. As demais seguem "notificacaoOk: true" (loja.ts).
