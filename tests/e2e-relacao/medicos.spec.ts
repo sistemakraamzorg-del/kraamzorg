@@ -8,8 +8,9 @@ import {
 /**
  * Auditoria 2, itens 45 a 47 (0064) · Base única de médicos: busca por nome
  * e sobrenome ou CRM, cadastro com CRM e UF, link de conferência no Guia
- * Médico do CREMESP, classificação parceiro x assistente e o médico da base
- * escolhido na ficha da família. Modo demonstração.
+ * Médico do CREMESP e o médico da base escolhido na ficha da família.
+ * [v4.8] D-26: a tela não mostra mais parceiro x assistente. Modo
+ * demonstração.
  */
 
 test.describe.configure({ mode: "serial" });
@@ -27,27 +28,27 @@ test("base de médicos: busca por nome e sobrenome, CRM e link do CREMESP", asyn
   const item = page.locator("[data-medico='Dra. Teste Assistente Obstetra']");
   await expect(item).toBeVisible();
   await expect(item.getByText("CRM 0000123/SP")).toBeVisible();
-  await expect(item.getByText("Médico assistente")).toBeVisible();
+  // D-26: nem selo nem filtro de classificação na tela
+  await expect(item.getByText("Médico assistente")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Médico parceiro" }),
+  ).toHaveCount(0);
   const guia = item.getByRole("link", { name: /Guia Médico do CREMESP/ });
   await expect(guia).toHaveAttribute("href", /guiamedico\.cremesp\.org\.br/);
   await expect(guia).toHaveAttribute("target", "_blank");
-
-  await page.getByRole("button", { name: "Médico parceiro" }).click();
-  await expect(item).toHaveCount(0);
-  await page.getByRole("button", { name: "Todos" }).click();
 
   await semRolagemLateral(page);
   await semViolacaoGrave(page);
 });
 
-test("base de médicos: cadastra assistente com CRM e recusa o mesmo nome", async ({
+test("base de médicos: cadastra com CRM, sem perguntar a classificação, e recusa o mesmo nome", async ({
   page,
 }) => {
   await entrarComo(page, "Comercial");
   await page.goto("/medicos");
   await page.getByRole("button", { name: "Cadastrar médico na base" }).click();
   await page.getByLabel("Nome completo").fill("Dra. Cadastro Teste E2E");
-  await page.getByLabel("Classificação").selectOption("assistente");
+  await expect(page.getByLabel("Classificação")).toHaveCount(0);
   await page.getByLabel("CRM", { exact: true }).fill("0000777");
   await page.getByLabel("UF do CRM").selectOption("SP");
   await page.getByRole("button", { name: "Salvar médico" }).click();

@@ -15,8 +15,9 @@ export const metadata: Metadata = { title: "Médicos · Kraamzorg OS" };
 /**
  * Base única de médicos da Kraamzorg (Auditoria 2, itens 45 a 47): busca
  * por nome e sobrenome ou CRM, cadastro com CRM opcional e UF, link para a
- * equipe conferir no Guia Médico do CREMESP e a classificação parceiro x
- * assistente. A ficha da família e a entrevista pré-natal escolhem daqui.
+ * equipe conferir no Guia Médico do CREMESP. [v4.8] D-26: sem classificação
+ * parceiro x assistente na tela. A ficha da família e a entrevista
+ * pré-natal escolhem daqui.
  */
 export default async function PaginaMedicos() {
   const usuario = await exigirSessao("/medicos");

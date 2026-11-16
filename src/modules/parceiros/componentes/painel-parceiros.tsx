@@ -395,7 +395,7 @@ function FormularioIndicacao({
   const quem = [
     ...parceiros.map((p) => ({
       valor: `medico:${p.medicoId}`,
-      rotulo: `Médico parceiro: ${p.nome}`,
+      rotulo: `Médico: ${p.nome}`,
     })),
     ...familias.map((f) => ({
       valor: `familia:${f.id}`,

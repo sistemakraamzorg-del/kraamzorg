@@ -12,10 +12,7 @@ import type {
 } from "@/lib/dados/tipos-relacao";
 import { CampoSelecao } from "@/modules/configuracoes/componentes/campo-selecao";
 import { estadoInicialRelacao } from "@/modules/relacao/frases";
-import {
-  ROTULO_CLASSIFICACAO_MEDICO,
-  ROTULO_ESPECIALIDADE,
-} from "@/modules/relacao/rotulos";
+import { ROTULO_ESPECIALIDADE } from "@/modules/relacao/rotulos";
 import { useFormularioSemReset } from "@/modules/relacao/usar-formulario";
 import { acaoSalvarMedico } from "../acoes";
 import { linkConferencia } from "../conferencia";
@@ -66,25 +63,15 @@ function FormularioMedico({
         defaultValue={medico?.nome}
         descricao="Nome e sobrenome, como aparece no conselho."
       />
-      <div className="tablet:grid-cols-2 grid gap-4">
-        <CampoSelecao
-          rotulo="Especialidade"
-          name="especialidade"
-          defaultValue={medico?.especialidade ?? "obstetra"}
-          opcoes={Object.entries(ROTULO_ESPECIALIDADE).map(
-            ([valor, rotulo]) => ({ valor, rotulo }),
-          )}
-        />
-        <CampoSelecao
-          rotulo="Classificação"
-          name="classificacao"
-          defaultValue={medico?.classificacao ?? "assistente"}
-          descricao="Parceiro tem relacionamento com a Kraamzorg e aparece em Parceiros médicos. Assistente acompanha famílias."
-          opcoes={Object.entries(ROTULO_CLASSIFICACAO_MEDICO).map(
-            ([valor, rotulo]) => ({ valor, rotulo }),
-          )}
-        />
-      </div>
+      <CampoSelecao
+        rotulo="Especialidade"
+        name="especialidade"
+        defaultValue={medico?.especialidade ?? "obstetra"}
+        opcoes={Object.entries(ROTULO_ESPECIALIDADE).map(([valor, rotulo]) => ({
+          valor,
+          rotulo,
+        }))}
+      />
       <div className="tablet:grid-cols-[minmax(0,1fr)_10rem] grid gap-4">
         <CampoTexto
           rotulo="CRM"
@@ -188,7 +175,6 @@ export function PainelBaseMedicos({
       <BuscaMedicos
         idCampo="busca-base-medicos"
         inicial={inicial}
-        comFiltro
         rotuloAcao="Editar"
         aoEscolher={definirEditando}
         aoNaoAchar={

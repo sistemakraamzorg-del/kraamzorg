@@ -37,7 +37,7 @@ test("indicação de médico entra no relatório por médico e na origem do mark
   await page.getByLabel("Família que foi indicada").selectOption({ index: 1 });
   await page
     .getByLabel("Quem indicou")
-    .selectOption({ label: "Médico parceiro: Dra. Teste Obstetra" });
+    .selectOption({ label: "Médico: Dra. Teste Obstetra" });
   await page.getByRole("button", { name: "Registrar indicação" }).click();
   await expect(page.getByText(/origem indicação de médico/)).toBeVisible();
 

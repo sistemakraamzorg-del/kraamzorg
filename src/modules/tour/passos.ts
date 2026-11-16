@@ -312,11 +312,11 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   },
 
   "/familias": {
-    titulo: "Famílias",
+    titulo: "Clientes",
     serve:
-      "A lista de todas as famílias, com a situação de cada uma. A ficha da família junta a linha do tempo, a parte comercial e as conversas.",
+      "A lista das clientes pelo nome completo da paciente, em ordem alfabética. A ficha da família junta a linha do tempo, a parte comercial e as conversas.",
     fazer: [
-      "Busque pelo nome ou pelo telefone",
+      "Busque pelo nome da paciente ou pelo telefone",
       "Use os filtros Gestando, Em atendimento ou Com freio",
       "Toque em Abrir para ver a ficha",
     ],
@@ -334,7 +334,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
         nome: "busca",
         titulo: "Busca",
         texto:
-          "Ache a família pelo nome, pelo bairro, pela cidade ou pelo telefone.",
+          "Ache a cliente pelo nome da paciente, pelo bairro, pela cidade ou pelo telefone.",
       },
       {
         nome: "filtros",
@@ -987,14 +987,14 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   "/medicos": {
     titulo: "Médicos",
     serve:
-      "A base única de médicos da Kraamzorg: obstetras, pediatras e outros, cada um classificado como parceiro ou assistente, com o CRM quando houver.",
+      "A base única de médicos da Kraamzorg: obstetras, pediatras e outros, com o CRM quando houver. Serve para cadastrar e consultar.",
     fazer: [
       "Procure pelo nome e sobrenome ou pelo CRM antes de cadastrar",
       "Toque no link do Guia Médico do CREMESP para conferir o CRM",
       "Na ficha da família e na entrevista pré-natal, escolha o médico daqui",
     ],
     ondeFica:
-      "A busca e o filtro parceiro ou assistente ficam no alto; cada médico é um bloco com o botão Editar; o cadastro abre embaixo.",
+      "A busca fica no alto; cada médico é um bloco com o botão Editar; o cadastro abre embaixo.",
     dica: "O sistema não consulta o site do CREMESP: ele só abre o guia numa aba nova para a equipe conferir.",
   },
 
