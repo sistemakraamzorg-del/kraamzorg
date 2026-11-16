@@ -102,6 +102,8 @@ describe("barra lateral agrupada (PRD 20.4)", () => {
       "Acessos ao sistema",
       "Registro de auditoria",
       "Manuais",
+      // [v4.8, R6c] caixa de solicitações do suporte
+      "Solicitações",
     ]);
     for (const papel of PAPEIS.filter((p) => p !== "diretoria")) {
       expect(podeAbrir([papel], "/sessoes")).toBe(false);
@@ -110,7 +112,11 @@ describe("barra lateral agrupada (PRD 20.4)", () => {
   });
 
   it("contadora (Auditoria 2 item 51): só Início, notas e o guia de emissão", () => {
-    expect(rotulos(abasDe(["contadora"]))).toEqual(["Início", "Notas fiscais"]);
+    expect(rotulos(abasDe(["contadora"]))).toEqual([
+      "Início",
+      "Notas fiscais",
+      "Mais",
+    ]);
     expect(caminhoInicial(["contadora"])).toBe("/inicio");
     expect(podeAbrir(["contadora"], "/notas")).toBe(true);
     expect(podeAbrir(["contadora"], "/notas/guia")).toBe(true);
@@ -185,7 +191,32 @@ describe("Mais, início e acesso", () => {
       "portalFamilia",
       "agente",
       "manuais",
+      "solicitacoes",
     ]);
+  });
+
+  it("a caixa de solicitações (R6c) abre para todos os papéis da equipe", () => {
+    for (const papel of [
+      "comercial",
+      "financeiro",
+      "marketing",
+      "coordenacao",
+      "diretoria",
+      "contadora",
+    ] as const) {
+      expect(podeAbrir([papel], "/mais/solicitacoes"), papel).toBe(true);
+      expect(podeAbrir([papel], "/mais/solicitacoes/nova"), papel).toBe(true);
+      expect(
+        gruposDoMais([papel]).flatMap((g) => g.itens.map((i) => i.id)),
+        papel,
+      ).toContain("solicitacoes");
+    }
+    // a enfermeira não tem menu Mais: chega pelo Perfil, e a rota fica oculta
+    expect(podeAbrir(["enfermeira"], "/mais/solicitacoes")).toBe(true);
+    expect(podeAbrir(["enfermeira"], "/mais/solicitacoes/nova")).toBe(true);
+    expect(podeAbrir(["enfermeira"], "/mais")).toBe(false);
+    // a tela de notificações continua dentro de Mais, aberta como antes
+    expect(podeAbrir(["comercial"], "/mais/notificacoes")).toBe(true);
   });
 
   it("Transferências saiu da navegação, mas a rota continua aberta para quem já abria (leva às conversas)", () => {

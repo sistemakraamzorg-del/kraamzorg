@@ -233,3 +233,31 @@ describe("mini-tour das telas principais", () => {
     expect(checklist?.alvoNaTela).toBe("/hoje:botoes");
   });
 });
+
+describe("passo da caixa de solicitações (R6c, ação 59)", () => {
+  it.each([
+    "comercial",
+    "financeiro",
+    "marketing",
+    "coordenacao",
+    "diretoria",
+  ] as const)(
+    "%s: o tour passa pelas Solicitações, no grupo Sistema, com o texto do papel",
+    (papel) => {
+      const passo = montarTour([papel]).find((p) => p.rota === "solicitacoes");
+      expect(passo?.caminho).toBe("/mais/solicitacoes");
+      expect(passo?.grupo).toBe("Sistema");
+      expect(passo?.titulo).toBe("Solicitações");
+      if (papel === "diretoria") expect(passo?.serve).toMatch(/muda o estado/);
+      if (papel === "coordenacao")
+        expect(passo?.fazer.join(" ")).toMatch(/diretoria/);
+    },
+  );
+
+  it("contadora: o passo vem no grupo Sistema, depois da aba Mais", () => {
+    const passo = montarTour(["contadora"]).find(
+      (p) => p.rota === "solicitacoes",
+    );
+    expect(passo?.grupo).toBe("Sistema");
+  });
+});

@@ -47,14 +47,16 @@ insert into prd_tabelas (schema_nome, tabela_nome) values
   ('public','regua_faixa'), ('public','termo_alerta'), ('public','notificacao'),
   -- [v4.8] R6: 0077 e 0078
   ('public','consulta_prenatal_transcricao'), ('public','sugestao_extracao'), ('public','notificacao_preferencia'),
+  -- [v4.8, R6c] 0089: caixa de solicitações do suporte
+  ('public','solicitacao_suporte'), ('public','solicitacao_suporte_comentario'),
   ('public','log_auditoria'), ('public','fila_sincronizacao'),
   -- 6.8
   ('agente','base_conhecimento'), ('agente_n8n','documentos'), ('agente_n8n','chat_memoria'),
   ('agente','ingestao_execucao');
 
 select is(
-  (select count(*) from prd_tabelas)::integer, 58,
-  'a lista de conferência tem as 58 tabelas do PRD 6.1 a 6.8 (54 em public, 2 em agente, 2 em agente_n8n; [v4.3] sessao_venda_opcao e consulta_equipe; [v4.8] consulta_prenatal_transcricao, sugestao_extracao e notificacao_preferencia)'
+  (select count(*) from prd_tabelas)::integer, 60,
+  'a lista de conferência tem as 60 tabelas do PRD 6.1 a 6.8 (56 em public, 2 em agente, 2 em agente_n8n; [v4.3] sessao_venda_opcao e consulta_equipe; [v4.8] consulta_prenatal_transcricao, sugestao_extracao e notificacao_preferencia; [R6c] solicitacao_suporte e solicitacao_suporte_comentario)'
 );
 
 -- --- Nenhuma tabela do PRD está faltando -------------------------------------
@@ -72,7 +74,7 @@ select is_empty(
       and c.relkind = 'r'            -- tabela de verdade, não view, índice nem sequência
   )
   $$,
-  'todas as 58 tabelas do PRD (6.1 a 6.8) existem no banco'
+  'todas as 60 tabelas do PRD (6.1 a 6.8) existem no banco'
 );
 
 -- --- Todas com RLS ligada -----------------------------------------------------
@@ -85,7 +87,7 @@ select is_empty(
   join pg_class c on c.relname = pt.tabela_nome and c.relnamespace = n.oid and c.relkind = 'r'
   where not c.relrowsecurity
   $$,
-  'todas as 58 tabelas do PRD têm RLS ligada'
+  'todas as 60 tabelas do PRD têm RLS ligada'
 );
 
 -- --- Nenhuma tabela extra escapou da lista (garante que a lista de

@@ -147,8 +147,11 @@ end $$;
 select set_eq(
   $$ select funcao from passou66 $$,
   $$ values ('notas_fiscais'), ('nota_fiscal'), ('dados_emissao_nota'), ('iniciar_emissao_nota'),
-            ('registrar_resultado_nota'), ('registrar_nota_manual'), ('arquivo_da_nota') $$,
-  'a contadora em AAL2 só passa da checagem de papel nas sete funções de nota fiscal');
+            ('registrar_resultado_nota'), ('registrar_nota_manual'), ('arquivo_da_nota'),
+            -- [R6c, 0089] a caixa de solicitações é de todos os papéis da equipe
+            ('solicitacoes_suporte'), ('solicitacao_suporte'), ('abrir_solicitacao_suporte'),
+            ('comentar_solicitacao_suporte'), ('mudar_estado_solicitacao_suporte') $$,
+  'a contadora em AAL2 só passa da checagem de papel nas sete funções de nota fiscal e nas cinco da caixa de solicitações');
 
 select testes.autenticar_authenticated(testes.u66('contadora'), 'aal2');
 select throws_ok($s$ select api.transicoes_permitidas('p2', 'c6600000-0000-4000-8000-000000000001') $s$, '42501', null,

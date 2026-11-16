@@ -107,6 +107,7 @@ Onde os sócios divergiram, a tabela registra a decisão que prevaleceu e a dive
 | 13 | Papéis dos sócios: a Edilaine com todos os papéis, inclusive enfermeira; o Leonardo com todos, menos enfermeira. | 13 | |
 | 14 | Capítulo 22: itens resolvidos (C-19, parte do C-20 e do O-09) e novos [confirmar] (C-41 a C-45, K-32, L-06, O-20 a O-23; O-24 a O-27 na R6c). | 22 | |
 | 15 [R6c] | A coordenação passa a ver as etiquetas de assinatura e pagamento no cartão da coluna única, recebendo só o estado (dois sim ou não), sem contrato nem cobrança. Novo [confirmar] O-24. | 7.2, 13, 22 | Reunião de 10/11, ação 8 |
+| 16 [R6c] | Caixa de solicitações do suporte, com os estados aberta, aguardando e resolvida, para os pedidos que antes ficariam só nas mensagens do grupo de suporte da homologação (ação 59). Em Mais, "Solicitações"; sem anexo de arquivo nesta versão. | 6.7, 12, 13, 22.1 (T-21) | A reunião não definiu quem muda o estado, quem recebe aviso nem o sentido de "aguardando"; vale o padrão mais conservador do T-21. |
 
 Regra de LGPD desta revisão: a ata e a triagem ficam fora do repositório. Nenhuma fala da reunião, nenhum nome de paciente ou de família real e nenhum link de gravação ou de transcrição entra em código, seed, teste, documento ou mensagem de commit.
 
@@ -1353,6 +1354,32 @@ create table notificacao_preferencia (
   unique (usuario_id, area)
 );                                             -- RLS: cada usuário lê e grava só as próprias linhas
 
+-- [v4.8, R6c] Caixa de solicitações do suporte (12, T-21). Escrita só por funções de api; leitura por api e por select
+-- com RLS (diretoria e coordenação leem todas, os demais papéis só as que abriram). Título, descrição e comentários
+-- entram no log de auditoria como '[oculto]' e HMAC.
+create type prioridade_solicitacao_suporte as enum ('baixa', 'normal', 'alta');
+create type estado_solicitacao_suporte as enum ('aberta', 'aguardando', 'resolvida');
+
+create table solicitacao_suporte (
+  -- padrão
+  titulo text not null,
+  descricao text not null,
+  tela_origem text,                            -- caminho da tela, opcional
+  prioridade prioridade_solicitacao_suporte not null default 'normal',   -- baixa, normal, alta
+  estado estado_solicitacao_suporte not null default 'aberta',
+  aberta_por uuid not null references perfil(id),
+  respondida_por uuid references perfil(id),   -- última pessoa da diretoria que respondeu
+  resolvida_em timestamptz
+);
+
+create table solicitacao_suporte_comentario (  -- histórico, append-only
+  -- padrão
+  solicitacao_id uuid not null references solicitacao_suporte(id),
+  autor_id uuid not null references perfil(id),
+  texto text,                                  -- nulo só quando a linha registra uma mudança de estado
+  estado_para estado_solicitacao_suporte       -- preenchido quando a linha registra uma mudança de estado
+);
+
 -- NUNCA editável, NUNCA deletável. [v4.2] TRUNCATE também bloqueado por gatilho before truncate.
 -- [v4.2] Única exceção: a automação retencao_diaria anonimiza a coluna ip depois do prazo de parametro.retencao
 -- (O-06), por um caminho do gatilho liberado só dentro da função de retenção; nenhuma outra coluna muda.
@@ -2321,6 +2348,8 @@ Banco de talentos (fase 3): o roteiro de seleção atual tem 26 perguntas em 5 b
 
 Indicações e parceiros médicos (fase 3): relacionamento institucional, nunca comissão. Contrapartida financeira por indicação de paciente esbarra em vedação ética médica. Validar com o jurídico da Kraamzorg antes de estruturar. [v4.8] Confirmado na reunião de 10/11: não há repasse nem comissão, nem está previsto; a classificação de médico parceiro saiu da tela e fica só o registro de quem indicou (6.2, D-26).
 
+**Caixa de solicitações do suporte [v4.8, R6c].** Na reunião de 10/11, o suporte dos primeiros 30 dias de homologação foi desenhado com um grupo exclusivo do sistema e uma caixa de solicitações com estado, para que cada pedido tenha dono e situação conhecidos pelos dois lados, em vez de ficar enterrado nas mensagens do grupo (ação 59). O sistema ganha essa caixa em Mais, item "Solicitações". Quem abre escreve um título, uma descrição, a prioridade (baixa, normal ou alta) e, se quiser, a tela de onde veio; não há anexo de arquivo nesta versão. O estado é um enum de três valores: `aberta` (nova, ou reaberta por quem abriu), `aguardando` (a equipe de suporte devolveu uma pergunta ou espera um retorno) e `resolvida`. Cada comentário e cada mudança de estado entra no histórico da solicitação, que não se edita nem se apaga. Quem vê: diretoria e coordenação veem todas e podem abrir; os demais papéis da equipe veem só as que abriram. Quem atende: a diretoria muda o estado para qualquer valor, e a Drop atende com o papel de diretoria, sem papel novo. Quem abriu comenta e, se a solicitação já estava resolvida, pode reabri-la; não a encerra sozinho. Aviso interno, sempre para o outro lado de quem agiu: quem abriu avisa a diretoria (ou a pessoa da diretoria que respondeu por último), e a diretoria ou a coordenação avisa quem abriu. Só a diretoria conta como resposta do suporte: o comentário da coordenação não troca o destino dos avisos seguintes. O aviso não leva o título nem o texto da solicitação, e os textos e os limites de tamanho moram em `parametro.solicitacoes_suporte`. A tela pede que o texto não traga nome de família nem dado de saúde, o banco tira CPF e cartão do que for escrito, e o log de auditoria grava título, descrição e comentários como "[oculto]" mais HMAC. Tabelas: `solicitacao_suporte` e `solicitacao_suporte_comentario` (6.7). Decisões que a ata não fechou: 22.1, T-21.
+
 ---
 
 ## 13. Permissões
@@ -2356,6 +2385,7 @@ Regras de implementação:
 - [v4.8, R6c] Contrato e cobrança seguem sem leitura para a coordenação. Só o estado de assinatura e pagamento (dois sim ou não por família, sem valor, forma de pagamento, parcelas, link ou documento) chega a ela, por `api.pipeline_pendencias`, para as etiquetas do cartão (7.2); isso não dá leitura de contrato nem de cobrança em nenhuma outra função ou tabela [confirmar: Leonardo e Edilaine, O-24].
 - [v4.8] Conversas com vários atendentes (6.4): a etiqueta de quem atende e a menção não criam permissão; só recebe menção quem a linha "Conversas do WhatsApp e handoffs" já deixa ler.
 - [v4.8] `sugestao_extracao` e `consulta_prenatal_transcricao` seguem a transcrição de origem (6.3, 6.5).
+- [v4.8, R6c] Caixa de solicitações (12): diretoria e coordenação leem e abrem todas; os demais papéis da equipe (comercial, financeiro, marketing, enfermeira e contadora) abrem e leem só as próprias. O estado só muda pela diretoria (a Drop atende com esse papel); quem abriu comenta e reabre a resolvida. A enfermeira chega pelo Perfil e a contadora pela aba Mais (T-21). Quando o filtro tem mais itens que o limite da lista, a tela avisa que as mais antigas ficam de fora. As funções conferem o papel e o AAL dentro; não há escrita direta na tabela.
 - Funções auxiliares `privado.tem_papel(papel)` e `privado.familias_atribuidas()` usadas nas políticas. [v4.2] `privado.familias_atribuidas()` devolve as famílias com designação aceita da profissional logada, com `profissional.ativa = true`, cujo acompanhamento está em estado anterior ao encerramento ou foi encerrado há no máximo `parametro.acesso_enfermeira_pos_encerramento_dias` (padrão 7, para fechar a evolução). O pgTAP do P07 prova que a enfermeira perde o acesso 8 dias depois do encerramento e na hora em que a profissional é desativada [confirmar: Edilaine, prazo]. As duas são `security definer`, senão a política de `usuario_papel` entra em recursão.
 - Tabelas assistenciais sem `select` direto: leitura por funções `assistencial.ler_*` que gravam `log_auditoria` com ação `leitura` antes de devolver. A escrita também passa por funções. Essas funções são `volatile` (o PostgREST roda função `stable` em transação só de leitura, e o registro no log falharia) e o app chega a elas pelos wrappers do schema `api` (5.2).
 - Recorte de colunas: RLS filtra linha, não coluna. A enfermeira lê família, pessoas, bebês e médicos por `api.familias_do_dia()` e `api.ficha_assistencial(familia_id)`, que devolvem só endereço de atendimento, nomes, contatos, datas e dados clínicos, sem nada comercial. O marketing lê só agregados por funções `api.marketing_*()`, nunca a tabela `familia`.
@@ -2943,6 +2973,7 @@ Cada item entra no sistema com o padrão indicado e parametrizado. A coluna "Que
 | T-18 [v4.3] | Autentique e InfinitePay: credenciais e conferência (P31, P32) | O adaptador foi escrito sem acesso à documentação oficial (bloqueada na sessão): enum de ação, campos do signatário, formato do webhook, Checkout e `payment_check` foram conferidos em implementações públicas. A Autentique também assina o webhook com HMAC (`x-autentique-signature`); o 14 adotou segredo no caminho | Sandbox em homologação; `INFINITEPAY_API_KEY` opcional até o T-06; checar o HMAC da Autentique fica como reforço opcional. Reconferir com um disparo real na homologação [confirmar: Drop, conferência; Kraamzorg, `AUTENTIQUE_API_TOKEN`, `AUTENTIQUE_WEBHOOK_SECRET`, painel de webhook, `INFINITEPAY_HANDLE` e `APP_BASE_URL`] | Drop e Kraamzorg |
 | T-19 [v4.3] | Contas e recursos que só a Kraamzorg cria | Levantados nas sessões P14, P39, P41, P42, P43 e P53 | Nada disso trava o desenvolvimento: a homologação roda com demonstração e dado sintético. Lista: repositório privado na organização da Kraamzorg, com `hml` e `main` protegidas e Secret Scanning; projetos do Supabase de homologação e produção (senha do papel `n8n_agente` a partir do cofre e chave do HMAC no Vault); projeto da Vercel, domínio, Cloudflare (widget do Turnstile por domínio, porque a chave de teste só vale em desenvolvimento), Sentry (`SENTRY_AUTH_TOKEN` para os source maps) e Resend com o e-mail de reserva das notificações; instância do n8n de homologação com credenciais; conta da OpenAI com os modelos liberados; instância de teste da UAZAPI; buckets privados `documentos` (em produção, aceitando `application/xml` para a nota fiscal) e `audios-visita`, e a URL pública do bucket de marketing [confirmar: Kraamzorg] | Kraamzorg |
 | T-20 [v4.3] | Copiloto interno: modelo e orçamento (P48) | `parametro.copiloto` traz modelo, preço por milhão de tokens e orçamento mensal de exemplo | O copiloto só liga com `copiloto.ativo` e com a chave do modelo no servidor (`OPENAI_API_KEY`, `OPENAI_MODELO_COPILOTO`, só no cofre da Kraamzorg) [confirmar: Leonardo, modelo, preço e orçamento mensal; Kraamzorg, chave] | Leonardo e Kraamzorg |
+| T-21 [v4.8, R6c] | Caixa de solicitações do suporte (ação 59) | A reunião de 10/11 pediu uma caixa de solicitações com os estados aberta, aguardando e resolvida para organizar o suporte da homologação; não definiu quem muda o estado, quem recebe aviso, o que "aguardando" quer dizer, o que a coordenação pode fazer, se enfermeira e contadora abrem, nem o que entra como anexo | Padrão mais conservador, em `parametro.solicitacoes_suporte` e no banco: só a diretoria muda o estado (a Drop atende como diretoria); quem abriu comenta e reabre a resolvida, mas não encerra; "aguardando" é a vez de quem abriu responder; coordenação vê e comenta todas, sem mudar o estado; enfermeira e contadora também abrem e leem só as próprias, porque o pedido era "os outros papéis da equipe" (a enfermeira entra pelo item "Pedir ajuda ao suporte" do Perfil e a contadora ganha a aba Mais, só com Notificações e Solicitações); sem anexo e sem prazo automático; aviso só no sino do app, sem título nem texto. [confirmar: Leonardo, Edilaine e Camila (Drop), quem muda o estado, o sentido de "aguardando", se a coordenação passa a mudar o estado, se enfermeira e contadora abrem e se a contadora aceita a aba Mais, prazo de resposta e anexo] | Leonardo, Edilaine e Drop |
 
 ### 22.2 Comercial
 

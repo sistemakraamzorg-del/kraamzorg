@@ -8,6 +8,7 @@ import {
   FileCheck,
   GraduationCap,
   House,
+  LifeBuoy,
   Smartphone,
   UserRound,
 } from "lucide-react";
@@ -348,6 +349,13 @@ export default async function PaginaPerfil() {
               tom="areia"
               titulo="Ver os manuais"
               apoio="Os manuais e protocolos da sua função."
+            />
+            <ItemBloco
+              href="/mais/solicitacoes"
+              icone={<LifeBuoy />}
+              tom="areia"
+              titulo="Pedir ajuda ao suporte"
+              apoio="Abra uma solicitação e acompanhe cada pedido até ele ser resolvido."
             />
             <ItemBloco
               href="/instalar"
