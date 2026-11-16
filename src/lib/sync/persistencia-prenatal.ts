@@ -44,6 +44,15 @@ export interface OpcoesPersistenciaPrenatal {
 export interface PersistenciaPrenatal extends PersistenciaRespostas {
   /** Grava a etapa em que a pessoa entrou (o campo, se houver, é o último gravado nela). */
   registrarEtapa(etapa: number): void;
+  /**
+   * Grava a resposta na fila sem mexer na marca de onde a pessoa parou. Para o
+   * que a tela preenche sozinha ao abrir (R6c): a pessoa ainda não passou por
+   * aquele campo, então ele não pode virar o ponto de retomada.
+   */
+  salvarSemMarca(
+    endereco: EnderecoCampo,
+    valor: ValorCampo | null,
+  ): Promise<void>;
 }
 
 function estadoDaFila(itens: ItemFila[]): EstadoPersistencia {
@@ -108,6 +117,18 @@ export function criarPersistenciaPrenatal(
       etapaDoCampo = etapa;
       campoDaEtapa = campo;
       await enfileirarProgresso(etapa, campoDaEtapa);
+      subir();
+    },
+
+    async salvarSemMarca(endereco: EnderecoCampo, valor: ValorCampo | null) {
+      await salvarCampoNaFila(db, {
+        usuarioId,
+        entidade: "consulta_prenatal",
+        entidadeId: consultaId,
+        campo: campoPrenatal(endereco.bloco, endereco.campo),
+        valor,
+        versaoBase: versaoInicial,
+      });
       subir();
     },
 

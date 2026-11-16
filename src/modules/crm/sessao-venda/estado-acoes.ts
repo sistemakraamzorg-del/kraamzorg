@@ -31,3 +31,7 @@ export type ResultadoBuscarDados =
   | { ok: false; erro: string };
 
 export type ResultadoDecidir = { ok: true } | { ok: false; erro: string };
+
+/** Confirmar na tela da conversa ou atualizar a DPP da família (0087). */
+export type ResultadoConfirmar =
+  { ok: true; mudou: boolean } | { ok: false; erro: string };

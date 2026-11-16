@@ -182,3 +182,24 @@ export async function lerExtracaoTela(
     return { quadro: null, iaConfigurada };
   }
 }
+
+/**
+ * [R6c] A coordenação que não conduziu a conversa não abre a transcrição, mas
+ * confirma o que foi dito (PRD 6.3): recebe só o campo e o valor, sem o
+ * trecho, pela leitura da família (o banco confere papel e AAL2).
+ */
+export async function lerExtracaoDaConversaParaEquipe(
+  sessao: Pick<SessaoVenda, "id" | "familiaId">,
+): Promise<ExtracaoTela> {
+  const leitura = await lerExtracaoTela({ familiaId: sessao.familiaId });
+  if (!leitura.quadro) return leitura;
+  return {
+    ...leitura,
+    quadro: {
+      ...leitura.quadro,
+      sugestoes: leitura.quadro.sugestoes.filter(
+        (s) => s.sessaoVendaId === sessao.id,
+      ),
+    },
+  };
+}

@@ -66,6 +66,21 @@ const FRASES: Record<string, string> = {
   sugestao_decidida:
     "Essa sugestão já foi confirmada ou descartada. Atualize a tela para ver como ficou.",
   decisao_invalida: "Escolha confirmar, corrigir ou descartar a sugestão.",
+  // R6c (0087): confirmar a extração na família.
+  sugestao_da_consulta:
+    "Essa sugestão veio da consulta pré-natal. Confirme na entrevista, ao lado do campo.",
+  sugestao_sem_destino:
+    "Esse dado não atualiza o cadastro da família. Ele fica confirmado para a entrevista.",
+  sugestao_nao_confirmada:
+    "Confirme a sugestão antes de atualizar o cadastro da família.",
+  dpp_fora_da_faixa:
+    "Essa data provável do parto está longe demais de hoje para entrar no cadastro. Confira a data com a família. Nada foi alterado.",
+  dpp_invalida:
+    "Essa data não é uma data válida. Nada foi alterado; escreva a data certa no campo.",
+  nascimento_registrado:
+    "O nascimento desta família já foi registrado, então a data provável não muda mais. Nada foi alterado.",
+  parametro_ausente:
+    "Falta um ajuste do sistema para conferir essa data. Avise a equipe técnica; nada foi alterado.",
   resultado_grande:
     "O resultado passou de 300 caracteres. Escreva o essencial: o que a família decidiu ou pediu.",
 };

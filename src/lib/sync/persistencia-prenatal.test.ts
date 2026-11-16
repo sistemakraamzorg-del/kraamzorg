@@ -90,6 +90,24 @@ describe("persistência da entrevista pré-natal", () => {
     ]);
   });
 
+  it("salvarSemMarca grava a resposta na fila sem criar nem mudar a marca de onde parou", async () => {
+    const p = criar(enviarSemSinal, () => 1);
+    await p.salvarSemMarca({ bloco: "C", campo: "sexo_do_bebe" }, "Menina");
+    const locais = await lerRascunhosPrenatal(db, CONSULTA);
+    expect(locais.respostas).toEqual([
+      { endereco: { bloco: "C", campo: "sexo_do_bebe" }, valor: "Menina" },
+    ]);
+    expect(locais.progresso).toBeNull();
+
+    // com uma marca já gravada, o preenchimento ao abrir não a desloca
+    await p.salvarCampo({ bloco: "D", campo: "filhos_vivos" }, "1");
+    await p.salvarSemMarca({ bloco: "C", campo: "nome_do_bebe" }, "Lia");
+    expect((await lerRascunhosPrenatal(db, CONSULTA)).progresso).toEqual({
+      etapa: 1,
+      campo: "D.filhos_vivos",
+    });
+  });
+
   it("trocar de etapa zera o campo da marca; a etapa nova é a que vale", async () => {
     let etapa = 4;
     const p = criar(enviarSemSinal, () => etapa);

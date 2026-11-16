@@ -15,9 +15,12 @@ const sugestoes = vi.fn(async () => ({
   sugestoes: [],
 }));
 const obterTranscricaoPrenatal = vi.fn(async () => null);
+const confirmadasParaFicha = vi.fn(async () => [
+  { id: "c1", campo: "C.sexo_do_bebe", valor: "Menina" },
+]);
 vi.mock("@/lib/dados/fabrica", () => ({
   obterRepositorios: async () => ({
-    transcricao: { sugestoes, obterTranscricaoPrenatal },
+    transcricao: { sugestoes, obterTranscricaoPrenatal, confirmadasParaFicha },
   }),
 }));
 
@@ -101,6 +104,7 @@ describe("sugestoesDoCampo", () => {
         exibicao: "15/03/2027",
         trecho: null,
         daConversa: true,
+        destino: null,
       },
     ]);
   });
@@ -123,5 +127,24 @@ describe("lerTranscricaoPrenatalTela", () => {
       [{ consultaPrenatalId: "c1" }],
       [{ familiaId: "f1" }],
     ]);
+  });
+
+  it("entrevista aberta: traz as confirmadas na conversa; sem a função no banco, abre igual", async () => {
+    const tela = await lerTranscricaoPrenatalTela("c1", "f1", true);
+    expect(confirmadasParaFicha).toHaveBeenCalledWith("f1");
+    expect(tela.confirmadas).toEqual([
+      { id: "c1", campo: "C.sexo_do_bebe", valor: "Menina" },
+    ]);
+
+    confirmadasParaFicha.mockRejectedValueOnce(new Error("funcao_pendente"));
+    const sem = await lerTranscricaoPrenatalTela("c1", "f1", true);
+    expect(sem.confirmadas).toEqual([]);
+  });
+
+  it("entrevista já concluída: não busca confirmadas para preencher", async () => {
+    confirmadasParaFicha.mockClear();
+    const tela = await lerTranscricaoPrenatalTela("c1", "f1", false);
+    expect(confirmadasParaFicha).not.toHaveBeenCalled();
+    expect(tela.confirmadas).toEqual([]);
   });
 });

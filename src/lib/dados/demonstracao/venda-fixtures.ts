@@ -384,5 +384,7 @@ export const GRAVACAO_GRUTA = {
     "Coordenação: No Imersão a visita tem seis horas, então dá para acompanhar a tarde toda.",
     "Juliana: Achei o valor alto, mas faz sentido pelo tempo. Vamos pensar no Imersão.",
     "Diego: Pode mandar a proposta por escrito que a gente decide até sexta.",
+    "Juliana: O médico passou a data provável do parto para daqui a umas semanas, mais perto do fim do ano.",
+    "Diego: E já sabemos que é uma menina.",
   ].join("\n"),
 };

@@ -8,6 +8,7 @@ import {
 } from "@/components/instrumentos";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import type { ProgressoEntrevista } from "@/lib/dados/tipos-operacao";
+import type { SugestaoConfirmada } from "@/lib/dados/tipos-transcricao";
 import { formatarData, formatarTelefone } from "@/lib/formatacao";
 import type { DefinicaoInstrumento } from "@/lib/instrumentos/schema";
 import type { RespostasFormulario } from "@/lib/instrumentos/respostas";
@@ -22,9 +23,11 @@ import {
   type PersistenciaPrenatal,
 } from "@/lib/sync/persistencia-prenatal";
 import { EscolherMedicoDaBase } from "@/modules/medicos/componentes/escolher-medico";
+import { acaoMarcarSugestoesAplicadas } from "@/modules/crm/sessao-venda/acoes-extracao";
 import { acaoConcluirEntrevista } from "../acoes";
 import { camposDeMedico } from "../campos-medico";
 import { PLANO_ENTREVISTA_PRENATAL, pontoDeRetomada } from "../plano-etapas";
+import { preencherConfirmadas } from "../preencher-confirmadas";
 import {
   SugestaoTranscricao,
   type SugestaoDoCampo,
@@ -54,6 +57,14 @@ export interface EntrevistaProps {
    * (PRD 6.3). Aparece em destaque acima do campo; nada entra sem o toque.
    */
   sugestoesTranscricao?: SugestaoDoCampo[];
+  /**
+   * [R6c] O que a pessoa já confirmou na conversa de orientação: ao abrir, os
+   * campos ainda vazios são preenchidos pelo caminho de quem digita, sem
+   * perguntar de novo. Campo que já tem resposta não é sobrescrito.
+   */
+  sugestoesConfirmadas?: SugestaoConfirmada[];
+  /** familia.dpp, "AAAA-MM-DD": o que a família tem hoje (pergunta da R6c). */
+  dppDaFamilia?: string | null;
   coletador: string | null;
   /** Idade gestacional calculada da DPP, "34s2d". */
   idadeGestacional: string | null;
@@ -90,6 +101,8 @@ export function Entrevista({
   progresso,
   sugestoes,
   sugestoesTranscricao = [],
+  sugestoesConfirmadas = [],
+  dppDaFamilia = null,
   coletador,
   idadeGestacional,
   lateral,
@@ -130,10 +143,46 @@ export function Entrevista({
       const marca = locais?.progresso ?? progresso;
       const ponto = pontoDeRetomada(marca);
       etapaRef.current = ponto.etapaInicial + 1;
+      let respostas = locais
+        ? sobreporRascunhos(respostasServidor, locais.respostas)
+        : respostasServidor;
+      // R6c: o que foi confirmado na conversa preenche só campo ainda vazio,
+      // pela fila do aparelho e sem mexer na marca de onde a pessoa parou.
+      // Só o que foi gravado aparece na tela e só isso sai da lista: se o
+      // aparelho não conseguiu gravar, a sugestão volta na próxima abertura.
+      if (sugestoesConfirmadas.length > 0) {
+        const plano = preencherConfirmadas(
+          definicao,
+          respostas,
+          sugestoesConfirmadas,
+        );
+        const resultados = await Promise.allSettled(
+          plano.gravar.map((g) =>
+            persistencia.salvarSemMarca(g.endereco, g.valor),
+          ),
+        );
+        if (cancelado) return;
+        const falhas = new Set(
+          plano.gravar
+            .filter((_, i) => resultados[i]?.status === "rejected")
+            .map((g) => g.id),
+        );
+        const gravadas = sugestoesConfirmadas.filter((c) => !falhas.has(c.id));
+        respostas = preencherConfirmadas(
+          definicao,
+          respostas,
+          gravadas,
+        ).respostas;
+        // entrou no campo ou o campo já tinha resposta: não volta a aparecer
+        if (gravadas.length > 0) {
+          void acaoMarcarSugestoesAplicadas({
+            familiaId,
+            sugestaoIds: gravadas.map((c) => c.id),
+          }).catch(() => undefined);
+        }
+      }
       definirPronto({
-        respostas: locais
-          ? sobreporRascunhos(respostasServidor, locais.respostas)
-          : respostasServidor,
+        respostas,
         etapaInicial: ponto.etapaInicial,
         campoInicial: ponto.campoInicial,
         persistencia,
@@ -223,6 +272,8 @@ export function Entrevista({
             return (
               <SugestaoTranscricao
                 sugestao={sugestao}
+                familiaId={familiaId}
+                dppAtual={dppDaFamilia}
                 aoConfirmar={() =>
                   preencher({ [endereco.campo]: sugestao.valor })
                 }

@@ -37,8 +37,11 @@ import {
 import { reiniciarLojaVenda } from "@/lib/dados/demonstracao/venda";
 import { GRAVACAO_GRUTA } from "@/lib/dados/demonstracao/venda-fixtures";
 import {
+  acaoAtualizarDppDaFamilia,
   acaoBuscarDadosNaTranscricao,
+  acaoConfirmarSugestaoSessao,
   acaoDecidirSugestao,
+  acaoMarcarSugestoesAplicadas,
   acaoGuardarTranscricaoPrenatal,
 } from "./acoes-extracao";
 import { lerExtracaoTela } from "./dados";
@@ -180,7 +183,9 @@ describe("acaoBuscarDadosNaTranscricao", () => {
     const { quadro } = await lerExtracaoTela({
       consultaPrenatalId: consulta.id,
     });
+    // a confirmada na conversa fica; as pendentes foram trocadas pela nova
     expect(quadro?.sugestoes.map((s) => [s.campo, s.valor, s.status])).toEqual([
+      ["A.como_chegou", "instagram", "confirmada"],
       ["C.nome_do_bebe", "Lia", "pendente"],
     ]);
     expect(consultaMarcada().ficha).toEqual(fichaAntes);
@@ -203,7 +208,11 @@ describe("acaoBuscarDadosNaTranscricao", () => {
       ok: false,
       erro: expect.stringMatching(/não respondeu agora/),
     });
-    expect(obterLojaTranscricao().sugestoes).toHaveLength(3);
+    expect(
+      obterLojaTranscricao().sugestoes.filter(
+        (s) => s.consultaPrenatalId === consulta.id,
+      ),
+    ).toHaveLength(5);
   });
 
   it("pedido malformado é recusado antes de qualquer leitura", async () => {
@@ -278,5 +287,137 @@ describe("acaoDecidirSugestao e acaoGuardarTranscricaoPrenatal", () => {
       formulario,
     );
     expect(resultado.erro).toMatch(/Seu acesso não permite/);
+  });
+});
+
+describe("confirmar na família (R6c)", () => {
+  const caminho = `/sessoes-venda/${GRAVACAO_GRUTA.sessaoId}`;
+  const daGruta = (campo: string) =>
+    obterLojaTranscricao().sugestoes.find(
+      (s) => s.sessaoVendaId === GRAVACAO_GRUTA.sessaoId && s.campo === campo,
+    )!;
+  const familiaGruta = () =>
+    obterLoja().familias.find((f) =>
+      obterLojaTranscricao().sugestoes.some(
+        (s) =>
+          s.sessaoVendaId === GRAVACAO_GRUTA.sessaoId && s.familiaId === f.id,
+      ),
+    )!;
+
+  it("confirma na tela da conversa; com a escolha, a DPP da família muda", async () => {
+    ligar(true);
+    const sexo = daGruta("C.sexo_do_bebe");
+    expect(
+      await acaoConfirmarSugestaoSessao({
+        sugestaoId: sexo.id,
+        atualizarDpp: false,
+        caminho,
+      }),
+    ).toEqual({ ok: true, mudou: false });
+    expect(sexo.status).toBe("confirmada");
+
+    const dpp = daGruta("B.data_provavel_do_parto");
+    const antes = familiaGruta().dpp;
+    expect(dpp.valor).not.toBe(antes);
+    expect(
+      await acaoConfirmarSugestaoSessao({
+        sugestaoId: dpp.id,
+        atualizarDpp: true,
+        caminho,
+      }),
+    ).toEqual({ ok: true, mudou: true });
+    expect(familiaGruta().dpp).toBe(dpp.valor);
+  });
+
+  it("as recusas viram frases que dizem o que fazer e nada fica alterado", async () => {
+    ligar(true);
+    const sexo = daGruta("C.sexo_do_bebe");
+    expect(
+      await acaoConfirmarSugestaoSessao({
+        sugestaoId: sexo.id,
+        atualizarDpp: true,
+        caminho,
+      }),
+    ).toEqual({
+      ok: false,
+      erro: expect.stringMatching(/não atualiza o cadastro da família/),
+    });
+    expect(sexo.status).toBe("pendente");
+    expect(
+      await acaoConfirmarSugestaoSessao({
+        sugestaoId: "nao-e-uuid",
+        atualizarDpp: false,
+        caminho,
+      }),
+    ).toEqual({ ok: false, erro: expect.stringMatching(/Não achei/) });
+    expect(
+      await acaoConfirmarSugestaoSessao({
+        sugestaoId: sexo.id,
+        atualizarDpp: false,
+        caminho: "/outra/pagina",
+      }),
+    ).toEqual({ ok: false, erro: expect.stringMatching(/Não achei/) });
+  });
+
+  it("o comercial que não conduziu não confirma", async () => {
+    ligar(true);
+    await entrar("Perfil Teste Comercial");
+    const resultado = await acaoConfirmarSugestaoSessao({
+      sugestaoId: daGruta("C.sexo_do_bebe").id,
+      atualizarDpp: false,
+      caminho,
+    });
+    expect(resultado.ok).toBe(false);
+    expect(daGruta("C.sexo_do_bebe").status).toBe("pendente");
+  });
+
+  it("entrevista: atualizar a DPP da família depois de confirmar; confirmadas marcadas como aplicadas", async () => {
+    ligar(true);
+    const consulta = consultaMarcada();
+    const dpp = obterLojaTranscricao().sugestoes.find(
+      (s) =>
+        s.consultaPrenatalId === consulta.id &&
+        s.campo === "B.data_provavel_do_parto",
+    )!;
+    expect(
+      await acaoAtualizarDppDaFamilia({
+        sugestaoId: dpp.id,
+        familiaId: consulta.familiaId,
+      }),
+    ).toEqual({
+      ok: false,
+      erro: expect.stringMatching(/Confirme a sugestão antes/),
+    });
+    await acaoDecidirSugestao({ sugestaoId: dpp.id, decisao: "confirmada" });
+    expect(
+      await acaoAtualizarDppDaFamilia({
+        sugestaoId: dpp.id,
+        familiaId: consulta.familiaId,
+      }),
+    ).toEqual({ ok: true, mudou: true });
+    expect(
+      obterLojaOperacao().familias.find((f) => f.id === consulta.familiaId)!
+        .dpp,
+    ).toBe(dpp.valor);
+
+    const confirmada = obterLojaTranscricao().sugestoes.find(
+      (s) =>
+        s.consultaPrenatalId === consulta.id &&
+        s.status === "confirmada" &&
+        !s.aplicadaEm,
+    )!;
+    expect(
+      await acaoMarcarSugestoesAplicadas({
+        familiaId: consulta.familiaId,
+        sugestaoIds: [confirmada.id],
+      }),
+    ).toEqual({ ok: true });
+    expect(confirmada.aplicadaEm).toBeTruthy();
+    expect(
+      await acaoMarcarSugestoesAplicadas({
+        familiaId: consulta.familiaId,
+        sugestaoIds: [],
+      }),
+    ).toEqual({ ok: false, erro: expect.any(String) });
   });
 });

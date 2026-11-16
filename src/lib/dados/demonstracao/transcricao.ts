@@ -1,5 +1,7 @@
 import type { Papel } from "@/lib/auth/papeis";
+import { diferencaEmDias } from "@/lib/agenda/datas";
 import type { NivelAutenticacao } from "@/lib/auth/tipos";
+import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import {
   lerDefinicao,
   type DefinicaoInstrumento,
@@ -9,6 +11,7 @@ import { ErroRepositorio } from "../erros";
 import { garantirDemonstracaoPermitida } from "../modo";
 import type {
   CampoExtracao,
+  DecisaoSugestao,
   OrigemExtracao,
   QuadroExtracao,
   StatusSugestao,
@@ -40,6 +43,8 @@ interface SugestaoDemo extends SugestaoExtracao {
   familiaId: string;
   sessaoVendaId: string | null;
   consultaPrenatalId: string | null;
+  aplicadaEm: string | null;
+  familiaAtualizadaEm: string | null;
 }
 
 export interface LojaTranscricao {
@@ -48,6 +53,11 @@ export interface LojaTranscricao {
 }
 
 const CHAVE_GLOBAL = "__kraamzorgLojaTranscricao";
+
+const somarDiasIso = (data: string, dias: number): string =>
+  new Date(Date.parse(`${data}T00:00:00Z`) + dias * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
 
 /** Texto fictício, como o Gemini entrega: uma fala por linha. */
 export const TRANSCRICAO_PRENATAL_DEMO = [
@@ -60,44 +70,110 @@ export const TRANSCRICAO_PRENATAL_DEMO = [
 
 function criarLojaTranscricao(): LojaTranscricao {
   const loja: LojaTranscricao = { prenatal: {}, sugestoes: [] };
-  // Uma consulta marcada ganha transcrição e sugestões pendentes, para a
-  // entrevista mostrar o destaque quando a extração estiver ligada.
-  const consulta = obterLojaOperacao().consultas.find(
-    (c) => c.status === "agendada",
-  );
-  if (!consulta) return loja;
   const agora = new Date().toISOString();
-  loja.prenatal[consulta.id] = {
-    transcricao: TRANSCRICAO_PRENATAL_DEMO,
-    origem: "colada",
-    atualizadoEm: agora,
-  };
-  const pendente = (
+  const nova = (
+    origem: Pick<
+      SugestaoDemo,
+      "familiaId" | "sessaoVendaId" | "consultaPrenatalId"
+    >,
     campo: string,
     valor: string,
     trecho: string,
+    status: StatusSugestao = "pendente",
   ): SugestaoDemo => ({
     id: crypto.randomUUID(),
     campo,
     valor,
     trecho,
-    status: "pendente",
-    origem: "prenatal",
+    status,
+    origem: origem.sessaoVendaId ? "sessao" : "prenatal",
     criadoEm: agora,
-    decididoEm: null,
-    familiaId: consulta.familiaId,
-    sessaoVendaId: null,
-    consultaPrenatalId: consulta.id,
+    decididoEm: status === "pendente" ? null : agora,
+    aplicadaEm: null,
+    familiaAtualizadaEm: null,
+    ...origem,
   });
-  loja.sugestoes.push(
-    pendente("C.sexo_do_bebe", "Menina", "Sabemos, é uma menina."),
-    pendente("C.nome_do_bebe", "Lia", "O nome vai ser Lia."),
-    pendente(
-      "C.endereco_completo",
-      "Alameda Fictícia, 100, Alphaville",
-      "O atendimento vai ser na nossa casa, na Alameda Fictícia, 100, em Alphaville.",
-    ),
+
+  // Uma consulta marcada ganha transcrição e sugestões pendentes, para a
+  // entrevista mostrar o destaque quando a extração estiver ligada.
+  const consulta = obterLojaOperacao().consultas.find(
+    (c) => c.status === "agendada",
   );
+  if (consulta) {
+    loja.prenatal[consulta.id] = {
+      transcricao: TRANSCRICAO_PRENATAL_DEMO,
+      origem: "colada",
+      atualizadoEm: agora,
+    };
+    const daConsulta = {
+      familiaId: consulta.familiaId,
+      sessaoVendaId: null,
+      consultaPrenatalId: consulta.id,
+    };
+    const dpp = obterLojaOperacao().familias.find(
+      (f) => f.id === consulta.familiaId,
+    )?.dpp;
+    loja.sugestoes.push(
+      nova(daConsulta, "C.sexo_do_bebe", "Menina", "Sabemos, é uma menina."),
+      nova(daConsulta, "C.nome_do_bebe", "Lia", "O nome vai ser Lia."),
+      nova(
+        daConsulta,
+        "C.endereco_completo",
+        "Alameda Fictícia, 100, Alphaville",
+        "O atendimento vai ser na nossa casa, na Alameda Fictícia, 100, em Alphaville.",
+      ),
+    );
+    if (dpp) {
+      // outra data da DPP da família: a entrevista mostra a atual e a nova
+      loja.sugestoes.push(
+        nova(
+          daConsulta,
+          "B.data_provavel_do_parto",
+          somarDiasIso(dpp, 7),
+          "Confirmou na última consulta, mas eu prefiro te passar pelo cartão do pré-natal.",
+        ),
+      );
+    }
+    // já confirmada na conversa de orientação, esperando para preencher o DOC 1
+    loja.sugestoes.push(
+      nova(
+        daConsulta,
+        "A.como_chegou",
+        "instagram",
+        "Vi vocês no Instagram.",
+        "confirmada",
+      ),
+    );
+  }
+
+  // A conversa de orientação da Família Teste Gruta (transcrição em venda-
+  // fixtures) também deixa sugestões pendentes: a tela da conversa mostra a
+  // confirmação com a DPP atual e a nova.
+  const gruta = obterLoja().familias.find((f) => f.nome.includes("Gruta"));
+  const sessaoGruta = obterLojaVenda().sessoes.find(
+    (x) => x.familiaId === gruta?.id,
+  );
+  if (gruta?.dpp && sessaoGruta) {
+    const daSessao = {
+      familiaId: gruta.id,
+      sessaoVendaId: sessaoGruta.id,
+      consultaPrenatalId: null,
+    };
+    loja.sugestoes.push(
+      nova(
+        daSessao,
+        "B.data_provavel_do_parto",
+        somarDiasIso(gruta.dpp, 14),
+        "O médico passou a data provável do parto para daqui a umas semanas, mais perto do fim do ano.",
+      ),
+      nova(
+        daSessao,
+        "C.sexo_do_bebe",
+        "Menina",
+        "E já sabemos que é uma menina.",
+      ),
+    );
+  }
   return loja;
 }
 
@@ -129,8 +205,16 @@ export function reiniciarLojaTranscricao(): LojaTranscricao {
 export function camposDaExtracao(
   lista: unknown,
   definicao: DefinicaoInstrumento = DEFINICAO_DOC1,
+  destinos: unknown = null,
 ): CampoExtracao[] {
   if (!Array.isArray(lista)) return [];
+  const destinoDe = (endereco: string): string | null => {
+    if (!destinos || typeof destinos !== "object" || Array.isArray(destinos)) {
+      return null;
+    }
+    const d = (destinos as Record<string, unknown>)[endereco];
+    return typeof d === "string" ? d : null;
+  };
   const campos: CampoExtracao[] = [];
   for (const endereco of lista) {
     if (typeof endereco !== "string") continue;
@@ -145,6 +229,7 @@ export function camposDaExtracao(
           id: campo.id,
           rotulo: campo.rotulo,
           tipo,
+          destino: destinoDe(endereco),
           opcoes:
             "opcoes" in campo
               ? campo.opcoes.map((o) => ({ valor: o.valor, rotulo: o.rotulo }))
@@ -179,7 +264,13 @@ export function criarTranscricaoDemonstracao(
     obterLoja().parametros.find((p) => p.chave === chave)?.valor;
   const ativa = () => parametro("transcricao_extracao_ativa") === true;
   const campos = () =>
-    camposDaExtracao(parametro("transcricao_extracao_campos"));
+    camposDaExtracao(
+      parametro("transcricao_extracao_campos"),
+      DEFINICAO_DOC1,
+      parametro("transcricao_extracao_destinos"),
+    );
+  const destinoDoCampo = (campo: string) =>
+    campos().find((c) => c.campo === campo)?.destino ?? null;
 
   function consulta(consultaId: string) {
     const c = obterLojaOperacao().consultas.find((x) => x.id === consultaId);
@@ -257,7 +348,115 @@ export function criarTranscricaoDemonstracao(
     origem: s.origem,
     criadoEm: s.criadoEm,
     decididoEm: s.decididoEm,
+    sessaoVendaId: s.sessaoVendaId,
+    aplicadaEm: s.aplicadaEm,
+    familiaAtualizadaEm: s.familiaAtualizadaEm,
   });
+
+  /** Quem decide (PRD 6.3): coordenação, diretoria e quem conduziu a sessão de origem. */
+  function verificarDecisao(
+    s: SugestaoDemo | undefined,
+    decisao: StatusSugestao,
+  ): asserts s is SugestaoDemo {
+    if (!s) {
+      autorizar("comercial", "coordenacao", "diretoria");
+      recusar("sugestao_inexistente");
+    }
+    if (s.sessaoVendaId) {
+      autorizar("comercial", "coordenacao", "diretoria");
+      if (!tem("coordenacao", "diretoria")) {
+        pode({ sessaoVendaId: s.sessaoVendaId });
+      }
+    } else pode({ consultaPrenatalId: s.consultaPrenatalId ?? "" });
+    const validas: StatusSugestao[] = ["confirmada", "corrigida", "descartada"];
+    if (!validas.includes(decisao)) recusar("decisao_invalida");
+    if (s.status !== "pendente") recusar("sugestao_decidida");
+  }
+
+  /** Muda o status e, se confirmou ou corrigiu, descarta as outras pendentes do campo. */
+  function decidirConferida(s: SugestaoDemo, decisao: StatusSugestao) {
+    const equipe = !s.sessaoVendaId || tem("coordenacao", "diretoria");
+    s.status = decisao;
+    s.decididoEm = new Date().toISOString();
+    if (decisao === "descartada") return;
+    // campo decidido: as outras pendentes dele, na mesma família, saem
+    const familiaId = familiaDe(s);
+    for (const outra of loja().sugestoes) {
+      if (
+        outra.id !== s.id &&
+        outra.campo === s.campo &&
+        outra.status === "pendente" &&
+        familiaDe(outra) === familiaId &&
+        (equipe || sessaoDe(outra)?.conduzidaPor === contexto.usuarioId)
+      ) {
+        outra.status = "descartada";
+        outra.decididoEm = s.decididoEm;
+      }
+    }
+  }
+
+  async function decidir(sugestaoId: string, decisao: DecisaoSugestao) {
+    const s = loja().sugestoes.find((x) => x.id === sugestaoId);
+    verificarDecisao(s, decisao);
+    decidirConferida(s, decisao);
+  }
+
+  /** privado.extracao_aplicar_dpp, parte que confere: devolve a DPP a gravar. */
+  function conferirDpp(s: SugestaoDemo): string {
+    const familiaId = familiaDe(s);
+    const principal = obterLoja().familias.find((f) => f.id === familiaId);
+    const operacao = obterLojaOperacao().familias.find(
+      (f) => f.id === familiaId,
+    );
+    if (!principal && !operacao) recusar("familia_inexistente");
+    if (principal?.dataNascimento ?? operacao?.dataNascimento) {
+      recusar("nascimento_registrado");
+    }
+    const faixa = parametro("dpp_confirmada_faixa_dias");
+    const limites =
+      faixa && typeof faixa === "object" && !Array.isArray(faixa)
+        ? (faixa as Record<string, unknown>)
+        : {};
+    const antes = typeof limites.antes === "number" ? limites.antes : null;
+    const depois = typeof limites.depois === "number" ? limites.depois : null;
+    if (antes === null || depois === null) {
+      recusar("parametro_ausente", "dpp_confirmada_faixa_dias");
+    }
+    const existe =
+      /^\d{4}-\d{2}-\d{2}$/.test(s.valor) &&
+      !Number.isNaN(Date.parse(`${s.valor}T00:00:00Z`)) &&
+      somarDiasIso(s.valor, 0) === s.valor;
+    if (!existe) recusar("dpp_invalida");
+    const dias = diferencaEmDias(hojeBrasilia(), s.valor);
+    if (dias < -antes || dias > depois) recusar("dpp_fora_da_faixa");
+    return s.valor;
+  }
+
+  /** privado.extracao_aplicar_dpp, parte que grava: devolve se a DPP mudou. */
+  function gravarDpp(s: SugestaoDemo, dpp: string): boolean {
+    const familiaId = familiaDe(s);
+    const principal = obterLoja().familias.find((f) => f.id === familiaId);
+    const operacao = obterLojaOperacao().familias.find(
+      (f) => f.id === familiaId,
+    );
+    const mudou = (principal?.dpp ?? operacao?.dpp) !== dpp;
+    if (mudou) {
+      if (principal) principal.dpp = dpp;
+      if (operacao) operacao.dpp = dpp;
+      const eventos = obterLoja().eventos;
+      eventos.push({
+        id: eventos.reduce((m, e) => Math.max(m, e.id), 0) + 1,
+        familiaId: familiaId ?? "",
+        tipo: "dpp_atualizada",
+        titulo: "Data provável do parto atualizada",
+        restrito: false,
+        criadoEm: new Date().toISOString(),
+        dados: { origem: "transcricao" },
+      });
+    }
+    s.familiaAtualizadaEm ??= new Date().toISOString();
+    return mudou;
+  }
 
   return {
     async obterTranscricaoPrenatal(consultaId) {
@@ -371,6 +570,8 @@ export function criarTranscricaoDemonstracao(
           origem: "sessaoVendaId" in origem ? "sessao" : "prenatal",
           criadoEm: agora,
           decididoEm: null,
+          aplicadaEm: null,
+          familiaAtualizadaEm: null,
           familiaId,
           sessaoVendaId:
             "sessaoVendaId" in origem ? origem.sessaoVendaId : null,
@@ -381,41 +582,62 @@ export function criarTranscricaoDemonstracao(
       return vistos.size;
     },
 
-    async decidirSugestao(sugestaoId, decisao) {
+    decidirSugestao: decidir,
+
+    async confirmarNaSessao(sugestaoId, atualizarDpp) {
       const s = loja().sugestoes.find((x) => x.id === sugestaoId);
-      if (!s) {
-        autorizar("comercial", "coordenacao", "diretoria");
-        recusar("sugestao_inexistente");
+      // quem pode e o estado, antes de qualquer mudança (no banco, a função
+      // inteira desfaz se uma conferência falha)
+      verificarDecisao(s, "confirmada");
+      if (!s.sessaoVendaId) recusar("sugestao_da_consulta");
+      let dpp: string | null = null;
+      if (atualizarDpp) {
+        if (destinoDoCampo(s.campo) !== "familia_dpp") {
+          recusar("sugestao_sem_destino");
+        }
+        dpp = conferirDpp(s);
       }
-      // decide a coordenação, a diretoria e quem conduziu a sessão de origem
-      let equipe = true;
-      if (s.sessaoVendaId) {
-        autorizar("comercial", "coordenacao", "diretoria");
-        equipe = tem("coordenacao", "diretoria");
-        if (!equipe) pode({ sessaoVendaId: s.sessaoVendaId });
-      } else pode({ consultaPrenatalId: s.consultaPrenatalId ?? "" });
-      const validas: StatusSugestao[] = [
-        "confirmada",
-        "corrigida",
-        "descartada",
-      ];
-      if (!validas.includes(decisao)) recusar("decisao_invalida");
-      if (s.status !== "pendente") recusar("sugestao_decidida");
-      s.status = decisao;
-      s.decididoEm = new Date().toISOString();
-      if (decisao === "descartada") return;
-      // campo decidido: as outras pendentes dele, na mesma família, saem
-      const familiaId = familiaDe(s);
-      for (const outra of loja().sugestoes) {
+      decidirConferida(s, "confirmada");
+      return { mudou: dpp ? gravarDpp(s, dpp) : false };
+    },
+
+    async atualizarDppDaFamilia(sugestaoId) {
+      autorizar("coordenacao", "diretoria");
+      const s = loja().sugestoes.find((x) => x.id === sugestaoId);
+      if (!s) recusar("sugestao_inexistente");
+      if (destinoDoCampo(s.campo) !== "familia_dpp") {
+        recusar("sugestao_sem_destino");
+      }
+      if (s.status !== "confirmada") recusar("sugestao_nao_confirmada");
+      const mudou = gravarDpp(s, conferirDpp(s));
+      // o campo da entrevista já foi preenchido por quem confirmou
+      s.aplicadaEm ??= new Date().toISOString();
+      return { mudou };
+    },
+
+    async confirmadasParaFicha(familiaId) {
+      autorizar("coordenacao", "diretoria");
+      if (!ativa()) return [];
+      return loja()
+        .sugestoes.filter(
+          (s) =>
+            s.status === "confirmada" &&
+            !s.aplicadaEm &&
+            familiaDe(s) === familiaId,
+        )
+        .map((s) => ({ id: s.id, campo: s.campo, valor: s.valor }));
+    },
+
+    async marcarAplicadas(familiaId, sugestaoIds) {
+      autorizar("coordenacao", "diretoria");
+      for (const s of loja().sugestoes) {
         if (
-          outra.id !== s.id &&
-          outra.campo === s.campo &&
-          outra.status === "pendente" &&
-          familiaDe(outra) === familiaId &&
-          (equipe || sessaoDe(outra)?.conduzidaPor === contexto.usuarioId)
+          sugestaoIds.includes(s.id) &&
+          s.status === "confirmada" &&
+          !s.aplicadaEm &&
+          familiaDe(s) === familiaId
         ) {
-          outra.status = "descartada";
-          outra.decididoEm = s.decididoEm;
+          s.aplicadaEm = new Date().toISOString();
         }
       }
     },

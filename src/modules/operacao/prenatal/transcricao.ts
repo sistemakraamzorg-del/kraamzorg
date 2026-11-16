@@ -1,6 +1,9 @@
 import "server-only";
 import { obterRepositorios } from "@/lib/dados/fabrica";
-import type { TranscricaoPrenatal } from "@/lib/dados/tipos-transcricao";
+import type {
+  SugestaoConfirmada,
+  TranscricaoPrenatal,
+} from "@/lib/dados/tipos-transcricao";
 import {
   lerExtracaoTela,
   type ExtracaoTela,
@@ -20,6 +23,11 @@ export interface TranscricaoPrenatalTela {
   transcricao: TranscricaoPrenatal | null;
   reuniao: ExtracaoTela;
   doCampo: SugestaoDoCampo[];
+  /**
+   * [R6c] Confirmadas na conversa de orientação que esperam o DOC 1: a
+   * entrevista as preenche, só em campo vazio, quando é aberta.
+   */
+  confirmadas: SugestaoConfirmada[];
 }
 
 /** Só as pendentes de campo ainda liberado viram destaque na entrevista. */
@@ -43,6 +51,7 @@ export function sugestoesDoCampo(extracao: ExtracaoTela): SugestaoDoCampo[] {
       exibicao: exibicaoDaSugestao(s.valor, campo),
       trecho: s.trecho,
       daConversa: s.origem === "sessao",
+      destino: campo.destino ?? null,
     });
   }
   return lista;
@@ -71,5 +80,14 @@ export async function lerTranscricaoPrenatalTela(
   const doCampo = entrevistaAberta
     ? sugestoesDoCampo(await lerExtracaoTela({ familiaId }))
     : [];
-  return { disponivel, transcricao, reuniao, doCampo };
+  let confirmadas: SugestaoConfirmada[] = [];
+  if (entrevistaAberta) {
+    try {
+      const repos = await obterRepositorios();
+      confirmadas = await repos.transcricao.confirmadasParaFicha(familiaId);
+    } catch {
+      confirmadas = []; // sem a 0087 no banco, a entrevista abre igual
+    }
+  }
+  return { disponivel, transcricao, reuniao, doCampo, confirmadas };
 }

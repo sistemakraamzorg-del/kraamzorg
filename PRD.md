@@ -870,6 +870,8 @@ create table nota_fiscal (
 
 A extração por IA lê a transcrição e propõe valores para campos que já existem: sexo e nome do bebê, DPP, endereço e origem da indicação. A idade gestacional nunca é extraída nem gravada: continua calculada pela DPP (6.10, item 7). Nada do que a IA lê vai direto para a ficha. Cada valor vira uma linha de `sugestao_extracao`, aparece destacado ao lado do campo e só é gravado quando a coordenadora (ou quem conduziu a reunião) confirma com um toque; ela também pode corrigir ou descartar. A gravação confirmada passa pelas mesmas funções e validações de quem digita o campo e fica no log com a origem "transcrição". Motivo: uma DPP transcrita errado contaminaria de uma vez a idade gestacional, o alerta das 34 semanas, o check-in e o radar. Origem da regra: recomendação técnica da Drop registrada na ata, não discutida na reunião.
 
+[v4.8, R6c] **Onde a confirmação grava (ações 16 e 17).** O que a pessoa diz na conversa de orientação não é perguntado de novo na entrevista pré-natal, e nada é gravado sem o toque dela. Há dois lugares para confirmar. (1) Na entrevista, o toque em Confirmar preenche o campo do DOC 1 pelo caminho de quem digita; quando o campo é a data provável do parto e ela difere da DPP da família, a coordenação vê a DPP atual e a nova e escolhe também atualizar a DPP da família (`familia.dpp`), numa função própria (`api.atualizar_dpp_da_familia`, coordenação e diretoria, AAL2, com log). Sem essa escolha a DPP da família não muda, como antes. (2) Na tela da conversa de orientação, quem conduziu, a coordenação e a diretoria confirmam cada sugestão. A DPP pode atualizar a família na hora (a mesma regra, com a mesma validação de faixa em `parametro`); os demais campos, e a DPP quando a pessoa prefere, ficam como confirmados e preenchem o DOC 1 quando a entrevista for aberta, só em campo ainda vazio. Atualizar `familia.dpp` é um `update` comum: a pontuação do lead recalcula pelo gatilho e o radar, a idade gestacional e o alerta das 34 semanas leem a coluna, como quando a DPP muda por outro caminho; nenhuma mensagem à família e nenhum estágio muda por isso (6.10, item 3). O endereço e a origem confirmados na conversa não gravam direto na família: o endereço da família é estruturado (logradouro, número, CEP) e entra no contrato e na visita, e a origem do lead é a atribuição do marketing e fica sem acesso para a coordenação (13); os dois ficam confirmados para a entrevista. O destino de cada campo mora em `parametro.transcricao_extracao_destinos`.
+
 ```sql
 create type status_sugestao as enum ('pendente','confirmada','corrigida','descartada');   -- [v4.8]
 create table sugestao_extracao (                -- [v4.8] valor proposto pela IA a partir de uma transcrição; nunca é a ficha
@@ -883,6 +885,8 @@ create table sugestao_extracao (                -- [v4.8] valor proposto pela IA
   status status_sugestao not null default 'pendente',
   decidido_por uuid references perfil(id),
   decidido_em timestamptz,
+  aplicada_em timestamptz,                      -- [v4.8, R6c] confirmada que já entrou no DOC 1 (nula: ainda espera a entrevista ser aberta)
+  familia_atualizada_em timestamptz,            -- [v4.8, R6c] quando a DPP confirmada atualizou familia.dpp
   check ((sessao_venda_id is null) <> (consulta_prenatal_id is null))
 );
 ```
@@ -1473,6 +1477,7 @@ Chave nova com esses prefixos nasce restrita por gatilho. Ficam de fora, e segue
 - `designacao_oferta_app_ativa`: padrão falso (6.5, O-21).
 - `coordenacao_clinica_telefone`: já existe (0053), vazio no seed. Telefone da coordenadora em E.164, usado no botão de ligar do alerta clínico e como destino dos avisos internos a ela (reunião agendada, 34 semanas, evolução entregue). Vazio, o aviso por WhatsApp não sai, os outros canais saem e nada quebra. Valor real só em produção, nunca no repositório.
 - `transcricao_extracao_ativa`: padrão falso. `transcricao_extracao_campos`: lista dos campos que a extração pode sugerir (sexo do bebê, nome do bebê, DPP, endereço, origem). Nenhum campo clínico entra nessa lista sem aprovação da Edilaine (6.3, L-06).
+- `transcricao_extracao_destinos`: [v4.8, R6c] objeto "bloco.campo" para destino na família quando a pessoa confirma na conversa ou escolhe atualizar; hoje só `B.data_provavel_do_parto` para `familia_dpp`. Campo que não está aí fica só para o DOC 1. `dpp_confirmada_faixa_dias`: [v4.8, R6c] faixa aceita para a DPP confirmada atualizar a família, em dias antes e depois de hoje (`antes` 60, `depois` 300, os mesmos da ficha do pedido, 0051).
 - `pesquisa_envio_automatico`: padrão verdadeiro. Ligado, a pesquisa sai sozinha quando o pós-venda abre, se houver texto aprovado; desligado ou sem texto aprovado, vale a tarefa humana de antes (7.4, C-45).
 - `notificacao_areas`: lista das áreas de notificação (comercial, operação, assistencial, financeiro, pós-venda, sistema e as que vierem), com o rótulo e a marca de clínica, que não se desliga (6.7).
 - `comercial_resposta_no_app`: o padrão passa a verdadeiro (D-29, C-19).
@@ -2325,7 +2330,7 @@ Implementadas por RLS no banco. Filtro na aplicação é complemento, nunca a de
 | Informação | Comercial | Enfermeira | Financeiro | Marketing | Coordenação | Diretoria |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
 | Lead e origem | Total | sem acesso | sem acesso | Agregado | sem acesso | Total |
-| Ficha comercial | Total | sem acesso | Leitura | Agregado | Leitura | Total |
+| Ficha comercial | Total | sem acesso | Leitura | Agregado | Leitura [v4.8, R6c] (exceção: só a DPP, pela confirmação da extração, `api.atualizar_dpp_da_familia`) | Total |
 | Conversas do WhatsApp e handoffs | Total | sem acesso | sem acesso | sem acesso | Total | Total |
 | Sessão de venda gravada | Quem conduziu | sem acesso | sem acesso | sem acesso | Quem conduziu | Total |
 | Dados de contrato (CPF, endereço) | Total | sem acesso | Total | sem acesso | sem acesso | Total |
@@ -3063,6 +3068,7 @@ Cada item entra no sistema com o padrão indicado e parametrizado. A coluna "Que
 | O-24 [v4.8, R6c] | Etiquetas de assinatura e pagamento para a coordenação | Reunião de 10/11: a coordenação pediu para ver o que falta discriminado no cartão; o capítulo 13 nega a ela contrato e cobrança; a ata não disse se o estado basta | A coordenação recebe só o estado (assinado sim ou não, pago sim ou não), sem valor, forma de pagamento, parcelas, link ou documento; contrato e cobrança seguem fechados a ela [confirmar: Leonardo e Edilaine] | Leonardo e Edilaine |
 
 | O-25 [v4.8, R6c] | Editor de colunas do quadro de vendas (ação 10): alcance e nomes | A ata pede colunas customizáveis para acrescentar e remover etapas sem desenvolvimento, mas não diz se renomear a coluna vale nas outras telas, se criar etapa de verdade (enum e regras de passagem) entra nesse pedido, nem se o quadro de entrada (pipeline 1) entra | Só exibição: nenhuma etapa nova no banco; todo estágio sempre em uma coluna; o nome vale no quadro, na Lista e na Tabela; os dois quadros usam o mesmo editor; nome com até 40 caracteres (`pipeline_colunas_rotulo_max`) [confirmar: Leonardo] | Leonardo |
+| O-26 [v4.8, R6c] | Onde a confirmação da extração grava na família | Reunião de 10/11: dado dito na conversa de orientação não deve ser perguntado de novo na entrevista; a ata não disse se a DPP confirmada atualiza a DPP da família, nem como endereço e origem entram na ficha | DPP: atualiza a família só quando a coordenação ou a diretoria escolhe, na entrevista ou na tela da conversa, com a DPP atual e a nova à vista (`api.atualizar_dpp_da_familia`; sem a escolha, só o DOC 1). Quem conduziu a conversa e é do comercial também pode, pela tela da conversa. Endereço e origem: confirmados e guardados para o DOC 1, sem gravar em `familia` (endereço estruturado; origem sem acesso para a coordenação e com mapeamento perdido do "Instagram") [confirmar: Edilaine e Leonardo, se a DPP confirmada deve atualizar a família; Leonardo, se endereço e origem devem gravar direto e com que formato e mapeamento; quem decide quando a DPP da família muda depois de um alerta já disparado] | Edilaine e Leonardo |
 
 ---
 

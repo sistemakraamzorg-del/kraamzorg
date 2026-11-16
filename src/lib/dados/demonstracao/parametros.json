@@ -524,6 +524,16 @@
     "descricao": "[v4.8] PRD 6.3: campos da entrevista pré-natal (DOC 1) que a extração pode sugerir, como \"bloco.campo\". Nenhum campo clínico entra sem aprovação da Edilaine. A idade gestacional nunca entra: é calculada pela DPP."
   },
   {
+    "chave": "transcricao_extracao_destinos",
+    "valor": { "B.data_provavel_do_parto": "familia_dpp" },
+    "descricao": "[v4.8, R6c] PRD 6.3: para onde, além do DOC 1, a sugestão confirmada pode ir na família, como \"bloco.campo\": \"destino\". Hoje só a data provável do parto, para familia.dpp. Campo que não está aqui só vai para o DOC 1. Endereço e origem ficam de fora de propósito (O-24)."
+  },
+  {
+    "chave": "dpp_confirmada_faixa_dias",
+    "valor": { "antes": 60, "depois": 300 },
+    "descricao": "[v4.8, R6c] PRD 6.3: faixa aceita para a DPP confirmada atualizar familia.dpp, em dias antes e depois de hoje. Os mesmos limites da ficha do pedido (0051)."
+  },
+  {
     "chave": "validador_listas",
     "valor": {
       "escassez": [
