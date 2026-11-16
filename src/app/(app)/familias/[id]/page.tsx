@@ -26,6 +26,7 @@ import { PainelComercial } from "@/modules/crm/ficha/componentes/painel-comercia
 import { PainelConversas } from "@/modules/crm/ficha/componentes/painel-conversas";
 import { PainelPessoas } from "@/modules/crm/ficha/componentes/painel-pessoas";
 import {
+  obterAudiosDaFamiliaTela,
   obterConversaDaFamilia,
   obterDadosContratoTela,
   obterFichaTela,
@@ -37,6 +38,7 @@ import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import { BotaoArteBoasVindas } from "@/modules/crm/arte-boas-vindas/botao-arte";
 import { obterTextosArte } from "@/modules/crm/arte-boas-vindas/dados";
 import { MedicosDaFamilia } from "@/modules/medicos/componentes/escolher-medico";
+import { AudiosDoAtendimento } from "@/modules/assistencial/evolucao/componentes/audios-do-atendimento";
 
 // Título sem nome de família (DESIGN.md, microcopy 11).
 export const metadata: Metadata = { title: "Ficha da família · Kraamzorg OS" };
@@ -83,6 +85,9 @@ export default async function PaginaFicha({
   );
   const veDadosContrato = tem("comercial", "financeiro", "diretoria");
   const veConversas = tem("comercial", "coordenacao", "diretoria");
+  // PRD 6.5: o áudio de fechamento fica no prontuário e a coordenação e a
+  // diretoria escutam pela ficha do cliente. A função do banco pede AAL2.
+  const veAudios = tem("coordenacao", "diretoria") && sessao.aal === "aal2";
   const podeEditarComercial = tem("comercial", "diretoria");
   const podeReverterFreio = tem("coordenacao", "diretoria");
   const contato =
@@ -126,7 +131,11 @@ export default async function PaginaFicha({
   const abas: AbaFicha[] = [{ chave: "tempo", rotulo: "Linha do tempo" }];
   if (vePainelComercial) abas.push({ chave: "comercial", rotulo: "Comercial" });
   if (veConversas) abas.push({ chave: "conversas", rotulo: "Conversas" });
+  if (veAudios) abas.push({ chave: "audios", rotulo: "Áudios do atendimento" });
   const aba = abas.some((a) => a.chave === abaPedida) ? abaPedida! : "tempo";
+  // A leitura dos áudios é auditada: só roda com a aba aberta.
+  const audios =
+    veAudios && aba === "audios" ? await obterAudiosDaFamiliaTela(id) : null;
   // Freio puxado (qualquer estado sensível): a tela da família perde os
   // tons de apoio e as ilustrações (PRD 20.2 [v4.4], regra 3).
   const semTom = ficha.estadoSensivel !== "normal";
@@ -262,6 +271,27 @@ export default async function PaginaFicha({
                         ) : null
                       }
                     />
+                  </CardBody>
+                </Card>
+              ) : null}
+              {aba === "audios" && veAudios ? (
+                <Card>
+                  <CardHead titulo="Áudios do atendimento" />
+                  <CardBody>
+                    {audios ? (
+                      <AudiosDoAtendimento
+                        embutido
+                        dados={audios}
+                        podeTranscrever={
+                          tem("coordenacao") && audios.transcricaoAtiva
+                        }
+                      />
+                    ) : (
+                      <p className="text-corpo text-texto-2">
+                        Não foi possível abrir os áudios agora. Tente de novo em
+                        instantes.
+                      </p>
+                    )}
                   </CardBody>
                 </Card>
               ) : null}

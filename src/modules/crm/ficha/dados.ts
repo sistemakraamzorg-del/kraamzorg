@@ -6,6 +6,7 @@ import { obterRepositorios } from "@/lib/dados/fabrica";
 import { quemConduzAConversa } from "@/modules/agente/formatacao";
 import { modoDados } from "@/lib/dados/modo";
 import type { CartaoOportunidade, Ficha } from "@/lib/dados/tipos";
+import type { AudiosDoAtendimento } from "@/lib/dados/tipos-evolucao";
 import {
   hojeBrasilia,
   textoIdadeGestacional,
@@ -457,4 +458,17 @@ export async function obterFreioDesfazerSegundos(): Promise<number> {
 export async function obterPapeisSessao(): Promise<readonly string[]> {
   const sessao = await obterSessao();
   return sessao?.papeis ?? [];
+}
+
+/**
+ * Áudios do atendimento da família, para a aba da ficha (0080, PRD 6.5):
+ * concluído ou em curso. A leitura é auditada no banco, por isso só roda com
+ * a aba aberta. Nulo quando a leitura não respondeu (a aba diz isso em vez
+ * de afirmar que não há áudio).
+ */
+export async function obterAudiosDaFamiliaTela(
+  familiaId: string,
+): Promise<AudiosDoAtendimento | null> {
+  const { evolucoes } = await obterRepositorios();
+  return evolucoes.audiosDaFamilia(familiaId).catch(() => null);
 }

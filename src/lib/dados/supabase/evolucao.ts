@@ -309,6 +309,7 @@ export function audiosDoBanco(valor: Json): AudiosDoAtendimento {
         duracaoSeg: numeroOuNulo(au.duracao_seg),
         status: (texto(au.status) ?? "pendente") as AudioDoAtendimento["status"],
         criadoEm: texto(au.criado_em) ?? "",
+        ...(typeof au.em_curso === "boolean" ? { emCurso: au.em_curso } : {}),
         transcricao: texto(au.transcricao),
       };
     }),
@@ -374,6 +375,11 @@ export function criarEvolucaoSupabase(
         await chamar("audios_do_acompanhamento", {
           p_acompanhamento_id: acompanhamentoId,
         }),
+      );
+    },
+    async audiosDaFamilia(familiaId) {
+      return audiosDoBanco(
+        await chamar("audios_da_familia", { p_familia_id: familiaId }),
       );
     },
     async iniciarTranscricaoAudio(audioId) {

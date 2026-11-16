@@ -1089,6 +1089,8 @@ select set_eq(
             ('api.avaliacoes_enfermeira'), ('api.prenatal_marcar_nao_realizada'),
             -- R6, frente assistencial (0074)
             ('api.audios_do_acompanhamento'), ('api.iniciar_transcricao_audio'), ('api.gravar_transcricao_audio'),
+            -- 0080 (R6b, ação 34): áudios do atendimento pela ficha do cliente
+            ('api.audios_da_familia'),
             -- 0076 (R6, ação 12): um número, vários atendentes
             ('api.transferir_conversa'), ('api.registrar_resposta_conversa'),
             ('api.atendimento_conversas'), ('api.atendimento_conversa'),

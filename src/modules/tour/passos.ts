@@ -314,7 +314,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   "/familias": {
     titulo: "Clientes",
     serve:
-      "A lista das clientes pelo nome completo da paciente, em ordem alfabética. A ficha da família junta a linha do tempo, a parte comercial e as conversas.",
+      "A lista das clientes pelo nome da paciente. A ficha junta linha do tempo, comercial, conversas e, para coordenação e diretoria, os áudios do atendimento.",
     fazer: [
       "Busque pelo nome da paciente ou pelo telefone",
       "Use os filtros Gestando, Em atendimento ou Com freio",

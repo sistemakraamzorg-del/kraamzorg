@@ -257,6 +257,11 @@ export interface EvolucaoRepositorio {
   ): Promise<AvisoEvolucao | null>;
   /** Áudios gravados nas visitas do acompanhamento, com leitura auditada (0074). */
   audios(acompanhamentoId: string): Promise<AudiosDoAtendimento>;
+  /**
+   * Áudios de todos os acompanhamentos da família, inclusive o que está em
+   * curso, para a ficha do cliente (0080). Só coordenação e diretoria.
+   */
+  audiosDaFamilia(familiaId: string): Promise<AudiosDoAtendimento>;
   /** Abre a transcrição: recusa com `transcricao_audio_ativa` desligado (L-04). */
   iniciarTranscricaoAudio(audioId: string): Promise<{ arquivoPath: string }>;
   /** Guarda a transcrição; texto nulo marca a falha do provedor. */
@@ -297,6 +302,8 @@ export interface AudioDoAtendimento {
   duracaoSeg: number | null;
   status: "pendente" | "transcrevendo" | "transcrito" | "erro";
   criadoEm: string;
+  /** Atendimento ainda em curso; só a lista da ficha (0080) informa. */
+  emCurso?: boolean;
   /** Só vem com `transcricao_audio_ativa` ligado (L-04). */
   transcricao: string | null;
 }

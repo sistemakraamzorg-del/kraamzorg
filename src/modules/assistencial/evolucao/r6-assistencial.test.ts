@@ -37,7 +37,9 @@ import {
   obterLojaEvolucao,
   reiniciarLojaEvolucao,
 } from "@/lib/dados/demonstracao/evolucao";
+import { obterLoja } from "@/lib/dados/demonstracao/loja";
 import { obterRepositorios } from "@/lib/dados/fabrica";
+import { obterAudiosDaFamiliaTela } from "@/modules/crm/ficha/dados";
 import { audiosDoBanco, avisoDoBanco } from "@/lib/dados/supabase/evolucao";
 import {
   contarEvolucoesProntasParaEnviar,
@@ -353,6 +355,73 @@ describe("ações 34 e 35: áudio do atendimento e transcrição desligada", () 
     expect(buscar).not.toHaveBeenCalled();
   });
 
+  it("R6b: a ficha do cliente lista os áudios da família, o concluído e o em curso", async () => {
+    reiniciarLojaAssistencial();
+    await entrar("Perfil Teste Enfermeira");
+    const visita = obterLojaAssistencial().visitas.find(
+      (v) => v.diaNumero === 4 && v.estado === "iniciada",
+    )!;
+    const caminho = `visitas/${visita.id}/${crypto.randomUUID()}.webm`;
+    await (
+      await criarArmazenamentoAudio()
+    ).guardar(caminho, new Uint8Array([9, 9]), "audio/webm");
+    const { assistencial } = await obterRepositorios();
+    const { id } = await assistencial.registrarAudio(visita.id, caminho, 30);
+
+    const aurora = obterLoja().familias.find(
+      (f) => f.nome === "Família Teste Aurora",
+    )!;
+    const bruma = obterLoja().familias.find(
+      (f) => f.nome === "Família Teste Bruma",
+    )!;
+    for (const perfil of [
+      "Perfil Teste Coordenacao",
+      "Perfil Teste Diretoria",
+    ]) {
+      await entrar(perfil);
+      const { evolucoes } = await obterRepositorios();
+      const lista = await evolucoes.audiosDaFamilia(aurora.id);
+      expect(lista.transcricaoAtiva).toBe(false);
+      expect(lista.audios.map((a) => a.diaNumero)).toEqual([1, 2, 4]);
+      expect(lista.audios.map((a) => a.emCurso)).toEqual([false, false, true]);
+      expect(lista.audios.find((a) => a.id === id)?.visitaId).toBe(visita.id);
+      expect(lista.audios.every((a) => a.transcricao === null)).toBe(true);
+      // Sem áudio gravado: lista vazia, não erro.
+      expect((await evolucoes.audiosDaFamilia(bruma.id)).audios).toEqual([]);
+      await expect(
+        evolucoes.audiosDaFamilia("00000000-0000-4000-8000-00000000dead"),
+      ).rejects.toThrow(/audio:familia_inexistente/);
+    }
+    reiniciarLojaAssistencial();
+  });
+
+  it("R6b: só coordenação e diretoria listam os áudios pela ficha; a enfermeira segue pela evolução", async () => {
+    const aurora = obterLoja().familias.find(
+      (f) => f.nome === "Família Teste Aurora",
+    )!;
+    for (const perfil of [
+      "Perfil Teste Enfermeira",
+      "Perfil Teste Comercial",
+      "Perfil Teste Financeiro",
+    ]) {
+      await entrar(perfil);
+      const { evolucoes } = await obterRepositorios();
+      await expect(evolucoes.audiosDaFamilia(aurora.id)).rejects.toThrow();
+    }
+  });
+
+  it("R6b: a ficha só abre a leitura dos áudios na aba, e a tela diz quando a leitura falha", async () => {
+    const aurora = obterLoja().familias.find(
+      (f) => f.nome === "Família Teste Aurora",
+    )!;
+    await entrar("Perfil Teste Coordenacao");
+    expect(
+      (await obterAudiosDaFamiliaTela(aurora.id))?.audios.length,
+    ).toBeGreaterThan(0);
+    await entrar("Perfil Teste Comercial");
+    expect(await obterAudiosDaFamiliaTela(aurora.id)).toBeNull();
+  });
+
   it("quem não é da assistência não lista os áudios", async () => {
     await entrar("Perfil Teste Comercial");
     const { evolucoes } = await obterRepositorios();
@@ -474,6 +543,7 @@ describe("ações 34 e 35: áudio do atendimento e transcrição desligada", () 
             duracao_seg: 75,
             status: "pendente",
             criado_em: "2026-11-03T15:00:00Z",
+            em_curso: true,
             transcricao: null,
           },
         ],
@@ -490,6 +560,7 @@ describe("ações 34 e 35: áudio do atendimento e transcrição desligada", () 
           duracaoSeg: 75,
           status: "pendente",
           criadoEm: "2026-11-03T15:00:00Z",
+          emCurso: true,
           transcricao: null,
         },
       ],
