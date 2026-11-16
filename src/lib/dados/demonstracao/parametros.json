@@ -402,7 +402,12 @@
         "visivel": true
       }
     ],
-    "descricao": "Colunas do quadro Venda e pré-atendimento, na ordem em que aparecem: estágios que cada uma agrupa, rótulo e se aparece (PRD 7.2). A diretoria muda a ordem e esconde coluna em Configurações, Colunas de vendas. Só muda a exibição: criar etapa continua pedindo migration."
+    "descricao": "Colunas do quadro Venda e pré-atendimento, na ordem em que aparecem: estágios que cada uma agrupa, rótulo e se aparece (PRD 7.2). A diretoria cria, renomeia, junta, separa, remove, reordena e esconde coluna em Configurações, Colunas de vendas. Só muda a exibição: todo estágio fica em uma coluna, e criar etapa de verdade continua pedindo migration."
+  },
+  {
+    "chave": "pipeline_colunas_rotulo_max",
+    "valor": 40,
+    "descricao": "Tamanho máximo, em caracteres, do nome de uma coluna dos quadros de vendas (PRD 6.8 [v4.8, R6c]). Vale no editor de Configurações, Colunas de vendas, e na gravação pelo banco."
   },
   {
     "chave": "plantao_telefones",

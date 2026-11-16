@@ -6,7 +6,7 @@ import { FolhaLupa } from "@/components/ilustracoes";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import type { Papel } from "@/lib/auth/papeis";
-import type { EstagioP2, NumeroPipeline } from "@/lib/dados/tipos";
+import type { NumeroPipeline } from "@/lib/dados/tipos";
 import { acaoTransicionar } from "../acoes";
 import { estadoInicialPipeline } from "../estado-acoes";
 import { etapaDentroDaColuna, rotuloColuna } from "../colunas";
@@ -54,7 +54,7 @@ export function QuadroPipeline({
   pipeline: NumeroPipeline;
   cartoes: CartaoPipelineTela[];
   papeis: readonly Papel[];
-  /** Colunas de exibição do pipeline 2 (`parametro.pipeline_colunas`), já consertadas. */
+  /** Colunas de exibição do quadro (`parametro.pipeline_colunas` e `pipeline_colunas_p1`), já consertadas. */
   colunas?: readonly ColunaConfig[];
 }) {
   const campo = pipeline === 1 ? "estagioP1" : "estagioP2";
@@ -102,19 +102,22 @@ export function QuadroPipeline({
   // Revisão 1 (15/10): a coluna de sessão não realizada leva quem tem
   // situação (regra em sessao-nao-realizada.ts), logo depois de "Sessão
   // agendada". Não é estágio do banco: não recebe cartão arrastado.
-  // Pipeline 2: as colunas vêm do parâmetro e podem juntar estágios.
-  const definicoes: { estagios: readonly Estagio[]; rotulo: string; visivel: boolean }[] =
-    pipeline === 2 && colunas
-      ? colunas.map((c) => ({
-          estagios: c.estagios,
-          rotulo: rotuloColuna(c),
-          visivel: c.visivel,
-        }))
-      : (pipeline === 1 ? ORDEM_P1 : ORDEM_P2).map((estagio) => ({
-          estagios: [estagio],
-          rotulo: rotuloEstagio(pipeline, estagio),
-          visivel: true,
-        }));
+  // As colunas vêm do parâmetro e podem juntar estágios (PRD 7.2, R6c).
+  const definicoes: {
+    estagios: readonly Estagio[];
+    rotulo: string;
+    visivel: boolean;
+  }[] = colunas
+    ? colunas.map((c) => ({
+        estagios: c.estagios,
+        rotulo: rotuloColuna(c),
+        visivel: c.visivel,
+      }))
+    : (pipeline === 1 ? ORDEM_P1 : ORDEM_P2).map((estagio) => ({
+        estagios: [estagio],
+        rotulo: rotuloEstagio(pipeline, estagio),
+        visivel: true,
+      }));
   const grupos: GrupoQuadro[] = [];
   for (const definicao of definicoes) {
     const doGrupo = efetivos.filter(
@@ -134,7 +137,10 @@ export function QuadroPipeline({
         cartoes: doGrupo,
       });
     }
-    if (pipeline === 1 && definicao.estagios[0] === "sessao_venda_agendada") {
+    if (
+      pipeline === 1 &&
+      definicao.estagios.includes("sessao_venda_agendada" as Estagio)
+    ) {
       grupos.push({
         estagio: CHAVE_SESSAO_NAO_REALIZADA,
         estagios: [],
@@ -238,9 +244,12 @@ export function QuadroPipeline({
               arrastando.anterior,
             ).tipo !== "recusado";
           const n = grupo.cartoes.length;
+          // Só a coluna que é o Atendimento liberado e nada mais recolhe: se a
+          // diretoria juntar outra etapa a ela, os cartões da outra aparecem.
           const recolhida =
             pipeline === 2 &&
-            grupo.estagios.includes("atendimento_liberado") &&
+            grupo.estagios.length === 1 &&
+            grupo.estagios[0] === "atendimento_liberado" &&
             !liberadosAbertos;
           const por = (k: string) =>
             grupo.cartoes.filter((c) => c.classificacao === k).length;
@@ -294,14 +303,14 @@ export function QuadroPipeline({
                   </p>
                   <Link
                     href="/familias?fase=atendimento"
-                    className="min-h-toque lg:min-h-6 font-semibold underline underline-offset-4"
+                    className="min-h-toque font-semibold underline underline-offset-4 lg:min-h-6"
                   >
                     Ver no Atendimento
                   </Link>
                   <button
                     type="button"
                     onClick={() => definirLiberadosAbertos(true)}
-                    className="min-h-toque lg:min-h-6 text-left underline underline-offset-4"
+                    className="min-h-toque text-left underline underline-offset-4 lg:min-h-6"
                   >
                     Mostrar os cartões aqui
                   </button>
@@ -346,15 +355,11 @@ export function QuadroPipeline({
                       cartao={cartao}
                       pipeline={pipeline}
                       papeis={papeis}
-                      etapaNaColuna={
-                        pipeline === 2
-                          ? etapaDentroDaColuna(
-                              cartao.estagioP2,
-                              grupo.estagios as readonly EstagioP2[],
-                              grupo.rotulo,
-                            )
-                          : null
-                      }
+                      etapaNaColuna={etapaDentroDaColuna(
+                        cartao[campo] as Estagio | null,
+                        grupo.estagios,
+                        grupo.rotulo,
+                      )}
                       aoAbrir={() => definirDetalheId(cartao.oportunidadeId)}
                     />
                   </div>

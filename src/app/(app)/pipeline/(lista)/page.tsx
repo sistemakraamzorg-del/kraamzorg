@@ -111,8 +111,8 @@ export default async function PaginaPipeline({
   };
 
   let cartoes: CartaoPipelineTela[] = [];
-  // Colunas de exibição do quadro 2 (PRD 7.2 [v4.8]); a leitura nunca falha.
-  let colunasP2: ColunaConfig[] | undefined;
+  // Colunas de exibição dos quadros 1 e 2 (PRD 7.2 [v4.8, R6c]); a leitura nunca falha.
+  let colunasQuadro: ColunaConfig[] | undefined;
   let regioes: Awaited<
     ReturnType<
       Awaited<
@@ -135,11 +135,11 @@ export default async function PaginaPipeline({
           ? usuarios.listarUsuarios().catch(() => [])
           : Promise.resolve([]);
       let listaUsuarios: Awaited<typeof usuariosP>;
-      [cartoes, regioes, listaUsuarios, colunasP2] = await Promise.all([
+      [cartoes, regioes, listaUsuarios, colunasQuadro] = await Promise.all([
         listarPipelineTela(filtro),
         configuracoes.listarRegioes(),
         usuariosP,
-        pipeline === 2 ? lerColunasPipeline() : undefined,
+        lerColunasPipeline(pipeline),
       ]);
       if (visao !== "kanban") {
         for (const u of listaUsuarios) nomesResponsaveis.set(u.id, u.nome);
@@ -302,7 +302,7 @@ export default async function PaginaPipeline({
                 cartoes,
                 nomesResponsaveis,
                 localidade,
-                colunasP2,
+                colunasQuadro,
               ),
               visao === "lista" ? "etapa" : ordem,
               visao === "lista" ? "asc" : direcao,
@@ -325,7 +325,7 @@ export default async function PaginaPipeline({
                 pipeline={pipeline}
                 cartoes={cartoes}
                 papeis={sessao.papeis}
-                colunas={colunasP2}
+                colunas={colunasQuadro}
               />
             </div>
             <GraficosPipeline cartoes={cartoes} pipeline={pipeline} />
