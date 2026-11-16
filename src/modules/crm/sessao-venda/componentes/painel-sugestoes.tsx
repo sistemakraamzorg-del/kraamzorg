@@ -11,8 +11,10 @@ import type {
   QuadroExtracao,
   StatusSugestao,
 } from "@/lib/dados/tipos-transcricao";
+import { formatarData } from "@/lib/formatacao";
 import {
   acaoBuscarDadosNaTranscricao,
+  acaoConfirmarSugestaoSessao,
   acaoDecidirSugestao,
 } from "../acoes-extracao";
 import { exibicaoDaSugestao } from "../extracao";
@@ -20,9 +22,13 @@ import { exibicaoDaSugestao } from "../extracao";
 /**
  * Dados que a IA achou na transcrição de uma reunião (R6, ações 16 e 17;
  * PRD 6.3, D-30). Tudo aqui é sugestão: o valor só entra na ficha quando a
- * pessoa confirma, na entrevista pré-natal, ao lado do campo. Com a extração
- * desligada (parametro.transcricao_extracao_ativa) ou sem a chave da IA, o
- * painel diz o que falta e a transcrição segue funcionando.
+ * pessoa confirma. Na consulta pré-natal, a confirmação é na entrevista, ao
+ * lado do campo. Na conversa de orientação (R6c), quem conduziu, a coordenação
+ * e a diretoria confirmam aqui mesmo: a DPP pode atualizar a DPP da família,
+ * com a atual e a nova à vista; o resto fica confirmado e preenche a
+ * entrevista quando ela for aberta. Endereço e origem não gravam na família.
+ * Com a extração desligada (parametro.transcricao_extracao_ativa) ou sem a
+ * chave da IA, o painel diz o que falta e a transcrição segue funcionando.
  */
 
 const ROTULO_STATUS: Record<StatusSugestao, string> = {
@@ -52,6 +58,7 @@ export function PainelSugestoes({
   caminho,
   entrevistaHref,
   podeBuscar = true,
+  dppDaFamilia = null,
 }: {
   origem: OrigemPainel;
   /** null: o banco ainda não tem a extração; a tela segue sem ela. */
@@ -64,6 +71,8 @@ export function PainelSugestoes({
   entrevistaHref?: string;
   /** Falso quando a entrevista já foi concluída: nada novo para preencher. */
   podeBuscar?: boolean;
+  /** A DPP que a família tem hoje, "AAAA-MM-DD", para comparar com a sugerida. */
+  dppDaFamilia?: string | null;
 }) {
   const roteador = useRouter();
   const [buscando, definirBuscando] = React.useState(false);
@@ -114,6 +123,31 @@ export function PainelSugestoes({
     }
   }
 
+  async function confirmar(sugestaoId: string, atualizarDpp: boolean) {
+    definirDecidindo(sugestaoId);
+    definirAviso(null);
+    try {
+      const resultado = await acaoConfirmarSugestaoSessao({
+        sugestaoId,
+        atualizarDpp,
+        caminho,
+      });
+      if (!resultado.ok) {
+        definirAviso({ tipo: "erro", texto: resultado.erro });
+        return;
+      }
+      definirAviso({
+        tipo: "sucesso",
+        texto: atualizarDpp
+          ? "Confirmada. A DPP da família foi atualizada."
+          : "Confirmada. O dado entra na entrevista pré-natal quando ela for aberta.",
+      });
+      roteador.refresh();
+    } finally {
+      definirDecidindo(null);
+    }
+  }
+
   async function descartar(sugestaoId: string) {
     definirDecidindo(sugestaoId);
     definirAviso(null);
@@ -131,6 +165,7 @@ export function PainelSugestoes({
   }
 
   const pendentes = quadro.sugestoes.filter((s) => s.status === "pendente");
+  const daConversa = "sessaoVendaId" in origem;
 
   return (
     <div className="flex flex-col gap-4" data-painel-sugestoes>
@@ -212,7 +247,29 @@ export function PainelSugestoes({
                     Na transcrição: “{s.trecho}”
                   </p>
                 ) : null}
-                {pendente ? (
+                {!pendente && s.status === "confirmada" && daConversa ? (
+                  <p className="text-apoio text-texto-2 break-words">
+                    {s.familiaAtualizadaEm
+                      ? "A DPP da família foi atualizada com esta data."
+                      : s.aplicadaEm
+                        ? "Já está na entrevista pré-natal."
+                        : "Entra na entrevista pré-natal quando ela for aberta."}
+                  </p>
+                ) : null}
+                {pendente && daConversa ? (
+                  <ConfirmarNaConversa
+                    rotulo={campo?.rotulo ?? "campo"}
+                    comDestinoNaFamilia={
+                      campo?.destino === "familia_dpp" &&
+                      dppDaFamilia !== s.valor
+                    }
+                    dppAtual={dppDaFamilia}
+                    novaDpp={s.valor}
+                    ocupado={decidindo === s.id}
+                    aoConfirmar={(atualizar) => void confirmar(s.id, atualizar)}
+                    aoDescartar={() => void descartar(s.id)}
+                  />
+                ) : pendente ? (
                   <Botao
                     type="button"
                     variante="secundario"
@@ -232,7 +289,13 @@ export function PainelSugestoes({
         </ul>
       ) : null}
 
-      {pendentes.length > 0 ? (
+      {pendentes.length > 0 && daConversa ? (
+        <p className="text-apoio text-texto-2 max-w-leitura">
+          Endereço e origem não entram no cadastro da família: confirmados, eles
+          só preenchem a entrevista pré-natal. Só a data provável do parto pode
+          atualizar a DPP da família, e só se você escolher.
+        </p>
+      ) : pendentes.length > 0 ? (
         <p className="text-apoio text-texto-2 max-w-leitura">
           {entrevistaHref ? (
             <>
@@ -250,6 +313,79 @@ export function PainelSugestoes({
           )}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * Os botões de uma sugestão da conversa de orientação. Para a DPP que difere
+ * da DPP da família, a pessoa vê a atual e a nova e escolhe: confirmar e
+ * atualizar a família, ou confirmar só para a entrevista.
+ */
+function ConfirmarNaConversa({
+  rotulo,
+  comDestinoNaFamilia,
+  dppAtual,
+  novaDpp,
+  ocupado,
+  aoConfirmar,
+  aoDescartar,
+}: {
+  rotulo: string;
+  comDestinoNaFamilia: boolean;
+  dppAtual: string | null;
+  novaDpp: string;
+  ocupado: boolean;
+  aoConfirmar: (atualizarDpp: boolean) => void;
+  aoDescartar: () => void;
+}) {
+  return (
+    <div className="flex flex-col gap-2">
+      {comDestinoNaFamilia ? (
+        <p className="text-apoio text-texto break-words">
+          {dppAtual
+            ? `A DPP da família hoje é ${formatarData(dppAtual) ?? dppAtual}.`
+            : "A família ainda não tem DPP no cadastro."}{" "}
+          A sugerida é {formatarData(novaDpp) ?? novaDpp}. Atualizar muda a
+          idade gestacional, o alerta das 34 semanas e o radar de nascimentos.
+        </p>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        {comDestinoNaFamilia ? (
+          <Botao
+            type="button"
+            variante="secundario"
+            tamanho="compacto"
+            disabled={ocupado}
+            aria-label={`Confirmar ${rotulo} e atualizar a DPP da família`}
+            onClick={() => aoConfirmar(true)}
+          >
+            Confirmar e atualizar a DPP da família
+          </Botao>
+        ) : null}
+        <Botao
+          type="button"
+          variante={comDestinoNaFamilia ? "fantasma" : "secundario"}
+          tamanho="compacto"
+          disabled={ocupado}
+          aria-label={`Confirmar ${rotulo} só para a entrevista`}
+          onClick={() => aoConfirmar(false)}
+        >
+          {comDestinoNaFamilia
+            ? "Confirmar só para a entrevista"
+            : "Confirmar para a entrevista"}
+        </Botao>
+        <Botao
+          type="button"
+          variante="fantasma"
+          tamanho="compacto"
+          disabled={ocupado}
+          aria-label={`Descartar a sugestão de ${rotulo}`}
+          onClick={aoDescartar}
+        >
+          Descartar
+        </Botao>
+      </div>
     </div>
   );
 }

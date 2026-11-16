@@ -168,6 +168,7 @@ export default async function PaginaEntrevista({
             progresso={consulta.progresso}
             sugestoes={entrevista.sugestoes}
             sugestoesTranscricao={daTranscricao.doCampo}
+            sugestoesConfirmadas={daTranscricao.confirmadas}
             coletador={entrevista.coletador}
             idadeGestacional={familia.ig}
             lateral={contexto}

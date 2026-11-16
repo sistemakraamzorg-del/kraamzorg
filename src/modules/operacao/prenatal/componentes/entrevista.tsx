@@ -8,6 +8,7 @@ import {
 } from "@/components/instrumentos";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import type { ProgressoEntrevista } from "@/lib/dados/tipos-operacao";
+import type { SugestaoConfirmada } from "@/lib/dados/tipos-transcricao";
 import { formatarData, formatarTelefone } from "@/lib/formatacao";
 import type { DefinicaoInstrumento } from "@/lib/instrumentos/schema";
 import type { RespostasFormulario } from "@/lib/instrumentos/respostas";
@@ -22,9 +23,11 @@ import {
   type PersistenciaPrenatal,
 } from "@/lib/sync/persistencia-prenatal";
 import { EscolherMedicoDaBase } from "@/modules/medicos/componentes/escolher-medico";
+import { acaoMarcarSugestoesAplicadas } from "@/modules/crm/sessao-venda/acoes-extracao";
 import { acaoConcluirEntrevista } from "../acoes";
 import { camposDeMedico } from "../campos-medico";
 import { PLANO_ENTREVISTA_PRENATAL, pontoDeRetomada } from "../plano-etapas";
+import { preencherConfirmadas } from "../preencher-confirmadas";
 import {
   SugestaoTranscricao,
   type SugestaoDoCampo,
@@ -54,6 +57,12 @@ export interface EntrevistaProps {
    * (PRD 6.3). Aparece em destaque acima do campo; nada entra sem o toque.
    */
   sugestoesTranscricao?: SugestaoDoCampo[];
+  /**
+   * [R6c] O que a pessoa já confirmou na conversa de orientação: ao abrir, os
+   * campos ainda vazios são preenchidos pelo caminho de quem digita, sem
+   * perguntar de novo. Campo que já tem resposta não é sobrescrito.
+   */
+  sugestoesConfirmadas?: SugestaoConfirmada[];
   coletador: string | null;
   /** Idade gestacional calculada da DPP, "34s2d". */
   idadeGestacional: string | null;
@@ -90,6 +99,7 @@ export function Entrevista({
   progresso,
   sugestoes,
   sugestoesTranscricao = [],
+  sugestoesConfirmadas = [],
   coletador,
   idadeGestacional,
   lateral,
@@ -130,10 +140,28 @@ export function Entrevista({
       const marca = locais?.progresso ?? progresso;
       const ponto = pontoDeRetomada(marca);
       etapaRef.current = ponto.etapaInicial + 1;
+      let respostas = locais
+        ? sobreporRascunhos(respostasServidor, locais.respostas)
+        : respostasServidor;
+      // R6c: o que foi confirmado na conversa preenche só campo ainda vazio
+      const preenchidas = preencherConfirmadas(
+        definicao,
+        respostas,
+        sugestoesConfirmadas,
+      );
+      respostas = preenchidas.respostas;
+      for (const { endereco, valor } of preenchidas.gravar) {
+        void persistencia.salvarCampo(endereco, valor);
+      }
+      if (sugestoesConfirmadas.length > 0) {
+        // entrou no campo ou o campo já tinha resposta: não volta a aparecer
+        void acaoMarcarSugestoesAplicadas({
+          familiaId,
+          sugestaoIds: sugestoesConfirmadas.map((c) => c.id),
+        }).catch(() => undefined);
+      }
       definirPronto({
-        respostas: locais
-          ? sobreporRascunhos(respostasServidor, locais.respostas)
-          : respostasServidor,
+        respostas,
         etapaInicial: ponto.etapaInicial,
         campoInicial: ponto.campoInicial,
         persistencia,
@@ -223,6 +251,8 @@ export function Entrevista({
             return (
               <SugestaoTranscricao
                 sugestao={sugestao}
+                familiaId={familiaId}
+                dppAtual={sugestoes["B.data_provavel_do_parto"] ?? null}
                 aoConfirmar={() =>
                   preencher({ [endereco.campo]: sugestao.valor })
                 }

@@ -40,6 +40,7 @@ import { PainelGravacao } from "@/modules/crm/sessao-venda/componentes/painel-gr
 import { PainelSugestoes } from "@/modules/crm/sessao-venda/componentes/painel-sugestoes";
 import { FEITO_SESSAO } from "@/modules/crm/sessao-venda/mensagens";
 import {
+  lerExtracaoDaConversaParaEquipe,
   lerExtracaoTela,
   lerGravacaoTela,
   listarCondutoresTela,
@@ -49,6 +50,7 @@ import {
   podeConduzirAgenda,
   podeRegistrarReuniao,
   resumoIaLigado,
+  temPapel,
 } from "@/modules/crm/sessao-venda/dados";
 
 // Título sem nome de família (DESIGN.md, microcopy 11).
@@ -116,6 +118,13 @@ export default async function PaginaSessaoVenda({
     leitura.gravacao?.consentimento &&
     leitura.gravacao.transcricao
       ? await lerExtracaoTela({ sessaoVendaId: sessao.id })
+      : null;
+  // R6c: a coordenação que não conduziu não abre a transcrição, mas confirma o que foi dito.
+  const extracaoDaEquipe =
+    leitura?.situacao === "fechada" &&
+    usuario.aal === "aal2" &&
+    temPapel(usuario, "coordenacao")
+      ? await lerExtracaoDaConversaParaEquipe(sessao)
       : null;
 
   const tempo = sensivel
@@ -391,15 +400,35 @@ export default async function PaginaSessaoVenda({
                   Recarregue a página. Nada foi alterado.
                 </FaixaAlerta>
               ) : leitura.situacao === "fechada" ? (
-                <p className="text-corpo text-texto-2 flex items-start gap-3">
-                  <LockKeyhole
-                    className="text-texto-2 mt-1 size-4 shrink-0"
-                    aria-hidden="true"
-                    strokeWidth={1.75}
-                  />
-                  A gravação, a transcrição e o resumo desta conversa ficam só
-                  com quem conduziu e com a diretoria.
-                </p>
+                <>
+                  <p className="text-corpo text-texto-2 flex items-start gap-3">
+                    <LockKeyhole
+                      className="text-texto-2 mt-1 size-4 shrink-0"
+                      aria-hidden="true"
+                      strokeWidth={1.75}
+                    />
+                    A gravação, a transcrição e o resumo desta conversa ficam só
+                    com quem conduziu e com a diretoria.
+                  </p>
+                  {/* R6c: a coordenação confirma o que foi dito, sem abrir a transcrição. */}
+                  {extracaoDaEquipe?.quadro?.ativa &&
+                  extracaoDaEquipe.quadro.sugestoes.length > 0 ? (
+                    <div className="border-linha flex flex-col gap-4 border-t pt-5">
+                      <h3 className="text-3 text-texto font-semibold">
+                        Dados para a entrevista pré-natal
+                      </h3>
+                      <PainelSugestoes
+                        origem={{ sessaoVendaId: sessao.id }}
+                        quadro={extracaoDaEquipe.quadro}
+                        iaConfigurada
+                        temTranscricao
+                        caminho={`/sessoes-venda/${sessao.id}`}
+                        podeBuscar={false}
+                        dppDaFamilia={sessao.dpp}
+                      />
+                    </div>
+                  ) : null}
+                </>
               ) : leitura.situacao === "mfa" ? (
                 <div className="flex flex-col gap-3">
                   <p className="text-corpo text-texto">
@@ -451,6 +480,7 @@ export default async function PaginaSessaoVenda({
                         iaConfigurada={extracao.iaConfigurada}
                         temTranscricao
                         caminho={`/sessoes-venda/${sessao.id}`}
+                        dppDaFamilia={sessao.dpp}
                       />
                     </div>
                   ) : null}
