@@ -71,9 +71,15 @@ const PAPEIS_VEEM_COLUNAS: readonly Papel[] = [
   "diretoria",
 ];
 
-/** Contrato e cobrança (PRD 13): coordenação não lê; os três só com MFA. */
+/**
+ * Quem recebe o estado de assinatura e pagamento (`api.pipeline_pendencias`,
+ * 0084), só com MFA. Comercial, financeiro e diretoria leem contrato e
+ * cobrança (PRD 13). A coordenação não os lê, mas recebe aqui só o estado, dois
+ * sim ou não por família (PRD 13 [v4.8, R6c], O-24).
+ */
 const PAPEIS_VEEM_PENDENCIAS: readonly Papel[] = [
   "comercial",
+  "coordenacao",
   "financeiro",
   "diretoria",
 ];
@@ -106,8 +112,8 @@ export async function lerColunasPipeline(): Promise<ColunaConfig[]> {
 
 /**
  * Assinatura e pagamento por família (`api.pipeline_pendencias`, 0071b), só
- * os dois booleanos. Devolve nulo quando o papel não lê contrato e cobrança
- * ou a função não respondeu: o cartão fica sem etiqueta, nunca com uma
+ * os dois booleanos. Devolve nulo quando o papel não recebe o estado (ou está
+ * sem MFA) ou a função não respondeu: o cartão fica sem etiqueta, nunca com uma
  * etiqueta chutada pelo estágio.
  */
 async function pendenciasDasFamilias(
@@ -116,7 +122,7 @@ async function pendenciasDasFamilias(
   if (familiaIds.length === 0) return new Map();
   try {
     // Mesma regra de api.pipeline_pendencias, conferida antes de chamar:
-    // quem não lê contrato e cobrança nem vai ao banco para ser recusado.
+    // quem não recebe o estado nem vai ao banco para ser recusado.
     const sessao = await obterSessao();
     if (
       !sessao ||

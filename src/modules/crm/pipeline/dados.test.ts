@@ -283,25 +283,34 @@ describe("colunas e etiquetas do quadro de vendas (R6, ações 8 e 10; PRD 7.2 [
     expect((await lerColunasPipeline()).length).toBe(COLUNAS_P2_PADRAO.length);
   });
 
-  it("as etiquetas vêm do contrato e da cobrança, só para quem os lê e com MFA", async () => {
+  it("as etiquetas vêm do contrato e da cobrança, para comercial, coordenação e diretoria, só com MFA", async () => {
     const { reiniciarLojaVenda } =
       await import("@/lib/dados/demonstracao/venda");
     reiniciarLojaVenda();
     const horizonte = async () =>
       (await listarPipelineTela({ pipeline: 2, busca: "Horizonte" }))[0];
+    const estado = { contratoAssinado: true, pagamentoConfirmado: false };
 
     await logarComo("Perfil Teste Comercial", "aal2");
     expect((await horizonte())?.estagioP2).toBe("assinado");
-    expect((await horizonte())?.pendencias).toEqual({
-      contratoAssinado: true,
-      pagamentoConfirmado: false,
-    });
+    expect((await horizonte())?.pendencias).toEqual(estado);
 
-    // sem MFA, e coordenação (PRD 13: não lê contrato nem cobrança): sem etiqueta
+    // a coordenação recebe o estado (PRD 13 [v4.8, R6c]): só os dois sim ou não
+    await logarComo("Perfil Teste Coordenacao", "aal2");
+    expect((await horizonte())?.pendencias).toEqual(estado);
+    expect(Object.keys((await horizonte())!.pendencias!).sort()).toEqual([
+      "contratoAssinado",
+      "pagamentoConfirmado",
+    ]);
+    await logarComo("Perfil Teste Diretoria", "aal2");
+    expect((await horizonte())?.pendencias).toEqual(estado);
+
+    // sem MFA nenhum papel recebe: o cartão fica sem etiqueta
     await logarComo("Perfil Teste Comercial", "aal1");
     expect((await horizonte())?.pendencias).toBeNull();
-    await logarComo("Perfil Teste Coordenacao");
-    expect((await horizonte())?.pendencias).toBeNull();
+    // a coordenação em AAL1 nem lê o quadro: sem cartão, sem estado
+    await logarComo("Perfil Teste Coordenacao", "aal1");
+    expect(await horizonte()).toBeUndefined();
   });
 
   it("fora da coluna de assinatura e pagamento o cartão não leva etiquetas", async () => {

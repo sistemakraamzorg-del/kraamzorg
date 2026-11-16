@@ -36,7 +36,7 @@ export interface CartaoPipelineTela extends CartaoOportunidade {
   /**
    * Assinatura e pagamento, lidos dos fatos (PRD 7.2 [v4.8]). Só nos estágios
    * da coluna "Aguardando assinatura e pagamento"; nulo nos outros e quando
-   * o papel não lê contrato e cobrança (PRD 13): o cartão fica sem etiqueta.
+   * o papel não recebe o estado (PRD 13 [v4.8, R6c]) ou está sem MFA: o cartão fica sem etiqueta.
    */
   pendencias: PendenciasVenda | null;
   /**

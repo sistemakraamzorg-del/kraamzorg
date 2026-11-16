@@ -160,7 +160,7 @@ describe("visões do pipeline", () => {
       normalizarColunasP2(COLUNAS_P2_PADRAO),
     );
     expect(com!.etiqueta).toBe("Contrato assinado · Pagamento pendente");
-    // sem leitura de contrato e cobrança: o nome do estágio, nunca um fato deduzido dele
+    // sem o estado de assinatura e pagamento (papel sem acesso ou sem MFA): o nome do estágio, nunca um fato deduzido dele
     expect(sem2!.etiqueta).toBe("Aguardando assinatura");
   });
 

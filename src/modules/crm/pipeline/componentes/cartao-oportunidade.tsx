@@ -65,7 +65,7 @@ export function CartaoOportunidadePipeline({
   /**
    * Nome do estágio do cartão quando a coluna junta vários e ele não é o que
    * dá nome a ela (`etapaDentroDaColuna`). Aparece quando o cartão não tem as
-   * etiquetas dos fatos: quem não lê contrato e cobrança vê em que etapa a
+   * etiquetas dos fatos (papel sem o estado, ou sem MFA): vê em que etapa a
    * família está, sem abrir os detalhes.
    */
   etapaNaColuna?: string | null;
