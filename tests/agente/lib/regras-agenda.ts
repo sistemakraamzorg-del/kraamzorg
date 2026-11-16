@@ -198,9 +198,13 @@ export function ofereceOpcoesConsultadas(
           achados.push(
             falha(id, `Opção "${horario.texto}" não vence no fim de hoje`),
           );
-        if (Date.parse(o.inicio) < Date.parse(o.consultada_em) + 24 * 3_600_000)
+        // [R6, D-22] a antecedência é a data: nunca uma opção para o mesmo dia.
+        if (diaLocal(o.inicio) === dataDeHoje())
           achados.push(
-            falha(id, `Opção "${horario.texto}" dentro da antecedência mínima`),
+            falha(
+              id,
+              `Opção "${horario.texto}" para hoje (só a partir do dia seguinte)`,
+            ),
           );
       }
       if (diasOuTurnosDiferentes && novas.length >= 2) {

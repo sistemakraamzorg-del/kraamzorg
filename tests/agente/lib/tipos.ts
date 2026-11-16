@@ -102,7 +102,7 @@ export type Preparo =
   | { preparo: "horariosDaEdilaine" }
   /**
    * [v4.3] Configura a agenda de teste (`parametro.agenda_*`): faixas de segunda a
-   * sábado, bloco de 30 minutos, antecedência de 24 horas, a hora do lembrete da
+   * sábado, bloco de 30 minutos, antecedência de 1 dia, a hora do lembrete da
    * véspera depois do último horário da agenda (senão o caso que roda à tarde marca
    * para o dia seguinte e a véspera já passou) e a janela de envio aberta
    * (`janelaDeEnvioAberta`), para o caso não depender do dia nem da hora em que
