@@ -256,13 +256,41 @@ describe("transferência por menção", () => {
   });
 
   it("recusa recado maior que o limite do parâmetro", async () => {
-    definirParametro("conversa_mencao", { nota_max: 10 });
+    definirParametro("conversa_mencao", {
+      nota_max: 10,
+      aviso_titulo: "Aviso fictício",
+      evento_titulo: "Evento fictício",
+    });
     await expect(
       transferirConversa(idConversaHorizonte, COORDENACAO, "x".repeat(11)),
     ).rejects.toMatchObject({ codigo: "recusado" });
     await expect(
       transferirConversa(idConversaHorizonte, COORDENACAO, "x".repeat(10)),
     ).resolves.toBeUndefined();
+  });
+
+  it("sem o texto do aviso no parâmetro, recusa e diz o que falta", async () => {
+    definirParametro("conversa_mencao", { nota_max: 10, canais: ["app"] });
+    const r = await acaoTransferirConversa(
+      {},
+      formulario({
+        conversaId: idConversaHorizonte,
+        paraPerfilId: COORDENACAO,
+      }),
+    );
+    expect(r.erro).toContain("Falta o texto do aviso");
+    expect(obterLojaExtra().mencoes).toHaveLength(0);
+  });
+
+  it("o aviso usa os canais do parâmetro, sem canal desconhecido", async () => {
+    definirParametro("conversa_mencao", {
+      aviso_titulo: "Aviso fictício",
+      evento_titulo: "Evento fictício",
+      canais: ["app", "canal_que_nao_existe"],
+    });
+    await transferirConversa(idConversaHorizonte, COORDENACAO, null);
+    await logarComo("Perfil Teste Coordenacao");
+    expect((await listarNotificacoes())[0]?.canais).toEqual(["app"]);
   });
 
   it("marcar quem já atende não cria outra passagem", async () => {
@@ -322,6 +350,22 @@ describe("cada resposta identifica quem respondeu, só para a equipe", () => {
     });
     const { autores } = await obterAtendimentoDaConversa(idConversaHorizonte);
     expect(autores[novas[0]?.id ?? ""]).toBe(COMERCIAL);
+  });
+
+  it("pelo número da Kraamzorg só responde quem já assumiu: com a Isadora conduzindo, nada sai", async () => {
+    const antes = obterLoja().mensagens.length;
+    const pedido = formulario({
+      conversaId: idConversaAurora,
+      texto: "Mensagem fictícia de teste",
+    });
+    const recusada = await acaoEnviarMensagemConversa({}, pedido);
+    expect(recusada.erro).toContain("Assuma a conversa");
+    expect(obterLoja().mensagens.length).toBe(antes);
+
+    await assumirAurora();
+    const enviada = await acaoEnviarMensagemConversa({}, pedido);
+    expect(enviada.erro).toBeUndefined();
+    expect(obterLoja().mensagens.length).toBe(antes + 1);
   });
 
   it("no canal manual o app só monta o link e não grava autor", async () => {

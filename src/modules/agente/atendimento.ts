@@ -31,6 +31,8 @@ import type {
  */
 
 const PAPEIS_QUE_ATENDEM = ["comercial", "coordenacao", "diretoria"] as const;
+/** Canais que o aviso da menção aceita, como em `api.transferir_conversa`. */
+const CANAIS_AVISO = ["app", "push", "whatsapp_interno", "email"] as const;
 
 function atende(papeis: readonly string[]): boolean {
   return PAPEIS_QUE_ATENDEM.some((p) => papeis.includes(p));
@@ -214,6 +216,21 @@ export async function transferirConversa(
     const anterior = atendenteDemo(conversaId);
     if (anterior === paraPerfilId) return;
     const config = configMencaoDemo();
+    // Como no banco: sem o texto do parâmetro, recusa em vez de mostrar a
+    // chave técnica como título.
+    const avisoTitulo = config.aviso_titulo;
+    const eventoTitulo = config.evento_titulo;
+    if (
+      typeof avisoTitulo !== "string" ||
+      !avisoTitulo ||
+      typeof eventoTitulo !== "string" ||
+      !eventoTitulo
+    ) {
+      throw new ErroRepositorio(
+        "recusado",
+        "demonstração: conversa_mencao_incompleto",
+      );
+    }
     const notaMax = config.nota_max;
     if (recado && typeof notaMax === "number" && recado.length > notaMax) {
       throw new ErroRepositorio("recusado", "demonstração: nota longa demais");
@@ -230,25 +247,25 @@ export async function transferirConversa(
       nota: recado,
       criadoEm: agora,
     });
-    const texto = (chave: string, reserva: string) =>
-      typeof config[chave] === "string" && config[chave]
-        ? (config[chave] as string)
-        : reserva;
+    const canais = (Array.isArray(config.canais) ? config.canais : []).filter(
+      (c): c is (typeof CANAIS_AVISO)[number] =>
+        (CANAIS_AVISO as readonly unknown[]).includes(c),
+    );
     registrarNotificacaoDemo({
       usuarioId: paraPerfilId,
       papel: null,
       prioridade: "normal",
-      titulo: texto("aviso_titulo", "conversa_mencao"),
+      titulo: avisoTitulo,
       corpo: typeof config.aviso_corpo === "string" ? config.aviso_corpo : null,
       link: `/conversas/${conversaId}`,
-      canais: ["app", "push"],
+      canais: canais.length > 0 ? canais : ["app"],
     });
     if (conversa.familiaId) {
       l.eventos.push({
         id: l.proximoEvento++,
         familiaId: conversa.familiaId,
         tipo: "conversa_transferida",
-        titulo: texto("evento_titulo", "conversa_transferida"),
+        titulo: eventoTitulo,
         restrito: false,
         criadoEm: agora,
         dados: {},
@@ -271,6 +288,8 @@ export interface DestinoResposta {
   familiaId: string | null;
   telefoneE164: string | null;
   ultimaEntradaEm: string | null;
+  /** A equipe assumiu e a Isadora saiu (`agente_encerrado_em`). */
+  assumida: boolean;
 }
 
 /**
@@ -289,13 +308,14 @@ export async function obterDestinoResposta(
           familiaId: c.familiaId,
           telefoneE164: c.telefoneE164,
           ultimaEntradaEm: c.ultimaEntradaEm,
+          assumida: Boolean(c.agenteEncerradoEm),
         }
       : null;
   }
   const cliente = await criarClienteServidor();
   const resposta = await cliente
     .from("conversa")
-    .select("familia_id, telefone_e164, ultima_entrada_em")
+    .select("familia_id, telefone_e164, ultima_entrada_em, agente_encerrado_em")
     .eq("id", conversaId)
     .maybeSingle();
   if (resposta.error) throw traduzirErroBanco(resposta.error, "conversa");
@@ -304,6 +324,7 @@ export async function obterDestinoResposta(
         familiaId: resposta.data.familia_id,
         telefoneE164: resposta.data.telefone_e164,
         ultimaEntradaEm: resposta.data.ultima_entrada_em,
+        assumida: Boolean(resposta.data.agente_encerrado_em),
       }
     : null;
 }

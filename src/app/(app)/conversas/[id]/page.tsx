@@ -135,6 +135,7 @@ export default async function PaginaConversa({
               atendente={conversa.atendente ?? null}
               colegas={colegas}
               notaMax={notaMax}
+              transferenciaSemDono={transferenciaAberta?.status === "aberto"}
             />
           </>
         }
@@ -157,6 +158,7 @@ export default async function PaginaConversa({
         nomeContato={conversa.nomeContato ?? nome}
         formularioContrato={formularioContrato}
         comercialRespondeNoApp={comercialRespondeNoApp}
+        assumida={Boolean(conversa.agenteEncerradoEm)}
         freioAtivo={Boolean(ficha && ficha.estadoSensivel !== "normal")}
         ofereceTextoComercial={
           conversa.situacao !== "nao_lead" && conversa.situacao !== "freio"

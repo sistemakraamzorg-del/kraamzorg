@@ -69,7 +69,8 @@ async function enviarPeloCanal(
  * D-08), que confere o freio antes. O canal vem de
  * `parametro.conversa_resposta_canal`: com `manual`, devolve o link para a
  * pessoa enviar do aparelho e não grava nada; com `uazapi` ou `cloud_api`,
- * a mensagem sai pelo número da Kraamzorg e fica gravada com quem escreveu.
+ * a mensagem sai pelo número da Kraamzorg e fica gravada com quem escreveu,
+ * e só em conversa que a equipe já assumiu.
  * O nome de quem escreveu aparece só na tela da equipe: o texto que a
  * família recebe sai como foi digitado, sem assinatura (C-44).
  *
@@ -128,6 +129,14 @@ export async function acaoEnviarMensagemConversa(
     if (canal !== "manual" && !atendimento.config.respostaNoApp) {
       return {
         erro: "A resposta pelo sistema está desligada. Responda pelo botão Abrir no WhatsApp.",
+      };
+    }
+    // Pelo número da Kraamzorg só responde quem já assumiu: o envio do app
+    // não pausa a Isadora (o n8n descarta o eco), e ela responderia junto.
+    // Conferido antes de enviar, não no registro, que roda depois.
+    if (canal !== "manual" && !destino.assumida) {
+      return {
+        erro: "Assuma a conversa antes de responder por aqui, para a Isadora não responder junto. O botão Assumir conversa fica no topo.",
       };
     }
     if (canal === "manual") {
@@ -233,6 +242,14 @@ export async function acaoTransferirConversa(
       if (erro.codigo === "nao_encontrado") {
         return {
           erro: "Essa conversa não está mais disponível. Atualize a tela.",
+        };
+      }
+      if (
+        erro.codigo === "recusado" &&
+        erro.message.includes("conversa_mencao_incompleto")
+      ) {
+        return {
+          erro: "Falta o texto do aviso de menção em Configurações. Nada foi alterado; avise a diretoria.",
         };
       }
       if (erro.codigo === "recusado") {

@@ -199,9 +199,12 @@ export async function obterConversaTela(
     // A RLS de `parametro` só deixa a diretoria ler; para o comercial e a
     // coordenação o valor vem por `api.atendimento_conversas` (0076). Sem a
     // função no banco, fica no padrão seguro ("Abrir no WhatsApp").
+    // No canal manual nada sai pelo sistema nem ganha autor: a tela mostra
+    // só "Abrir no WhatsApp", sem prometer envio pelo número da Kraamzorg.
     comercialRespondeNoApp:
-      atendimentoGeral.config.respostaNoApp ||
-      parametroResposta?.valor === true,
+      atendimentoGeral.config.canal !== "manual" &&
+      (atendimentoGeral.config.respostaNoApp ||
+        parametroResposta?.valor === true),
     textoNaoLead: modeloNaoLead?.texto ?? null,
   };
 }

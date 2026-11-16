@@ -9,7 +9,10 @@
 --   2. conversa.atendente_perfil_id: a etiqueta de quem está atendendo.
 --      Preenchida ao assumir (api.assumir_conversa ou transferência assumida)
 --      e pela menção (api.transferir_conversa); limpa quando a conversa volta
---      à Isadora (gatilho, sem mexer em privado.retomar_agente).
+--      à Isadora (gatilho, sem mexer em privado.retomar_agente). Etiqueta que
+--      sobrou de uma pausa vencida pelo relógio não vale: as leituras a
+--      escondem (privado.isadora_conduz) e o gatilho a limpa na próxima
+--      mudança de pausa ou de modo.
 --   3. privado.conversa_mencao: cada passagem de uma pessoa a outra, com a
 --      nota interna. A nota nunca vai à família e é coluna sensível no log.
 --   4. api.transferir_conversa(conversa_id, para_perfil_id, nota): a menção.
@@ -100,7 +103,10 @@ update public.parametro
    set valor = 'true',
        descricao = '[v4.8] PRD 6.8, 20.6, D-29: com verdadeiro, o campo de resposta aparece na conversa do app e a resposta sai pelo adaptador de mensageria (canal em conversa_resposta_canal). Com falso, a conversa é respondida só no WhatsApp do aparelho.'
  where chave = 'comercial_resposta_no_app'
-   and valor = 'false'::jsonb;
+   and valor = 'false'::jsonb
+   -- só na primeira vez: colar a migration de novo não religa o que a
+   -- diretoria desligou em Configurações (a descrição nova marca que já rodou)
+   and coalesce(descricao, '') not like '[v4.8]%';
 
 -- 4. Quem pode atender ----------------------------------------------------------
 
@@ -120,6 +126,29 @@ create or replace function privado.pode_atender_conversa(perfil_id uuid) returns
 $$;
 comment on function privado.pode_atender_conversa(uuid) is '[0076] Perfil ativo com papel que lê conversas (PRD 13: comercial, coordenação ou diretoria). É quem pode receber menção. Sem grant.';
 revoke execute on function privado.pode_atender_conversa(uuid) from public, anon, authenticated, service_role;
+
+-- A Isadora conduz a conversa? Mesma conta de agente.estado_conversa (0053):
+-- não saiu de vez e não há pausa valendo. Pausa com data passada continua
+-- valendo enquanto houver transferência aberta ou assumida. Recebe as colunas
+-- em vez de ler a linha, para o gatilho poder perguntar pelo estado antigo.
+-- ponytail: não olha classificação nem freio (quem cala a Isadora ali é a
+-- tela e o n8n); se a etiqueta precisar sumir nesses casos, a conta entra aqui.
+create or replace function privado.isadora_conduz(conversa_id uuid, encerrado_em timestamptz, pausado_ate timestamptz)
+  returns boolean
+  language sql
+  stable
+  security definer
+  set search_path = ''
+  as $$
+  select isadora_conduz.encerrado_em is null
+     and (isadora_conduz.pausado_ate is null
+          or (isadora_conduz.pausado_ate <= pg_catalog.now()
+              and not exists (select 1 from public.handoff h
+                              where h.conversa_id = isadora_conduz.conversa_id
+                                and h.status in ('aberto', 'assumido'))));
+$$;
+comment on function privado.isadora_conduz(uuid, timestamptz, timestamptz) is '[0076] Verdadeiro quando a Isadora conduz a conversa: não foi encerrada e não há pausa valendo (pausa vencida só continua com transferência aberta ou assumida, como na 0053). Com ela conduzindo, a etiqueta de quem atende não vale. Sem grant.';
+revoke execute on function privado.isadora_conduz(uuid, timestamptz, timestamptz) from public, anon, authenticated, service_role;
 
 -- 5. Etiqueta ao assumir ---------------------------------------------------------
 
@@ -192,20 +221,28 @@ revoke execute on function privado.handoff_assumido_encerra_agente() from public
 -- api.retomar_pausa_conversa: saiu de humano_comercial ou a pausa foi tirada
 -- e nada mais segura a Isadora, a etiqueta sai junto.
 
+--
+-- A pausa que vence pelo relógio não gera UPDATE. Por isso o gatilho também
+-- limpa a etiqueta que sobrou quando a pausa ou o modo muda e a Isadora
+-- estava conduzindo antes (pausa nova por alguém digitar no aparelho, reunião
+-- realizada): sem isso a pessoa antiga voltaria a aparecer como quem atende.
+-- Quem grava a etiqueta no mesmo UPDATE fica com a que gravou.
 create or replace function privado.conversa_limpar_atendente() returns trigger
   language plpgsql
+  security definer
   set search_path = ''
   as $$
 begin
-  if new.agente_encerrado_em is null
-     and new.agente_pausado_ate is null
-     and (old.agente_encerrado_em is not null or old.agente_pausado_ate is not null) then
+  if new.atendente_perfil_id is not null
+     and new.atendente_perfil_id is not distinct from old.atendente_perfil_id
+     and ((new.agente_encerrado_em is null and new.agente_pausado_ate is null)
+          or privado.isadora_conduz(old.id, old.agente_encerrado_em, old.agente_pausado_ate)) then
     new.atendente_perfil_id := null;
   end if;
   return new;
 end;
 $$;
-comment on function privado.conversa_limpar_atendente() is '[0076, D-29] Gatilho BEFORE UPDATE de conversa: quando a conversa volta à Isadora (sai de humano_comercial ou a pausa é retirada), a etiqueta de quem atende é limpa. Sem grant.';
+comment on function privado.conversa_limpar_atendente() is '[0076, D-29] Gatilho BEFORE UPDATE de conversa: limpa a etiqueta de quem atende quando a conversa volta à Isadora (sai de humano_comercial ou a pausa é retirada) e quando a pausa ou o modo muda com a Isadora conduzindo antes (etiqueta que sobrou de pausa vencida). Sem grant.';
 revoke execute on function privado.conversa_limpar_atendente() from public, anon, authenticated, service_role;
 
 drop trigger if exists conversa_limpar_atendente on public.conversa;
@@ -231,6 +268,7 @@ declare
   v_nota   text := nullif(pg_catalog.btrim(transferir_conversa.nota), '');
   v_canais text[];
   v_mencao uuid;
+  v_de     uuid;
 begin
   perform privado.autorizar(array['comercial', 'coordenacao', 'diretoria']::public.papel_usuario[], false);
   if privado.origem_atual() is null then
@@ -257,7 +295,16 @@ begin
     raise exception 'api.transferir_conversa: a pessoa marcada não tem acesso às conversas (PRD 13)'
       using errcode = '22023';
   end if;
-  if v_c.atendente_perfil_id is not distinct from transferir_conversa.para_perfil_id then
+  -- sem o texto do parâmetro o aviso e a linha do tempo sairiam com a chave
+  -- técnica no lugar do título: recusa antes de gravar qualquer coisa
+  if nullif(v_cfg ->> 'aviso_titulo', '') is null or nullif(v_cfg ->> 'evento_titulo', '') is null then
+    raise exception 'api.transferir_conversa: conversa_mencao_incompleto: parametro conversa_mencao sem aviso_titulo ou evento_titulo'
+      using errcode = '22023';
+  end if;
+  -- etiqueta que sobrou de uma pausa vencida não conta: a Isadora conduz
+  v_de := case when privado.isadora_conduz(v_c.id, v_c.agente_encerrado_em, v_c.agente_pausado_ate)
+               then null else v_c.atendente_perfil_id end;
+  if v_de is not distinct from transferir_conversa.para_perfil_id then
     return pg_catalog.jsonb_build_object('ok', true, 'conversa_id', v_c.id, 'alterado', false,
                                          'para_perfil_id', transferir_conversa.para_perfil_id);
   end if;
@@ -278,7 +325,7 @@ begin
    where c.id = v_c.id;
 
   insert into privado.conversa_mencao (conversa_id, de_perfil_id, para_perfil_id, nota, criado_por)
-  values (v_c.id, v_c.atendente_perfil_id, transferir_conversa.para_perfil_id, v_nota, v_uid)
+  values (v_c.id, v_de, transferir_conversa.para_perfil_id, v_nota, v_uid)
   returning id into v_mencao;
 
   -- aviso só para a pessoa marcada, sem nome de família e sem a nota
@@ -290,7 +337,7 @@ begin
    where x.canal in ('app', 'push', 'whatsapp_interno', 'email');
   insert into public.notificacao (usuario_id, prioridade, titulo, corpo, link, canais, criado_por)
   values (transferir_conversa.para_perfil_id, 'normal',
-          coalesce(nullif(v_cfg ->> 'aviso_titulo', ''), 'conversa_mencao'),
+          v_cfg ->> 'aviso_titulo',
           nullif(v_cfg ->> 'aviso_corpo', ''),
           '/conversas/' || v_c.id::text,
           v_canais, v_uid);
@@ -298,9 +345,9 @@ begin
   if v_c.familia_id is not null then
     insert into public.evento_familia (familia_id, tipo, titulo, dados, restrito, criado_por)
     values (privado.familia_vigente(v_c.familia_id), 'conversa_transferida',
-            coalesce(nullif(v_cfg ->> 'evento_titulo', ''), 'conversa_transferida'),
+            v_cfg ->> 'evento_titulo',
             pg_catalog.jsonb_build_object('conversa_id', v_c.id, 'mencao_id', v_mencao,
-                                          'de_perfil_id', v_c.atendente_perfil_id,
+                                          'de_perfil_id', v_de,
                                           'para_perfil_id', transferir_conversa.para_perfil_id),
             false, v_uid);
   end if;
@@ -310,11 +357,11 @@ begin
     'conversa_id', v_c.id,
     'alterado', true,
     'mencao_id', v_mencao,
-    'de_perfil_id', v_c.atendente_perfil_id,
+    'de_perfil_id', v_de,
     'para_perfil_id', transferir_conversa.para_perfil_id);
 end;
 $$;
-comment on function api.transferir_conversa(uuid, uuid, text) is '[0076, D-29] Transferência por menção: comercial, coordenação ou diretoria marca um colega ativo que também lê conversas. O colega vira a etiqueta de quem atende, recebe um aviso (parametro.conversa_mencao, sem nome de família e sem a nota) e a troca fica em privado.conversa_mencao e na linha do tempo da família. A nota é interna, mascarada e limitada por nota_max. Não muda o modo da conversa nem devolve à Isadora. Marcar a si mesmo é recusado (22023); marcar quem já está na etiqueta não muda nada.';
+comment on function api.transferir_conversa(uuid, uuid, text) is '[0076, D-29] Transferência por menção: comercial, coordenação ou diretoria marca um colega ativo que também lê conversas. O colega vira a etiqueta de quem atende, recebe um aviso (parametro.conversa_mencao, sem nome de família e sem a nota) e a troca fica em privado.conversa_mencao e na linha do tempo da família. A nota é interna, mascarada e limitada por nota_max. Não muda o modo da conversa nem devolve à Isadora. Marcar a si mesmo é recusado (22023); marcar quem já está na etiqueta não muda nada (etiqueta que sobrou com a Isadora conduzindo não conta). Sem aviso_titulo ou evento_titulo no parâmetro, recusa (22023, conversa_mencao_incompleto).';
 
 -- 8. Resposta humana enviada pelo sistema ---------------------------------------
 
@@ -348,6 +395,9 @@ begin
   end if;
 
   -- O envio já passou pelo adaptador e pelo freio; aqui fica só o registro.
+  -- Quem tira a Isadora da conversa é "Assumir": a ação do app recusa enviar
+  -- por canal de API em conversa não assumida, antes de qualquer envio (o
+  -- eco do envio do app é descartado no n8n e não pausa a Isadora).
   -- Se o provedor devolver a mesma mensagem antes (mesmo wa_message_id), a
   -- linha que chegou primeiro vale e o autor não é gravado (mensagem não
   -- aceita UPDATE fora da transcrição).
@@ -404,10 +454,11 @@ begin
     'conversas', coalesce((
       select pg_catalog.jsonb_object_agg(c.id::text, c.atendente_perfil_id)
       from public.conversa c
-      where c.atendente_perfil_id is not null), '{}'::jsonb));
+      where c.atendente_perfil_id is not null
+        and not privado.isadora_conduz(c.id, c.agente_encerrado_em, c.agente_pausado_ate)), '{}'::jsonb));
 end;
 $$;
-comment on function api.atendimento_conversas() is '[0076, D-29] Para a lista e a conversa do app: a configuração da resposta (parametro.comercial_resposta_no_app, conversa_resposta_canal e o tamanho da nota), as pessoas com papel que lê conversas (id, nome e se podem receber menção) e a etiqueta de quem atende cada conversa. Comercial, coordenação ou diretoria, AAL pela regra do perfil. Existe porque o comercial não lê parametro nem o perfil dos colegas pela RLS.';
+comment on function api.atendimento_conversas() is '[0076, D-29] Para a lista e a conversa do app: a configuração da resposta (parametro.comercial_resposta_no_app, conversa_resposta_canal e o tamanho da nota), as pessoas com papel que lê conversas (id, nome e se podem receber menção) e a etiqueta de quem atende cada conversa (só as que não estão com a Isadora). Comercial, coordenação ou diretoria, AAL pela regra do perfil. Existe porque o comercial não lê parametro nem o perfil dos colegas pela RLS.';
 
 create or replace function api.atendimento_conversa(conversa_id uuid) returns jsonb
   language plpgsql
@@ -420,7 +471,8 @@ begin
   perform privado.autorizar(array['comercial', 'coordenacao', 'diretoria']::public.papel_usuario[], false);
   return pg_catalog.jsonb_build_object(
     'atendente_perfil_id', (select c.atendente_perfil_id from public.conversa c
-                            where c.id = atendimento_conversa.conversa_id),
+                            where c.id = atendimento_conversa.conversa_id
+                              and not privado.isadora_conduz(c.id, c.agente_encerrado_em, c.agente_pausado_ate)),
     'autores', coalesce((
       select pg_catalog.jsonb_object_agg(m.id::text, m.enviada_por_perfil_id)
       from public.mensagem m
@@ -461,4 +513,21 @@ update public.conversa c
          order by x.conversa_id, x.assumido_em desc nulls last) h
  where c.id = h.conversa_id
    and c.agente_encerrado_em is not null
+   and c.atendente_perfil_id is null;
+
+-- Conversa assumida pelo botão "Assumir conversa" da 0060, sem transferência:
+-- quem assumiu está no log (o mais recente agente_encerrado da conversa). O
+-- preenchimento da própria 0060 gravou o log sem usuário e fica de fora, assim
+-- como quem já não lê conversas. Para o resto, a tela oferece "Assumir".
+update public.conversa c
+   set atendente_perfil_id = l.usuario_id
+  from (select distinct on (x.entidade_id) x.entidade_id, x.usuario_id
+          from public.log_auditoria x
+         where x.acao = 'agente_encerrado' and x.entidade = 'conversa'
+         order by x.entidade_id, x.id desc) l
+ where l.entidade_id = c.id::text
+   and l.usuario_id is not null
+   and privado.pode_atender_conversa(l.usuario_id)
+   and c.agente_encerrado_em is not null
+   and c.agente_encerrado_motivo = 'assumida_pela_equipe'
    and c.atendente_perfil_id is null;

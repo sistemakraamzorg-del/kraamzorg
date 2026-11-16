@@ -10,6 +10,10 @@
 --   4. Resposta pelo sistema fica com o autor; wa_message_id repetido não
 --      duplica; autor só em mensagem humana.
 --   5. Leituras da tela e etiqueta limpa ao devolver à Isadora.
+--   6. Etiqueta que sobrou de pausa vencida pelo relógio não vale: leituras
+--      escondem, a menção não a conta e a pausa nova a limpa; com
+--      transferência aberta a pausa de data passada continua valendo.
+--   7. Menção recusada sem o texto do aviso no parâmetro.
 --
 -- ESCRITO, NÃO RODADO nesta sessão (a etapa de pgTAP roda depois).
 -- Só dado sintético, criado aqui e desfeito no rollback.
@@ -17,7 +21,7 @@
 
 begin;
 
-select plan(40);
+select plan(48);
 
 insert into auth.users (id, email) values
   ('a7600000-0000-4000-8000-000000000001', 'comercial.p76@exemplo.invalid'),
@@ -236,6 +240,58 @@ select is(api.retomar_agente('e7600000-0000-4000-8000-000000000001') ->> 'estava
 select testes.encerrar();
 select is((select atendente_perfil_id from conversa where id = 'e7600000-0000-4000-8000-000000000001'), null,
   'devolvida à Isadora, a etiqueta é limpa');
+
+-- 6. Etiqueta que sobrou de pausa vencida -------------------------------------------
+-- A conversa 2 (sem transferência) está assumida pelo comercial. Vira pausa
+-- valendo e depois a data da pausa passa, como o relógio faria sem UPDATE.
+
+select ok(not has_function_privilege('authenticated', 'privado.isadora_conduz(uuid, timestamptz, timestamptz)', 'execute'),
+  'a conta de quem conduz não tem grant');
+
+update conversa set agente_encerrado_em = null, agente_encerrado_motivo = null,
+                    agente_pausado_ate = now() + interval '1 hour'
+ where id = 'e7600000-0000-4000-8000-000000000002';
+update conversa set agente_pausado_ate = now() - interval '1 minute'
+ where id = 'e7600000-0000-4000-8000-000000000002';
+select is((select atendente_perfil_id::text from conversa where id = 'e7600000-0000-4000-8000-000000000002'),
+  'a7600000-0000-4000-8000-000000000001', 'pausa valendo mantém a etiqueta; o vencimento não gera UPDATE que a limpe');
+
+select testes.autenticar_authenticated('a7600000-0000-4000-8000-000000000002', 'aal2');
+insert into t_r select 'vencida_geral', api.atendimento_conversas();
+insert into t_r select 'vencida_conversa', api.atendimento_conversa('e7600000-0000-4000-8000-000000000002');
+-- marcar justamente quem sobrou na etiqueta: antes devolvia alterado falso
+insert into t_r select 'vencida_mencao', api.transferir_conversa('e7600000-0000-4000-8000-000000000002',
+  'a7600000-0000-4000-8000-000000000001', null);
+select testes.encerrar();
+
+select ok((select not (r -> 'conversas' ? 'e7600000-0000-4000-8000-000000000002') from t_r where chave = 'vencida_geral')
+          and (select r ->> 'atendente_perfil_id' is null from t_r where chave = 'vencida_conversa'),
+  'com a Isadora conduzindo de novo, as leituras não mostram a etiqueta que sobrou');
+select ok((select r ->> 'alterado' = 'true' and r ->> 'de_perfil_id' is null from t_r where chave = 'vencida_mencao'),
+  'a etiqueta que sobrou não conta: a menção vale e sai de ninguém');
+
+update conversa set agente_pausado_ate = now() + interval '1 hour'
+ where id = 'e7600000-0000-4000-8000-000000000002';
+select is((select atendente_perfil_id from conversa where id = 'e7600000-0000-4000-8000-000000000002'), null,
+  'pausa nova sobre a Isadora conduzindo limpa a etiqueta que sobrou');
+
+select ok(privado.isadora_conduz('e7600000-0000-4000-8000-000000000002', null, now() - interval '1 minute'),
+  'pausa vencida sem transferência: a Isadora conduz');
+insert into handoff (id, conversa_id, familia_id, motivo, destino, prioridade, resumo, status, sla_vence_em) values
+  ('f7600000-0000-4000-8000-000000000002', 'e7600000-0000-4000-8000-000000000002',
+   null, 'pediu_humano', 'comercial', 'alta',
+   'Pedido sintético com pausa de data passada', 'aberto', now() + interval '1 hour');
+select ok(not privado.isadora_conduz('e7600000-0000-4000-8000-000000000002', null, now() - interval '1 minute'),
+  'com transferência aberta a pausa de data passada continua valendo (0053)');
+
+-- 7. Sem o texto do aviso, a menção é recusada ---------------------------------------
+
+update parametro set valor = valor - 'aviso_titulo' where chave = 'conversa_mencao';
+select testes.autenticar_authenticated('a7600000-0000-4000-8000-000000000001', 'aal1');
+select throws_ok(
+  $$ select api.transferir_conversa('e7600000-0000-4000-8000-000000000002', 'a7600000-0000-4000-8000-000000000002', null) $$,
+  '22023', null, 'sem aviso_titulo no parâmetro a menção é recusada, em vez de sair com a chave técnica');
+select testes.encerrar();
 
 select * from finish();
 rollback;
