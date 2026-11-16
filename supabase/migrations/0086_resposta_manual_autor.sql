@@ -54,6 +54,9 @@ alter table privado.conversa_resposta_intencao enable row level security;
 revoke all on privado.conversa_resposta_intencao from public, anon, authenticated, service_role;
 
 -- 3. Texto normalizado e HMAC ------------------------------------------------------
+-- Antes de tudo o texto é cortado no teto e mascarado como o n8n faz com o que
+-- chega pelo webhook (CPF e cartão saem "[... ocultado]", 20 mil caracteres):
+-- sem isso, resposta com documento nunca casaria. A máscara é idempotente.
 -- Espaço e quebra de linha repetidos viram um espaço e as pontas saem: o
 -- WhatsApp pode mexer nisso ao enviar. Acento, maiúscula e pontuação contam.
 -- O HMAC usa a chave auditoria_hmac do Vault (nunca hash puro: o texto pode
@@ -66,9 +69,11 @@ create or replace function privado.texto_resposta_hmac(texto text) returns text
   set search_path = ''
   as $$
   select privado.hmac_auditoria(
-    pg_catalog.btrim(pg_catalog.regexp_replace(texto_resposta_hmac.texto, '[[:space:]]+', ' ', 'g')));
+    pg_catalog.btrim(pg_catalog.regexp_replace(
+      privado.mascarar_documentos(pg_catalog.left(texto_resposta_hmac.texto, 20000)),
+      '[[:space:]]+', ' ', 'g')));
 $$;
-comment on function privado.texto_resposta_hmac(text) is '[0086] HMAC-SHA256 (chave auditoria_hmac do Vault) do texto sem espaço repetido nas pontas e no meio. Chave da casa entre a intenção de envio e a mensagem que volta pelo webhook. Sem grant.';
+comment on function privado.texto_resposta_hmac(text) is '[0086] HMAC-SHA256 (chave auditoria_hmac do Vault) do texto cortado em 20 mil caracteres, com CPF e cartão mascarados e sem espaço repetido nas pontas e no meio. Chave da casa entre a intenção de envio e a mensagem que volta pelo webhook. Sem grant.';
 revoke execute on function privado.texto_resposta_hmac(text) from public, anon, authenticated, service_role;
 
 -- 4. Gravar a intenção -------------------------------------------------------------
@@ -360,8 +365,10 @@ begin
   -- 5a. [0086, D-29] resposta da equipe que voltou pelo webhook: se alguém
   --     tocou em "Abrir no WhatsApp" no app com este mesmo texto, a mensagem
   --     leva o nome dessa pessoa. Sem intenção, ou com duas pessoas no mesmo
-  --     texto, fica sem autor ("Equipe"). Falha aqui nunca impede o registro.
-  if v_direcao = 'saida' and v_por = 'humano' and v_tipo = 'texto' then
+  --     texto, fica sem autor ("Equipe"). O n8n manda tipo "outro" quando a UAZAPI
+--     traz um tipo que ele não conhece mas há texto (rota de texto do fluxo 3).
+--     Falha aqui nunca impede o registro.
+  if v_direcao = 'saida' and v_por = 'humano' and v_tipo in ('texto', 'outro') then
     begin
       select k.intencao_id, k.perfil_id into v_intencao, v_autor
         from privado.casar_intencao_resposta(v_c.id, registrar_mensagem.conteudo) k;

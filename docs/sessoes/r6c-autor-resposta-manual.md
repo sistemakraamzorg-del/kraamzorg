@@ -14,8 +14,8 @@ Com `conversa_resposta_canal = manual` (padrão da 0076) o app só monta o link 
 | :-- | :-- |
 | Intenção de envio | Ao tocar em "Abrir no WhatsApp" com texto, o app chama `api.registrar_intencao_resposta(conversa_id, texto)`. O banco grava (conversa, pessoa, HMAC do texto, validade) em `privado.conversa_resposta_intencao`. O texto nunca é guardado; o HMAC usa a chave `auditoria_hmac` do Vault, como o log de auditoria. Tocar de novo com o mesmo texto só renova a validade. Linha vencida é apagada na próxima gravação. |
 | Validade | `parametro.conversa_resposta_intencao.validade_minutos` (padrão 30, aceita 1 a 1440). Sem o parâmetro, a função recusa. |
-| Casar no webhook | `agente.registrar_mensagem` (mesma assinatura, retorno e grant; o n8n não precisa de novo build): em mensagem de saída, humana, de texto, procura intenção viva da mesma conversa com o mesmo texto. Achando **uma pessoa só**, grava `mensagem.enviada_por_perfil_id` e dá a intenção por usada (uma intenção vale uma mensagem). |
-| Texto comparado | Espaço e quebra de linha repetidos viram um espaço e as pontas saem, porque o WhatsApp pode mexer nisso. Acento, maiúscula e pontuação contam. A conta é a mesma no banco (`privado.texto_resposta_hmac`) e na demonstração (`normalizarTextoResposta`). |
+| Casar no webhook | `agente.registrar_mensagem` (mesma assinatura, retorno e grant; o n8n não precisa de novo build): em mensagem de saída, humana, de texto, procura intenção viva da mesma conversa com o mesmo texto. Vale para `tipo` texto ou outro (o n8n manda `outro` quando a UAZAPI traz um tipo que ele não conhece mas há texto; foto e vídeo com legenda nunca casam). Achando **uma pessoa só**, grava `mensagem.enviada_por_perfil_id` e dá a intenção por usada (uma intenção vale uma mensagem). |
+| Texto comparado | O n8n corta em 20 mil caracteres e mascara CPF e cartão antes de chamar o banco (`extrair-dados.js`); por isso o HMAC é do texto cortado e mascarado, dos dois lados (a máscara é idempotente), e resposta com documento também casa. Depois, espaço e quebra de linha repetidos viram um espaço e as pontas saem, porque o WhatsApp pode mexer nisso. Acento, maiúscula e pontuação contam. A conta é a mesma no banco (`privado.texto_resposta_hmac`) e na demonstração (`normalizarTextoResposta`, sem a máscara, que só existe no banco). |
 | Quando fica "Equipe" | Digitado direto no celular sem passar pelo app; texto mudado; fora da validade; outra conversa; mensagem da Isadora ou da família; duas pessoas com o mesmo texto vivo na mesma conversa (ambíguo, não chuta); a pessoa deixou de atender antes da mensagem chegar. |
 | Falha não derruba o registro | A casa roda num bloco com `exception`: qualquer erro (por exemplo sem a chave do Vault) deixa a mensagem entrar sem autor. Reenvio do mesmo evento (`wa_message_id` repetido) não gasta a intenção. |
 | App | `acaoRegistrarIntencaoResposta` (melhor esforço, engole erro: o link do WhatsApp abre de qualquer jeito). O compositor chama no toque do link. A ação de enviar no canal manual (link montado) também grava a intenção. |
@@ -45,6 +45,7 @@ Com `conversa_resposta_canal = manual` (padrão da 0076) o app só monta o link 
 
 - **Mensagem digitada direto no aparelho, sem tocar no botão, continua "Equipe".** O provedor não diz quem digitou (PRD 6.4).
 - **Quem edita o texto no WhatsApp antes de enviar** fica como "Equipe". Casar texto parecido (similaridade) foi evitado: aumentaria o risco de atribuir à pessoa errada.
+- **Corrida no celular:** ao tocar no link (`target="_blank"`), o navegador pode ir para segundo plano com a chamada da intenção ainda no ar. Se a chamada cair, ou o webhook chegar antes dela, a bolha fica "Equipe". Não dá para provar aqui; entra no roteiro de homologação como passo próprio.
 - **Mensagens que não são texto** (áudio, imagem, documento) não casam.
 - **Conferência no navegador:** não rodei `next dev` nem Playwright (limite desta etapa). O 390 px foi cuidado no código (a frase nova usa a mesma linha mini do restante e quebra), mas ninguém olhou a tela ainda. O caminho real (clique, webhook, bolha com nome) só se prova em homologação.
 
@@ -54,6 +55,12 @@ Com `conversa_resposta_canal = manual` (padrão da 0076) o app só monta o link 
 - **Leonardo e Edilaine:** confirmar a validade de 30 minutos e a regra de empate (PRD 22.2, C-44b).
 - **Gabriel:** em homologação, fazer o caminho real: tocar em Abrir no WhatsApp, enviar do aparelho sem mudar o texto, ver a bolha com o nome. Conferir que o texto que a UAZAPI entrega no webhook é o mesmo que o aparelho enviou (emoji, quebras de linha, link com pré-visualização).
 - **ADR 0002:** acrescentei as linhas da tabela e da função; a contagem "cento e trinta e três funções de `api`" na seção 6 não foi mexida (outras frentes mexem na mesma linha); somar uma na junção.
+
+## Resultado dos testes (16/11, máquina com carga alta)
+
+- `pnpm typecheck`: saída 0. `pnpm lint`: saída 0, 0 erros e 2 avisos que já existiam (`rotina.test.ts`, `equipe/acoes.ts`).
+- `pnpm vitest run --maxWorkers=2` (suíte inteira): 285 arquivos passaram, 1 pulado; 3995 testes passaram, 80 pulados.
+- pgTAP, os 64 arquivos de `supabase/tests` num banco local novo (porta 54363): tudo verde, inclusive `086_resposta_manual_autor.sql` (39 asserções), 076, 003, 004, 007, 013, 014, 025, 027_p47, 028, 053, 060 e 066. Só `016_seguranca.sql` falhou na rodada inteira, nos três testes de tempo ("mascarados em menos de 2 s": 2,1 s, 2,1 s e 3,5 s com a carga da máquina em 30 a 90) e passou sozinho na rodada seguinte. Esses testes chamam `privado.mascarar_documentos`, que a 0086 não toca.
 
 ## Comandos para testar
 
@@ -78,4 +85,5 @@ Roteiro manual em homologação, no celular (390 px) e no computador, com `conve
 2. Toque em "Abrir no WhatsApp", envie do aparelho sem mudar o texto. Quando a mensagem voltar, a bolha mostra o seu nome (e "Você" para quem está vendo a própria).
 3. Repita mudando uma palavra no WhatsApp antes de enviar: a bolha mostra "Equipe".
 4. Escreva direto no celular, sem o app: "Equipe".
-5. O texto que a família recebe não tem nome nem assinatura.
+5. No celular: toque em Abrir no WhatsApp e envie logo em seguida, sem demorar; confira se o nome aparece mesmo assim (a corrida acima).
+6. O texto que a família recebe não tem nome nem assinatura.

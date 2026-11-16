@@ -18,7 +18,7 @@
 
 begin;
 
-select plan(35);
+select plan(39);
 
 insert into auth.users (id, email) values
   ('a8600000-0000-4000-8000-000000000001', 'comercial.p86@exemplo.invalid'),
@@ -252,6 +252,46 @@ reset role;
 select is((select enviada_por_perfil_id from mensagem where wa_message_id = 'P86-S9'), null,
   'perfil que deixou de atender antes da mensagem chegar: Equipe');
 update perfil set ativo = true where id = 'a8600000-0000-4000-8000-000000000001';
+
+-- Com CPF: o n8n mascara antes de chamar o banco, e a intenção casa mesmo assim
+select testes.autenticar_authenticated('a8600000-0000-4000-8000-000000000001', 'aal1');
+insert into t_lixo select api.registrar_intencao_resposta((select c1 from t_c), 'Seu CPF 529.982.247-25 está certo?');
+select testes.encerrar();
+set local role n8n_agente;
+insert into t_r values
+  ('sai11', agente.registrar_mensagem('5511900008601@s.whatsapp.net', 'saida', 'humano',
+                                      'Seu CPF [CPF ocultado] está certo?',
+                                      'texto', 'P86-S11', null, '5511900008601', null, null));
+reset role;
+select is((select enviada_por_perfil_id::text from mensagem where wa_message_id = 'P86-S11'),
+  'a8600000-0000-4000-8000-000000000001',
+  'texto com CPF: o n8n mascara antes de chegar e a intenção ainda casa');
+select ok(not exists (select 1 from mensagem where wa_message_id = 'P86-S11' and conteudo like '%529%'),
+  'e o CPF não fica gravado');
+
+-- tipo "outro" (a UAZAPI trouxe um tipo que o n8n não conhece, mas há texto)
+select testes.autenticar_authenticated('a8600000-0000-4000-8000-000000000001', 'aal1');
+insert into t_lixo select api.registrar_intencao_resposta((select c1 from t_c), 'Texto de tipo desconhecido');
+select testes.encerrar();
+set local role n8n_agente;
+insert into t_r values
+  ('sai12', agente.registrar_mensagem('5511900008601@s.whatsapp.net', 'saida', 'humano', 'Texto de tipo desconhecido',
+                                      'outro', 'P86-S12', null, '5511900008601', null, null));
+reset role;
+select is((select enviada_por_perfil_id::text from mensagem where wa_message_id = 'P86-S12'),
+  'a8600000-0000-4000-8000-000000000001', 'tipo outro com texto também casa');
+
+-- foto com legenda igual ao texto: mídia nunca casa
+select testes.autenticar_authenticated('a8600000-0000-4000-8000-000000000001', 'aal1');
+insert into t_lixo select api.registrar_intencao_resposta((select c1 from t_c), 'Legenda igual ao texto');
+select testes.encerrar();
+set local role n8n_agente;
+insert into t_r values
+  ('sai13', agente.registrar_mensagem('5511900008601@s.whatsapp.net', 'saida', 'humano', 'Legenda igual ao texto',
+                                      'imagem', 'P86-S13', null, '5511900008601', null, null));
+reset role;
+select is((select enviada_por_perfil_id from mensagem where wa_message_id = 'P86-S13'), null,
+  'foto com legenda igual ao texto não casa');
 
 -- 5. Reenvio do mesmo evento -------------------------------------------------------------
 
