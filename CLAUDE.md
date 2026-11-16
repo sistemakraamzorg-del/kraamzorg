@@ -33,7 +33,7 @@ Banco e dados
 - Todo estado é enum. Mudança de estágio só por `privado.transicionar()`. Update direto de estágio é recusado pelo banco, de propósito.
 - Dinheiro em centavos (`integer`). Datas em `date` ou `timestamptz`, fuso `America/Sao_Paulo`. Telefone em E.164.
 - Idade gestacional nunca é gravada: calcule com `ig(dpp, data)`.
-- As quatro datas (`dpp` estimativa; `data_nascimento`, `data_alta` e `data_inicio_efetivo` fatos) nunca se confundem. Nenhuma automação de operação dispara pela DPP.
+- As quatro datas (`dpp` estimativa; `data_nascimento`, `data_alta` e `data_inicio_efetivo` fatos) nunca se confundem. **[v4.8]** Nenhuma mensagem à família e nenhuma etapa de operação (estágio dos pipelines 2 e 3, designação, agenda, visita, início do acompanhamento, cobrança) dispara pela DPP. Aviso e tarefa internos calculados pela DPP são permitidos (alerta das 34 semanas, check-in na data da DPP): falam só com a equipe e nunca mudam esses estágios sozinhos. O planejamento comercial do pipeline 1 (régua e reentrada de nutrição pela semana gestacional) continua (PRD 6.10, item 3).
 - `registro_atendimento` é append-only. Correção vira `registro_adendo`. Sem UPDATE, sem DELETE.
 - RLS em toda tabela. Tabela assistencial não tem `select` direto: leitura por `assistencial.ler_*`, que grava `log_auditoria` antes de devolver.
 - Função `security definer` sempre com `set search_path = ''` e nomes qualificados (`public.familia`, `extensions.unaccent`).
