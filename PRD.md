@@ -2322,7 +2322,7 @@ Implementadas por RLS no banco. Filtro na aplicação é complemento, nunca a de
 | Informação | Comercial | Enfermeira | Financeiro | Marketing | Coordenação | Diretoria |
 | :-- | :-- | :-- | :-- | :-- | :-- | :-- |
 | Lead e origem | Total | sem acesso | sem acesso | Agregado | sem acesso | Total |
-| Ficha comercial | Total | sem acesso | Leitura | Agregado | Leitura | Total |
+| Ficha comercial | Total | sem acesso | Leitura | Agregado | Leitura [v4.8, R6c] (exceção: só a DPP, pela confirmação da extração, `api.atualizar_dpp_da_familia`) | Total |
 | Conversas do WhatsApp e handoffs | Total | sem acesso | sem acesso | sem acesso | Total | Total |
 | Sessão de venda gravada | Quem conduziu | sem acesso | sem acesso | sem acesso | Quem conduziu | Total |
 | Dados de contrato (CPF, endereço) | Total | sem acesso | Total | sem acesso | sem acesso | Total |

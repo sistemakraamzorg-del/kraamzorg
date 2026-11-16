@@ -28,6 +28,14 @@ Pedido: dado dito na conversa de orientação não precisa ser perguntado de nov
 
 - Nada é gravado sem confirmação. A idade gestacional nunca é gravada. A extração continua desligada por `parametro.transcricao_extracao_ativa` até a aprovação escrita da controladora (L-06). `api.sugestoes_confirmadas_para_ficha` devolve lista vazia com a extração desligada.
 
+## Achados da revisão (16/11)
+
+- **Endereço e origem sem gravar direto em `familia`: mantido, é decisão do dono.** O pedido literal da ação 17 (b) era gravar os dois na família ao confirmar na tela da conversa. A entrega só grava a DPP; endereço e origem ficam confirmados e preenchem o DOC 1. Motivos (decisão 1): `endereco_atendimento` é estruturado e vai para contrato e agenda da enfermeira, e a origem é a atribuição do marketing, sem acesso para a coordenação (PRD 13), com a opção "Instagram" sem mapeamento. Cumprir o pedido exige formato do endereço e mapeamento de "como chegou" aprovados: [confirmar: Leonardo], O-24. Se ele mantiver o pedido, o caminho é uma função nova por destino em `parametro.transcricao_extracao_destinos`. O desvio é parcial e fica declarado aqui, no PRD 6.3 e no relatório da R6c.
+- **Matriz do PRD 13 e ADR 0002 seção 11:** a linha "Ficha comercial" agora anota a exceção da coordenação (só a DPP, pela via `security definer`) e a seção 11 diz que a coordenação ganha essa escrita só por aí.
+- **Teste da ligação da entrevista:** `componentes/entrevista.test.tsx` cobre abrir com confirmadas (campo vazio grava sem marca e marca aplicada; fila do aparelho rejeita: não marca e não aparece preenchida; campo já respondido não é sobrescrito e a sugestão sai da lista).
+- **Chave fixa e limite no código:** a pergunta da DPP não lê mais `"B.data_provavel_do_parto"`; a página passa `familia.dpp` (`dppDaFamilia`) e quem decide se há pergunta é o destino `familia_dpp` da sugestão. Saiu o `.max(50)` de `esquemaAplicadas`.
+- Segue sem outro caminho na tela para mudar a DPP depois de "só para a entrevista" (lacuna de produto, em `[confirmar]`).
+
 ## Cuidados da entrevista ao preencher sozinha
 
 - O preenchimento ao abrir grava pela fila do aparelho com `salvarSemMarca`, método novo e só aditivo de `persistencia-prenatal.ts`: o campo preenchido **não** vira o ponto de retomada, porque a pessoa ainda não passou por ele.
@@ -66,7 +74,7 @@ Do Gabriel:
 
 - Revisar e aplicar `0087_extracao_confirmar_familia.sql` **depois** da 0077 (a 0087 recria funções dela). Rodar `supabase/tests/087_extracao_confirmar_familia.sql` junto com 003, 004, 007, 025, 053, 066 e 077 (rodados aqui, verdes).
 - Depois de aplicar, `pnpm db:types:local` e trocar os `rpcPendente` de `src/lib/dados/supabase/transcricao.ts`.
-- Arquivos compartilhados tocados, cada um em bloco próprio: `src/lib/dados/demonstracao/parametros.json`, `src/lib/sync/persistencia-prenatal.ts` (método novo `salvarSemMarca`), `src/modules/crm/sessao-venda/dados.ts`, `src/lib/dados/demonstracao/venda-fixtures.ts` (duas falas a mais na transcrição fictícia da Gruta), `src/modules/crm/sessao-venda/mensagens.ts`, `src/modules/crm/sessao-venda/estado-acoes.ts`, `src/modules/tour/passos.ts`, `src/app/(app)/prenatal/[familiaId]/page.tsx`, `src/app/(app)/sessoes-venda/[id]/page.tsx`, `supabase/tests/007_permissoes.sql` (lista de funções da seção 6), `docs/adr/0002-permissoes.md` (seção 11 nova e uma frase da seção 10) e `PRD.md` (commit separado "R6c: PRD").
+- Arquivos compartilhados tocados, cada um em bloco próprio: `src/lib/dados/demonstracao/parametros.json`, `src/lib/sync/persistencia-prenatal.ts` (método novo `salvarSemMarca`), `src/modules/crm/sessao-venda/dados.ts`, `src/lib/dados/demonstracao/venda-fixtures.ts` (duas falas a mais na transcrição fictícia da Gruta), `src/modules/crm/sessao-venda/mensagens.ts`, `src/modules/crm/sessao-venda/estado-acoes.ts`, `src/modules/tour/passos.ts`, `src/app/(app)/prenatal/[familiaId]/page.tsx` (passa `dppDaFamilia`), `src/app/(app)/sessoes-venda/[id]/page.tsx`, `supabase/tests/007_permissoes.sql` (lista de funções da seção 6), `docs/adr/0002-permissoes.md` (seção 11 nova e uma frase da seção 10) e `PRD.md` (commit separado "R6c: PRD").
 - Se a outra frente mexer em `sessoes-venda/[id]/page.tsx` ou em `painel-sugestoes.tsx`, juntar à mão: aqui o ramo "fechada" da gravação virou um fragmento com o painel da coordenação e o painel do condutor ganhou `dppDaFamilia`.
 
 Da cliente e do jurídico (todas em `[confirmar]` no PRD, O-24):

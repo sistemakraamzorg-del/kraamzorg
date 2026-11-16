@@ -63,6 +63,8 @@ export interface EntrevistaProps {
    * perguntar de novo. Campo que já tem resposta não é sobrescrito.
    */
   sugestoesConfirmadas?: SugestaoConfirmada[];
+  /** familia.dpp, "AAAA-MM-DD": o que a família tem hoje (pergunta da R6c). */
+  dppDaFamilia?: string | null;
   coletador: string | null;
   /** Idade gestacional calculada da DPP, "34s2d". */
   idadeGestacional: string | null;
@@ -100,6 +102,7 @@ export function Entrevista({
   sugestoes,
   sugestoesTranscricao = [],
   sugestoesConfirmadas = [],
+  dppDaFamilia = null,
   coletador,
   idadeGestacional,
   lateral,
@@ -270,7 +273,7 @@ export function Entrevista({
               <SugestaoTranscricao
                 sugestao={sugestao}
                 familiaId={familiaId}
-                dppAtual={sugestoes["B.data_provavel_do_parto"] ?? null}
+                dppAtual={dppDaFamilia}
                 aoConfirmar={() =>
                   preencher({ [endereco.campo]: sugestao.valor })
                 }

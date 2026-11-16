@@ -240,7 +240,7 @@ export async function acaoAtualizarDppDaFamilia(pedido: {
 
 const esquemaAplicadas = z.object({
   familiaId: z.uuid(),
-  sugestaoIds: z.array(z.uuid()).min(1).max(50),
+  sugestaoIds: z.array(z.uuid()).min(1),
 });
 
 /** A entrevista avisa que as confirmadas já entraram no DOC 1 (ou que o campo já tinha resposta). */
