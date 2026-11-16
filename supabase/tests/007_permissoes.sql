@@ -1076,7 +1076,10 @@ select set_eq(
             ('api.anexar_documento_profissional'), ('api.talento_anexos'), ('api.talento_anexar'),
             ('api.talento_anexo_caminho'),
             ('api.medicos_buscar'), ('api.medico_salvar'), ('api.medico_ligar_familia'), ('api.familia_medicos'),
-            ('api.avaliacoes_enfermeira'), ('api.prenatal_marcar_nao_realizada') $$,
+            ('api.avaliacoes_enfermeira'), ('api.prenatal_marcar_nao_realizada'),
+            -- 0076 (R6, ação 12): um número, vários atendentes
+            ('api.transferir_conversa'), ('api.registrar_resposta_conversa'),
+            ('api.atendimento_conversas'), ('api.atendimento_conversa') $$,
   'authenticated executa exatamente a lista do ADR 0002 seção 6');
 
 select is_empty(

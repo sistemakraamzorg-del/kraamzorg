@@ -319,8 +319,8 @@ insert into parametro (chave, valor, descricao) values
    '[v4.2] PRD 6.8, 10.1, 22.4 O-06: prazos da automação retencao_diaria [confirmar: Leonardo e jurídico].'),
   ('freio_desfazer_segundos', '10',
    '[v4.2] PRD 6.8, 8.3, 20.6, 22.4 O-07: janela do "Desfazer" do freio para quem acionou; 0 desliga [confirmar: Leonardo e Edilaine].'),
-  ('comercial_resposta_no_app', 'false',
-   '[v4.2] PRD 6.8, 20.6, 22.2 C-19: com falso, a conversa assumida é respondida no WhatsApp do aparelho [confirmar: Leonardo].'),
+  ('comercial_resposta_no_app', 'true',
+   '[v4.8] PRD 6.8, 20.6, D-29: com verdadeiro, o campo de resposta aparece na conversa do app e a resposta sai pelo adaptador de mensageria (canal em conversa_resposta_canal). Com falso, a conversa é respondida só no WhatsApp do aparelho.'),
   ('sessao_sem_agenda_horas', '24',
    'PRD 10.1, P20: horas sem handoff depois do marco sessao_interesse até a automação sessao_sem_agenda materializar a tarefa agendar_sessao.'),
   ('automacao_rota_interna', '"http://localhost:3000/api/interno/automacao"',
@@ -334,6 +334,15 @@ insert into parametro (chave, valor, descricao) values
   ('handoff_motivos_legiveis',
    '{"cobertura_taxa":"DÚVIDA DE ÁREA OU TAXA","reembolso_fiscal":"REEMBOLSO OU NOTA FISCAL","duvida_sem_resposta":"PERGUNTA SEM RESPOSTA NA BASE","pediu_humano":"PEDIU PARA FALAR COM UMA PESSOA","pos_venda_operacao":"HORÁRIO, VISITA OU ENFERMEIRA","reclamacao":"RECLAMAÇÃO","parceiro_medico":"MÉDICO, CLÍNICA OU PARCEIRO","midia_recebida":"FOTO, DOCUMENTO OU VÍDEO","validacao_resposta":"RESPOSTA BARRADA PELO VALIDADOR","audio_nao_transcrito":"ÁUDIO NÃO TRANSCRITO","reuniao_realizada":"REUNIÃO REALIZADA","outro":"OUTRO ASSUNTO PARA A EQUIPE"}',
    'PRD 23.3 {motivo_legivel} do grupo_generico (P22), a partir da coluna Situação da 11.4. Motivo sem rótulo aparece pelo código.')
+on conflict (chave) do update set valor = excluded.valor, descricao = excluded.descricao;
+
+-- [R6, ação 12, D-29] Um número, vários atendentes: em desenvolvimento e
+-- homologação a resposta escrita na conversa sai pela UAZAPI (número comum),
+-- como o agente. Produção fica no padrão da migration 0076 ("manual") até o
+-- canal ser decidido (T-01).
+insert into parametro (chave, valor, descricao) values
+  ('conversa_resposta_canal', '"uazapi"',
+   '[v4.8, D-29] Por qual canal sai a resposta que a equipe escreve na conversa do app: "manual", "uazapi" ou "cloud_api". Seed de desenvolvimento e homologação usa uazapi; o padrão da migration 0076 é "manual" [confirmar: Leonardo e implantação].')
 on conflict (chave) do update set valor = excluded.valor, descricao = excluded.descricao;
 
 -- --- P29 e P30 (0018_venda): sessão de venda, proposta e formulário seguro ---
