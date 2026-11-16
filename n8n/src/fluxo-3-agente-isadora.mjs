@@ -321,7 +321,7 @@ const DESCRICOES = {
   verificar_disponibilidade:
     'Confere se há disponibilidade para a DPP na cidade. Devolve disponivel ou confirmar_com_equipe. Precisa da DPP.',
   atualizar_ficha:
-    'Registra na ficha cada dado novo que a família contou. Chaves aceitas em "dados": nome, para_quem, dpp (dd/mm/aaaa), semanas (ex.: "29" ou "29s3d"), cidade, bairro, uf, primeira_gestacao (ou primeiro_bebe), gemelar (ou gemeos), rede_apoio, principal_preocupacao (só o tema, curto), parceiro_participa, plano_interesse (ou plano), pagamento_preferido (ou pagamento), origem, historico_sensivel (só verdadeiro ou falso), quer_contratar e sem_interesse. Qualquer outra chave é ignorada, sem erro. Nunca registra perda.',
+    'Registra na ficha cada dado novo que a família contou. Chaves aceitas em "dados": nome, para_quem, dpp (dd/mm/aaaa), semanas (ex.: "29" ou "29s3d"), cidade, bairro, uf, primeira_gestacao (ou primeiro_bebe), gemelar (ou gemeos), rede_apoio, principal_preocupacao (só o tema, curto), parceiro_participa, plano_interesse (ou plano), pagamento_preferido (ou pagamento), origem, historico_sensivel (só verdadeiro ou falso), quer_contratar, sem_interesse e fechou_com_outro (só quando a pessoa contar que fechou com outra empresa ou outra solução). Qualquer outra chave é ignorada, sem erro. Nunca registra perda.',
   registrar_retorno: 'Registra que a família pediu para ser chamada depois, com a data combinada ou as semanas-alvo.',
   marcar_nao_contatar: 'Registra o pedido explícito da família para não receber mais mensagens.',
   transferir_para_equipe:
