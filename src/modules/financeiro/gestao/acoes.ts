@@ -24,6 +24,8 @@ const ORIGENS: readonly OrigemLead[] = [
   "google",
   "site",
   "indicacao_medica",
+  "indicacao_obstetra",
+  "indicacao_pediatra",
   "indicacao_cliente",
   "indicacao_amigo",
   "presente",

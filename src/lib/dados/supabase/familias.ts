@@ -72,7 +72,7 @@ async function filtroDeNome(
   termo: string,
 ): Promise<string> {
   const valor = termo.replace(/"/g, " ");
-  const ids = (await familiasPeloNomeDaPaciente(cliente, valor)).slice(0, 100);
+  const ids = await familiasPeloNomeDaPaciente(cliente, valor);
   const porCadastro = `nome_exibicao.ilike."%${valor}%"`;
   return ids.length > 0
     ? `${porCadastro},id.in.(${ids.join(",")})`

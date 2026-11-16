@@ -22,6 +22,8 @@ import {
   resolverDoMapa,
 } from "./nome-cliente";
 import { comNomesDeClientes, exibirNomes } from "./nomes-a-exibir";
+import { baseDoBanco } from "./supabase/evolucao";
+import { extratoDoBanco, pagamentoDoBanco } from "./supabase/gestao";
 import { criarFonteDeNomesSupabase } from "./supabase/nomes-de-clientes";
 
 /**
@@ -84,6 +86,37 @@ describe("a regra do nome a exibir", () => {
       cobranca: { familiaId: F1, familiaNome: "Daniela Teste Um" },
       visita: { familiaId: F1, nomeExibicao: "Daniela Teste Um", dia: 3 },
     });
+  });
+
+  it("alcança o cabeçalho da evolução, os pagamentos da equipe e o extrato (familiaId ao lado do nome)", () => {
+    const base = baseDoBanco({
+      acompanhamento: { id: "a-1", familia_id: F1 },
+      familia_nome: "Família Teste Um",
+    });
+    expect(base.familiaId).toBe(F1);
+    expect(comNomesAExibir(base, nomes).familiaNome).toBe("Daniela Teste Um");
+
+    const pagamento = pagamentoDoBanco({
+      id: "p-1",
+      familia_id: F1,
+      familia_nome: "Família Teste Um",
+    });
+    expect(comNomesAExibir(pagamento, nomes).familiaNome).toBe(
+      "Daniela Teste Um",
+    );
+    // a enfermeira não recebe id nem nome da família: nada a trocar
+    const meu = pagamentoDoBanco({ id: "p-2" });
+    expect([meu.familiaId, meu.familiaNome]).toEqual([null, null]);
+
+    const extrato = extratoDoBanco({
+      linhas: [
+        { id: "x-1", familia_id: F1, familia_nome: "Família Teste Um" },
+        { id: "x-2", despesa_id: "d-1" },
+      ],
+    });
+    expect(
+      comNomesAExibir(extrato, nomes).linhas.map((l) => l.familiaNome),
+    ).toEqual(["Daniela Teste Um", null]);
   });
 
   it("troca o nome do objeto que é a família (chave familia, ou a raiz quando pedido)", () => {

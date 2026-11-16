@@ -1,5 +1,5 @@
 -- =============================================================================
--- 0072b_origem_outro_nomes_clientes.sql · R6, frente F2 (ações 38, 41 e 42)
+-- 0072b_origem_outro_nomes_clientes.sql · R6, frente F2 (ações 38, 40, 41 e 42)
 --
 -- PRD v4.8: 6.2 e D-26 (origem), 6.10 item 1 e D-27 (nome da paciente),
 -- 9.1 e K-32 (proposta do DOC 1).
@@ -11,7 +11,13 @@
 --   2. api.lead_origem passa a devolver origem_outro.
 --   3. privado.painel_experiencia conta as duas origens novas como indicação.
 --   4. api.nomes_de_clientes: o nome a exibir da família (a paciente).
---   5. Proposta v2 do DOC 1, com vigente = false (nada muda até a aprovação).
+--   5. api.indicacao_registrar: qualquer médico da base indica, e a origem
+--      sai da especialidade dele (obstetra, pediatra ou a genérica).
+--   6. api.parceiros_listar devolve também os médicos da base, para a lista
+--      de "Quem indicou".
+--   7. privado.pagamento_equipe_json e api.extrato devolvem familia_id, para
+--      a tela trocar o nome de cadastro pelo nome da paciente.
+--   8. Proposta v2 do DOC 1, com vigente = false (nada muda até a aprovação).
 --
 -- Nada aqui muda o modelo: a família continua a entidade raiz e
 -- familia.nome_exibicao continua como está. Nada aqui apaga dado.
@@ -163,6 +169,11 @@ comment on function privado.painel_experiencia(date, date) is '[P52] Experiênci
 -- nome das pessoas da família pelo portal (0022). Os demais papéis recebem
 -- lista vazia, sem erro. security definer porque a enfermeira não tem
 -- select em pessoa; a regra de acesso está no where.
+--
+-- AAL: a função repete a política restritiva exige_mfa_do_perfil de pessoa
+-- e familia (0007): quem tem papel enfermeira, financeiro, coordenação ou
+-- diretoria só recebe nome em AAL2. Sem isso o security definer furaria a
+-- regra do MFA. Comercial puro continua lendo em AAL1, como na tabela.
 -- =============================================================================
 create or replace function api.nomes_de_clientes(p_familias uuid[])
   returns table (familia_id uuid, nome text)
@@ -182,6 +193,11 @@ create or replace function api.nomes_de_clientes(p_familias uuid[])
   ) m
   where f.id = any (p_familias)
     and auth.uid() is not null
+    and ((select privado.aal2())
+         or not ((select privado.tem_papel('enfermeira'))
+                 or (select privado.tem_papel('financeiro'))
+                 or (select privado.tem_papel('coordenacao'))
+                 or (select privado.tem_papel('diretoria'))))
     and (
       (select privado.tem_papel('comercial'))
       or (select privado.tem_papel('coordenacao'))
@@ -192,13 +208,235 @@ create or replace function api.nomes_de_clientes(p_familias uuid[])
           and f.id in (select a.id from privado.familias_atribuidas() as a(id)))
     );
 $$;
-comment on function api.nomes_de_clientes(uuid[]) is '[v4.8] Nome a exibir das famílias pedidas: o nome completo da paciente (pessoa com papel mae). Sem mãe cadastrada, sem linha (a tela usa familia.nome_exibicao). Mesmos leitores de pessoa (comercial, coordenação, diretoria, financeiro com contrato) e a enfermeira nas famílias atribuídas. Só exibição: a família continua a entidade raiz (PRD 6.10 item 1, D-27).';
+comment on function api.nomes_de_clientes(uuid[]) is '[v4.8] Nome a exibir das famílias pedidas: o nome completo da paciente (pessoa com papel mae). Sem mãe cadastrada, sem linha (a tela usa familia.nome_exibicao). Mesmos leitores de pessoa (comercial, coordenação, diretoria, financeiro com contrato) e a enfermeira nas famílias atribuídas; quem tem papel com MFA obrigatório só recebe em AAL2, como na política exige_mfa_do_perfil. Só exibição: a família continua a entidade raiz (PRD 6.10 item 1, D-27).';
 revoke all on function api.nomes_de_clientes(uuid[]) from public;
 grant execute on function api.nomes_de_clientes(uuid[]) to authenticated;
 
 
 -- =============================================================================
--- 5. Proposta v2 do DOC 1 (PRD 9.1, K-32) [clínico]
+-- 5. api.indicacao_registrar (PRD 6.2, D-26): recriação da função da 0027
+--
+-- Mesma assinatura e mesmo retorno. Mudam duas coisas:
+--
+--   a) Quem pode ser registrado como quem indicou: qualquer médico da base
+--      (public.medico sem família). Antes só valia o médico com linha em
+--      privado.parceiro_medico, e a tela não classifica mais médico (D-26):
+--      o médico cadastrado pela aba Médicos antes da mudança ficava de fora
+--      sem a tela dizer por quê. A linha de relacionamento nasce aqui, sob
+--      demanda, em 'prospeccao'; a que já existe não é tocada.
+--   b) A origem gravada na família sai da especialidade do médico:
+--      obstetra -> indicacao_obstetra, pediatra -> indicacao_pediatra. Com
+--      outra especialidade, a origem que o comercial já tinha escolhido
+--      (obstetra ou pediatra) é mantida; senão fica indicacao_medica.
+--      Antes a função regravava sempre indicacao_medica e desfazia a
+--      separação pedida justamente nas famílias com o médico registrado.
+--
+-- O código de recusa continua 'parceiro_inexistente' (a tela já tem a frase).
+-- =============================================================================
+create or replace function api.indicacao_registrar(
+  familia_id           uuid,
+  medico_id            uuid default null,
+  familia_promotora_id uuid default null,
+  observacao           text default null
+) returns jsonb
+  language plpgsql
+  volatile
+  security definer
+  set search_path = ''
+  as $$
+#variable_conflict use_column
+declare
+  v_f      public.familia;
+  v_id     uuid;
+  v_esp    public.especialidade_medico;
+  v_origem public.origem_lead;
+begin
+  perform privado.autorizar(array['comercial', 'diretoria']::public.papel_usuario[], false);
+  if (indicacao_registrar.medico_id is null) = (indicacao_registrar.familia_promotora_id is null) then
+    perform privado.relacao_recusar('indicacao_invalida', 'informe o médico ou a família promotora, só um');
+  end if;
+  select f.* into v_f from public.familia f where f.id = indicacao_registrar.familia_id for update;
+  if not found or v_f.mesclada_em_id is not null then
+    perform privado.relacao_recusar('familia_inexistente');
+  end if;
+  if exists (select 1 from privado.indicacao i where i.familia_id = v_f.id) then
+    perform privado.relacao_recusar('indicacao_ja_registrada');
+  end if;
+  if indicacao_registrar.medico_id is not null then
+    select m.especialidade into v_esp
+      from public.medico m
+     where m.id = indicacao_registrar.medico_id and m.familia_id is null;
+    if not found then
+      perform privado.relacao_recusar('parceiro_inexistente');
+    end if;
+  end if;
+  if indicacao_registrar.familia_promotora_id is not null then
+    if indicacao_registrar.familia_promotora_id = v_f.id then
+      perform privado.relacao_recusar('promotora_e_indicada', 'a família não indica a si mesma');
+    end if;
+    if not exists (select 1 from public.familia p where p.id = indicacao_registrar.familia_promotora_id and p.mesclada_em_id is null) then
+      perform privado.relacao_recusar('promotora_inexistente');
+    end if;
+  end if;
+
+  v_origem := case
+    when indicacao_registrar.medico_id is null then 'indicacao_cliente'::public.origem_lead
+    when v_esp = 'obstetra' then 'indicacao_obstetra'::public.origem_lead
+    when v_esp = 'pediatra' then 'indicacao_pediatra'::public.origem_lead
+    when v_f.origem in ('indicacao_obstetra'::public.origem_lead, 'indicacao_pediatra'::public.origem_lead) then v_f.origem
+    else 'indicacao_medica'::public.origem_lead
+  end;
+
+  if indicacao_registrar.medico_id is not null then
+    insert into privado.parceiro_medico (medico_id, criado_por)
+    values (indicacao_registrar.medico_id, auth.uid())
+    on conflict (medico_id) do nothing;
+  end if;
+
+  insert into privado.indicacao (familia_id, medico_id, familia_promotora_id, observacao, criado_por)
+  values (v_f.id, indicacao_registrar.medico_id, indicacao_registrar.familia_promotora_id,
+          nullif(pg_catalog.btrim(indicacao_registrar.observacao), ''), auth.uid())
+  returning id into v_id;
+
+  update public.familia f
+     set origem = v_origem,
+         indicacao_medico_id = coalesce(indicacao_registrar.medico_id, f.indicacao_medico_id),
+         indicacao_familia_id = coalesce(indicacao_registrar.familia_promotora_id, f.indicacao_familia_id)
+   where f.id = v_f.id;
+  perform privado.venda_evento(v_f.id, 'indicacao', 'Indicação registrada',
+    pg_catalog.jsonb_build_object('tipo', case when indicacao_registrar.medico_id is not null then 'medico' else 'familia' end));
+  return pg_catalog.jsonb_build_object('ok', true, 'indicacao_id', v_id, 'origem', v_origem::text);
+end;
+$$;
+comment on function api.indicacao_registrar(uuid, uuid, uuid, text) is '[P50, v4.8] Registra quem indicou a família: um médico da base (origem pela especialidade dele: indicacao_obstetra, indicacao_pediatra ou, nas demais, a origem médica que a família já tinha ou indicacao_medica) ou uma família promotora (origem indicacao_cliente). Uma indicação por família. Cria a linha de relacionamento do médico se faltar. Grava o vínculo na família, o evento na linha do tempo (sem nome) e entra no relatório de origem do marketing. Sem valor de contrapartida. Comercial e diretoria.';
+
+
+-- =============================================================================
+-- 6. api.parceiros_listar (PRD 6.2, D-26): recriação da função da 0027
+--
+-- Igual à da 0027, mais a chave 'medicos': todos os médicos da base (sem
+-- família), só id, nome e especialidade, para a lista de "Quem indicou". A
+-- chave 'parceiros' não muda (quem tem relacionamento registrado).
+-- =============================================================================
+create or replace function api.parceiros_listar() returns jsonb
+  language plpgsql
+  stable
+  security definer
+  set search_path = ''
+  as $$
+#variable_conflict use_column
+declare
+  v_hoje date := (pg_catalog.now() at time zone 'America/Sao_Paulo')::date;
+  v_cfg  jsonb := coalesce(privado.venda_parametro('indicacoes'), '{}'::jsonb);
+begin
+  perform privado.autorizar(array['comercial', 'diretoria']::public.papel_usuario[], false);
+  return pg_catalog.jsonb_build_object(
+    'aviso', (select m.texto from public.mensagem_modelo m where m.chave = 'parceiros_aviso_vedacao'),
+    'relacionamento_dias', (v_cfg ->> 'relacionamento_dias')::integer,
+    'medicos', coalesce((
+      select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+               'medico_id', m.id, 'nome', m.nome, 'especialidade', m.especialidade::text)
+             order by m.nome, m.id)
+      from public.medico m where m.familia_id is null), '[]'::jsonb),
+    'parceiros', coalesce((
+      select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+               'medico_id', m.id, 'nome', m.nome, 'especialidade', m.especialidade::text, 'hospital', m.hospital,
+               'telefone_e164', m.telefone_e164, 'email', m.email, 'estado', pm.estado::text, 'observacao', pm.observacao,
+               'ultimo_contato_em', pm.ultimo_contato_em, 'proximo_contato_em', pm.proximo_contato_em,
+               'dias_sem_contato', case when pm.ultimo_contato_em is not null
+                                        then v_hoje - (pm.ultimo_contato_em at time zone 'America/Sao_Paulo')::date end,
+               'precisa_contato', pm.estado in ('prospeccao', 'ativo') and pm.proximo_contato_em is not null and pm.proximo_contato_em <= v_hoje,
+               'indicacoes', (select pg_catalog.count(*) from privado.indicacao i where i.medico_id = m.id),
+               'contratos', (select pg_catalog.count(*) from privado.indicacao i
+                             where i.medico_id = m.id
+                               and exists (select 1 from public.oportunidade op
+                                           where op.familia_id = i.familia_id and op.estagio_p2 is not null
+                                             and op.estagio_p2 not in ('proposta_enviada', 'em_negociacao', 'perdido', 'cancelado', 'distrato'))),
+               'tarefas_abertas', (select pg_catalog.count(*) from public.tarefa t
+                                   where t.status in ('aberta', 'em_andamento') and t.payload ->> 'acao' = 'relacionamento_medico'
+                                     and t.payload ->> 'medico_id' = m.id::text))
+             order by pm.estado, m.nome, m.id)
+      from privado.parceiro_medico pm join public.medico m on m.id = pm.medico_id), '[]'::jsonb));
+end;
+$$;
+comment on function api.parceiros_listar() is '[P50, v4.8] Médicos com relacionamento registrado (estado, último e próximo contato, indicações recebidas, contratos que viraram e tarefas de relacionamento abertas), a lista de todos os médicos da base para o registro de quem indicou, e o aviso sobre a vedação de contrapartida financeira. Comercial e diretoria.';
+
+
+-- =============================================================================
+-- 7. familia_id nos pagamentos da equipe e no extrato (PRD 6.10 item 1, D-27)
+--
+-- As duas funções da 0026 devolviam só familia_nome. Com familia_id ao lado,
+-- a camada de dados troca o nome de cadastro pelo nome da paciente pela
+-- regra central, como nas outras listas. Nada mais muda. No pagamento, o id
+-- sai só para o financeiro (com_familia), como o nome: a enfermeira não
+-- recebe nenhum dos dois.
+-- =============================================================================
+create or replace function privado.pagamento_equipe_json(p privado.pagamento_equipe, com_familia boolean) returns jsonb
+  language sql
+  stable
+  set search_path = ''
+  as $$
+  select pg_catalog.jsonb_strip_nulls(pg_catalog.jsonb_build_object(
+    'id', p.id,
+    'acompanhamento_id', p.acompanhamento_id,
+    'profissional_id', p.profissional_id,
+    'profissional_nome', pr.nome,
+    'familia_id', case when pagamento_equipe_json.com_familia then f.id end,
+    'familia_nome', case when pagamento_equipe_json.com_familia then f.nome_exibicao end,
+    'visitas', p.visitas,
+    'horas', p.horas,
+    'valor_hora_centavos', p.valor_hora_centavos,
+    'valor_horas_centavos', p.valor_horas_centavos,
+    'ajuda_deslocamento_centavos', p.ajuda_deslocamento_centavos,
+    'total_centavos', p.total_centavos,
+    'status', p.status,
+    'motivo_bloqueio', p.motivo_bloqueio,
+    'pago_em', p.pago_em,
+    'estado_acompanhamento', a.estado))
+  from public.profissional pr, public.acompanhamento a, public.familia f
+  where pr.id = p.profissional_id and a.id = p.acompanhamento_id and f.id = a.familia_id
+$$;
+comment on function privado.pagamento_equipe_json(privado.pagamento_equipe, boolean) is '[P46, v4.8] Uma linha de pagamento da equipe em json; o id e o nome da família só saem para o financeiro (com_familia). Sem grant.';
+
+create or replace function api.extrato(importacao_id uuid default null) returns jsonb
+  language plpgsql
+  stable
+  security definer
+  set search_path = ''
+  as $$
+begin
+  perform privado.autorizar(array['financeiro', 'diretoria']::public.papel_usuario[], true);
+  return pg_catalog.jsonb_build_object(
+    'importacoes', coalesce((
+      select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+               'id', i.id, 'formato', i.formato, 'linhas', i.linhas, 'linhas_novas', i.linhas_novas,
+               'periodo_inicio', i.periodo_inicio, 'periodo_fim', i.periodo_fim, 'importado_em', i.criado_em,
+               'conferidas', (select count(*) from privado.extrato_linha x where x.importacao_id = i.id and x.situacao = 'conferida'),
+               'sugeridas', (select count(*) from privado.extrato_linha x where x.importacao_id = i.id and x.situacao = 'sugerida'),
+               'sem_correspondencia', (select count(*) from privado.extrato_linha x where x.importacao_id = i.id and x.situacao = 'sem_correspondencia'))
+             order by i.criado_em desc, i.id)
+      from privado.extrato_importacao i), '[]'::jsonb),
+    'linhas', coalesce((
+      select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
+               'id', x.id, 'importacao_id', x.importacao_id, 'data', x.data, 'valor_centavos', x.valor_centavos,
+               'descricao', x.descricao, 'situacao', x.situacao,
+               'cobranca_id', x.cobranca_id, 'cobranca_parcela', c.parcela, 'cobranca_situacao', c.status,
+               'familia_id', f.id, 'familia_nome', f.nome_exibicao,
+               'despesa_id', x.despesa_id, 'despesa_descricao', d.descricao)
+             order by x.data desc, x.id)
+      from privado.extrato_linha x
+      left join public.cobranca c on c.id = x.cobranca_id
+      left join public.contrato k on k.id = c.contrato_id
+      left join public.familia f on f.id = k.familia_id
+      left join privado.despesa d on d.id = x.despesa_id
+      where extrato.importacao_id is not null and x.importacao_id = extrato.importacao_id), '[]'::jsonb));
+end;
+$$;
+comment on function api.extrato(uuid) is '[P46, v4.8] Importações de extrato com as contagens por situação e, informada a importação, as linhas com o par sugerido ou conferido (cobrança com o id e o nome da família, ou despesa). Financeiro e diretoria, AAL2.';
+
+
+-- =============================================================================
+-- 8. Proposta v2 do DOC 1 (PRD 9.1, K-32) [clínico]
 --
 -- GERADO a partir de supabase/dados/instrumentos/doc1-v2-proposta.json (o
 -- teste src/lib/instrumentos/proposta-doc1.test.ts confere que batem).

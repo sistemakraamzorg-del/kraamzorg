@@ -49,6 +49,9 @@ export function criarFonteDeNomesSupabase(
  * Ids das famílias cuja paciente tem o texto no nome, para a busca achar
  * pelo nome que a tela mostra. Lê `pessoa` com a RLS da sessão (a mesma de
  * `familia`); falha ou papel sem leitura devolve lista vazia.
+ * ponytail: teto de 200 pacientes por busca, em ordem alfabética para o
+ * recorte ser sempre o mesmo. Se a base passar disso num termo comum, levar
+ * o filtro para uma função de `api`.
  */
 export async function familiasPeloNomeDaPaciente(
   cliente: ContextoSupabase["cliente"],
@@ -60,6 +63,8 @@ export async function familiasPeloNomeDaPaciente(
       .select("familia_id")
       .eq("papel", "mae")
       .ilike("nome", `%${busca}%`)
+      .order("nome")
+      .order("id")
       .limit(200);
     if (error || !data) return [];
     return [...new Set(data.map((p) => p.familia_id))];

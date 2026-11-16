@@ -1,26 +1,30 @@
 -- 0072a e 0072b · R6, frente F2 (ações 38, 41 e 42 da Revisão 2; PRD v4.8, D-26 e D-27)
 --   origem com obstetra, pediatra e "outro" com texto livre;
 --   api.nomes_de_clientes (nome da paciente no lugar de "Família X");
---   proposta v2 do DOC 1 desligada.
+--   proposta v2 do DOC 1 desligada;
+--   api.indicacao_registrar com a origem pela especialidade e qualquer médico da base.
 -- ESCRITO, NÃO RODADO nesta sessão (a etapa de pgTAP roda depois).
 begin;
-select plan(24);
+select plan(38);
 
 insert into auth.users (id, email) values
   ('a7200000-0000-4000-8000-000000000001', 'comercial.p72@exemplo.invalid'),
   ('a7200000-0000-4000-8000-000000000002', 'marketing.p72@exemplo.invalid'),
   ('a7200000-0000-4000-8000-000000000003', 'enfermeira.p72@exemplo.invalid'),
-  ('a7200000-0000-4000-8000-000000000004', 'financeiro.p72@exemplo.invalid');
+  ('a7200000-0000-4000-8000-000000000004', 'financeiro.p72@exemplo.invalid'),
+  ('a7200000-0000-4000-8000-000000000005', 'coordenacao.p72@exemplo.invalid');
 insert into perfil (id, nome, email, ativo) values
   ('a7200000-0000-4000-8000-000000000001', 'Comercial Teste 072', 'comercial.p72@exemplo.invalid', true),
   ('a7200000-0000-4000-8000-000000000002', 'Marketing Teste 072', 'marketing.p72@exemplo.invalid', true),
   ('a7200000-0000-4000-8000-000000000003', 'Enfermeira Teste 072', 'enfermeira.p72@exemplo.invalid', true),
-  ('a7200000-0000-4000-8000-000000000004', 'Financeiro Teste 072', 'financeiro.p72@exemplo.invalid', true);
+  ('a7200000-0000-4000-8000-000000000004', 'Financeiro Teste 072', 'financeiro.p72@exemplo.invalid', true),
+  ('a7200000-0000-4000-8000-000000000005', 'Coordenação Teste 072', 'coordenacao.p72@exemplo.invalid', true);
 insert into usuario_papel (usuario_id, papel) values
   ('a7200000-0000-4000-8000-000000000001', 'comercial'),
   ('a7200000-0000-4000-8000-000000000002', 'marketing'),
   ('a7200000-0000-4000-8000-000000000003', 'enfermeira'),
-  ('a7200000-0000-4000-8000-000000000004', 'financeiro');
+  ('a7200000-0000-4000-8000-000000000004', 'financeiro'),
+  ('a7200000-0000-4000-8000-000000000005', 'coordenacao');
 
 -- -----------------------------------------------------------------------------
 -- 1. Enum e coluna
@@ -130,6 +134,54 @@ select is((select count(*)::integer from api.nomes_de_clientes(
   'financeiro não recebe o nome de família sem contrato');
 select testes.encerrar();
 
+-- Casos positivos da enfermeira e do financeiro, e a regra do MFA (AAL2) dos
+-- papéis que a política exige_mfa_do_perfil cobre. A família Dois ganha
+-- contrato, acompanhamento e a enfermeira do teste designada.
+insert into contrato (id, familia_id, pacote_versao_id, valor_centavos, template_versao)
+  values ('c7210000-0000-4000-8000-000000000002', 'c7200000-0000-4000-8000-000000000002',
+          (select id from pacote_versao order by id limit 1), 100, 'teste');
+insert into acompanhamento (id, contrato_id, familia_id, dias_contratados, horas_por_visita, periodo, estado)
+  values ('e7200000-0000-4000-8000-000000000002', 'c7210000-0000-4000-8000-000000000002',
+          'c7200000-0000-4000-8000-000000000002', 6, 3.0, 'manha', 'ativo');
+insert into profissional (id, usuario_id, nome, funcao, vinculo)
+  values ('d7210000-0000-4000-8000-000000000001', 'a7200000-0000-4000-8000-000000000003',
+          'Profissional Teste 072', 'enfermeira_obstetrica', 'mei');
+insert into designacao (acompanhamento_id, profissional_id, papel, status)
+  values ('e7200000-0000-4000-8000-000000000002', 'd7210000-0000-4000-8000-000000000001', 'titular', 'aceita');
+
+select testes.autenticar_authenticated('a7200000-0000-4000-8000-000000000005', 'aal1');
+select is((select count(*)::integer from api.nomes_de_clientes(
+            array['c7200000-0000-4000-8000-000000000001']::uuid[])), 0,
+  'coordenação sem o MFA (aal1) não recebe nome de paciente');
+select testes.encerrar();
+select testes.autenticar_authenticated('a7200000-0000-4000-8000-000000000005', 'aal2');
+select is((select nome from api.nomes_de_clientes(
+            array['c7200000-0000-4000-8000-000000000001']::uuid[])), 'Daniela Teste Um',
+  'coordenação com o MFA (aal2) recebe o nome');
+select testes.encerrar();
+
+select testes.autenticar_authenticated('a7200000-0000-4000-8000-000000000003', 'aal2');
+select is((select nome from api.nomes_de_clientes(
+            array['c7200000-0000-4000-8000-000000000002']::uuid[])), 'Bianca Teste Dois',
+  'enfermeira com a família atribuída recebe o nome');
+select testes.encerrar();
+select testes.autenticar_authenticated('a7200000-0000-4000-8000-000000000003', 'aal1');
+select is((select count(*)::integer from api.nomes_de_clientes(
+            array['c7200000-0000-4000-8000-000000000002']::uuid[])), 0,
+  'enfermeira sem o MFA (aal1) não recebe o nome, mesmo com a família atribuída');
+select testes.encerrar();
+
+select testes.autenticar_authenticated('a7200000-0000-4000-8000-000000000004', 'aal2');
+select is((select nome from api.nomes_de_clientes(
+            array['c7200000-0000-4000-8000-000000000002']::uuid[])), 'Bianca Teste Dois',
+  'financeiro recebe o nome da família com contrato');
+select testes.encerrar();
+select testes.autenticar_authenticated('a7200000-0000-4000-8000-000000000004', 'aal1');
+select is((select count(*)::integer from api.nomes_de_clientes(
+            array['c7200000-0000-4000-8000-000000000002']::uuid[])), 0,
+  'financeiro sem o MFA (aal1) não recebe o nome');
+select testes.encerrar();
+
 select testes.autenticar_anon();
 select throws_ok(
   $s$ select * from api.nomes_de_clientes(array['c7200000-0000-4000-8000-000000000001']::uuid[]) $s$,
@@ -137,7 +189,46 @@ select throws_ok(
 select testes.encerrar();
 
 -- -----------------------------------------------------------------------------
--- 5. Proposta v2 do DOC 1: carregada, desligada e sem aprovação
+-- 5. api.indicacao_registrar: qualquer médico da base, origem pela especialidade
+--    Estado das famílias aqui: Um = outro (com texto), Dois = indicacao_obstetra,
+--    Três = outro, Quatro = indicacao_pediatra.
+-- -----------------------------------------------------------------------------
+create temporary table t_m72 (chave text primary key, id uuid);
+grant all on t_m72 to authenticated;
+
+-- médicos gravados como "assistente" (o padrão antigo do formulário): sem
+-- linha de relacionamento em privado.parceiro_medico
+select testes.autenticar_authenticated('a7200000-0000-4000-8000-000000000001', 'aal2');
+insert into t_m72 select 'obs', (api.medico_salvar(null, 'Dra. Obstetra Teste 072', 'obstetra', 'assistente') ->> 'medico_id')::uuid;
+insert into t_m72 select 'out', (api.medico_salvar(null, 'Dr. Clínico Teste 072', 'outro', 'assistente') ->> 'medico_id')::uuid;
+select testes.encerrar();
+insert into medico (id, familia_id, especialidade, nome, origem_cadastro)
+  values ('e7210000-0000-4000-8000-0000000000f1', 'c7200000-0000-4000-8000-000000000001', 'obstetra', 'Dra. da Família Teste 072', 'coordenacao');
+
+select testes.autenticar_authenticated('a7200000-0000-4000-8000-000000000001', 'aal1');
+select is(api.indicacao_registrar('c7200000-0000-4000-8000-000000000003', (select id from t_m72 where chave = 'obs')) ->> 'origem',
+  'indicacao_obstetra', 'médico obstetra sem linha de relacionamento indica: a função devolve indicacao_obstetra');
+select lives_ok($s$ select api.indicacao_registrar('c7200000-0000-4000-8000-000000000004', (select id from t_m72 where chave = 'out')) $s$,
+  'médico de outra especialidade também indica');
+select is(api.indicacao_registrar('c7200000-0000-4000-8000-000000000001', (select id from t_m72 where chave = 'out')) ->> 'origem',
+  'indicacao_medica', 'outra especialidade, família sem origem médica: indicacao_medica');
+select throws_like(
+  $s$ select api.indicacao_registrar('c7200000-0000-4000-8000-000000000002', 'e7210000-0000-4000-8000-0000000000f1') $s$,
+  'relacao:parceiro_inexistente%', 'o médico de uma família continua sem poder indicar');
+select ok((select api.parceiros_listar() -> 'medicos') @> (
+            select jsonb_agg(jsonb_build_object('medico_id', id)) from t_m72 where chave in ('obs', 'out')),
+  'api.parceiros_listar devolve os médicos da base em "medicos"');
+select testes.encerrar();
+
+select is((select origem::text from familia where id = 'c7200000-0000-4000-8000-000000000003'),
+  'indicacao_obstetra', 'a família indicada pelo obstetra fica com origem indicacao_obstetra');
+select is((select origem::text from familia where id = 'c7200000-0000-4000-8000-000000000004'),
+  'indicacao_pediatra', 'outra especialidade não apaga a origem indicacao_pediatra já escolhida');
+select is((select estado::text from privado.parceiro_medico where medico_id = (select id from t_m72 where chave = 'obs')),
+  'prospeccao', 'a linha de relacionamento do médico nasce sob demanda');
+
+-- -----------------------------------------------------------------------------
+-- 6. Proposta v2 do DOC 1: carregada, desligada e sem aprovação
 -- -----------------------------------------------------------------------------
 select is((select count(*)::integer from public.instrumento
             where codigo = 'DOC1_ENTREVISTA' and versao = 'v2-2026-11'

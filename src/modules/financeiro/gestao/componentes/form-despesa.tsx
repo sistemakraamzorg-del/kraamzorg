@@ -25,6 +25,8 @@ const CANAIS: OrigemLead[] = [
   "instagram_organico",
   "site",
   "indicacao_medica",
+  "indicacao_obstetra",
+  "indicacao_pediatra",
   "indicacao_cliente",
   "indicacao_amigo",
   "presente",

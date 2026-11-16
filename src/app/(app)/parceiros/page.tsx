@@ -109,20 +109,19 @@ export default async function PaginaParceiros() {
               {lista.parceiros.length === 0 ? (
                 <CardBody>
                   <p className="text-corpo text-texto-2">
-                    Nenhum médico parceiro ainda. Cadastre o primeiro logo
-                    abaixo.
+                    Nenhum médico ainda. Cadastre o primeiro logo abaixo.
                   </p>
                 </CardBody>
               ) : (
                 <div
                   className="overflow-x-auto"
                   role="region"
-                  aria-label="Médicos parceiros, role para os lados no celular"
+                  aria-label="Médicos, role para os lados no celular"
                   tabIndex={0}
                 >
                   <table className={tabelaMock.tabela}>
                     <caption className="sr-only">
-                      Médicos parceiros, com indicações e contratos
+                      Médicos, com indicações e contratos
                     </caption>
                     <thead>
                       <tr>
@@ -190,7 +189,11 @@ export default async function PaginaParceiros() {
                 </div>
               )}
             </Card>
-            <PainelParceiros parceiros={lista.parceiros} familias={familias} />
+            <PainelParceiros
+              parceiros={lista.parceiros}
+              medicos={lista.medicos}
+              familias={familias}
+            />
             {relatorio && relatorio.porPromotora.length > 0 ? (
               <Card>
                 <CardHead

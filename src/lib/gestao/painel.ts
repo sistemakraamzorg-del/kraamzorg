@@ -554,6 +554,24 @@ export const INDICACAO_MEDICA: readonly OrigemLead[] = [
   "indicacao_obstetra",
   "indicacao_pediatra",
 ];
+/**
+ * [v4.8] D-26: a origem que a família recebe quando se registra quem
+ * indicou. Mesma regra de `api.indicacao_registrar` (0072b): sem médico é
+ * indicação de cliente; obstetra e pediatra têm a origem própria; nas outras
+ * especialidades vale a origem médica que a família já tinha.
+ */
+export function origemDaIndicacao(
+  especialidadeDoMedico: string | null,
+  origemAtual: OrigemLead,
+): OrigemLead {
+  if (especialidadeDoMedico === null) return "indicacao_cliente";
+  if (especialidadeDoMedico === "obstetra") return "indicacao_obstetra";
+  if (especialidadeDoMedico === "pediatra") return "indicacao_pediatra";
+  return origemAtual === "indicacao_obstetra" ||
+    origemAtual === "indicacao_pediatra"
+    ? origemAtual
+    : "indicacao_medica";
+}
 const INDICACAO: OrigemLead[] = [
   ...INDICACAO_MEDICA,
   "indicacao_cliente",

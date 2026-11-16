@@ -17,6 +17,8 @@ Mudança de exibição, não de modelo. `familia.nome_exibicao` continua gravado
 - Busca: acha pelo nome da paciente e continua achando pelo nome de cadastro (supabase: `filtroDeNome` em `supabase/familias.ts`; demonstração: `pacienteCombina`).
 - Quem lê fora dos repositórios usa `exibirNomesDeClientes` (feito na conversa aberta do agente).
 - Textos: subtítulo e campo de busca de Clientes falam em "nome da paciente". Tour de Clientes atualizado.
+- Revisão: três superfícies que tinham o nome sem o id ao lado passaram a levar `familiaId` e entram na regra central: cabeçalho do documento de evolução (`BaseEvolucao`), pagamentos da equipe (`PagamentoEquipe`) e extrato (`LinhaExtrato`). No banco, `privado.pagamento_equipe_json` e `api.extrato` devolvem `familia_id` (0072b). Em `meusPagamentos` (enfermeira) id e nome continuam nulos.
+- Revisão: `api.nomes_de_clientes` repete a regra do MFA da política `exige_mfa_do_perfil`. Enfermeira, financeiro, coordenação e diretoria só recebem nome em AAL2; comercial puro lê em AAL1, como na tabela.
 
 Conferido que o nome trocado não chega a nome de arquivo, `Content-Disposition`, assunto de e-mail, metadado de PDF, log nem URL: os PDFs e as rotas de arquivo usam id, e o contrato usa as pessoas do contrato, não o nome da família.
 
@@ -28,16 +30,25 @@ Menu, título da tela, volta da ficha e tour. A rota `/familias` não muda. No p
 
 Saem o filtro, o selo e o campo na aba Médicos, na escolha de médico e nos rótulos. A coluna `medico.classificacao` e a lógica da 0064 ficam; a gravação manda o valor padrão. Aba Médicos e registro de quem indicou continuam.
 
+Revisão:
+
+- "Quem indicou" oferece todos os médicos da base, não só quem tinha linha de relacionamento. `api.parceiros_listar` devolve a chave `medicos` e `api.indicacao_registrar` aceita qualquer médico sem família, criando a linha de `privado.parceiro_medico` sob demanda (0072b). Assim o médico gravado como assistente antes da mudança pode ser escolhido sem nenhum passo escondido. Depois da primeira indicação ele aparece em Parceiros médicos como "Em conversa inicial".
+- A expressão "médico parceiro" saiu dos textos da tela Parceiros médicos, das frases de erro e do aviso de sucesso. A frase de `classificacao_invalida` foi reescrita (o campo não existe mais).
+
 ### Ações 41 e 42 · origem com obstetra, pediatra e "Outro" com texto livre
 
 - Enum `origem_lead` ganha `indicacao_obstetra` e `indicacao_pediatra` (0072a). `indicacao_medica` fica para o histórico e sai da lista do formulário.
 - `familia.origem_outro` (0072b), com limite de tamanho, gatilho que zera o texto fora de "outro" e entrada na lista de colunas ocultas da auditoria.
 - Formulário de lead: "Outro" abre a caixa de texto; ação, tipos, supabase e demonstração.
 - Painel: as origens novas aparecem separadas e somam em indicação médica; `privado.painel_experiencia` conta as duas como indicação.
+- Revisão: registrar quem indicou não desfaz mais a separação. `api.indicacao_registrar` (e a demonstração) gravam a origem pela especialidade do médico: obstetra, pediatra ou, nas outras, a origem médica que a família já tinha, senão `indicacao_medica`. A regra em TypeScript é `origemDaIndicacao` (`src/lib/gestao/painel.ts`).
+- Revisão: a despesa de marketing aceita os canais "Indicação do obstetra" e "Indicação do pediatra" (formulário e validação da ação), para o custo por canal casar com os leads novos.
 - DOC 1 (campo `como_chegou`, clínico): só proposta. `supabase/dados/instrumentos/doc1-v2-proposta.json` e o insert da 0072b com `vigente = false`. A entrevista continua na versão vigente.
 
 ## O que ficou de fora e por quê
 
+- Título da aba e da tela "Parceiros médicos": a reunião não tratou dele, fica como está.
+- `mensagem_modelo.parceiros_aviso_vedacao`: não foi tocado, espera o jurídico (O-14).
 - Quadro de tarefas por equipe (`TarefaEquipe.familia`) e cartão de oferta da enfermeira (`Oferta.familia`): as funções do banco devolvem só o nome, sem o id da família, então a regra central não alcança. Continuam com o nome de cadastro. Corrigir pede recriar essas funções SQL; a oferta sai da tela por outra frente (F3).
 - Tela de duplicatas (`crm/deduplicacao`): continua com o nome de cadastro, que é o que se compara ao mesclar.
 - Títulos de tarefa já gravados no banco com "Família X" no texto não mudam (são dado, não exibição).
@@ -49,12 +60,19 @@ Saem o filtro, o selo e o campo na aba Médicos, na escolha de médico e nos ró
 - A troca fica na fábrica, por cima das duas camadas de dados, e não tela a tela (PRD 6.10 item 1).
 - Mais de uma pessoa com papel `mae`: vale a de contato principal, depois a mais antiga.
 - Falha na fonte dos nomes nunca derruba a tela: cai no nome de cadastro.
+- O código de recusa `parceiro_inexistente` foi mantido (só a frase mudou), para não mexer em quem já trata o código.
+- Médico de especialidade "outro" não tem origem própria: mantém obstetra ou pediatra se o comercial já tinha escolhido, senão fica a genérica.
+- Antes da 0072b aplicada, `parceiros_listar` não devolve `medicos`: a tela usa quem tem relacionamento, como era.
 - Portal da enfermeira também mostra o nome da paciente (ela já recebe os nomes das pessoas da família); só o rótulo da aba espera a O-22.
 
 ## Pendências novas
 
 - Aplicar à mão, nesta ordem e em execuções separadas do SQL Editor: 0072a, depois 0072b. Até lá a homologação com Supabase continua mostrando "Família X" e o formulário de lead falha ao gravar as origens novas.
-- pgTAP `supabase/tests/072_origem_nomes_clientes.sql`: escrito, não rodado.
+- pgTAP `supabase/tests/072_origem_nomes_clientes.sql` (38 testes, com os casos de AAL, enfermeira atribuída, financeiro com contrato e indicação por especialidade): escrito, não rodado.
+- pgTAP `supabase/tests/027_p50_indicacoes.sql`: duas asserções trocadas de `indicacao_medica` para `indicacao_obstetra` (a médica do teste é obstetra). Não rodado.
+- `familia_id` em `privado.pagamento_equipe_json` e `api.extrato` não tem caso de pgTAP próprio; o mapeamento está coberto em `nome-cliente.test.ts`.
+- Busca pelo nome da paciente (Supabase): lê até 200 pacientes por termo, em ordem alfabética. Termo muito comum numa base maior que isso corta o resto; a saída é levar o filtro para uma função de `api`.
+- Confirmar com a cliente o título "Parceiros médicos" da aba, já que a classificação saiu da tela.
 - Caminho Supabase nunca rodado contra banco: `filtroDeNome` (`.or` com `referencedTable`) e a RPC `nomes_de_clientes`.
 - E2E (`tests/e2e/p16-ficha`, `p15-p17-pipeline`, `tests/e2e-relacao`) atualizados para os nomes novos, não rodados.
 - K-32: a coordenadora precisa aprovar formalmente a versão `v2-2026-11` do DOC 1 antes de ela virar vigente.
@@ -67,7 +85,7 @@ Saem o filtro, o selo e o campo na aba Médicos, na escolha de médico e nos ró
 | Arquivo | O que faz |
 | :-- | :-- |
 | `0072a_origem_obstetra_pediatra.sql` | `alter type origem_lead add value` para `indicacao_obstetra` e `indicacao_pediatra`. Sozinho, porque o valor novo não pode ser usado na mesma transação. |
-| `0072b_origem_outro_nomes_clientes.sql` | `familia.origem_outro` (limite, gatilho de coerência, coluna oculta na auditoria, grants de inclusão e alteração); `api.lead_origem` devolvendo o texto livre; `privado.painel_experiencia` contando as origens novas; `api.nomes_de_clientes`; proposta v2 do DOC 1 com `vigente = false`. |
+| `0072b_origem_outro_nomes_clientes.sql` | `familia.origem_outro` (limite, gatilho de coerência, coluna oculta na auditoria, grants de inclusão e alteração); `api.lead_origem` devolvendo o texto livre; `privado.painel_experiencia` contando as origens novas; `api.nomes_de_clientes` (com a regra do MFA); `api.indicacao_registrar` recriada (qualquer médico da base, origem pela especialidade); `api.parceiros_listar` recriada (chave `medicos`); `privado.pagamento_equipe_json` e `api.extrato` recriadas com `familia_id`; proposta v2 do DOC 1 com `vigente = false`. |
 
 Nenhuma foi aplicada.
 
@@ -77,10 +95,11 @@ Nenhuma foi aplicada.
 pnpm typecheck && pnpm lint
 pnpm vitest run src/lib/dados/nome-cliente.test.ts src/lib/dados/fabrica.test.ts \
   src/modules/crm/ficha src/modules/crm/pipeline src/modules/medicos \
-  src/lib/gestao/indicacao-medica.test.ts src/lib/instrumentos/proposta-doc1.test.ts
+  src/lib/gestao/indicacao-medica.test.ts src/lib/instrumentos/proposta-doc1.test.ts \
+  src/lib/dados/demonstracao/relacao.test.ts
 pnpm test -- --maxWorkers=2
 # depois de aplicar 0072a e 0072b num banco local:
 supabase test db   # inclui supabase/tests/072_origem_nomes_clientes.sql
 ```
 
-Roteiro manual (demonstração, 390 px e computador): abrir Clientes e ver a lista pelo nome da paciente em ordem alfabética; buscar pelo primeiro nome; abrir a ficha e o quadro de vendas; cadastrar um lead com origem "Outro" e texto; abrir Médicos e conferir que não há filtro nem selo de parceiro.
+Roteiro manual (demonstração, 390 px e computador): abrir Clientes e ver a lista pelo nome da paciente em ordem alfabética; buscar pelo primeiro nome; abrir a ficha e o quadro de vendas; cadastrar um lead com origem "Outro" e texto; abrir Médicos e conferir que não há filtro nem selo de parceiro; em Parceiros médicos, registrar uma indicação escolhendo um médico que não está na lista de relacionamento e conferir que a família fica com a origem da especialidade dele.

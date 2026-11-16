@@ -121,6 +121,7 @@ export function baseDoBanco(valor: Json): BaseEvolucao {
       dataNascimento: texto(a.data_nascimento),
     },
     hoje: texto(r.hoje) ?? "",
+    familiaId: String(a.familia_id),
     familiaNome: String(r.familia_nome ?? ""),
     paciente: p
       ? { nome: String(p.nome ?? ""), idade: numeroOuNulo(p.idade) }

@@ -43,7 +43,7 @@ test("indicação de médico entra no relatório por médico e na origem do mark
 
   await page.goto("/parceiros");
   await expect(
-    page.getByRole("table", { name: "Médicos parceiros, com indicações e contratos" }),
+    page.getByRole("table", { name: "Médicos, com indicações e contratos" }),
   ).toContainText("Dra. Teste Obstetra");
 
   await entrarComo(page, "Diretoria");

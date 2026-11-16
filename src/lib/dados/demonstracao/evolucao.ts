@@ -185,6 +185,7 @@ export function criarEvolucaoDemonstracao(
         dataNascimento: a.dataNascimento,
       },
       hoje: l.hoje,
+      familiaId: a.familiaId,
       familiaNome: a.familiaNome,
       paciente: pessoa ? { nome: pessoa.nome, idade: pessoa.idade } : null,
       filiacao: l.pessoas

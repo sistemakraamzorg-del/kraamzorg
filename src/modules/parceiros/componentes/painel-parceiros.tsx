@@ -284,7 +284,7 @@ function FormularioParceiro({
             id={`${idCampos}-titulo`}
             className="font-titulo text-2 text-texto font-medium"
           >
-            Novo médico parceiro
+            Novo médico
           </h3>
           <p className="text-apoio text-texto-2">
             Quem conheceu a Kraamzorg. Depois do cadastro, o contato e as
@@ -382,10 +382,11 @@ function FormularioParceiro({
 }
 
 function FormularioIndicacao({
-  parceiros,
+  medicos,
   familias,
 }: {
-  parceiros: ParceiroMedico[];
+  /** Todos os médicos da base (D-26): qualquer um pode ter indicado. */
+  medicos: { medicoId: string; nome: string }[];
   familias: { id: string; nome: string }[];
 }) {
   const [estado, acao, salvando] = useFormularioSemReset(
@@ -393,7 +394,7 @@ function FormularioIndicacao({
     estadoInicialRelacao,
   );
   const quem = [
-    ...parceiros.map((p) => ({
+    ...medicos.map((p) => ({
       valor: `medico:${p.medicoId}`,
       rotulo: `Médico: ${p.nome}`,
     })),
@@ -416,7 +417,7 @@ function FormularioIndicacao({
             Registrar uma indicação
           </h3>
           <p className="text-apoio text-texto-2">
-            A família chegou por um médico parceiro ou por outra família.
+            A família chegou por um médico ou por outra família.
           </p>
         </div>
       </div>
@@ -431,7 +432,7 @@ function FormularioIndicacao({
         rotulo="Quem indicou"
         name="quem"
         required
-        opcaoVazia="Escolha o médico parceiro ou a família"
+        opcaoVazia="Escolha o médico ou a família"
         opcoes={quem}
       />
       <CampoTexto
@@ -467,7 +468,7 @@ function fraseParceiros(parceiros: ParceiroMedico[]): string {
   const ativos = parceiros.filter((p) => p.estado === "ativo").length;
   const contato = parceiros.filter((p) => p.precisaContato).length;
   const partes = [
-    `${parceiros.length} ${parceiros.length === 1 ? "médico" : "médicos"}, ${ativos} ${ativos === 1 ? "parceiro ativo" : "parceiros ativos"}.`,
+    `${parceiros.length} ${parceiros.length === 1 ? "médico" : "médicos"}, ${ativos} com relacionamento ativo.`,
   ];
   partes.push(
     contato === 0
@@ -486,9 +487,11 @@ function fraseParceiros(parceiros: ParceiroMedico[]): string {
  */
 export function PainelParceiros({
   parceiros,
+  medicos,
   familias,
 }: {
   parceiros: ParceiroMedico[];
+  medicos: { medicoId: string; nome: string }[];
   familias: { id: string; nome: string }[];
 }) {
   const [cadastroAberto, definirCadastroAberto] = React.useState(
@@ -503,7 +506,7 @@ export function PainelParceiros({
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
       <SecaoBloco
         idTitulo="t-parceiros-medicos"
-        titulo="Médicos parceiros"
+        titulo="Médicos"
         icone={<Stethoscope />}
         tom="argila"
         contagem={parceiros.length}
@@ -512,7 +515,7 @@ export function PainelParceiros({
         {parceiros.length === 0 ? (
           <EstadoVazio
             variante="tracejado"
-            titulo="Nenhum médico parceiro ainda"
+            titulo="Nenhum médico ainda"
             texto="Cadastre o primeiro ao lado. O contato combinado e as indicações dele passam a ficar registrados aqui."
           />
         ) : (
@@ -531,7 +534,11 @@ export function PainelParceiros({
           !cadastroAberto && "lg:sticky lg:top-24",
         )}
       >
-        <FormularioIndicacao parceiros={parceiros} familias={familias} />
+        <FormularioIndicacao
+          // antes da 0072b o banco não devolve a base: vale quem tem relacionamento
+          medicos={medicos.length > 0 ? medicos : parceiros}
+          familias={familias}
+        />
         <FormularioParceiro
           aberto={cadastroAberto}
           definirAberto={definirCadastroAberto}

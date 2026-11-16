@@ -112,7 +112,7 @@ select throws_ok($s$ select api.indicacao_registrar('c3000000-0000-4000-8000-000
   'a família não indica a si mesma');
 select testes.encerrar();
 
-select is((select origem::text from familia where id = 'c3000000-0000-4000-8000-0000000000a1'), 'indicacao_medica', 'indicação do médico: origem indicacao_medica');
+select is((select origem::text from familia where id = 'c3000000-0000-4000-8000-0000000000a1'), 'indicacao_obstetra', 'indicação da médica obstetra: origem indicacao_obstetra (0072b)');
 select is((select indicacao_medico_id from familia where id = 'c3000000-0000-4000-8000-0000000000a1'), (select (j ->> 'medico_id')::uuid from t_r where chave = 'med'),
   'e o vínculo com o médico');
 select is((select origem::text from familia where id = 'c3000000-0000-4000-8000-0000000000a3'), 'indicacao_cliente', 'indicação da família promotora: origem indicacao_cliente');
@@ -135,7 +135,7 @@ select is((select x ->> 'indicacoes' from t_r, jsonb_array_elements(j -> 'por_pr
 select testes.autenticar_authenticated('a3000000-0000-4000-8000-000000000002', 'aal2');
 insert into t_r select 'orig', api.marketing_relatorio('2042-05-01', '2042-05-31');
 select testes.encerrar();
-select is((select x ->> 'leads' from t_r, jsonb_array_elements(j -> 'por_origem') x where chave = 'orig' and x ->> 'origem' = 'indicacao_medica'), '2',
+select is((select x ->> 'leads' from t_r, jsonb_array_elements(j -> 'por_origem') x where chave = 'orig' and x ->> 'origem' = 'indicacao_obstetra'), '2',
   'a indicação do médico aparece no relatório por origem');
 select is((select x ->> 'leads' from t_r, jsonb_array_elements(j -> 'por_origem') x where chave = 'orig' and x ->> 'origem' = 'indicacao_cliente'), '1',
   'e a da família promotora também');

@@ -27,7 +27,7 @@ export const ROTULO_ESPECIALIDADE: Record<EspecialidadeMedico, string> = {
 
 export const ROTULO_ESTADO_PARCEIRO: Record<EstadoParceiro, string> = {
   prospeccao: "Em conversa inicial",
-  ativo: "Parceiro ativo",
+  ativo: "Relacionamento ativo",
   pausado: "Pausado",
   encerrado: "Encerrado",
 };

@@ -87,7 +87,7 @@ export function FaixaIndicacoes({
             />
             {porMedica === 0 ? (
               <p className="rounded-2 bg-areia-clara text-corpo text-texto-2 px-4 py-6">
-                Quando você registrar uma indicação de um médico parceiro, o
+                Quando você registrar uma indicação de um médico, o
                 funil aparece aqui.
               </p>
             ) : (
