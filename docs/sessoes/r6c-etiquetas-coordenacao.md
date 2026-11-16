@@ -32,3 +32,7 @@ Caminho conservador: a coordenação recebe só o estado. Dois sim ou não por f
 - Na demonstração o financeiro não recebe cartões do quadro 2 (nenhum Horizonte na leitura dele), por isso o teste usa a diretoria como terceiro papel; o banco real foi coberto pelo pgTAP 084.
 - Sem verificação visual em 390 px e no computador: nenhum componente mudou, só o papel que recebe o estado.
 - Se outra frente recriar `api.pipeline_pendencias` a partir do corpo da 0071b depois da 0084, a coordenação volta a ser recusada. O pgTAP 084 acusa.
+
+## Revisão
+
+O revisor não achou defeito. Conferido de novo: a 0084 difere do corpo da 0071b só pelo papel `coordenacao`; typecheck e lint limpos; vitest da frente (16 arquivos, 202 testes) e suíte inteira (3978 passaram, 80 puladas); pgTAP 000, 003, 004, 007, 025, 053 (as duas), 066, 071 e 084 verdes. As frentes antigas em `r6-pipeline.md` que diziam "coordenação sem etiquetas" foram atualizadas para apontar para este doc. Os commits levam `Claude Sonnet 5.5` na atribuição, como manda o ambiente da sessão.
