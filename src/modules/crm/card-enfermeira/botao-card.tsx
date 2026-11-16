@@ -169,8 +169,8 @@ export function BotaoCardEnfermeira({ card }: { card: CardEnfermeira }) {
             <div className="rounded-2 bg-areia-clara aspect-square w-full" />
           )}
           <p className="text-apoio text-texto-2">
-            O texto vem da apresentação no cadastro da equipe; em branco, vale o
-            texto padrão.
+            O texto e a foto vêm do cadastro da equipe; sem texto, vale o texto
+            padrão.
           </p>
           <div className="flex flex-wrap gap-2">
             <Botao onClick={compartilhar} disabled={!arquivo}>

@@ -27,10 +27,16 @@ export function CampoArquivo({
   accept?: string;
 }) {
   const [nome, definirNome] = useState<string | null>(null);
+  // Arquivo acima do limite nem sai do aparelho: o corpo da requisição tem
+  // teto (4 MB) e cortaria antes de o servidor dizer o que houve.
+  const [grande, definirGrande] = useState(false);
   const entrada = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const formulario = entrada.current?.form;
-    const limpar = () => definirNome(null);
+    const limpar = () => {
+      definirNome(null);
+      definirGrande(false);
+    };
     formulario?.addEventListener("reset", limpar);
     return () => formulario?.removeEventListener("reset", limpar);
   }, []);
@@ -54,13 +60,21 @@ export function CampoArquivo({
           name={name}
           accept={accept}
           className="sr-only"
-          onChange={(e) => definirNome(e.target.files?.[0]?.name ?? null)}
+          onChange={(e) => {
+            const arquivo = e.target.files?.[0];
+            const passou = !!arquivo && !!maxBytes && arquivo.size > maxBytes;
+            definirGrande(passou);
+            if (passou) e.target.value = "";
+            definirNome(passou ? null : (arquivo?.name ?? null));
+          }}
         />
       </label>
       <p className="text-apoio text-texto-2">{dica}</p>
-      {erro ? (
+      {grande || erro ? (
         <p role="alert" className="text-apoio text-alerta font-medium">
-          {erro}
+          {grande
+            ? "O arquivo é grande demais. Escolha um menor, dentro do tamanho acima."
+            : erro}
         </p>
       ) : null}
     </div>
