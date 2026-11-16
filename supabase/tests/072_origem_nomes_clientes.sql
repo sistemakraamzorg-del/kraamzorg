@@ -117,9 +117,9 @@ select is((select nome_exibicao from familia where id = 'c7200000-0000-4000-8000
   'Família Teste Um 072', 'o nome a exibir não mexe em familia.nome_exibicao');
 
 select testes.autenticar_authenticated('a7200000-0000-4000-8000-000000000002', 'aal2');
-select is((select count(*)::integer from api.nomes_de_clientes(
-            array['c7200000-0000-4000-8000-000000000001']::uuid[])), 0,
-  'marketing não recebe nome de paciente');
+select throws_ok(
+  $s$ select * from api.nomes_de_clientes(array['c7200000-0000-4000-8000-000000000001']::uuid[]) $s$,
+  '42501', null, 'marketing não recebe nome de paciente: 42501, a tela usa o nome de cadastro');
 select testes.encerrar();
 
 select testes.autenticar_authenticated('a7200000-0000-4000-8000-000000000003', 'aal2');
@@ -150,9 +150,9 @@ insert into designacao (acompanhamento_id, profissional_id, papel, status)
   values ('e7200000-0000-4000-8000-000000000002', 'd7210000-0000-4000-8000-000000000001', 'titular', 'aceita');
 
 select testes.autenticar_authenticated('a7200000-0000-4000-8000-000000000005', 'aal1');
-select is((select count(*)::integer from api.nomes_de_clientes(
-            array['c7200000-0000-4000-8000-000000000001']::uuid[])), 0,
-  'coordenação sem o MFA (aal1) não recebe nome de paciente');
+select throws_ok(
+  $s$ select * from api.nomes_de_clientes(array['c7200000-0000-4000-8000-000000000001']::uuid[]) $s$,
+  '42501', null, 'coordenação sem o MFA (aal1) não recebe nome de paciente: 42501');
 select testes.encerrar();
 select testes.autenticar_authenticated('a7200000-0000-4000-8000-000000000005', 'aal2');
 select is((select nome from api.nomes_de_clientes(
@@ -166,9 +166,9 @@ select is((select nome from api.nomes_de_clientes(
   'enfermeira com a família atribuída recebe o nome');
 select testes.encerrar();
 select testes.autenticar_authenticated('a7200000-0000-4000-8000-000000000003', 'aal1');
-select is((select count(*)::integer from api.nomes_de_clientes(
-            array['c7200000-0000-4000-8000-000000000002']::uuid[])), 0,
-  'enfermeira sem o MFA (aal1) não recebe o nome, mesmo com a família atribuída');
+select throws_ok(
+  $s$ select * from api.nomes_de_clientes(array['c7200000-0000-4000-8000-000000000002']::uuid[]) $s$,
+  '42501', null, 'enfermeira sem o MFA (aal1) não recebe o nome, mesmo com a família atribuída: 42501');
 select testes.encerrar();
 
 select testes.autenticar_authenticated('a7200000-0000-4000-8000-000000000004', 'aal2');
@@ -177,9 +177,9 @@ select is((select nome from api.nomes_de_clientes(
   'financeiro recebe o nome da família com contrato');
 select testes.encerrar();
 select testes.autenticar_authenticated('a7200000-0000-4000-8000-000000000004', 'aal1');
-select is((select count(*)::integer from api.nomes_de_clientes(
-            array['c7200000-0000-4000-8000-000000000002']::uuid[])), 0,
-  'financeiro sem o MFA (aal1) não recebe o nome');
+select throws_ok(
+  $s$ select * from api.nomes_de_clientes(array['c7200000-0000-4000-8000-000000000002']::uuid[]) $s$,
+  '42501', null, 'financeiro sem o MFA (aal1) não recebe o nome: 42501');
 select testes.encerrar();
 
 select testes.autenticar_anon();

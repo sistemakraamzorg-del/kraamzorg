@@ -177,11 +177,15 @@ comment on function privado.painel_experiencia(date, date) is '[P52] Experiênci
 -- =============================================================================
 create or replace function api.nomes_de_clientes(p_familias uuid[])
   returns table (familia_id uuid, nome text)
-  language sql
+  language plpgsql
   stable
   security definer
   set search_path = ''
   as $$
+begin
+  -- quem não lê família nenhuma recebe 42501; o app cai para nome_exibicao (pgTAP 053, 066)
+  perform privado.autorizar(array['comercial', 'enfermeira', 'financeiro', 'coordenacao', 'diretoria']::public.papel_usuario[], false);
+  return query
   select f.id, pg_catalog.btrim(m.nome)
   from public.familia f
   cross join lateral (
@@ -207,6 +211,7 @@ create or replace function api.nomes_de_clientes(p_familias uuid[])
       or ((select privado.tem_papel('enfermeira'))
           and f.id in (select a.id from privado.familias_atribuidas() as a(id)))
     );
+end;
 $$;
 comment on function api.nomes_de_clientes(uuid[]) is '[v4.8] Nome a exibir das famílias pedidas: o nome completo da paciente (pessoa com papel mae). Sem mãe cadastrada, sem linha (a tela usa familia.nome_exibicao). Mesmos leitores de pessoa (comercial, coordenação, diretoria, financeiro com contrato) e a enfermeira nas famílias atribuídas; quem tem papel com MFA obrigatório só recebe em AAL2, como na política exige_mfa_do_perfil. Só exibição: a família continua a entidade raiz (PRD 6.10 item 1, D-27).';
 revoke all on function api.nomes_de_clientes(uuid[]) from public;

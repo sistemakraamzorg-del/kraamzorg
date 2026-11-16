@@ -4,7 +4,7 @@
 -- Aceite do P04 (PROMPTS.md): "supabase db reset limpo; pgTAP confirma que
 -- todas as tabelas do PRD existem com RLS ligada."
 --
--- Cobertura: as 55 tabelas de negócio do PRD 6.1 a 6.8 inteiro (não só as
+-- Cobertura: as 58 tabelas de negócio do PRD 6.1 a 6.8 inteiro (não só as
 -- que esta migration cria), porque este é o aceite final da trilha de
 -- tabelas (P01 a P04) desta sessão.
 -- =============================================================================
@@ -45,14 +45,16 @@ insert into prd_tabelas (schema_nome, tabela_nome) values
   -- 6.7
   ('public','automacao'), ('public','automacao_execucao'), ('public','mensagem_modelo'),
   ('public','regua_faixa'), ('public','termo_alerta'), ('public','notificacao'),
+  -- [v4.8] R6: 0077 e 0078
+  ('public','consulta_prenatal_transcricao'), ('public','sugestao_extracao'), ('public','notificacao_preferencia'),
   ('public','log_auditoria'), ('public','fila_sincronizacao'),
   -- 6.8
   ('agente','base_conhecimento'), ('agente_n8n','documentos'), ('agente_n8n','chat_memoria'),
   ('agente','ingestao_execucao');
 
 select is(
-  (select count(*) from prd_tabelas)::integer, 55,
-  'a lista de conferência tem as 55 tabelas do PRD 6.1 a 6.8 (51 em public, 2 em agente, 2 em agente_n8n; [v4.3] sessao_venda_opcao e consulta_equipe)'
+  (select count(*) from prd_tabelas)::integer, 58,
+  'a lista de conferência tem as 58 tabelas do PRD 6.1 a 6.8 (54 em public, 2 em agente, 2 em agente_n8n; [v4.3] sessao_venda_opcao e consulta_equipe; [v4.8] consulta_prenatal_transcricao, sugestao_extracao e notificacao_preferencia)'
 );
 
 -- --- Nenhuma tabela do PRD está faltando -------------------------------------
@@ -70,7 +72,7 @@ select is_empty(
       and c.relkind = 'r'            -- tabela de verdade, não view, índice nem sequência
   )
   $$,
-  'todas as 55 tabelas do PRD (6.1 a 6.8) existem no banco'
+  'todas as 58 tabelas do PRD (6.1 a 6.8) existem no banco'
 );
 
 -- --- Todas com RLS ligada -----------------------------------------------------
@@ -83,7 +85,7 @@ select is_empty(
   join pg_class c on c.relname = pt.tabela_nome and c.relnamespace = n.oid and c.relkind = 'r'
   where not c.relrowsecurity
   $$,
-  'todas as 55 tabelas do PRD têm RLS ligada'
+  'todas as 58 tabelas do PRD têm RLS ligada'
 );
 
 -- --- Nenhuma tabela extra escapou da lista (garante que a lista de

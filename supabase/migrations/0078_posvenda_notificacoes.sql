@@ -233,20 +233,23 @@ $$;
 comment on function privado.notificacao_ligada(uuid, text) is '[0078] Falso só quando a pessoa desligou uma área que pode ser desligada. Sem grant.';
 
 create or replace function api.minhas_preferencias_notificacao() returns jsonb
-  language sql
+  language plpgsql
   stable
   security definer
   set search_path = ''
   as $$
-  select case when auth.uid() is null then '[]'::jsonb else coalesce((
+begin
+  perform privado.autorizar(array['comercial', 'enfermeira', 'financeiro', 'marketing', 'coordenacao', 'diretoria']::public.papel_usuario[], false);
+  return (select case when auth.uid() is null then '[]'::jsonb else coalesce((
     select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
              'chave', a.chave, 'rotulo', a.rotulo, 'clinica', a.clinica,
              'ativa', a.clinica or privado.notificacao_ligada(auth.uid(), a.chave))
              order by a.clinica desc, a.rotulo)
       from (select r.chave, coalesce(pg_catalog.min(r.rotulo), r.chave) as rotulo, pg_catalog.bool_or(r.clinica) as clinica
-              from privado.notificacao_regras() r group by r.chave) a), '[]'::jsonb) end
+              from privado.notificacao_regras() r group by r.chave) a), '[]'::jsonb) end);
+end;
 $$;
-comment on function api.minhas_preferencias_notificacao() is '[0078] Áreas de notificação com o rótulo, a marca de clínica e se estão ligadas para quem chama. Qualquer pessoa logada, só as próprias.';
+comment on function api.minhas_preferencias_notificacao() is '[0078] Áreas de notificação com o rótulo, a marca de clínica e se estão ligadas para quem chama. Quem tem papel da equipe (a contadora não recebe notificação de área), só as próprias.';
 
 create or replace function api.definir_preferencia_notificacao(p_area text, p_ativa boolean) returns jsonb
   language plpgsql
@@ -257,9 +260,7 @@ create or replace function api.definir_preferencia_notificacao(p_area text, p_at
 declare
   v_uid uuid := auth.uid();
 begin
-  if v_uid is null or not exists (select 1 from public.perfil p where p.id = v_uid and p.ativo) then
-    raise exception 'acesso negado' using errcode = '42501';
-  end if;
+  perform privado.autorizar(array['comercial', 'enfermeira', 'financeiro', 'marketing', 'coordenacao', 'diretoria']::public.papel_usuario[], false);
   if p_area is null or p_ativa is null
      or not exists (select 1 from privado.notificacao_regras() r where r.chave = p_area) then
     raise exception 'notificacao:area_inexistente Essa área de notificação não existe.' using errcode = 'P0001';

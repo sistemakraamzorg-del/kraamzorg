@@ -166,6 +166,8 @@ declare
   v_s       public.sessao_venda;
   v_familia uuid;
 begin
+  -- papel antes de olhar argumento: conta sem papel recebe 42501 (pgTAP 053, 066)
+  perform privado.autorizar(array['comercial', 'coordenacao', 'diretoria']::public.papel_usuario[], true);
   if (extracao_pode.sessao_venda_id is null) = (extracao_pode.consulta_prenatal_id is null) then
     perform privado.venda_recusar('dados_obrigatorios', 'sessao_venda_id ou consulta_prenatal_id');
   end if;

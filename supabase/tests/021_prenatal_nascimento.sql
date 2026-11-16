@@ -668,8 +668,9 @@ select is((testes.p21_responder(11, testes.p21_desig(1, 'titular'), true) ->> 'a
 select is((select status::text from designacao where id = testes.p21_desig(1, 'titular')), 'aceita', 'designação aceita');
 select is((select estagio_p2::text from oportunidade where id = testes.p21_id('e', 1)), 'aguardando_nascimento',
   '0071b: o aceite da enfermeira não muda o P2, que já espera o nascimento');
-select is((select status::text from tarefa where familia_id = testes.p21_id('c', 1) and tipo = 'designar_profissional'), 'concluida',
-  'titular aceita conclui a tarefa de designar');
+select is((select count(*)::integer from tarefa where familia_id = testes.p21_id('c', 1) and tipo = 'designar_profissional'
+             and status not in ('concluida', 'cancelada')), 0,
+  '[0073] depois do aceite não sobra tarefa de designar aberta (a consulta não abre mais essa tarefa, D-25)');
 select testes.autenticar_authenticated(testes.p21_user(11), 'aal2');
 select is((select count(*)::integer from privado.familias_atribuidas() f where f = testes.p21_id('c', 1)), 1,
   'depois do aceite, a família é dela (privado.familias_atribuidas)');
@@ -753,12 +754,13 @@ select is((select status::text from designacao where id = testes.p21_desig(10, '
 
 -- atribuição direta em urgência
 select testes.p21_oferecer(11, 13, 'titular');
-select testes.autenticar_authenticated(testes.p21_user(1), 'aal2');
-select throws_ok(format($f$ select api.atribuir_designacao(%L, %L, 'titular', '  ') $f$, testes.p21_id('c', 11), testes.p21_prof(11)),
-  'P0001', 'operacao:motivo_obrigatorio ', 'atribuição direta exige motivo');
-select testes.encerrar();
 select is((testes.p21_coord(format($f$ select api.atribuir_designacao(%L, %L, 'titular', 'Parto antecipado, ela mora perto') $f$,
                                    testes.p21_id('c', 11), testes.p21_prof(11))) ->> 'ok')::boolean, true, 'atribuição direta');
+-- [0073] só a troca de quem já aceitou pede motivo (a oferta pendente acima saiu sem)
+select testes.autenticar_authenticated(testes.p21_user(1), 'aal2');
+select throws_ok(format($f$ select api.atribuir_designacao(%L, %L, 'titular', '  ') $f$, testes.p21_id('c', 11), testes.p21_prof(13)),
+  'P0001', 'operacao:motivo_obrigatorio ', 'trocar a titular que já aceitou exige motivo');
+select testes.encerrar();
 select results_eq(
   $$ select d.status::text, d.direta, d.motivo_direta is not null from designacao d where d.id = testes.p21_desig(11, 'titular', 11) $$,
   $$ values ('aceita'::text, true, true) $$, 'nasce aceita e marcada como direta, com motivo');

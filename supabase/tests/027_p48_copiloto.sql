@@ -97,7 +97,7 @@ select throws_ok($s$ select api.copiloto_pipeline(3) $s$, 'P0001', null, 'pipeli
 
 insert into t_r select 'ocup', api.copiloto_ocupacao();
 select ok((select j -> 'itens' from t_r where chave = 'ocup') is not null, 'ocupação: devolve a lista por praça e semana');
-select is((select j ->> 'alerta_pct' from t_r where chave = 'ocup'), '85', 'ocupação: traz o limite de alerta de parametro');
+select is((select j ->> 'alerta_pct' from t_r where chave = 'ocup'), '80', 'ocupação: traz o limite de alerta de parametro ([v4.8] 80%, 0073)');
 select ok(not (select j::text ~* 'nome_exibicao|familia_id' from t_r where chave = 'ocup'), 'ocupação: nenhuma família, só números por praça');
 
 -- o comercial não vê cobrança (PRD 13)
