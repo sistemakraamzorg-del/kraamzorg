@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   ArrowLeft,
+  CalendarCheck,
   CalendarClock,
   CalendarDays,
   ChevronLeft,
@@ -21,6 +22,10 @@ import { obterRepositorios } from "@/lib/dados/fabrica";
 import { cn } from "@/lib/utils";
 import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import {
+  separarAgenda,
+  type GrupoDia,
+} from "@/modules/crm/sessao-venda/agenda";
+import {
   agendaConectada,
   horariosLivres,
   type RespostaHorarios,
@@ -28,11 +33,16 @@ import {
 import {
   agruparPorDia,
   dataValida,
+  gruposDaSemana,
   segundaDaSemana,
   somarDias,
 } from "@/modules/crm/sessao-venda/agenda-semana";
 import { FormularioAgendaEdilaine } from "@/modules/crm/sessao-venda/componentes/formulario-agenda-edilaine";
-import { podeConduzirAgenda } from "@/modules/crm/sessao-venda/dados";
+import { ProximasReunioes } from "@/modules/crm/sessao-venda/componentes/proximas-reunioes";
+import {
+  listarSessoesTela,
+  podeConduzirAgenda,
+} from "@/modules/crm/sessao-venda/dados";
 
 export const metadata: Metadata = {
   title: "Agenda da Edilaine · Kraamzorg OS",
@@ -54,6 +64,42 @@ const FRASE_ERRO: Record<string, string> = {
   agenda_nao_configurada:
     "A faixa de horários da Edilaine ainda não foi cadastrada. Enquanto isso, marque pela tela Nova sessão.",
 };
+
+/**
+ * R6b (ação 4 da Revisão 2): as reuniões já marcadas ao lado dos horários
+ * livres, cada uma com o Reagendar, que abre a conversa com a família.
+ * `grupos` nulo quer dizer que a leitura das reuniões falhou.
+ */
+function ReunioesMarcadas({
+  grupos,
+  hoje,
+  nota,
+}: {
+  grupos: GrupoDia[] | null;
+  hoje: string;
+  nota: string;
+}) {
+  return (
+    <SecaoBloco
+      idTitulo="marcadas"
+      titulo="Reuniões já marcadas"
+      icone={<CalendarCheck />}
+      tom="areia"
+      apoio="Para combinar outro horário, toque em Reagendar: abre a conversa com a família."
+    >
+      {grupos === null ? (
+        <FaixaAlerta variante="info" titulo="As reuniões marcadas não abriram">
+          Recarregue a página em instantes. A lista completa continua em
+          Reuniões.
+        </FaixaAlerta>
+      ) : grupos.length === 0 ? (
+        <p className="text-corpo text-texto-2">{nota}</p>
+      ) : (
+        <ProximasReunioes grupos={grupos} hoje={hoje} />
+      )}
+    </SecaoBloco>
+  );
+}
 
 /**
  * Agenda da Edilaine (docs/sessoes/agenda-edilaine.md): os horários livres
@@ -84,6 +130,12 @@ export default async function PaginaAgendaEdilaine({
       ? segundaDaSemana(pedida)
       : estaSemana;
   const domingo = somarDias(semana, 6);
+  // As reuniões marcadas vêm do mesmo lugar da tela Reuniões (papel e AAL
+  // conferidos no banco); falha de leitura não derruba a agenda.
+  const agora = new Date();
+  const proximasP = listarSessoesTela()
+    .then((sessoes) => separarAgenda(sessoes, agora).proximas)
+    .catch(() => null);
 
   const parametros = (extra: Record<string, string | null>) => {
     const p = new URLSearchParams();
@@ -117,6 +169,7 @@ export default async function PaginaAgendaEdilaine({
   );
 
   if (!agendaConectada()) {
+    const proximas = await proximasP;
     return (
       <>
         {voltar}
@@ -136,12 +189,17 @@ export default async function PaginaAgendaEdilaine({
             reunião no Google Meet e marque pela tela Nova sessão, colando o
             link.
           </FaixaAlerta>
+          <ReunioesMarcadas
+            grupos={proximas}
+            hoje={hoje}
+            nota="Nenhuma reunião marcada pela frente."
+          />
         </div>
       </>
     );
   }
 
-  const [resposta, familias, condutores] = await Promise.all([
+  const [resposta, familias, condutores, proximas] = await Promise.all([
     horariosLivres(semana, domingo).catch((): RespostaHorarios => ({
       ok: false,
       erro: "agenda_indisponivel",
@@ -152,6 +210,7 @@ export default async function PaginaAgendaEdilaine({
     obterRepositorios()
       .then(({ venda }) => venda.listarCondutores())
       .catch(() => []),
+    proximasP,
   ]);
 
   const horarioPedido = um(pesquisa.horario);
@@ -177,7 +236,7 @@ export default async function PaginaAgendaEdilaine({
       {voltar}
       <CabecalhoTela
         titulo="Agenda da Edilaine"
-        subtitulo="Horários livres para a reunião inicial. A Isadora só oferece a partir do dia seguinte; aqui a equipe também marca para hoje."
+        subtitulo="Horários livres e reuniões já marcadas. A Isadora só oferece a partir do dia seguinte; aqui a equipe também marca para hoje."
       />
 
       {escolhido ? (
@@ -245,74 +304,85 @@ export default async function PaginaAgendaEdilaine({
         </Botao>
       </div>
 
-      <div className="flex flex-col gap-6 pt-4">
-        {!resposta.ok ? (
-          <FaixaAlerta
-            variante="erro"
-            titulo="A agenda da Edilaine não respondeu agora"
-            acoes={
-              <Botao asChild variante="secundario" tamanho="compacto">
-                <Link href={manual}>Marcar com o link colado</Link>
-              </Botao>
-            }
-          >
-            {FRASE_ERRO[resposta.erro] ??
-              "Recarregue a página em instantes. Se continuar, confira a agenda com a Edilaine e marque pela tela Nova sessão."}
-          </FaixaAlerta>
-        ) : dias.length === 0 ? (
-          <EstadoVazio
-            nivelTitulo="h2"
-            ilustracao={<JanelaManha tamanho={104} />}
-            titulo="Nenhum horário livre nesta semana"
-            texto="A agenda da Edilaine está cheia ou bloqueada nestes dias. Veja a próxima semana."
+      <div className="grid grid-cols-1 gap-8 pt-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-10">
+        <div className="flex min-w-0 flex-col gap-6">
+          {!resposta.ok ? (
+            <FaixaAlerta
+              variante="erro"
+              titulo="A agenda da Edilaine não respondeu agora"
+              acoes={
+                <Botao asChild variante="secundario" tamanho="compacto">
+                  <Link href={manual}>Marcar com o link colado</Link>
+                </Botao>
+              }
+            >
+              {FRASE_ERRO[resposta.erro] ??
+                "Recarregue a página em instantes. Se continuar, confira a agenda com a Edilaine e marque pela tela Nova sessão."}
+            </FaixaAlerta>
+          ) : dias.length === 0 ? (
+            <EstadoVazio
+              nivelTitulo="h2"
+              ilustracao={<JanelaManha tamanho={104} />}
+              titulo="Nenhum horário livre nesta semana"
+              texto="A agenda da Edilaine está cheia ou bloqueada nestes dias. Veja a próxima semana."
+            />
+          ) : (
+            <SecaoBloco
+              idTitulo="horarios"
+              titulo="Horários livres"
+              icone={<CalendarDays />}
+              tom="lavanda"
+            >
+              <div className="flex flex-col gap-6">
+                {dias.map((dia) => (
+                  <div key={dia.chave} className="flex flex-col gap-2">
+                    <h3 className="text-3 text-texto font-semibold">
+                      {dia.titulo}
+                    </h3>
+                    <ul className="tablet:grid-cols-4 grid grid-cols-3 gap-2 lg:grid-cols-6">
+                      {dia.horarios.map((h) => (
+                        <li key={h.inicio}>
+                          <Link
+                            href={parametros({ horario: h.inicio })}
+                            aria-label={`Marcar ${h.texto}`}
+                            aria-current={
+                              escolhido?.inicio === h.inicio
+                                ? "true"
+                                : undefined
+                            }
+                            className={cn(
+                              "rounded-2 min-h-toque text-corpo flex items-center justify-center font-mono font-medium no-underline",
+                              escolhido?.inicio === h.inicio
+                                ? "bg-marinho text-branco"
+                                : "bg-lavanda-clara text-texto hover:bg-lavanda-media",
+                            )}
+                          >
+                            {h.hora}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </SecaoBloco>
+          )}
+          <p className="text-apoio text-texto-2 max-w-leitura">
+            A Edilaine controla a semana direto no Google Agenda dela: o que ela
+            bloquear lá some daqui. Prefere marcar à mão?{" "}
+            <Link href={manual} className="text-texto font-medium">
+              Abrir Nova sessão
+            </Link>
+            .
+          </p>
+        </div>
+        <aside>
+          <ReunioesMarcadas
+            grupos={proximas && gruposDaSemana(proximas, semana)}
+            hoje={hoje}
+            nota="Nenhuma reunião marcada nesta semana."
           />
-        ) : (
-          <SecaoBloco
-            idTitulo="horarios"
-            titulo="Horários livres"
-            icone={<CalendarDays />}
-            tom="lavanda"
-          >
-            <div className="flex flex-col gap-6">
-              {dias.map((dia) => (
-                <div key={dia.chave} className="flex flex-col gap-2">
-                  <h3 className="text-3 text-texto font-semibold">
-                    {dia.titulo}
-                  </h3>
-                  <ul className="tablet:grid-cols-4 grid grid-cols-3 gap-2 lg:grid-cols-6">
-                    {dia.horarios.map((h) => (
-                      <li key={h.inicio}>
-                        <Link
-                          href={parametros({ horario: h.inicio })}
-                          aria-label={`Marcar ${h.texto}`}
-                          aria-current={
-                            escolhido?.inicio === h.inicio ? "true" : undefined
-                          }
-                          className={cn(
-                            "rounded-2 min-h-toque text-corpo flex items-center justify-center font-mono font-medium no-underline",
-                            escolhido?.inicio === h.inicio
-                              ? "bg-marinho text-branco"
-                              : "bg-lavanda-clara text-texto hover:bg-lavanda-media",
-                          )}
-                        >
-                          {h.hora}
-                        </Link>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </div>
-          </SecaoBloco>
-        )}
-        <p className="text-apoio text-texto-2 max-w-leitura">
-          A Edilaine controla a semana direto no Google Agenda dela: o que ela
-          bloquear lá some daqui. Prefere marcar à mão?{" "}
-          <Link href={manual} className="text-texto font-medium">
-            Abrir Nova sessão
-          </Link>
-          .
-        </p>
+        </aside>
       </div>
     </>
   );

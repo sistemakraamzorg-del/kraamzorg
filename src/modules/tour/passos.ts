@@ -564,7 +564,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
     ],
     ondeFica:
       "No alto, as conversas que esperam o registro de como foi; depois, as próximas e as anteriores; embaixo, os pedidos, com Marcar a conversa.",
-    dica: "Conversa que passou do horário fica no topo até alguém registrar como foi. Ao abrir uma conversa, a transcrição dela fica na mesma tela.",
+    dica: "Conversa que passou do horário fica no topo até alguém registrar como foi. Ao abrir uma conversa, a transcrição dela fica na mesma tela. A Agenda da Edilaine mostra as reuniões marcadas da semana ao lado dos horários livres, também com Reagendar.",
     detalhes: [
       {
         nome: "resumo",
