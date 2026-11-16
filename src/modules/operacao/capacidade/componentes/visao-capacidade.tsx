@@ -80,7 +80,7 @@ export function VisaoCapacidade({ visao }: { visao: CapacidadeVisao }) {
             titulo={<span id="cap-mes">Famílias por mês</span>}
             direita={
               visao.limites.familiasMes
-                ? `Limite de ${visao.limites.familiasMes} famílias por mês, somando as regiões`
+                ? `Limite de ${visao.limites.familiasMes} por mês, somando as regiões`
                 : undefined
             }
           />
