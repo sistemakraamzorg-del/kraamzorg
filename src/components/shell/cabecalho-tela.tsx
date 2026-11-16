@@ -18,6 +18,9 @@ import { MigalhaTopo } from "./migalha-topo";
  *
  * O título nunca leva nome de família (DESIGN.md, microcopy 11): o nome
  * vai no cabeçalho da família, dentro da página.
+ *
+ * [R6b] No celular o sino das notificações flutua no canto direito do topo
+ * (casca-app.tsx); `--reserva-sino` guarda o espaço dele à direita.
  */
 export function CabecalhoTela({
   titulo,
@@ -35,7 +38,7 @@ export function CabecalhoTela({
 }) {
   return (
     <>
-      <header className="bg-fundo border-linha sticky top-0 z-[var(--z-barra)] -mx-4 flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 px-4 pt-3 pb-2 lg:-mx-[26px] lg:min-h-0 lg:gap-y-1 lg:border-b lg:py-3.5 lg:pr-[var(--reserva-topo,26px)] lg:pl-[26px]">
+      <header className="bg-fundo border-linha sticky top-0 z-[var(--z-barra)] -mx-4 flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 pt-3 pr-[calc(1rem+var(--reserva-sino,0px))] pb-2 pl-4 lg:-mx-[26px] lg:min-h-0 lg:gap-y-1 lg:border-b lg:py-3.5 lg:pr-[var(--reserva-topo,26px)] lg:pl-[26px]">
         <div className="flex flex-col">
           <MigalhaTopo sobretitulo={sobretitulo} />
           <h1 className="font-titulo text-display text-texto font-light lg:mt-px lg:text-[22px] lg:leading-snug lg:tracking-[-0.005em]">

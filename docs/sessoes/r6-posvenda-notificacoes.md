@@ -182,3 +182,68 @@ Roteiro manual (`pnpm dev:demo`), no celular (390 px) e no computador:
 5. **Navegação.** Tocar em qualquer item do menu: o ponto pulsa até a tela abrir.
 
 Envio automático, com o banco (depois de aplicar a 0078): concluir o protocolo do último dia de um acompanhamento de teste com `pesquisa_convite` aprovado (Configurações, Mensagens, botão Aprovar) e a rota configurada. Com canal de verdade (UAZAPI, ou Cloud API com credencial), a pesquisa sai, o pós-venda vai para "pesquisa enviada" e a tarefa de enviar fecha. Com a Cloud API sem credencial em homologação, a mensagem só aparece em `/api/teste/cloud-api` (captura): o pós-venda **não** anda e a tarefa fica aberta, porque a família não recebeu nada. Com a família em atenção, com o texto em rascunho ou fora do horário de envio, nada sai e a tarefa fica aberta.
+
+## R6b (16/11) · Central de notificações na tela e despacho por pessoa (ações 36 e 46)
+
+Branch `r6b-central-notificacoes`, a partir de `r6-ata-revisao2` (ae082d5). Migration `0081_central_notificacoes.sql` **escrita, não aplicada**; pgTAP `081` escrito e rodado (46 asserções) num Postgres local, junto com a suíte inteira da pasta `supabase/tests` (64 arquivos, verde).
+
+### O que foi feito
+
+- **Sino no topo das duas cascas** (equipe e enfermeira). Contador de não lidas neutro (areia com texto marinho: vermelho é só de alerta clínico e transferência vencendo, DESIGN 2.9), lista dos avisos recentes num painel (a tela toda no celular, faixa de 420 px no computador), "Marcar todas como lidas", e tocar num aviso o marca como lido e abre a tela dele. Estado vazio com o sino calmo. O sino não aparece dentro do checklist da visita (`/visita/...`), onde a navegação também se esconde, nem para a contadora (O-22).
+  - Celular: canto direito do topo, 40 px, com o espaço reservado à direita do cabeçalho (`--reserva-sino`). Computador: no fim da fila de chips do topo (busca, data, Copiloto), com a reserva do cabeçalho de 430 para 480 px.
+  - A consulta roda dentro de um `Suspense` e com `catch`: se a central não responder (sem sinal, MFA pendente, banco ainda sem a 0081), o sino some e a casca abre do mesmo jeito.
+  - Marcar como lido atualiza o contador pelo `revalidatePath("/", "layout")` da própria ação (o contador mora no layout, que não renderiza de novo ao navegar).
+- **Central por pessoa, no banco (0081).** `api.minhas_notificacoes()` devolve os avisos mais novos (sem o corpo, que pode trazer detalhe de saúde) e o contador, só do que é endereçado a quem chama (dele, ou do papel dele sem dono), dentro da janela e sem as áreas que ele desligou. `api.marcar_notificacoes_lidas(uuid[])` marca só para quem chama. O sino **não** usa mais `lida_em`, que é da linha: aviso para o papel coordenação ficaria lido para todas quando uma abrisse, e a diretoria, que a RLS da 0007 deixa marcar tudo, apagaria o "pode enviar ao médico" da enfermeira. O lido por pessoa mora em `notificacao.lido_por uuid[]` (coluna nova, sem tabela nova, então os testes 004 não mudam); só a função de `api` grava nela, e quem está logado não tem grant de update nessa coluna. Para aviso pessoal a função também preenche `lida_em`, para quem a lia antes. A 0078 derruba `api.minhas_notificacoes(integer)`; a de agora é sem argumento, e recolar uma não apaga a outra.
+- **Tamanho e janela da central são parâmetro** (`central_notificacoes_limite`, 50; `central_notificacoes_dias`, 60).
+- **Título em código vira texto.** Origens antigas gravam `visita_reagendada` no lugar do texto. A central troca por `mensagem_modelo` de mesma chave quando existe, e a 0081 cadastra o de `visita_reagendada` (rascunho, como manda o 008; aviso interno sai com o texto cadastrado). Os outros códigos continuam como "Aviso do sistema" até ganharem texto.
+- **Despacho por pessoa (ação 46).** O ponto único é `despacharNotificacao` (`despachar.ts`): com `usuarioId`, ele pergunta se a pessoa deixou a área ligada e, se desligou, nenhum canal sai. A área vem pronta (`area`) ou do `link` e da `prioridade`, resolvida no banco por `public.notificacao_ligada_por_link` (só `service_role`, em cima de `privado.notificacao_area` e `privado.notificacao_ligada`): nenhuma chave de área mora no código. Alerta clínico, de saúde e de freio, prioridade máxima e aviso sem área nunca são barrados; consulta que falha deixa sair. Antes, só a rota `/api/interno/notificar` checava (e só se o chamador mandasse a área); o furo real era `avisos.ts`, o despacho direto da evolução, que mandava o push da enfermeira mesmo com Assistencial desligada. Agora ele manda o link do aviso e é barrado como os demais. A rota aceita `link` e `prioridade` além de `area`, e a flag `areaDesligada` saiu.
+- **Preferências na casca da enfermeira (c).** `/perfil/notificacoes` mostra a mesma tela de `/mais/notificacoes` (um componente só, `TelaNotificacoes`). Fica sob `/perfil` porque a navegação do papel já abre esse caminho e ele não tem a aba Mais; duas páginas na mesma URL quebrariam o build. Atalho "Ver os avisos" no Perfil e o sino leva para lá.
+- **Demonstração.** Mesma regra: aviso por pessoa e por papel, lido por pessoa em memória, área desligada fora da lista e do contador, a diretoria sem ver o aviso alheio, a área do link calculada como no banco (tabela espelho em `preferencias.ts`). Dois avisos de exemplo novos: a evolução entregue (coordenação) e a aprovada (enfermeira).
+- **Tour.** Dica nas telas Mais, Evoluções e Evoluções da enfermeira sobre o sino, e o atalho dos avisos no Perfil.
+
+### O que ficou parcial, e por quê
+
+- **`privado.whatsapp_interno_enviar` (0073) não mudou.** O único chamador é o aviso das 34 semanas, que vai ao telefone de `coordenacao_clinica_telefone` (um parâmetro, não uma pessoa) e aponta para `/familias`, piso clínico que nunca se desliga. Quando um aviso por pessoa passar por ali, a função precisa mandar `usuarioId` e `link` no corpo; hoje não há quem o faça.
+- **Não existe despacho geral do banco para push, WhatsApp e e-mail.** Nenhum gatilho de `notificacao` chama `/api/interno/notificar`, e ligar isso agora duplicaria o aviso que `avisos.ts` já despacha. Por isso a preferência vale para o que sai pelo servidor do app (a evolução à enfermeira, a rota interna) e para o app (sino e tela). O aviso à coordenação inteira no aparelho continua sem destino (o push pede uma pessoa).
+- **Título em código.** Só `visita_reagendada` ganhou texto. As outras origens (cerca de 45) dependem de texto aprovado.
+- **Nenhuma tela foi aberta no navegador** (regra da rodada: sem `next dev`, `next build` nem Playwright). O celular (390 px) e o computador foram conferidos só pelo código e pelos testes de componente. O encaixe do sino sobre `CabecalhoTela` e `CabecalhoSaudacao` (40 px, a 8 px do topo, contra o bloco do Hoje que começa em cerca de 52 px) precisa de olho humano antes de publicar.
+
+### Avisos da enfermeira e a O-22
+
+Os avisos que chegam a uma enfermeira hoje: `visita_reagendada` (link `/hoje`, área Operação), a evolução aprovada (`/minhas-evolucoes`, área Assistencial) e as ofertas. As três áreas são desligáveis. Desligar Operação esconde o aviso de visita reagendada, e desligar Assistencial esconde o "pode enviar ao médico". Isso é a pergunta da O-22 (quais áreas a enfermeira pode desligar); nenhum parâmetro foi mexido e a lista é da diretoria em Configurações.
+
+### Migration
+
+| Arquivo | O que faz |
+| :-- | :-- |
+| `0081_central_notificacoes.sql` | Parâmetros `central_notificacoes_limite` e `central_notificacoes_dias`. Texto `visita_reagendada` em `mensagem_modelo` (rascunho). Coluna `notificacao.lido_por` (com o preenchimento do que já estava lido por pessoa). `privado.notificacoes_da_pessoa(uuid)`, `api.minhas_notificacoes()`, `api.marcar_notificacoes_lidas(uuid[])` e `public.notificacao_ligada_por_link(uuid, text, text)` (só `service_role`). Não troca função de migration anterior. Idempotente: rodada duas vezes no banco local sem erro. |
+
+### Comandos para testar
+
+```bash
+pnpm typecheck && pnpm lint
+pnpm vitest run src/modules/mensageria src/app/api/interno/notificar src/modules/assistencial/evolucao/avisos.test.ts src/modules/tour src/modules/agente/atendimento.test.ts
+# banco (sem Docker): 000_harness primeiro, depois
+pg_prove ... supabase/tests/000_harness.sql supabase/tests/081_central_notificacoes.sql supabase/tests/007_permissoes.sql supabase/tests/078_posvenda_notificacoes.sql
+```
+
+Roteiro manual (`pnpm dev:demo`), no celular (390 px) e no computador:
+
+1. Entrar como coordenação: o sino mostra o contador; abrir a lista, ver a evolução entregue e o alerta clínico; tocar na evolução marca como lida e abre `/evolucoes`; "Marcar todas como lidas" zera o contador.
+2. Em Mais, Notificações, desligar Assistencial: a evolução some da lista e do contador; o alerta clínico fica.
+3. Entrar como enfermeira: o sino mostra "Evolução aprovada. Já pode enviar ao médico."; o atalho "Ver os avisos" do Perfil abre as áreas.
+4. Dentro de uma visita (`/visita/...`) o sino não aparece.
+
+### Pendências novas
+
+Dependem do Gabriel:
+
+- Revisar e aplicar a `0081_central_notificacoes.sql` depois da 0078 e rodar o pgTAP `081`. Depois de aplicada, `pnpm db:types:local` (as funções novas entram por `rpcPendente`, `types.ts` não foi tocado).
+- Olhar o sino no celular e no computador, nas cascas da equipe e da enfermeira (item acima).
+- Juntar com as outras frentes: `supabase/tests/007_permissoes.sql` (duas funções na lista exata), `docs/adr/0002-permissoes.md` (parágrafo da 0081 e a linha da tabela `notificacao`), `src/modules/tour/passos.ts` (quatro textos) e `PRD.md` (a coluna `lido_por` no 6.7 e uma frase no capítulo 13).
+- Se alguém ligar o banco ao despacho de push, WhatsApp e e-mail, tirar o despacho direto de `avisos.ts`, senão o aviso chega em dobro; e mandar `usuarioId`, `link` e `prioridade` no corpo da rota.
+- Confirmar o texto de `visita_reagendada` e aprovar os demais em Configurações, Mensagens (C-43).
+
+Dependem da cliente:
+
+- [confirmar: Edilaine, O-22] a enfermeira pode desligar Operação e Assistencial? Hoje pode.

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import {
+  Bell,
   BookOpen,
   CalendarDays,
   CalendarOff,
@@ -319,6 +320,13 @@ export default async function PaginaPerfil() {
               tom="areia"
               titulo="Ver as ofertas"
               apoio="Convites da coordenação para acompanhar uma família, para aceitar ou recusar."
+            />
+            <ItemBloco
+              href="/perfil/notificacoes"
+              icone={<Bell />}
+              tom="areia"
+              titulo="Ver os avisos"
+              apoio="Os avisos para você e a escolha das áreas de que quer receber aviso."
             />
             <ItemBloco
               href="/minhas-avaliacoes"

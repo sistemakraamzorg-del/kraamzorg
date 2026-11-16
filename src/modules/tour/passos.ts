@@ -797,7 +797,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
     ],
     ondeFica:
       "Os números ficam no alto; cada família é um cartão com o prazo e as evoluções da mãe e de cada bebê.",
-    dica: "Sem o contato do médico na ficha, o documento não segue.",
+    dica: "Sem o contato do médico na ficha, o documento não segue. Quando a enfermeira entrega uma evolução, o aviso chega no sino.",
   },
 
   "/ocorrencias": {
@@ -1106,6 +1106,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
       "Toque em Fazer o tour para rever este passo a passo",
     ],
     ondeFica: "No computador, tudo isso já aparece na barra lateral.",
+    dica: "O sino, no alto da tela, mostra os avisos novos. Em Notificações você escolhe de quais áreas quer receber aviso.",
   },
 
   "/hoje": {
@@ -1257,7 +1258,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
         nome: "atalhos",
         titulo: "Para o seu dia a dia",
         texto:
-          "Atalhos para ofertas, treinamentos, manuais, como instalar o aplicativo e este tour.",
+          "Atalhos para os avisos, ofertas, treinamentos, manuais, como instalar o aplicativo e este tour.",
       },
     ],
   },
@@ -1273,6 +1274,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
     ],
     ondeFica:
       "Você chega aqui pelo Hoje, no fim da tela, em Evoluções para os médicos. Cada família é um cartão com o prazo.",
+    dica: "Quando a coordenação aprova, o aviso chega no sino, no alto da tela.",
   },
 
   "/ofertas": {
