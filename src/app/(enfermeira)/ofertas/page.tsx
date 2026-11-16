@@ -9,9 +9,10 @@ import { ListaOfertas } from "@/modules/operacao/designacao/componentes/lista-of
 export const metadata: Metadata = { title: "Ofertas · Kraamzorg OS" };
 
 /**
- * Ofertas de família para a enfermeira (P36 item 1, fluxo D). Aceitar ou
- * recusar dentro do prazo; a recusa da titular aciona o backup e avisa a
- * coordenação. O P38 aponta para esta tela a partir do Hoje.
+ * Ofertas de família para a enfermeira (P36 item 1, fluxo D). [v4.8] D-25:
+ * a oferta pelo app está desligada (`parametro.designacao_oferta_app_ativa`,
+ * O-21) e a lista vem vazia; a designação é combinada fora do sistema e
+ * registrada no Radar. A tela fica para a reversão não pedir código.
  */
 export default async function PaginaOfertas() {
   await exigirSessao("/ofertas");

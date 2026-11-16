@@ -73,9 +73,6 @@ export function BlocoAvaliacoesDe({
                   {mesPorExtenso(item.mes)}
                 </span>
                 <Selo variante="neutro">Nota {item.nota}</Selo>
-                {item.papel === "backup" ? (
-                  <Selo variante="neutro">Cobertura</Selo>
-                ) : null}
               </div>
               {item.destaque ? (
                 <p className="text-3 text-texto">{item.destaque}</p>

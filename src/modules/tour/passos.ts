@@ -606,10 +606,10 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   "/radar": {
     titulo: "Radar de nascimentos",
     serve:
-      "O radar mostra as famílias com parto previsto nas próximas semanas, com a enfermeira titular e a reserva de cada uma, para nenhuma ficar sem cuidado.",
+      "O radar mostra as famílias com parto previsto nas próximas semanas e as que já nasceram. A enfermeira é designada aqui, depois do nascimento.",
     fazer: [
-      "Resolva primeiro as famílias sem titular",
-      "Abra a família para escolher titular e reserva",
+      "Resolva primeiro quem já nasceu e está sem titular",
+      "Abra a família para registrar a enfermeira combinada ou trocar",
       "Confira a ocupação de cada cidade, embaixo",
     ],
     ondeFica:
@@ -620,13 +620,13 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
         nome: "urgentes",
         titulo: "Quem precisa de você agora",
         texto:
-          "Famílias sem enfermeira titular na janela do parto, ou com a data provável já passada sem resposta.",
+          "Bebê nascido e família ainda sem enfermeira titular, ou data provável já passada sem resposta.",
       },
       {
         nome: "cronograma",
         titulo: "O radar de nascimentos",
         texto:
-          "Cada família é uma linha, e a faixa mostra as semanas em que o parto pode acontecer. Toque na família para escolher titular e reserva.",
+          "Cada família é uma linha, e a faixa mostra as semanas em que o parto pode acontecer. Toque na família para registrar a enfermeira depois do nascimento, ou para trocar.",
       },
       {
         nome: "capacidade",
@@ -863,15 +863,15 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   "/capacidade": {
     titulo: "Capacidade",
     serve:
-      "A capacidade mostra quanto da equipe de cada região já está ocupado nas próximas oito semanas, e avisa quando há risco de vender mais do que a equipe atende.",
+      "A capacidade mostra quantas famílias cada região atende nas próximas semanas e quantas a operação atende em cada mês, e avisa quando há risco de vender mais do que a equipe atende.",
     fazer: [
       "Leia primeiro os avisos do alto",
-      "Veja a ocupação de cada semana por região",
+      "Veja as famílias de cada mês e a ocupação de cada semana",
       "Converse antes de vender numa semana em alerta",
     ],
     ondeFica:
-      "Os avisos ficam no alto; depois vem um bloco para cada região, com as oito semanas e a ocupação de cada uma.",
-    dica: "Quando a semana passa do limite de atenção, ela muda de cor.",
+      "Os avisos ficam no alto; depois vêm os meses, com as famílias de cada um, e um bloco para cada região, com a ocupação de cada semana.",
+    dica: "A semana é a medida principal: o que pesa é muita família na mesma semana. Quando a semana ou o mês chega ao alerta, a cor muda.",
   },
 
   "/painel": {

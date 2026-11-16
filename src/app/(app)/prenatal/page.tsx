@@ -239,7 +239,8 @@ export default async function PaginaPrenatal() {
             }
             meta="Aviso interno da coordenação. Nada foi enviado às famílias."
           >
-            {chegaram.map((c) => c.nome).join(", ")}.
+            {chegaram.map((c) => c.nome).join(", ")}. Combine com a paciente e
+            agende a consulta pré-natal.
           </FaixaAlerta>
         ) : null}
 

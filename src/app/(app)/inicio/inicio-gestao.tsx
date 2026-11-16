@@ -368,7 +368,8 @@ function indicadoresDoDia(e: EntradaIndicadores): Indicador[] {
         }
       : null,
     indicadorNascimento(e.radar),
-    ofertas !== null
+    // [v4.8] D-25: oferta pelo app desligada; o indicador só aparece se houver alguma.
+    ofertas !== null && ofertas > 0
       ? {
           rotulo:
             ofertas === 1 ? "Oferta sem resposta" : "Ofertas sem resposta",
