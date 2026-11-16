@@ -77,7 +77,7 @@ export async function acaoBuscarDadosNaTranscricao(
     if (!configuracaoExtracaoIa()) {
       return {
         ok: false,
-        erro: "Falta configurar a IA neste ambiente: a chave (OPENAI_API_KEY) e o modelo (OPENAI_MODELO_EXTRACAO). Avise a equipe técnica. A transcrição continua guardada e você pode preencher os campos à mão.",
+        erro: "Falta configurar a IA neste ambiente. Avise a equipe técnica. A transcrição continua guardada e você pode preencher os campos à mão.",
       };
     }
     campos = quadro.campos;

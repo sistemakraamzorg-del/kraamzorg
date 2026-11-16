@@ -19,7 +19,12 @@
 --   4. A idade gestacional nunca vira sugestão: só entram campos do DOC 1
 --      vigente dos tipos texto, texto_longo, data e opcao_unica; campo
 --      automático (a IG) fica de fora mesmo que alguém o ponha na lista.
---   5. Transcrição apagada apaga as sugestões dela; transcrição trocada apaga
+--   5. Na entrevista pré-natal a coordenação vê e decide também a sugestão
+--      que veio da sessão de orientação conduzida por outra pessoa (PRD 6.3:
+--      "a coordenadora (ou quem conduziu a reunião) confirma"). O trecho, que
+--      é texto da transcrição, só vai para quem conduziu e para a diretoria
+--      (PRD 13, sessão gravada).
+--   6. Transcrição apagada apaga as sugestões dela; transcrição trocada apaga
 --      as pendentes. A eliminação a pedido do titular apaga as duas tabelas.
 --
 -- Idempotente: pode ser colada de novo no SQL Editor.
@@ -65,6 +70,7 @@ create table if not exists public.sugestao_extracao (
   check ((sessao_venda_id is null) <> (consulta_prenatal_id is null))
 );
 comment on table public.sugestao_extracao is '[v4.8] D-30: valor que a IA propôs a partir de uma transcrição (PRD 6.3). Nunca é a ficha: só vira dado quando uma pessoa confirma, e a gravação passa pela função de quem digita o campo. Leitura como a da transcrição de origem, só por api.sugestoes_extracao, com log.';
+comment on column public.sugestao_extracao.familia_id is 'Cópia da família na hora da busca. A família que vale é a da reunião de origem (a sessão muda de família numa mesclagem): leitura e decisão usam a da reunião.';
 comment on column public.sugestao_extracao.campo is 'Endereço "bloco.campo" do DOC 1, da lista de parametro.transcricao_extracao_campos.';
 comment on column public.sugestao_extracao.trecho is 'Frase da transcrição que sustenta o valor.';
 create index if not exists sugestao_extracao_familia_idx on public.sugestao_extracao (familia_id, status);
@@ -317,23 +323,33 @@ declare
   v_lista     jsonb;
 begin
   if sugestoes_extracao.familia_id is not null then
-    -- Na entrevista pré-natal: as pendentes da família, só as que quem pede
-    -- pode ler pela transcrição de origem.
+    -- Na entrevista pré-natal: as pendentes da família, da consulta e da
+    -- sessão de orientação. A família é a da reunião de origem, não a coluna
+    -- copiada na busca: a sessão muda de família numa mesclagem. O trecho da
+    -- sessão é texto da transcrição dela e só vai para quem conduziu e para a
+    -- diretoria (PRD 13); a coordenação recebe o campo e o valor (PRD 6.3).
     perform privado.autorizar(array['coordenacao', 'diretoria']::public.papel_usuario[], true);
     v_diretoria := privado.tem_papel('diretoria');
     if v_ativa then
       select pg_catalog.jsonb_agg(pg_catalog.jsonb_build_object(
-               'id', s.id, 'campo', s.campo, 'valor', s.valor_sugerido, 'trecho', s.trecho, 'status', s.status,
+               'id', s.id, 'campo', s.campo, 'valor', s.valor_sugerido,
+               'trecho', case when s.consulta_prenatal_id is not null or v_diretoria
+                                   or sv.conduzida_por is not distinct from auth.uid()
+                              then s.trecho end,
+               'status', s.status,
                'origem', case when s.sessao_venda_id is not null then 'sessao' else 'prenatal' end,
                'criado_em', s.criado_em, 'decidido_em', s.decidido_em) order by s.criado_em, s.id)
         into v_lista
       from public.sugestao_extracao s
       left join public.sessao_venda sv on sv.id = s.sessao_venda_id
-      where s.familia_id = sugestoes_extracao.familia_id and s.status = 'pendente'
-        and (s.consulta_prenatal_id is not null or v_diretoria or sv.conduzida_por = auth.uid());
+      left join public.consulta_prenatal cp on cp.id = s.consulta_prenatal_id
+      where coalesce(sv.familia_id, cp.familia_id) = sugestoes_extracao.familia_id and s.status = 'pendente';
     end if;
-    perform privado.registrar_leitura('sugestao_extracao', sugestoes_extracao.familia_id::text,
-      pg_catalog.jsonb_build_object('funcao', 'api.sugestoes_extracao', 'familia_id', sugestoes_extracao.familia_id));
+    -- só vai para o log a leitura que devolveu sugestão
+    if v_lista is not null then
+      perform privado.registrar_leitura('sugestao_extracao', sugestoes_extracao.familia_id::text,
+        pg_catalog.jsonb_build_object('funcao', 'api.sugestoes_extracao', 'familia_id', sugestoes_extracao.familia_id));
+    end if;
   else
     perform privado.extracao_pode(sugestoes_extracao.sessao_venda_id, sugestoes_extracao.consulta_prenatal_id);
     if v_ativa then
@@ -346,11 +362,13 @@ begin
       where (sugestoes_extracao.sessao_venda_id is not null and s.sessao_venda_id = sugestoes_extracao.sessao_venda_id)
          or (sugestoes_extracao.consulta_prenatal_id is not null and s.consulta_prenatal_id = sugestoes_extracao.consulta_prenatal_id);
     end if;
-    perform privado.registrar_leitura('sugestao_extracao',
-      coalesce(sugestoes_extracao.sessao_venda_id, sugestoes_extracao.consulta_prenatal_id)::text,
-      pg_catalog.jsonb_build_object('funcao', 'api.sugestoes_extracao',
-        'sessao_venda_id', sugestoes_extracao.sessao_venda_id,
-        'consulta_prenatal_id', sugestoes_extracao.consulta_prenatal_id));
+    if v_lista is not null then
+      perform privado.registrar_leitura('sugestao_extracao',
+        coalesce(sugestoes_extracao.sessao_venda_id, sugestoes_extracao.consulta_prenatal_id)::text,
+        pg_catalog.jsonb_build_object('funcao', 'api.sugestoes_extracao',
+          'sessao_venda_id', sugestoes_extracao.sessao_venda_id,
+          'consulta_prenatal_id', sugestoes_extracao.consulta_prenatal_id));
+    end if;
   end if;
 
   return pg_catalog.jsonb_build_object(
@@ -359,7 +377,7 @@ begin
     'sugestoes', coalesce(v_lista, '[]'::jsonb));
 end;
 $$;
-comment on function api.sugestoes_extracao(uuid, uuid, uuid) is '[v4.8, D-30] Sugestões da extração de uma reunião (sessão de orientação ou consulta pré-natal) ou as pendentes de uma família, para a entrevista. Permissão da transcrição de origem, AAL2, leitura no log. Com parametro.transcricao_extracao_ativa falso, devolve ativa = false e nenhuma sugestão.';
+comment on function api.sugestoes_extracao(uuid, uuid, uuid) is '[v4.8, D-30] Sugestões da extração de uma reunião (sessão de orientação ou consulta pré-natal) ou as pendentes de uma família, para a entrevista. Por reunião: permissão da transcrição de origem. Por família: coordenação e diretoria, e o trecho que veio da sessão de orientação só para quem a conduziu e para a diretoria (PRD 6.3, 13). AAL2; a leitura que devolve sugestão vai para o log. Com parametro.transcricao_extracao_ativa falso, devolve ativa = false e nenhuma sugestão.';
 
 create or replace function api.registrar_sugestoes_extracao(
   sessao_venda_id      uuid default null,
@@ -454,7 +472,10 @@ create or replace function api.decidir_sugestao_extracao(
   set search_path = ''
   as $$
 declare
-  v_s public.sugestao_extracao;
+  v_s       public.sugestao_extracao;
+  v_familia uuid;
+  v_equipe  boolean;
+  v_outra   uuid;
 begin
   select s.* into v_s from public.sugestao_extracao s where s.id = decidir_sugestao_extracao.sugestao_id for update;
   if not found then
@@ -462,7 +483,21 @@ begin
     perform privado.autorizar(array['comercial', 'coordenacao', 'diretoria']::public.papel_usuario[], true);
     perform privado.venda_recusar('sugestao_inexistente');
   end if;
-  perform privado.extracao_pode(v_s.sessao_venda_id, v_s.consulta_prenatal_id);
+  -- Quem decide (PRD 6.3): a coordenação e a diretoria, que respondem pela
+  -- entrevista, e quem conduziu a sessão de orientação de origem. A família é
+  -- a da reunião de origem (a sessão muda de família numa mesclagem).
+  if v_s.sessao_venda_id is not null then
+    perform privado.autorizar(array['comercial', 'coordenacao', 'diretoria']::public.papel_usuario[], true);
+    v_equipe := privado.tem_papel('coordenacao') or privado.tem_papel('diretoria');
+    if v_equipe then
+      select sv.familia_id into v_familia from public.sessao_venda sv where sv.id = v_s.sessao_venda_id;
+    else
+      v_familia := (privado.venda_pode_gravacao(v_s.sessao_venda_id)).familia_id;
+    end if;
+  else
+    v_familia := privado.extracao_pode(null, v_s.consulta_prenatal_id);
+    v_equipe := true;
+  end if;
   if privado.origem_atual() is null then
     perform pg_catalog.set_config('app.origem', 'app', true);
   end if;
@@ -480,11 +515,32 @@ begin
   -- a decisão fica no log com a origem "transcricao", sem o valor
   perform privado.venda_log('sugestao_extracao_' || decidir_sugestao_extracao.decisao::text,
     'sugestao_extracao', v_s.id::text, null,
-    pg_catalog.jsonb_build_object('campo', v_s.campo, 'origem', 'transcricao', 'familia_id', v_s.familia_id));
+    pg_catalog.jsonb_build_object('campo', v_s.campo, 'origem', 'transcricao', 'familia_id', v_familia));
+
+  -- Campo confirmado ou corrigido: as outras pendentes do mesmo campo e da
+  -- mesma família (a sessão e a consulta podem sugerir o mesmo campo) saem
+  -- como descartadas, para um valor antigo não voltar acima do campo já
+  -- decidido. Só as que quem decide poderia decidir.
+  if decidir_sugestao_extracao.decisao in ('confirmada', 'corrigida') then
+    for v_outra in
+      update public.sugestao_extracao o
+         set status = 'descartada', decidido_por = auth.uid(), decidido_em = pg_catalog.now()
+       where o.id <> v_s.id and o.campo = v_s.campo and o.status = 'pendente'
+         and coalesce((select sv.familia_id from public.sessao_venda sv where sv.id = o.sessao_venda_id),
+                      (select cp.familia_id from public.consulta_prenatal cp where cp.id = o.consulta_prenatal_id)) = v_familia
+         and (v_equipe or exists (select 1 from public.sessao_venda sv
+                                   where sv.id = o.sessao_venda_id and sv.conduzida_por = auth.uid()))
+      returning o.id
+    loop
+      perform privado.venda_log('sugestao_extracao_descartada', 'sugestao_extracao', v_outra::text, null,
+        pg_catalog.jsonb_build_object('campo', v_s.campo, 'origem', 'transcricao', 'familia_id', v_familia,
+                                      'motivo', 'outra_sugestao_decidida'));
+    end loop;
+  end if;
   return pg_catalog.jsonb_build_object('ok', true, 'status', decidir_sugestao_extracao.decisao, 'campo', v_s.campo);
 end;
 $$;
-comment on function api.decidir_sugestao_extracao(uuid, public.status_sugestao) is '[v4.8, D-30] Uma pessoa confirma, corrige ou descarta a sugestão: só muda o status e grava a decisão no log com a origem "transcricao". Não escreve na ficha: o valor confirmado entra pela função de quem digita o campo (api.prenatal_salvar_campo). Permissão da transcrição de origem, AAL2.';
+comment on function api.decidir_sugestao_extracao(uuid, public.status_sugestao) is '[v4.8, D-30] Uma pessoa confirma, corrige ou descarta a sugestão: só muda o status e grava a decisão no log com a origem "transcricao". Não escreve na ficha: o valor confirmado entra pela função de quem digita o campo (api.prenatal_salvar_campo). Decide a coordenação, a diretoria e quem conduziu a sessão de orientação de origem (PRD 6.3); AAL2. Confirmar ou corrigir descarta as outras pendentes do mesmo campo e da mesma família.';
 
 -- 6. Eliminação a pedido do titular (PRD 21.3) ---------------------------------
 -- ponytail: o wrapper apaga as tabelas novas depois da função privada, que
@@ -515,7 +571,11 @@ begin
 
   delete from public.consulta_prenatal_transcricao t
    where t.consulta_prenatal_id in (select cp.id from public.consulta_prenatal cp where cp.familia_id = any (v_familias));
-  delete from public.sugestao_extracao s where s.familia_id = any (v_familias);
+  -- pela cópia e pela reunião de origem (a sessão pode ter vindo de outra família)
+  delete from public.sugestao_extracao s
+   where s.familia_id = any (v_familias)
+      or s.sessao_venda_id in (select sv.id from public.sessao_venda sv where sv.familia_id = any (v_familias))
+      or s.consulta_prenatal_id in (select cp.id from public.consulta_prenatal cp where cp.familia_id = any (v_familias));
   return v_resultado;
 end;
 $$;

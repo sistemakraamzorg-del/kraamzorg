@@ -82,6 +82,7 @@ export default async function PaginaEntrevista({
     consulta.id,
     familiaId,
     !realizada,
+    semData,
   );
   const contexto = (
     <ContextoFamilia
@@ -175,7 +176,7 @@ export default async function PaginaEntrevista({
 
         {/* R6 (ação 15): a transcrição de cada reunião, com as sugestões da extração. */}
         {/* Consulta ainda sem data não tem reunião para transcrever. */}
-        {daTranscricao.disponivel && !semData ? (
+        {daTranscricao.disponivel ? (
           <Card id="transcricao">
             <CardHead titulo="Transcrição da consulta" />
             <CardBody>

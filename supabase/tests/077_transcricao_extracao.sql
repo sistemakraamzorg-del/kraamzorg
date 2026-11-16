@@ -6,11 +6,14 @@
 -- da lista cruzada com o DOC 1 vira sugestão (a idade gestacional nunca);
 -- registrar e decidir NUNCA escrevem na ficha, na família nem no bebê; o log
 -- não copia valor nem trecho; sem a transcrição as sugestões somem; a
--- eliminação do titular apaga as duas tabelas.
+-- eliminação do titular apaga as duas tabelas. Na entrevista a coordenação vê
+-- e decide a sugestão de sessão conduzida por outra pessoa, sem o trecho; a
+-- família é a da reunião de origem (mesclagem); campo decidido descarta as
+-- outras pendentes dele; leitura que não devolve nada não vai para o log.
 --
--- ESCRITO, NÃO RODADO nesta sessão (a etapa de banco roda o pgTAP depois).
+-- ESCRITO, NÃO RODADO (nem na revisão de 16/11): a etapa de banco roda o pgTAP depois.
 begin;
-select plan(43);
+select plan(56);
 
 insert into auth.users (id, email) values
   ('a7700000-0000-4000-8000-000000000001', 'coordenacao.p77@exemplo.invalid'),
@@ -92,6 +95,8 @@ select throws_ok(
   'P0001', null, 'desligada: nenhuma sugestão é guardada');
 select testes.encerrar();
 select is((select count(*)::integer from sugestao_extracao), 0, 'desligada: a tabela continua vazia');
+select is((select count(*)::integer from log_auditoria where acao = 'leitura' and entidade = 'sugestao_extracao'), 0,
+  'desligada: nada foi devolvido, então nenhuma leitura de sugestão vai para o log');
 
 update parametro set valor = 'true' where chave = 'transcricao_extracao_ativa';
 
@@ -117,6 +122,13 @@ select throws_ok($s$ select api.sugestoes_extracao('d7700000-0000-4000-8000-0000
 select throws_ok($s$ select api.prenatal_transcricao('e7700000-0000-4000-8000-000000000001') $s$, '42501', null,
   'coordenação em AAL1 não lê a transcrição da consulta');
 select testes.encerrar();
+
+select testes.autenticar_authenticated('a7700000-0000-4000-8000-000000000001', 'aal2');
+select is(jsonb_array_length(api.sugestoes_extracao('d7700000-0000-4000-8000-000000000001') -> 'sugestoes'), 0,
+  'ligada e ainda sem sugestão: lista vazia');
+select testes.encerrar();
+select is((select count(*)::integer from log_auditoria where acao = 'leitura' and entidade = 'sugestao_extracao'), 0,
+  'lista vazia também não vira leitura no log');
 
 -- 4. Registrar: só sugestão pendente, só campo permitido, nada na ficha -------------------
 select testes.autenticar_authenticated('a7700000-0000-4000-8000-000000000001', 'aal2');
@@ -188,14 +200,70 @@ select lives_ok(
   $s$ select api.registrar_sugestoes_extracao(null, 'e7700000-0000-4000-8000-000000000001',
         '[{"campo":"C.sexo_do_bebe","valor":"Menina","trecho":"x"},{"campo":"A.como_chegou","valor":"instagram","trecho":"x"}]') $s$,
   'a coordenação guarda sugestões da consulta');
-select is(jsonb_array_length(api.sugestoes_extracao(null, null, 'c7700000-0000-4000-8000-000000000001') -> 'sugestoes'), 2,
-  'na entrevista, a coordenação que não conduziu a sessão vê só as pendentes da consulta');
+select is(jsonb_array_length(api.sugestoes_extracao(null, null, 'c7700000-0000-4000-8000-000000000001') -> 'sugestoes'), 3,
+  'na entrevista, a coordenação que não conduziu a sessão vê também a pendente da sessão (PRD 6.3)');
+select is(
+  (select array_agg((x.valor ->> 'origem') || '=' || ((x.valor ->> 'trecho') is null)::text order by x.valor ->> 'origem')
+     from jsonb_array_elements(api.sugestoes_extracao(null, null, 'c7700000-0000-4000-8000-000000000001') -> 'sugestoes') as x(valor)),
+  array['prenatal=false', 'prenatal=false', 'sessao=true'],
+  'mas sem o trecho da sessão, que é texto da transcrição de quem conduziu (PRD 13)');
+select throws_ok($s$ select api.sugestoes_extracao('d7700000-0000-4000-8000-000000000001') $s$, '42501', null,
+  'e a tela da sessão continua fechada para ela');
 select testes.encerrar();
 
 select testes.autenticar_authenticated('a7700000-0000-4000-8000-000000000001', 'aal2');
-select is(jsonb_array_length(api.sugestoes_extracao(null, null, 'c7700000-0000-4000-8000-000000000001') -> 'sugestoes'), 3,
-  'quem conduziu a sessão vê também a pendente da sessão (a confirmada não volta)');
+select is(
+  (select count(*)::integer
+     from jsonb_array_elements(api.sugestoes_extracao(null, null, 'c7700000-0000-4000-8000-000000000001') -> 'sugestoes') as x(valor)
+    where x.valor ->> 'trecho' is not null), 3,
+  'quem conduziu a sessão vê as três pendentes com o trecho (a confirmada não volta)');
 select testes.encerrar();
+
+-- 6b. Mesclagem: a sessão muda de família e a sugestão vai junto ------------------------------
+insert into familia (id, nome_exibicao) values ('c7700000-0000-4000-8000-000000000002', 'Família Dois Teste 077');
+insert into sessao_venda (id, familia_id, conduzida_por) values
+  ('d7700000-0000-4000-8000-000000000002', 'c7700000-0000-4000-8000-000000000002', 'a7700000-0000-4000-8000-000000000003');
+-- a cópia de familia_id fica na família que saiu, como depois de api.mesclar_familias
+insert into sugestao_extracao (familia_id, sessao_venda_id, campo, valor_sugerido, trecho) values
+  ('c7700000-0000-4000-8000-000000000002', 'd7700000-0000-4000-8000-000000000002', 'A.como_chegou', 'instagram', 'Trecho mesclado 077'),
+  ('c7700000-0000-4000-8000-000000000002', 'd7700000-0000-4000-8000-000000000002', 'C.endereco_completo', 'Rua Fictícia 077', 'x');
+update sessao_venda set familia_id = 'c7700000-0000-4000-8000-000000000001'
+ where id = 'd7700000-0000-4000-8000-000000000002';
+select set_config('testes.mesclada_077',
+  (select s.id::text from sugestao_extracao s
+    where s.sessao_venda_id = 'd7700000-0000-4000-8000-000000000002' and s.campo = 'A.como_chegou'), true);
+select set_config('testes.endereco_077',
+  (select s.id::text from sugestao_extracao s
+    where s.sessao_venda_id = 'd7700000-0000-4000-8000-000000000002' and s.campo = 'C.endereco_completo'), true);
+
+select testes.autenticar_authenticated('a7700000-0000-4000-8000-000000000004', 'aal2');
+select throws_ok($s$ select api.decidir_sugestao_extracao(current_setting('testes.mesclada_077')::uuid, 'confirmada') $s$, '42501', null,
+  'comercial que não conduziu continua sem decidir sugestão de sessão');
+select testes.encerrar();
+
+select testes.autenticar_authenticated('a7700000-0000-4000-8000-000000000002', 'aal2');
+select is(jsonb_array_length(api.sugestoes_extracao(null, null, 'c7700000-0000-4000-8000-000000000001') -> 'sugestoes'), 5,
+  'a entrevista da família que ficou recebe as sugestões da sessão que veio na mesclagem');
+select is(jsonb_array_length(api.sugestoes_extracao(null, null, 'c7700000-0000-4000-8000-000000000002') -> 'sugestoes'), 0,
+  'e a família que saiu não mostra mais nada');
+select is(api.decidir_sugestao_extracao(current_setting('testes.mesclada_077')::uuid, 'confirmada') ->> 'status', 'confirmada',
+  'a coordenação confirma, na entrevista, a sugestão de uma sessão que outra pessoa conduziu');
+select is(api.decidir_sugestao_extracao(current_setting('testes.endereco_077')::uuid, 'descartada') ->> 'status', 'descartada',
+  'e descarta outra');
+select testes.encerrar();
+
+select is(
+  (select array_agg(s.campo || '=' || s.status order by s.campo, s.status) from sugestao_extracao s
+    where s.campo in ('A.como_chegou', 'C.sexo_do_bebe')),
+  array['A.como_chegou=confirmada', 'A.como_chegou=descartada', 'C.sexo_do_bebe=pendente'],
+  'confirmar um campo descarta a outra pendente do mesmo campo e da mesma família; os outros campos ficam');
+select ok(exists (select 1 from log_auditoria where acao = 'sugestao_extracao_descartada'
+                   and valor_depois ->> 'motivo' = 'outra_sugestao_decidida'
+                   and valor_depois ->> 'familia_id' = 'c7700000-0000-4000-8000-000000000001'),
+  'o descarte da outra fica no log, com a família da reunião de origem');
+select ok(not exists (select 1 from log_auditoria
+                       where coalesce(valor_antes::text, '') || coalesce(valor_depois::text, '') like '%Trecho mesclado 077%'),
+  'e o log segue sem o trecho');
 select ok(exists (select 1 from log_auditoria where acao = 'leitura' and entidade = 'consulta_prenatal_transcricao'
                    and entidade_id = 'e7700000-0000-4000-8000-000000000001'),
   'a leitura da transcrição da consulta fica no log');
@@ -215,7 +283,7 @@ select lives_ok(
   $s$ select api.registrar_gravacao_sessao_venda('d7700000-0000-4000-8000-000000000001', false) $s$,
   'a família retira o consentimento da gravação');
 select testes.encerrar();
-select is((select count(*)::integer from sugestao_extracao), 0,
+select is((select count(*)::integer from sugestao_extracao where sessao_venda_id = 'd7700000-0000-4000-8000-000000000001'), 0,
   'sem a transcrição da sessão, somem as sugestões dela, inclusive a confirmada');
 
 -- 8. Eliminação a pedido do titular (PRD 21.3) ---------------------------------------------
@@ -228,10 +296,10 @@ select lives_ok(
   $s$ select api.eliminar_titular('c7700000-0000-4000-8000-000000000001', 'Pedido da titular, teste 077') $s$,
   'a diretoria elimina os dados da titular');
 select testes.encerrar();
-select is((select count(*)::integer from sugestao_extracao where familia_id = 'c7700000-0000-4000-8000-000000000001')
+select is((select count(*)::integer from sugestao_extracao)
           + (select count(*)::integer from consulta_prenatal_transcricao
               where consulta_prenatal_id = 'e7700000-0000-4000-8000-000000000001'), 0,
-  'a eliminação apaga a transcrição da consulta e as sugestões da família');
+  'a eliminação apaga a transcrição da consulta e as sugestões da família, inclusive as da sessão que veio de outra família');
 
 select * from finish();
 rollback;

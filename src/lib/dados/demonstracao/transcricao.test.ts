@@ -15,7 +15,7 @@ import {
   reiniciarLojaTranscricao,
   TRANSCRICAO_PRENATAL_DEMO,
 } from "./transcricao";
-import { reiniciarLojaVenda } from "./venda";
+import { obterLojaVenda, reiniciarLojaVenda } from "./venda";
 import { GRAVACAO_GRUTA } from "./venda-fixtures";
 
 /**
@@ -321,6 +321,79 @@ describe("sugestões (ações 16 e 17)", () => {
     expect((await coordenacao.transcricao.sugestoes(origem)).sugestoes).toEqual(
       [],
     );
+  });
+
+  it("sessão conduzida por outra pessoa: a coordenação vê o valor sem o trecho e decide na entrevista", async () => {
+    ligar(true);
+    const consulta = consultaMarcada();
+    const diretoria = USUARIOS.find((u) => u.papeis.includes("diretoria"));
+    const sessao = obterLojaVenda().sessoes.find(
+      (x) => x.id === GRAVACAO_GRUTA.sessaoId,
+    );
+    if (!sessao || !diretoria) throw new Error("fixture ausente");
+    // a sessão passa a ser de outra pessoa e da família da consulta marcada
+    sessao.conduzidaPor = diretoria.id;
+    sessao.familiaId = consulta.familiaId;
+    const origem = { sessaoVendaId: sessao.id };
+    await repos("diretoria").transcricao.registrarSugestoes(
+      origem,
+      [
+        { campo: "C.nome_do_bebe", valor: "Lia Antiga", trecho: "fala" },
+        {
+          campo: "B.data_provavel_do_parto",
+          valor: "2027-03-10",
+          trecho: "fala",
+        },
+      ],
+      null,
+    );
+
+    const { transcricao } = repos("coordenacao");
+    // a tela da sessão continua só de quem conduziu e da diretoria
+    await expect(transcricao.sugestoes(origem)).rejects.toThrow(
+      /venda:so_quem_conduziu/,
+    );
+    const daFamilia = await transcricao.sugestoes({
+      familiaId: consulta.familiaId,
+    });
+    const daSessao = daFamilia.sugestoes.filter((s) => s.origem === "sessao");
+    expect(daSessao.map((s) => [s.campo, s.valor, s.trecho])).toEqual([
+      ["C.nome_do_bebe", "Lia Antiga", null],
+      ["B.data_provavel_do_parto", "2027-03-10", null],
+    ]);
+    // a diretoria lê o trecho
+    const comTrecho = await repos("diretoria").transcricao.sugestoes({
+      familiaId: consulta.familiaId,
+    });
+    expect(comTrecho.sugestoes.find((s) => s.origem === "sessao")?.trecho).toBe(
+      "fala",
+    );
+
+    // comercial que não conduziu continua de fora
+    await expect(
+      repos("comercial").transcricao.decidirSugestao(
+        daSessao[1]!.id,
+        "descartada",
+      ),
+    ).rejects.toMatchObject({ codigo: "sem_permissao" });
+    await transcricao.decidirSugestao(daSessao[1]!.id, "confirmada");
+
+    // duas origens no mesmo campo: confirmar uma descarta a outra pendente
+    const nomeDaConsulta = daFamilia.sugestoes.find(
+      (s) => s.origem === "prenatal" && s.campo === "C.nome_do_bebe",
+    );
+    await transcricao.decidirSugestao(nomeDaConsulta!.id, "confirmada");
+    const depois = await transcricao.sugestoes({
+      familiaId: consulta.familiaId,
+    });
+    expect(depois.sugestoes.map((s) => s.campo)).not.toContain(
+      "C.nome_do_bebe",
+    );
+    const naSessao = await repos("diretoria").transcricao.sugestoes(origem);
+    expect(naSessao.sugestoes.map((s) => [s.valor, s.status])).toEqual([
+      ["Lia Antiga", "descartada"],
+      ["2027-03-10", "confirmada"],
+    ]);
   });
 
   it("busca nova troca as pendentes da reunião e guarda as já decididas", async () => {

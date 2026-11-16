@@ -132,7 +132,7 @@ describe("acaoBuscarDadosNaTranscricao", () => {
     });
     expect(resultado).toEqual({
       ok: false,
-      erro: expect.stringMatching(/OPENAI_API_KEY.*OPENAI_MODELO_EXTRACAO/),
+      erro: expect.stringMatching(/^Falta configurar a IA neste ambiente\. /),
     });
     expect(fetchFalso).not.toHaveBeenCalled();
   });

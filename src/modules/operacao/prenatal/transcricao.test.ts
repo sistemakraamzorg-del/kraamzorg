@@ -9,8 +9,20 @@ vi.mock("next/headers", () => ({
   },
 }));
 
+const sugestoes = vi.fn(async () => ({
+  ativa: false,
+  campos: [],
+  sugestoes: [],
+}));
+const obterTranscricaoPrenatal = vi.fn(async () => null);
+vi.mock("@/lib/dados/fabrica", () => ({
+  obterRepositorios: async () => ({
+    transcricao: { sugestoes, obterTranscricaoPrenatal },
+  }),
+}));
+
 import type { QuadroExtracao } from "@/lib/dados/tipos-transcricao";
-import { sugestoesDoCampo } from "./transcricao";
+import { lerTranscricaoPrenatalTela, sugestoesDoCampo } from "./transcricao";
 
 /**
  * O que vira destaque acima do campo da entrevista (R6, ação 17): só
@@ -88,7 +100,28 @@ describe("sugestoesDoCampo", () => {
         valor: "2027-03-15",
         exibicao: "15/03/2027",
         trecho: null,
+        daConversa: true,
       },
+    ]);
+  });
+});
+
+describe("lerTranscricaoPrenatalTela", () => {
+  it("consulta sem data: não lê a transcrição nem as sugestões da reunião, só as da família", async () => {
+    const tela = await lerTranscricaoPrenatalTela("c1", "f1", true, true);
+    expect(tela.disponivel).toBe(false);
+    expect(obterTranscricaoPrenatal).not.toHaveBeenCalled();
+    expect(sugestoes.mock.calls).toEqual([[{ familiaId: "f1" }]]);
+  });
+
+  it("consulta com data: lê a transcrição, as sugestões da reunião e as da família", async () => {
+    sugestoes.mockClear();
+    const tela = await lerTranscricaoPrenatalTela("c1", "f1", true);
+    expect(tela.disponivel).toBe(true);
+    expect(obterTranscricaoPrenatal).toHaveBeenCalledWith("c1");
+    expect(sugestoes.mock.calls).toEqual([
+      [{ consultaPrenatalId: "c1" }],
+      [{ familiaId: "f1" }],
     ]);
   });
 });

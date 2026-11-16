@@ -28,7 +28,9 @@ export function sugestoesDoCampo(extracao: ExtracaoTela): SugestaoDoCampo[] {
   if (!quadro?.ativa) return [];
   const vistos = new Set<string>();
   const lista: SugestaoDoCampo[] = [];
-  // a mais recente primeiro: a consulta pré-natal vem depois da sessão
+  // A mais recente primeiro: a consulta pré-natal vem depois da sessão. As
+  // outras pendentes do campo saem no banco quando esta é confirmada ou
+  // corrigida (api.decidir_sugestao_extracao).
   for (const s of [...quadro.sugestoes].reverse()) {
     const campo = quadro.campos.find((c) => c.campo === s.campo);
     if (!campo || s.status !== "pendente" || vistos.has(s.campo)) continue;
@@ -40,6 +42,7 @@ export function sugestoesDoCampo(extracao: ExtracaoTela): SugestaoDoCampo[] {
       valor: s.valor,
       exibicao: exibicaoDaSugestao(s.valor, campo),
       trecho: s.trecho,
+      daConversa: s.origem === "sessao",
     });
   }
   return lista;
@@ -49,16 +52,22 @@ export async function lerTranscricaoPrenatalTela(
   consultaId: string,
   familiaId: string,
   entrevistaAberta: boolean,
+  /** Consulta ainda sem data: não há reunião, então nada dela é lido. */
+  semData = false,
 ): Promise<TranscricaoPrenatalTela> {
-  let disponivel = true;
+  let disponivel = !semData;
   let transcricao: TranscricaoPrenatal | null = null;
-  try {
-    const repos = await obterRepositorios();
-    transcricao = await repos.transcricao.obterTranscricaoPrenatal(consultaId);
-  } catch {
-    disponivel = false;
+  let reuniao: ExtracaoTela = { quadro: null, iaConfigurada: false };
+  if (!semData) {
+    try {
+      const repos = await obterRepositorios();
+      transcricao =
+        await repos.transcricao.obterTranscricaoPrenatal(consultaId);
+    } catch {
+      disponivel = false;
+    }
+    reuniao = await lerExtracaoTela({ consultaPrenatalId: consultaId });
   }
-  const reuniao = await lerExtracaoTela({ consultaPrenatalId: consultaId });
   const doCampo = entrevistaAberta
     ? sugestoesDoCampo(await lerExtracaoTela({ familiaId }))
     : [];

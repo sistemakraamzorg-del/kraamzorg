@@ -70,9 +70,33 @@ Da cliente e do jurídico:
 - [confirmar: Edilaine] a lista de campos de `transcricao_extracao_campos`.
 - [confirmar: Edilaine e Leonardo] se a DPP confirmada na entrevista deve também atualizar a DPP da família. Hoje não atualiza, nem quando é digitada.
 - [confirmar: jurídico] se a transcrição da consulta pré-natal pede termo de consentimento próprio, como a da sessão de orientação.
-- [confirmar: Leonardo] quem conduz sessão sendo do comercial vê as sugestões, mas só coordenação e diretoria confirmam (a entrevista é delas).
+- [confirmar: Leonardo] quem conduz sessão sendo do comercial vê as sugestões na tela da sessão e pode descartar; confirmar e corrigir ficam na entrevista, que é da coordenação e da diretoria.
+- [confirmar: Leonardo] na entrevista, a coordenação vê o campo e o valor sugeridos a partir de uma sessão de orientação que outra pessoa conduziu, e decide. O trecho da transcrição dessa sessão não aparece para ela (ver "Revisão de 16/11").
 - [confirmar: jurídico, L-05] a eliminação a pedido do titular apaga a transcrição da consulta pré-natal, como já apaga a da sessão de orientação. O PRD 21.3 diz que essa transcrição segue o registro assistencial no acesso, mas não diz se ela é retida na eliminação. Se for para reter, sai um `delete` de `api.eliminar_titular` na 0077 e o último teste do pgTAP 077.
 - Ação 14 (ativar a transcrição do Gemini na conta Google) e ação 18 (simular uma entrevista) são da cliente.
+
+## Revisão de 16/11: achados corrigidos
+
+Um revisor apontou dois problemas importantes e três menores. Todos procediam e foram corrigidos na causa, no banco (0077, ainda não aplicada, editada no lugar) e na demonstração.
+
+1. **Sessão conduzida por outra pessoa (ação 17).** Antes, a sugestão vinda da sessão de orientação só chegava à entrevista quando a própria coordenadora tinha conduzido a sessão. O PRD 6.3 diz que confirma "a coordenadora (ou quem conduziu a reunião)". Agora, na entrevista (`api.sugestoes_extracao` com `familia_id`), coordenação e diretoria recebem todas as pendentes da família, e `api.decidir_sugestao_extracao` aceita coordenação, diretoria e quem conduziu a sessão de origem, sempre em AAL2. O que **não** mudou: o trecho é texto da transcrição da sessão e só vai para quem conduziu e para a diretoria (PRD 13, sessão gravada); para as outras pessoas vem nulo e o cartão mostra "Veio da conversa de orientação com a família". Ler a lista pela sessão e buscar dados na transcrição seguem só de quem conduziu e da diretoria (`privado.extracao_pode` intocada).
+2. **Mesclagem de famílias.** `sugestao_extracao.familia_id` é cópia da hora da busca, e `api.mesclar_familias` move a sessão sem conhecer a sugestão. A leitura da entrevista, a decisão e o log passaram a usar a família da reunião de origem (`sessao_venda.familia_id` ou `consulta_prenatal.familia_id`). `api.mesclar_familias` não foi redefinida. A eliminação do titular apaga pela cópia e também pela reunião de origem. A mesclagem recusa família com consulta pré-natal saindo, então só a sessão muda de família.
+3. **Duas origens no mesmo campo.** Confirmar ou corrigir uma sugestão marca como descartadas as outras pendentes do mesmo campo e da mesma família, com linha no log (`motivo: outra_sugestao_decidida`). Descartar não mexe nas outras. Quem não é coordenação nem diretoria só alcança as de sessão que conduziu.
+4. **Log de leitura.** `api.sugestoes_extracao` só grava leitura quando devolve sugestão (extração desligada ou lista vazia não geram linha; a checagem de papel e de AAL2 continua antes). A entrevista de consulta ainda sem data não lê mais a transcrição nem as sugestões da reunião, só as pendentes da família, que podem ter vindo da sessão de orientação.
+5. **Frase de erro** da busca sem IA configurada: sem nome de variável de ambiente, igual à do painel.
+
+Recusado, com motivo:
+
+- **Confirmar e corrigir na tela da sessão de orientação.** Os campos são do DOC 1, que vive na consulta pré-natal; na hora da sessão a consulta normalmente não existe, então não há por onde gravar pelo caminho de quem digita. Uma linha marcada como confirmada ali sairia das pendentes da entrevista sem o valor ter entrado na ficha. Com o item 1, o pedido da reunião (não perguntar de novo na entrevista) é atendido na entrevista.
+- **DPP confirmada atualizando a DPP da família.** O PRD 6.3 manda a confirmação passar pelo mesmo caminho de quem digita, e a DPP digitada no DOC 1 hoje não altera `familia.dpp`. Mudar isso muda o alerta das 34 semanas e o radar para todo mundo, não só para a extração: segue como [confirmar] acima.
+- **Ingestão automática do Drive ou do Gemini.** O PRD põe na fase 2.
+
+Testes desta revisão (16/11, Mac com carga média acima de 90 por causa das outras frentes):
+
+- `pnpm typecheck` limpo; `pnpm lint` sem erro (os mesmos dois avisos em arquivos de outras frentes).
+- Arquivos da frente: 17 arquivos, 115 testes verdes (rodados sozinhos; sob carga, um teste de tela estourou os 5 s uma vez e passou com tempo limite maior).
+- Suíte inteira, uma vez, `pnpm test -- --maxWorkers=2`: 252 arquivos verdes e 12 com falha, 3635 testes verdes, 38 com falha e 80 pulados. As falhas são tempo esgotado de 5 s (e buscas de tela que dependem dele), em 12 arquivos que esta frente não toca. Esses 12 arquivos rodados de novo, um trabalhador e tempo limite de 60 s: 104 de 106 verdes; os dois que sobraram (`portal-offline.test.tsx` e `folha-perda.test.tsx`) passaram quando rodados sozinhos. **A suíte inteira não ficou verde numa execução só nesta máquina**: vale rodar de novo com ela livre.
+- pgTAP `077_transcricao_extracao.sql` passou de 43 para 56 afirmações, **escrito e não rodado**. A 0077 foi conferida só por leitura.
 
 ## Como testar
 
@@ -93,6 +117,6 @@ Roteiro manual em demonstração (`pnpm dev:demo`), no celular (390 px) e no com
 
 ## Migrations
 
-| Arquivo | O que faz |
-| :-- | :-- |
+| Arquivo                         | O que faz                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| :------------------------------ | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `0077_transcricao_extracao.sql` | Enum `status_sugestao`; tabelas `consulta_prenatal_transcricao` e `sugestao_extracao` (RLS ligada, sem política, sem `grant`, gatilho de auditoria, colunas ocultas no log); parâmetros `transcricao_extracao_ativa` (falso) e `transcricao_extracao_campos`; funções `api.prenatal_transcricao`, `api.registrar_transcricao_prenatal`, `api.sugestoes_extracao`, `api.registrar_sugestoes_extracao` e `api.decidir_sugestao_extracao`; internas `privado.extracao_ativa`, `extracao_campos`, `extracao_pode` e o gatilho `extracao_limpar`; `api.eliminar_titular` passa a apagar as duas tabelas. Escrita, não aplicada. |

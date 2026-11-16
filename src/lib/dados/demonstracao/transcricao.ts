@@ -28,7 +28,8 @@ import {
 /**
  * Transcrição das reuniões e sugestões da extração no modo demonstração:
  * as mesmas regras de 0077_transcricao_extracao.sql sobre uma loja em
- * memória. Nenhum método escreve na ficha da entrevista. A prova de
+ * memória (sem mesclagem de famílias, que a demonstração não tem). Nenhum
+ * método escreve na ficha da entrevista. A prova de
  * permissão continua sendo o pgTAP (077_transcricao_extracao.sql).
  */
 
@@ -231,11 +232,27 @@ export function criarTranscricaoDemonstracao(
       ? s.sessaoVendaId === origem.sessaoVendaId
       : s.consultaPrenatalId === origem.consultaPrenatalId;
 
-  const paraFora = (s: SugestaoDemo): SugestaoExtracao => ({
+  const sessaoDe = (s: SugestaoDemo) =>
+    obterLojaVenda().sessoes.find((x) => x.id === s.sessaoVendaId);
+
+  /** A família da reunião de origem, não a cópia guardada na busca. */
+  const familiaDe = (s: SugestaoDemo) =>
+    s.sessaoVendaId
+      ? sessaoDe(s)?.familiaId
+      : obterLojaOperacao().consultas.find((c) => c.id === s.consultaPrenatalId)
+          ?.familiaId;
+
+  /** O trecho da sessão é texto da transcrição: só quem conduziu e a diretoria. */
+  const podeLerTrecho = (s: SugestaoDemo) =>
+    !s.sessaoVendaId ||
+    tem("diretoria") ||
+    sessaoDe(s)?.conduzidaPor === contexto.usuarioId;
+
+  const paraFora = (s: SugestaoDemo, comTrecho = true): SugestaoExtracao => ({
     id: s.id,
     campo: s.campo,
     valor: s.valor,
-    trecho: s.trecho,
+    trecho: comTrecho ? s.trecho : null,
     status: s.status,
     origem: s.origem,
     criadoEm: s.criadoEm,
@@ -290,23 +307,27 @@ export function criarTranscricaoDemonstracao(
       const lt = loja();
       let lista: SugestaoDemo[];
       if ("familiaId" in alvo) {
+        // na entrevista a coordenação vê as pendentes da consulta e da sessão
         autorizar("coordenacao", "diretoria");
-        const sessoes = obterLojaVenda().sessoes;
         lista = lt.sugestoes.filter(
-          (s) =>
-            s.familiaId === alvo.familiaId &&
-            s.status === "pendente" &&
-            (s.consultaPrenatalId !== null ||
-              tem("diretoria") ||
-              sessoes.find((x) => x.id === s.sessaoVendaId)?.conduzidaPor ===
-                contexto.usuarioId),
+          (s) => familiaDe(s) === alvo.familiaId && s.status === "pendente",
         );
+        if (!ativa()) return { ativa: false, campos: [], sugestoes: [] };
+        return {
+          ativa: true,
+          campos: campos(),
+          sugestoes: lista.map((s) => paraFora(s, podeLerTrecho(s))),
+        };
       } else {
         pode(alvo);
         lista = lt.sugestoes.filter((s) => daOrigem(s, alvo));
       }
       if (!ativa()) return { ativa: false, campos: [], sugestoes: [] };
-      return { ativa: true, campos: campos(), sugestoes: lista.map(paraFora) };
+      return {
+        ativa: true,
+        campos: campos(),
+        sugestoes: lista.map((s) => paraFora(s)),
+      };
     },
 
     async registrarSugestoes(origem, sugestoes) {
@@ -366,11 +387,13 @@ export function criarTranscricaoDemonstracao(
         autorizar("comercial", "coordenacao", "diretoria");
         recusar("sugestao_inexistente");
       }
-      pode(
-        s.sessaoVendaId
-          ? { sessaoVendaId: s.sessaoVendaId }
-          : { consultaPrenatalId: s.consultaPrenatalId ?? "" },
-      );
+      // decide a coordenação, a diretoria e quem conduziu a sessão de origem
+      let equipe = true;
+      if (s.sessaoVendaId) {
+        autorizar("comercial", "coordenacao", "diretoria");
+        equipe = tem("coordenacao", "diretoria");
+        if (!equipe) pode({ sessaoVendaId: s.sessaoVendaId });
+      } else pode({ consultaPrenatalId: s.consultaPrenatalId ?? "" });
       const validas: StatusSugestao[] = [
         "confirmada",
         "corrigida",
@@ -380,6 +403,21 @@ export function criarTranscricaoDemonstracao(
       if (s.status !== "pendente") recusar("sugestao_decidida");
       s.status = decisao;
       s.decididoEm = new Date().toISOString();
+      if (decisao === "descartada") return;
+      // campo decidido: as outras pendentes dele, na mesma família, saem
+      const familiaId = familiaDe(s);
+      for (const outra of loja().sugestoes) {
+        if (
+          outra.id !== s.id &&
+          outra.campo === s.campo &&
+          outra.status === "pendente" &&
+          familiaDe(outra) === familiaId &&
+          (equipe || sessaoDe(outra)?.conduzidaPor === contexto.usuarioId)
+        ) {
+          outra.status = "descartada";
+          outra.decididoEm = s.decididoEm;
+        }
+      }
     },
   };
 }

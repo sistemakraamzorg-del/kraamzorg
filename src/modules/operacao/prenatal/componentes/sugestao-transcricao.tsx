@@ -25,7 +25,10 @@ export interface SugestaoDoCampo {
   valor: string;
   /** Como aparece na tela (data em dd/mm/aaaa, opção pelo rótulo). */
   exibicao: string;
+  /** Nulo quando veio de uma conversa que outra pessoa conduziu. */
   trecho: string | null;
+  /** Verdadeiro: veio da conversa de orientação, não da consulta. */
+  daConversa?: boolean;
 }
 
 export function SugestaoTranscricao({
@@ -80,6 +83,10 @@ export function SugestaoTranscricao({
       {sugestao.trecho ? (
         <p className="text-apoio text-texto-2 break-words">
           Foi dito: “{sugestao.trecho}”
+        </p>
+      ) : sugestao.daConversa ? (
+        <p className="text-apoio text-texto-2 break-words">
+          Veio da conversa de orientação com a família.
         </p>
       ) : null}
       <div className="flex flex-wrap gap-2">
