@@ -378,6 +378,7 @@ function recusar(codigo: string, detalhe = ""): never {
 const ESTAGIOS_ANTES_DO_PARTO: EstagioP2[] = [
   "pagamento_confirmado",
   "nota_fiscal_emitida",
+  "aguardando_consulta_prenatal", // [v4.8] 0071b
   "consulta_prenatal_agendada",
   "consulta_realizada",
   "enfermeira_designada",
@@ -387,6 +388,7 @@ const ESTAGIOS_ANTES_DO_PARTO: EstagioP2[] = [
 const POSICAO: Partial<Record<EstagioP2, number>> = {
   pagamento_confirmado: 1,
   nota_fiscal_emitida: 1,
+  aguardando_consulta_prenatal: 1, // [v4.8] 0071b: espera do pré-natal conta como pago
   consulta_prenatal_agendada: 2,
   consulta_realizada: 3,
   enfermeira_designada: 4,
@@ -396,16 +398,25 @@ const POSICAO: Partial<Record<EstagioP2, number>> = {
   atendimento_liberado: 8,
 };
 
+// [v4.8] 0071b (privado.op_avancar_p2): enfermeira_designada saiu da linha
+// que o sistema anda sozinho; só entra depois do nascimento, pelo alvo próprio.
 const LINHA: EstagioP2[] = [
   "pagamento_confirmado",
   "consulta_prenatal_agendada",
   "consulta_realizada",
-  "enfermeira_designada",
   "aguardando_nascimento",
   "bebe_nasceu",
   "aguardando_alta",
   "atendimento_liberado",
 ];
+
+/** Posição na LINHA (1 a 7); quem desempata enfermeira_designada é o nascimento. */
+function posicaoNaLinha(estagio: EstagioP2, nasceu: boolean): number | undefined {
+  if (POSICAO[estagio] === 1) return 1;
+  if (estagio === "enfermeira_designada") return nasceu ? 5 : 3;
+  const i = LINHA.indexOf(estagio);
+  return i < 0 ? undefined : i + 1;
+}
 
 export function criarOperacaoDemonstracao(
   contexto: ContextoOperacaoDemo,
@@ -515,9 +526,16 @@ export function criarOperacaoDemonstracao(
 
   /** Anda o P2 pela linha principal até o alvo (bebe_nasceu vai direto). */
   function avancarP2(f: FamiliaOp, alvo: EstagioP2) {
-    const posAlvo = POSICAO[alvo]!;
+    const nasceu = () => f.dataNascimento !== null;
+    if (alvo === "enfermeira_designada") {
+      if (f.estagioP2 === "bebe_nasceu" && nasceu())
+        f.estagioP2 = "enfermeira_designada";
+      return;
+    }
+    const posAlvo = posicaoNaLinha(alvo, false);
+    if (posAlvo === undefined) return;
     for (;;) {
-      const pos = POSICAO[f.estagioP2];
+      const pos = posicaoNaLinha(f.estagioP2, nasceu());
       if (pos === undefined || pos >= posAlvo) return;
       f.estagioP2 = alvo === "bebe_nasceu" ? "bebe_nasceu" : LINHA[pos]!;
     }
@@ -533,6 +551,9 @@ export function criarOperacaoDemonstracao(
       consulta?.status === "realizada"
     ) {
       avancarP2(f, "aguardando_nascimento");
+    } else if (f.estagioP2 === "bebe_nasceu" && f.dataNascimento !== null) {
+      // [v4.8] designação depois do nascimento (PRD 7.2)
+      avancarP2(f, "enfermeira_designada");
     }
     if (f.dataAlta) gerarVisitas(l, f);
   }
@@ -1402,6 +1423,7 @@ export function criarOperacaoDemonstracao(
           (f) =>
             f.dataNascimento !== null &&
             (f.estagioP2 === "bebe_nasceu" ||
+              f.estagioP2 === "enfermeira_designada" ||
               f.estagioP2 === "aguardando_alta") &&
             (!regiaoId || f.regiaoId === regiaoId),
         )

@@ -662,9 +662,10 @@ select is((select count(*)::integer from privado.familias_atribuidas() f where f
 select testes.encerrar();
 select is((privado.processar_designacoes() ->> 'avancos')::integer >= 1, true, 'o cron processa as designações');
 select is((select estagio_p2::text from oportunidade where id = testes.p21_id('e', 1)), 'aguardando_nascimento',
-  'consulta realizada mais titular aceita: o P2 vai a aguardando_nascimento (passando por enfermeira_designada)');
+  'consulta realizada mais titular aceita: o P2 vai a aguardando_nascimento');
 select is((select count(*)::integer from evento_familia where familia_id = testes.p21_id('c', 1) and tipo = 'estagio'
-            and dados ->> 'para' = 'enfermeira_designada'), 1, 'a passagem por enfermeira_designada está na linha do tempo');
+            and dados ->> 'para' = 'enfermeira_designada'), 0,
+  '0071b: antes do parto o P2 não passa mais por enfermeira_designada (PRD 7.2 [v4.8])');
 select is((testes.p21_responder(12, testes.p21_desig(1, 'backup'), true) ->> 'aceita')::boolean, true, 'o backup aceita');
 select throws_ok(format($f$ select 1 from testes.p21_responder(11, %L, true) $f$, testes.p21_desig(1, 'titular')),
   'P0001', 'operacao:oferta_ja_respondida aceita', 'responder duas vezes');

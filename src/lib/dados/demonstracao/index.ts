@@ -68,6 +68,7 @@ const ESTAGIOS_COM_CONTRATO: EstagioP2[] = [
   "cobranca_gerada",
   "pagamento_confirmado",
   "nota_fiscal_emitida",
+  "aguardando_consulta_prenatal", // [v4.8] 0071b
   "consulta_prenatal_agendada",
   "consulta_realizada",
   "enfermeira_designada",

@@ -677,5 +677,75 @@
     "para": "aguardando_alta",
     "automatica": false,
     "papel_minimo": "coordenacao"
+  },
+  {
+    "maquina": "p2",
+    "de": "pagamento_confirmado",
+    "para": "aguardando_consulta_prenatal",
+    "automatica": false,
+    "papel_minimo": "coordenacao"
+  },
+  {
+    "maquina": "p2",
+    "de": "nota_fiscal_emitida",
+    "para": "aguardando_consulta_prenatal",
+    "automatica": false,
+    "papel_minimo": "coordenacao"
+  },
+  {
+    "maquina": "p2",
+    "de": "aguardando_consulta_prenatal",
+    "para": "consulta_prenatal_agendada",
+    "automatica": false,
+    "papel_minimo": "coordenacao"
+  },
+  {
+    "maquina": "p2",
+    "de": "aguardando_consulta_prenatal",
+    "para": "bebe_nasceu",
+    "automatica": true,
+    "papel_minimo": "coordenacao"
+  },
+  {
+    "maquina": "p2",
+    "de": "aguardando_consulta_prenatal",
+    "para": "distrato",
+    "automatica": false,
+    "papel_minimo": "diretoria"
+  },
+  {
+    "maquina": "p2",
+    "de": "aguardando_consulta_prenatal",
+    "para": "intercorrencia",
+    "automatica": true,
+    "papel_minimo": null
+  },
+  {
+    "maquina": "p2",
+    "de": "intercorrencia",
+    "para": "aguardando_consulta_prenatal",
+    "automatica": false,
+    "papel_minimo": "coordenacao"
+  },
+  {
+    "maquina": "p2",
+    "de": "consulta_realizada",
+    "para": "aguardando_nascimento",
+    "automatica": true,
+    "papel_minimo": "coordenacao"
+  },
+  {
+    "maquina": "p2",
+    "de": "bebe_nasceu",
+    "para": "enfermeira_designada",
+    "automatica": true,
+    "papel_minimo": "coordenacao"
+  },
+  {
+    "maquina": "p2",
+    "de": "enfermeira_designada",
+    "para": "aguardando_alta",
+    "automatica": true,
+    "papel_minimo": "coordenacao"
   }
 ]
