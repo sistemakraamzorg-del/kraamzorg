@@ -300,7 +300,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
         nome: "colunas",
         titulo: "As colunas das etapas",
         texto:
-          "Cada coluna é uma etapa e cada cartão, uma família. Arraste o cartão ou use Mover para. Depois da venda realizada, o cartão mostra a idade gestacional no lugar da nota.",
+          "Cada coluna é uma etapa e cada cartão, uma família. Arraste o cartão ou use Mover para. As etiquetas dizem o que falta. Depois da venda realizada, a idade gestacional troca a nota.",
       },
       {
         nome: "cadastrar",

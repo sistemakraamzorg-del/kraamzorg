@@ -127,7 +127,7 @@ describe("CartaoOportunidadePipeline depois da Revisão 2 (R6, ações 7, 8 e 9)
     expect(screen.queryByText("Aguardando contrato")).toBeNull();
   });
 
-  it("quem não lê contrato e cobrança vê o cartão sem etiqueta, nunca uma etiqueta chutada", () => {
+  it("quem não recebe o estado de assinatura e pagamento vê o cartão sem etiqueta, nunca uma etiqueta chutada", () => {
     render(<CartaoOportunidadePipeline cartao={base} pipeline={2} papeis={[]} />);
     expect(screen.queryByText(/pendente|confirmado|assinado/i)).toBeNull();
     expect(screen.queryByText("Aguardando contrato")).toBeNull();

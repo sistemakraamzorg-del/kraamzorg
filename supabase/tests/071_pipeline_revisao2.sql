@@ -12,7 +12,8 @@
 --      antigo faz este teste falhar).
 --   5. pipeline_colunas cobre todo o enum uma vez só e é lido por quem lê
 --      oportunidade; pipeline_pendencias devolve só os dois booleanos, para
---      comercial, financeiro e diretoria em AAL2.
+--      comercial, financeiro e diretoria em AAL2 (a coordenação entrou na
+--      0084, ver 084_etiquetas_coordenacao.sql).
 begin;
 select plan(35);
 
@@ -245,8 +246,8 @@ select testes.autenticar_authenticated('a7100000-0000-4000-8000-000000000003', '
 select throws_ok($s$ select api.pipeline_colunas() $s$, '42501', null, 'enfermeira não lê as colunas de vendas');
 select testes.encerrar();
 select testes.autenticar_authenticated('a7100000-0000-4000-8000-000000000001', 'aal2');
-select throws_ok(format($f$ select * from api.pipeline_pendencias(array[%L]::uuid[]) $f$, testes.p71_id('c', 5)),
-  '42501', null, 'coordenação não lê contrato nem cobrança (PRD 13)');
+select lives_ok(format($f$ select * from api.pipeline_pendencias(array[%L]::uuid[]) $f$, testes.p71_id('c', 5)),
+  'coordenação em AAL2 recebe o estado de assinatura e pagamento (0084, PRD 13 [v4.8, R6c])');
 select testes.encerrar();
 
 update cobranca set status = 'paga', pago_em = now() where id = testes.p71_id('b', 5);
