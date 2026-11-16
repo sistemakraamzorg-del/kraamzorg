@@ -155,6 +155,9 @@ export function linhaRadar(f: RadarFamilia): string {
 
 export function linhaNasceu(n: RadarNasceu): string {
   const data = formatarData(n.dataNascimento) ?? n.dataNascimento;
+  // só fica na lista depois da alta quem ainda está sem enfermeira (0073)
+  if (n.estagioP2 === "atendimento_liberado")
+    return `Nasceu em ${data}, já teve alta e está sem enfermeira designada`;
   return n.previsaoAlta
     ? `Nasceu em ${data}, alta prevista para ${formatarData(n.previsaoAlta) ?? n.previsaoAlta}`
     : `Nasceu em ${data}, espera a alta`;

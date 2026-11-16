@@ -122,7 +122,23 @@ describe("capacidade (P45)", () => {
     // sobrevenda vem antes de atenção na lista de alertas
     const primeiro = c.alertas[0];
     expect(primeiro?.nivel).toBe("sobrevenda");
-    expect(c.limites).toEqual({ alertaPct: 85, sobrevendaProbPct: 10 });
+    // [v4.8] 80% e a medida do mês (PRD 3.4): os números vêm de parâmetro
+    expect(c.limites).toEqual({
+      alertaPct: 80,
+      sobrevendaProbPct: 10,
+      familiasMes: 20,
+    });
+    expect(c.meses.length).toBeGreaterThanOrEqual(2);
+    expect(c.meses[0]).toMatchObject({ limiteFamilias: 20 });
+    for (const m of c.meses) {
+      expect(["folga", "atencao", "acima"]).toContain(m.nivel);
+    }
+    // a cobertura não fala mais em reserva de backup (D-25)
+    expect(
+      c.regioes
+        .flatMap((r) => r.semanas)
+        .some((s) => s.cobertura === "sem_reserva"),
+    ).toBe(false);
   });
 
   it("a quantidade de semanas é escolhida e validada", async () => {

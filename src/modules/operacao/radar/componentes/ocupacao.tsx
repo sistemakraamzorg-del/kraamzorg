@@ -145,7 +145,11 @@ export function DeteccaoProativa({ radar }: { radar: Radar }) {
               : "não configurado",
             true,
           )}
-          {linha("Após o nascimento", "Pede a previsão de alta", true)}
+          {linha(
+            "Após o nascimento",
+            "Pede a enfermeira e a previsão de alta",
+            true,
+          )}
         </div>
         <p className="text-tinta-50 mt-2 text-[11.5px] leading-[1.6]">
           A data provável é estimativa: ela posiciona a barra e ordena a lista,

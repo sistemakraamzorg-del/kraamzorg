@@ -7,8 +7,8 @@ import { EXPLICACAO_ESTADO, ROTULO_ESTADO } from "../textos";
  * Selo do estado da profissional (fluxo C, docs/design/fluxos.md): a forma e
  * a palavra dizem o estado, nunca só a cor. Em visita é marinho cheio; em
  * atendimento, neutro; reservada é hachura (provável, ainda não é fato);
- * backup é contorno tracejado; oferta pendente é o dourado com texto
- * marinho; folga é areia; livre é neutro claro. O estado vem sempre
+ * folga é areia; livre é neutro claro. [v4.8] D-25: "backup" e "oferta
+ * pendente" saíram da tela e aparecem como livre. O estado vem sempre
  * calculado do banco, nenhuma tela oferece marcar à mão.
  */
 export function SeloEstadoProfissional({
@@ -46,18 +46,6 @@ export function SeloEstadoProfissional({
           {rotulo}
         </Selo>
       );
-    case "backup":
-      return (
-        <Selo variante="contorno" title={dica} className={className}>
-          {rotulo}
-        </Selo>
-      );
-    case "oferta_pendente":
-      return (
-        <Selo variante="destaque" title={dica} className={className}>
-          {rotulo}
-        </Selo>
-      );
     case "folga":
       return (
         <Selo
@@ -68,6 +56,8 @@ export function SeloEstadoProfissional({
           {rotulo}
         </Selo>
       );
+    case "backup":
+    case "oferta_pendente":
     case "livre":
       return (
         <Selo

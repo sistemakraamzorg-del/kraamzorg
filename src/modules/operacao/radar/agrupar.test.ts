@@ -12,6 +12,7 @@ import {
   ocupacaoPorPraca,
   pontosDeAtencao,
   pracasDoRadar,
+  semTitular,
 } from "./agrupar";
 
 function desig(
@@ -147,31 +148,41 @@ describe("pontosDeAtencao", () => {
     expect(pontosDeAtencao(familia("A"))).toEqual([]);
   });
 
-  it("sem titular na janela do parto é alerta, e vem primeiro", () => {
-    const pontos = pontosDeAtencao(
+  // PRD 6.5 [v4.8], D-25 (reunião de 10/11): a enfermeira só é designada
+  // depois do nascimento e a enfermeira backup saiu da tela.
+  it("antes do nascimento, estar sem titular ou sem backup não é pendência", () => {
+    for (const f of [
       familia("A", { naJanela: true, titular: null, backup: null }),
+      familia("B", { passouDaJanela: true, titular: null, backup: null }),
+      familia("C", { titular: desig("recusada"), backup: desig("expirada") }),
+      familia("D", { titular: desig("oferecida"), backup: desig("oferecida") }),
+    ]) {
+      expect(pontosDeAtencao(f)).toEqual([]);
+    }
+  });
+
+  it("nenhum ponto de atenção fala em backup", () => {
+    const pontos = pontosDeAtencao(
+      familia("A", {
+        titular: null,
+        backup: null,
+        dppSemContato: true,
+        checkinPendente: true,
+        semContato: true,
+      }),
     );
-    expect(pontos[0]).toMatchObject({ chave: "sem_titular", tom: "alerta" });
-    expect(pontos.map((p) => p.chave)).toContain("sem_backup");
+    expect(pontos.length).toBeGreaterThan(0);
+    for (const p of pontos) {
+      expect(`${p.chave} ${p.texto}`.toLowerCase()).not.toContain("backup");
+    }
   });
 
-  it("sem titular fora da janela é só aviso", () => {
-    expect(pontosDeAtencao(familia("A", { titular: null }))[0]).toMatchObject({
-      chave: "sem_titular",
-      tom: "aviso",
-    });
-  });
-
-  it("titular recusada ou com prazo vencido conta como sem titular; oferta sem resposta, não", () => {
-    expect(
-      pontosDeAtencao(familia("A", { titular: desig("recusada") }))[0]!.chave,
-    ).toBe("sem_titular");
-    expect(
-      pontosDeAtencao(familia("A", { titular: desig("expirada") }))[0]!.chave,
-    ).toBe("sem_titular");
-    expect(
-      pontosDeAtencao(familia("A", { titular: desig("oferecida") }))[0]!.chave,
-    ).toBe("titular_sem_resposta");
+  it("sem titular é de quem já nasceu e ainda não tem enfermeira", () => {
+    const [n1] = radar([]).nasceram;
+    expect(semTitular(n1!)).toBe(true);
+    expect(semTitular({ ...n1!, titular: "Profissional Teste Sul 1" })).toBe(
+      false,
+    );
   });
 
   it("DPP passada sem resposta da família é alerta; sem confirmação, aviso; check-in pendente e sem contato", () => {
@@ -207,13 +218,19 @@ describe("pontosDeAtencao", () => {
     ).toEqual(["Sem contato há 1 dia"]);
   });
 
-  it("contarUrgentes conta as famílias com algum ponto de alerta", () => {
+  it("contarUrgentes soma quem tem ponto de alerta e quem nasceu sem titular", () => {
+    const familias = [
+      familia("A", { naJanela: true, titular: null }),
+      familia("B"),
+      familia("C", { dppSemContato: true }),
+      familia("D", { checkinPendente: true }),
+    ];
+    expect(contarUrgentes(familias)).toBe(1);
+    const [n1, n2] = radar([]).nasceram;
     expect(
-      contarUrgentes([
-        familia("A", { naJanela: true, titular: null }),
-        familia("B"),
-        familia("C", { dppSemContato: true }),
-        familia("D", { checkinPendente: true }),
+      contarUrgentes(familias, [
+        n1!,
+        { ...n2!, titular: "Profissional Teste Sul 1" },
       ]),
     ).toBe(2);
   });

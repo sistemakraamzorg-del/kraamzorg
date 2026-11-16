@@ -44,8 +44,9 @@ const um = (v: string | string[] | undefined) =>
 
 /**
  * Escala semanal (P37 item 5): sete dias por dois turnos para cada
- * enfermeira, com visita, folga, reservada, backup e oferta, e o conflito
- * ou a sobrecarga marcados. Calculada das visitas, das designações e dos
+ * enfermeira, com visita, folga e reservada, e o conflito ou a sobrecarga
+ * marcados. [v4.8] Sem o indicador de dias de profissional na semana (as
+ * profissionais não têm vínculo de jornada, PRD 3.4) e sem backup (D-25). Calculada das visitas, das designações e dos
  * bloqueios; nada é digitado.
  */
 export default async function PaginaEscala({
@@ -91,11 +92,6 @@ export default async function PaginaEscala({
 
   const linhas = tela?.escala.profissionais ?? [];
   const todosOsDias = linhas.flatMap((l) => l.dias);
-  const diasProfissional = todosOsDias.filter((d) => !d.folga).length;
-  const comVisita = todosOsDias.filter((d) => d.visitas > 0).length;
-  const diasBackup = todosOsDias.filter(
-    (d) => d.manha.estado === "backup" || d.tarde.estado === "backup",
-  ).length;
   const folgas = todosOsDias.filter((d) => d.folga).length;
   const comFolga = linhas.filter((l) => l.dias.some((d) => d.folga)).length;
   const conflitos = todosOsDias.filter(
@@ -171,27 +167,13 @@ export default async function PaginaEscala({
         ) : (
           <>
             <Nota>
-              <b>Escala é oferta ou atribuição?</b> Depende do vínculo de cada
-              profissional, que fica no cadastro dela. Quem é atribuída pela
-              coordenação entra na escala direto; quem recebe oferta entra
-              depois de aceitar. Nenhum dia é marcado à mão nesta tela.
+              <b>Como a enfermeira entra na escala?</b> A coordenação combina
+              com ela e registra a designação depois do nascimento, no radar.
+              As visitas aparecem aqui quando a alta é registrada. Nenhum dia é
+              marcado à mão nesta tela.
             </Nota>
 
-            <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
-              <Kpi
-                rotulo="Dias de profissional na semana"
-                valor={diasProfissional}
-                delta={`${comVisita} com visita`}
-              />
-              <Kpi
-                rotulo="Dias de backup"
-                valor={diasBackup}
-                delta={
-                  diasBackup === 0
-                    ? "nenhum dia coberto por backup"
-                    : "dias com cobertura de backup"
-                }
-              />
+            <div className="grid grid-cols-2 gap-3.5">
               <Kpi
                 rotulo="Ausências previstas"
                 valor={folgas}

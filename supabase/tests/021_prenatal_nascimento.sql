@@ -76,10 +76,22 @@ insert into parametro (chave, valor) values
   ('radar_horizonte_dias', '56'),
   ('radar_sem_contato_dias', '7'),
   ('janela_dpp_dias', '{"antes":21,"depois":14}'),
-  ('capacidade_alerta_pct', '85')
+  ('capacidade_alerta_pct', '85'),
+  -- [0073] Esta suíte prova o fluxo que ficou no banco atrás de parâmetro
+  -- (oferta com aceite, backup, designação antes do parto, D-25 e O-21).
+  -- A regra nova, com os padrões, é provada em 073_operacao_revisao2.sql.
+  ('designacao_oferta_app_ativa', 'true'),
+  ('designacao_exige_nascimento', 'false')
 on conflict (chave) do update set valor = excluded.valor;
 update automacao set ativa = true
  where id in ('prenatal_urgente', 'alerta_34s', 'checkin_dpp', 'dpp_sem_confirmacao', 'dpp_sem_contato', 'nascimento', 'alta');
+-- [0073] O prazo do check-in é dado (automacao.gatilho): aqui 7 dias antes,
+-- para as famílias desta suíte; o padrão novo (0, na data da DPP) está na 073.
+-- O texto sugerido só entra na tarefa depois de aprovado; o das 34 semanas
+-- fica em rascunho para o aviso sair com o texto neutro.
+update automacao set gatilho = jsonb_set(gatilho, '{dias}', '7') where id = 'checkin_dpp';
+update mensagem_modelo set status = 'aprovado' where chave = 'checkin_dpp';
+update mensagem_modelo set status = 'rascunho' where chave = 'alerta_34s';
 
 -- o DOC 1 aprovado (o teste 045 prova que a migration de dados não aprova)
 update instrumento set vigente = true where codigo = 'DOC1_ENTREVISTA' and versao = 'v1-2026-09';
@@ -458,8 +470,8 @@ select is((select count(*)::integer from evento_familia where familia_id = teste
 select results_eq(
   $$ select status::text, realizada_em is not null from consulta_prenatal where familia_id = testes.p21_id('c', 1) $$,
   $$ values ('realizada'::text, true) $$, 'consulta realizada');
-select is((select prioridade::text from tarefa where familia_id = testes.p21_id('c', 1) and tipo = 'designar_profissional'),
-  'normal', 'sem titular, a tarefa designar_profissional nasce');
+select is((select count(*)::integer from tarefa where familia_id = testes.p21_id('c', 1) and tipo = 'designar_profissional'),
+  0, '[0073] a consulta realizada não abre mais a tarefa de designar: a designação é depois do nascimento (D-25)');
 select testes.autenticar_authenticated('a2100000-0000-4000-8000-000000000001', 'aal2');
 select throws_ok(format($f$ select api.prenatal_concluir(%L) $f$, testes.p21_consulta(1)),
   'P0001', 'operacao:consulta_ja_realizada ', 'concluir duas vezes');
@@ -524,9 +536,9 @@ select is((select executor::text || '/' || categoria::text from automacao where 
 select privado.recalculo_alerta_34s();
 select is((select count(*)::integer from notificacao where link = '/familias/' || testes.p21_id('c', 3)::text), 1,
   'uma vez por família: rodar de novo não repete');
-select is((select corpo like '%pré-natal ainda não foi feita%' and corpo like '%Falta a titular%' from notificacao
+select is((select corpo like '%pré-natal ainda não foi feita%' and corpo not like '%titular%' from notificacao
             where link = '/familias/' || testes.p21_id('c', 3)::text), true,
-  'o aviso diz o que falta: consulta e titular');
+  '[0073] o aviso diz o que falta, a consulta, e não fala em titular (D-25)');
 delete from parametro where chave = 'prenatal_semanas_alerta';
 select is(privado.recalculo_alerta_34s() ->> 'parametro_ausente', 'prenatal_semanas_alerta',
   'sem o parâmetro do limite, o alerta não dispara');
@@ -942,8 +954,8 @@ select results_eq(
 select results_eq(
   $$ select tipo::text, prioridade::text from tarefa
       where familia_id = testes.p21_id('c', 13) and tipo in ('agendar_prenatal', 'designar_profissional') and status = 'aberta' order by tipo $$,
-  $$ values ('agendar_prenatal'::text, 'maxima'::text), ('designar_profissional', 'maxima') $$,
-  'pré-natal não realizado e designação urgente: tarefas de prioridade máxima');
+  $$ values ('agendar_prenatal'::text, 'maxima'::text), ('designar_profissional', 'alta') $$,
+  '[0073] pré-natal não realizado em prioridade máxima; registrar a enfermeira é o passo normal depois do parto, prioridade alta');
 select is((select a.previsao_alta is null from acompanhamento a where a.familia_id = testes.p21_id('c', 13)), true,
   'sem previsão de alta ainda');
 
@@ -1102,12 +1114,12 @@ insert into t_e values
 select privado.recalculo_alertas_dpp();
 
 select results_eq(
-  $$ select tipo::text, papel_responsavel::text, origem_automacao_id, payload ->> 'textoSugerido' like '%A data prevista está chegando%'
+  $$ select tipo::text, papel_responsavel::text, origem_automacao_id, payload ? 'textoSugerido'
        from tarefa where familia_id = testes.p21_id('c', 22) and tipo = 'checkin_dpp' $$,
-  $$ values ('checkin_dpp'::text, 'coordenacao'::text, 'checkin_dpp'::text, true) $$,
-  'DPP menos 7 dias: tarefa de check-in com o texto de 23.2, para uma pessoa enviar');
-select is((select payload -> 'confirmar' from tarefa where familia_id = testes.p21_id('c', 22) and tipo = 'checkin_dpp'),
-  '["alocacao", "backup"]'::jsonb, 'o check-in pede para confirmar a alocação e o backup');
+  $$ values ('checkin_dpp'::text, 'diretoria'::text, 'checkin_dpp'::text, true) $$,
+  '[0073] check-in no prazo de automacao.gatilho: tarefa da diretoria, com o texto de 23.2 aprovado, para uma pessoa enviar');
+select is((select payload ? 'confirmar' from tarefa where familia_id = testes.p21_id('c', 22) and tipo = 'checkin_dpp'),
+  false, '[0073] o check-in não pede mais para confirmar alocação nem backup (D-25)');
 select is((select count(*)::integer from tarefa where familia_id = testes.p21_id('c', 4) and tipo = 'checkin_dpp'), 0,
   'ainda longe da DPP: sem check-in');
 select results_eq(

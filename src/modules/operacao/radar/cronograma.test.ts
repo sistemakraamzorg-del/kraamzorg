@@ -31,12 +31,42 @@ describe("cronograma", () => {
     expect(c.semanas).toHaveLength(8);
   });
 
-  it("barra usa a janela do radar e marca semana sem titular", () => {
+  it("barra usa a janela do radar; família que ainda não nasceu não marca semana sem titular", () => {
     const c = montarCronograma(radar({ familias: [fam({})] }));
     const b = c.barras[0]!;
-    expect(b.semTitular).toBe(true);
     expect(b.larg).toBeCloseTo((22 / 56) * 100);
-    expect(c.semanas.some((s) => s.destaque === "titular")).toBe(true);
+    expect(c.semanas.some((s) => s.destaque === "titular")).toBe(false);
+  });
+
+  // PRD 6.5 [v4.8], D-25: sem titular só existe depois do nascimento.
+  it("bebê nascido sem titular destaca a semana do nascimento; com enfermeira, não", () => {
+    const nasceu = {
+      familiaId: "n1",
+      nome: "Família Teste Nasceu",
+      regiaoId: "r1",
+      dataNascimento: "2026-10-06",
+      estagioP2: "bebe_nasceu" as const,
+      previsaoAlta: null,
+      titular: null,
+    };
+    const sem = montarCronograma(radar({ nasceram: [nasceu] }));
+    expect(sem.semanas.map((s) => s.destaque)).toEqual([
+      "nenhum",
+      "titular",
+      ...Array.from({ length: 6 }, () => "nenhum"),
+    ]);
+    expect(sem.semanas[1]!.semTitular).toEqual([nasceu]);
+
+    const com = montarCronograma(
+      radar({ nasceram: [{ ...nasceu, titular: "Profissional Teste Sul 1" }] }),
+    );
+    expect(com.semanas.every((s) => s.destaque !== "titular")).toBe(true);
+
+    // nascimento de antes da régua conta na primeira semana
+    const antes = montarCronograma(
+      radar({ nasceram: [{ ...nasceu, dataNascimento: "2026-09-20" }] }),
+    );
+    expect(antes.semanas[0]!.destaque).toBe("titular");
   });
 
   it("sobrevenda e limite destacam a coluna e entram na linha da praça", () => {

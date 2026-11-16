@@ -136,8 +136,8 @@ select is(
 select is(
   (select valor from parametro where chave = 'janela_dpp_dias'), '{"antes":21,"depois":14}'::jsonb,
   'janela_dpp_dias: -21 a +14 (10.2)');
-select is((select (valor #>> '{}')::integer from parametro where chave = 'capacidade_alerta_pct'), 85,
-  'capacidade_alerta_pct: 85% (3.4)');
+select is((select (valor #>> '{}')::integer from parametro where chave = 'capacidade_alerta_pct'), 80,
+  'capacidade_alerta_pct: 80% (3.4, v4.8)');
 select is(
   (select valor -> 'fit_operacional' ->> 'peso' from parametro where chave = 'score_pesos')::integer, 40,
   'score_pesos: eixo fit_operacional com peso 40 (formato exigido por privado.calcular_score, migration 0010)');

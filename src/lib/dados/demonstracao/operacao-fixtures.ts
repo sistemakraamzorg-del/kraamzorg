@@ -26,9 +26,17 @@ export const PARAMETROS_OPERACAO = {
   radar_horizonte_dias: 56,
   radar_sem_contato_dias: 7,
   janela_dpp_dias: { antes: 21, depois: 14 },
-  capacidade_alerta_pct: 85,
-  /** automacao.gatilho.dias */
-  checkin_dpp_dias: 7,
+  /** [v4.8] 80%: 4 de 5 famílias na semana (PRD 3.4). */
+  capacidade_alerta_pct: 80,
+  /**
+   * [v4.8] D-25: a oferta com aceite pelo app fica guardada e desligada; a
+   * designação só entra com o nascimento registrado. Os dois são parâmetro no
+   * banco (0073), para a reversão não pedir código.
+   */
+  designacao_oferta_app_ativa: false as boolean,
+  designacao_exige_nascimento: true as boolean,
+  /** automacao.gatilho.dias. [v4.8] D-28: o check-in nasce na data da DPP. */
+  checkin_dpp_dias: 0,
   dpp_sem_confirmacao_dias: 3,
   dpp_sem_contato_dias: 10,
 };
@@ -245,13 +253,6 @@ export const FAMILIAS_OPERACAO: FamiliaOperacaoSemente[] = [
     consulta: { status: "realizada", periodo: ["manha"] },
     titular: { profissionalId: SUL_1, status: "aceita" },
     backup: { profissionalId: SUL_3, status: "aceita" },
-    tarefas: [
-      {
-        tipo: "checkin_dpp",
-        titulo: "Check-in de DPP: confirmar alocação e backup",
-        prioridade: "normal",
-      },
-    ],
   },
   {
     chave: "ipe",
@@ -267,6 +268,14 @@ export const FAMILIAS_OPERACAO: FamiliaOperacaoSemente[] = [
     contatoHaDias: 20,
     consulta: { status: "realizada", periodo: ["tarde"] },
     titular: { profissionalId: SUL_1, status: "aceita" },
+    // [v4.8] D-28: o check-in nasce na data da DPP, para a diretoria.
+    tarefas: [
+      {
+        tipo: "checkin_dpp",
+        titulo: "Check-in da data provável do parto: conferir se o bebê nasceu",
+        prioridade: "normal",
+      },
+    ],
   },
   {
     chave: "lirio",
@@ -281,13 +290,6 @@ export const FAMILIAS_OPERACAO: FamiliaOperacaoSemente[] = [
     horas: 3,
     contatoHaDias: 6,
     consulta: { status: "realizada", periodo: ["manha"] },
-    tarefas: [
-      {
-        tipo: "designar_profissional",
-        titulo: "Designar a titular e o backup",
-        prioridade: "normal",
-      },
-    ],
   },
   {
     chave: "orquidea",
@@ -337,5 +339,29 @@ export const FAMILIAS_OPERACAO: FamiliaOperacaoSemente[] = [
     contatoHaDias: 0,
     consulta: { status: "realizada", periodo: ["manha"] },
     titular: { profissionalId: SUL_1, status: "aceita" },
+  },
+  // [v4.8] D-25: nasceu hoje e ninguém foi designada. É o cartão "Sem
+  // titular" do radar, onde a coordenação registra quem vai atender.
+  {
+    chave: "tulipa",
+    nome: "Família Teste Tulipa",
+    bairro: "Lapa",
+    cidade: "São Paulo",
+    uf: "SP",
+    regiao: REGIAO_SP,
+    dppEmDias: 2,
+    estagioP2: "bebe_nasceu",
+    dias: 6,
+    horas: 3,
+    nascimentoHaDias: 0,
+    contatoHaDias: 0,
+    consulta: { status: "realizada", periodo: ["tarde"] },
+    tarefas: [
+      {
+        tipo: "designar_profissional",
+        titulo: "O bebê nasceu: registrar a enfermeira que vai atender",
+        prioridade: "alta",
+      },
+    ],
   },
 ];

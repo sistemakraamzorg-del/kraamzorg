@@ -17,10 +17,14 @@ import { USUARIOS } from "./fixtures";
  */
 
 export const PARAMETROS_GESTAO = {
-  capacidadeAlertaPct: 85,
+  /** [v4.8] 80%: 4 de 5 famílias na semana e 16 de 20 no mês (PRD 3.4). */
+  capacidadeAlertaPct: 80,
+  /** [v4.8] `parametro.capacidade_limite_familias_mes`, somando as praças. */
+  capacidadeLimiteFamiliasMes: 20,
   sobrevendaProbPct: 10,
   capacidadeSemanasPainel: 8,
-  backupReservaProfissionais: 1,
+  /** [v4.8] D-25: a reserva de backup saiu da conta; o parâmetro fica, zerado. */
+  backupReservaProfissionais: 0,
   visitasPorDia: 2,
   distribuicao: {
     versao: "referencia-2026-09",

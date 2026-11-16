@@ -296,7 +296,20 @@ describe("consulta pré-natal e entrevista (P35)", () => {
   });
 });
 
-describe("designação (P36)", () => {
+// [v4.8] D-25 e O-21: a oferta com aceite, o backup e a designação antes do
+// parto ficaram guardados atrás de dois parâmetros (0073). Este bloco prova
+// que o fluxo antigo continua inteiro quando eles são virados; a regra nova,
+// com os padrões, está no bloco "designação depois do nascimento".
+describe("designação (P36), fluxo antigo com os parâmetros de reversão", () => {
+  beforeEach(() => {
+    PARAMETROS_OPERACAO.designacao_oferta_app_ativa = true;
+    PARAMETROS_OPERACAO.designacao_exige_nascimento = false;
+  });
+  afterEach(() => {
+    PARAMETROS_OPERACAO.designacao_oferta_app_ativa = false;
+    PARAMETROS_OPERACAO.designacao_exige_nascimento = true;
+  });
+
   it("a recusa da titular aciona o backup e avisa a coordenação", async () => {
     const enfermeira = repos("enfermeira", "aal2").operacao;
     const ofertas = await enfermeira.minhasOfertas();
@@ -407,15 +420,19 @@ describe("designação (P36)", () => {
       coord.oferecer({ familiaId, profissionalId: SUL_1, papel: "backup" }),
       "mesma_profissional",
     );
-    await recusaCom(
-      coord.atribuir({
-        familiaId,
-        profissionalId: SUL_3,
-        papel: "backup",
-        motivo: "  ",
-      }),
-      "motivo_obrigatorio",
-    );
+    // [v4.8] só a troca de fato pede motivo: a oferta que ficou pendente sai
+    // sem motivo quando a coordenação registra a designação.
+    await coord.atribuir({
+      familiaId,
+      profissionalId: SUL_1,
+      papel: "titular",
+      motivo: "  ",
+    });
+    expect(
+      (await coord.alocacao(familiaId)).designacoes.find(
+        (d) => d.papel === "titular" && d.status === "aceita",
+      ),
+    ).toMatchObject({ profissionalId: SUL_1, direta: true });
     await coord.atribuir({
       familiaId,
       profissionalId: SUL_3,
@@ -447,25 +464,235 @@ describe("designação (P36)", () => {
   });
 });
 
+// PRD 6.5 [v4.8], D-25 (reunião de 10/11): designação só com o nascimento
+// registrado, combinada fora do sistema, sem oferta pelo app; troca no meio
+// do atendimento pela mesma função. As mesmas regras da 0073 no banco.
+describe("designação depois do nascimento (D-25)", () => {
+  it("antes do nascimento a designação é recusada, e a oferta pelo app está desligada", async () => {
+    const coord = repos("coordenacao").operacao;
+    const familiaId = await idDaFamilia("Lírio");
+    await recusaCom(
+      coord.atribuir({
+        familiaId,
+        profissionalId: SUL_1,
+        papel: "titular",
+        motivo: null,
+      }),
+      "sem_nascimento",
+    );
+    await recusaCom(
+      coord.oferecer({ familiaId, profissionalId: SUL_1, papel: "titular" }),
+      "oferta_desligada",
+    );
+    const aloc = await coord.alocacao(familiaId);
+    expect(aloc.ofertaAppAtiva).toBe(false);
+    expect(aloc.designacoes).toHaveLength(0);
+  });
+
+  it("a consulta pré-natal concluída não abre mais a tarefa de designar", async () => {
+    const coord = repos("coordenacao").operacao;
+    const familiaId = await idDaFamilia("Lírio");
+    const aloc = await coord.alocacao(familiaId);
+    expect(aloc.tarefas.map((t) => t.tipo)).not.toContain(
+      "designar_profissional",
+    );
+  });
+
+  it("com o bebê nascido, o registro entra sem motivo, nasce aceito e fecha a tarefa", async () => {
+    const coord = repos("coordenacao").operacao;
+    const familiaId = await idDaFamilia("Tulipa"); // nasceu hoje, sem titular
+    const antes = await coord.alocacao(familiaId);
+    expect(antes.tarefas).toContainEqual(
+      expect.objectContaining({
+        tipo: "designar_profissional",
+        prioridade: "alta",
+        titulo: "O bebê nasceu: registrar a enfermeira que vai atender",
+      }),
+    );
+    await coord.atribuir({
+      familiaId,
+      profissionalId: SUL_2,
+      papel: "titular",
+      motivo: null,
+    });
+    const aloc = await coord.alocacao(familiaId);
+    expect(aloc.designacoes).toEqual([
+      expect.objectContaining({
+        papel: "titular",
+        status: "aceita",
+        profissionalId: SUL_2,
+      }),
+    ]);
+    expect(aloc.tarefas.map((t) => t.tipo)).not.toContain(
+      "designar_profissional",
+    );
+    // a enfermeira de teste (Sul 2) é avisada, sem nome de família no título
+    const avisos = avisosDaOperacaoDemo().filter(
+      (a) =>
+        a.titulo === "Você foi designada como titular de um acompanhamento",
+    );
+    expect(avisos).toHaveLength(1);
+    expect(avisos[0]!.titulo).not.toContain("Tulipa");
+  });
+
+  it("nascimento registrado abre a tarefa de registrar a enfermeira em prioridade alta, não máxima", async () => {
+    const coord = repos("coordenacao").operacao;
+    const familiaId = await idDaFamilia("Lírio");
+    await coord.registrarNascimento({
+      familiaId,
+      dataNascimento: diaBrasilia(),
+      bebes: [{}],
+    });
+    const aloc = await coord.alocacao(familiaId);
+    expect(aloc.tarefas).toContainEqual(
+      expect.objectContaining({
+        tipo: "designar_profissional",
+        prioridade: "alta",
+      }),
+    );
+    // e a designação passa a ser aceita
+    await coord.atribuir({
+      familiaId,
+      profissionalId: SUL_1,
+      papel: "titular",
+      motivo: null,
+    });
+  });
+
+  it("a troca pede motivo, recusa a mesma enfermeira e passa à nova as visitas de hoje em diante", async () => {
+    const coord = repos("coordenacao").operacao;
+    const familiaId = await idDaFamilia("Margarida"); // nasceu ontem, titular Sul 1
+    await coord.registrarAlta({
+      familiaId,
+      dataAlta: diaBrasilia(),
+      primeiraVisita: diaBrasilia(),
+      periodo: "manha",
+    });
+    const loja = obterLojaOperacao();
+    const visitas = () => loja.visitas.filter((v) => v.familiaId === familiaId);
+    expect(visitas()).toHaveLength(6);
+    expect(visitas().every((v) => v.profissionalId === SUL_1)).toBe(true);
+    // uma visita que já passou fica com quem a fez
+    visitas()[0]!.data = diaBrasilia(-1);
+
+    // com visita de quem sai em andamento, a troca espera a ficha fechar
+    visitas()[1]!.estado = "ficha_pendente";
+    await recusaCom(
+      coord.atribuir({
+        familiaId,
+        profissionalId: SUL_3,
+        papel: "titular",
+        motivo: "Troca com visita aberta",
+      }),
+      "visita_em_andamento",
+    );
+    delete visitas()[1]!.estado;
+
+    await recusaCom(
+      coord.atribuir({
+        familiaId,
+        profissionalId: SUL_3,
+        papel: "titular",
+        motivo: "  ",
+      }),
+      "motivo_obrigatorio",
+    );
+    await recusaCom(
+      coord.atribuir({
+        familiaId,
+        profissionalId: SUL_1,
+        papel: "titular",
+        motivo: "Mesma pessoa",
+      }),
+      "mesma_profissional",
+    );
+    await coord.atribuir({
+      familiaId,
+      profissionalId: SUL_3,
+      papel: "titular",
+      motivo: "Afastamento combinado por telefone",
+    });
+
+    const aloc = await coord.alocacao(familiaId);
+    expect(
+      aloc.designacoes.map((d) => [d.profissionalId, d.status]).sort(),
+    ).toEqual(
+      [
+        [SUL_1, "cancelada"],
+        [SUL_3, "aceita"],
+      ].sort(),
+    );
+    expect(visitas().map((v) => v.profissionalId)).toEqual([
+      SUL_1,
+      SUL_3,
+      SUL_3,
+      SUL_3,
+      SUL_3,
+      SUL_3,
+    ]);
+  });
+
+  it("alta registrada antes da designação: a família continua no radar até ter enfermeira", async () => {
+    const coord = repos("coordenacao").operacao;
+    const familiaId = await idDaFamilia("Tulipa"); // nasceu, sem enfermeira
+    await coord.registrarAlta({
+      familiaId,
+      dataAlta: diaBrasilia(),
+      primeiraVisita: diaBrasilia(),
+      periodo: "manha",
+    });
+    const naLista = async () =>
+      (await coord.radar(null)).nasceram.find((n) => n.familiaId === familiaId);
+    expect(await naLista()).toMatchObject({
+      estagioP2: "atendimento_liberado",
+      titular: null,
+    });
+    await coord.atribuir({
+      familiaId,
+      profissionalId: SUL_3,
+      papel: "titular",
+      motivo: null,
+    });
+    expect(await naLista()).toBeUndefined();
+    expect(
+      obterLojaOperacao().visitas.filter((v) => v.familiaId === familiaId)
+        .length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("as candidatas trazem quantas famílias cada uma já acompanha", async () => {
+    const coord = repos("coordenacao").operacao;
+    const aloc = await coord.alocacao(await idDaFamilia("Tulipa"));
+    const sul1 = aloc.candidatas.find((c) => c.profissionalId === SUL_1)!;
+    expect(sul1.familiasEmCurso).toBeGreaterThan(0);
+    expect(aloc.candidatas.every((c) => c.funcao !== "coordenacao")).toBe(true);
+  });
+});
+
 describe("radar, nascimento e alta (P36)", () => {
-  it("o radar traz janela, titular e backup, quem está sem contato e a ocupação", async () => {
+  it("o radar traz janela, quem está sem contato, o check-in na data da DPP e a ocupação", async () => {
     const radar = await repos("coordenacao").operacao.radar(null);
     const por = (n: string) =>
       radar.familias.find((f) => f.nome === `Família Teste ${n}`)!;
+    // [v4.8] D-28: o check-in nasce na data da DPP. Hortênsia ainda tem 5
+    // dias pela frente; Ipê já passou da data e segue com o check-in aberto.
     expect(por("Hortênsia")).toMatchObject({
       naJanela: true,
-      checkinPendente: true,
+      checkinPendente: false,
     });
-    expect(por("Hortênsia").titular?.status).toBe("aceita");
-    // Ipê: a data provável passou há 12 dias (ainda dentro da janela), sem backup e sem contato.
+    // Ipê: a data provável passou há 12 dias (ainda dentro da janela), sem contato.
     expect(por("Ipê")).toMatchObject({
       naJanela: true,
       semContato: true,
+      checkinPendente: true,
       dppSemConfirmacao: true,
       dppSemContato: true,
     });
-    expect(por("Ipê").backup).toBeNull();
     expect(por("Lírio").titular).toBeNull();
+    // [v4.8] D-25: quem nasceu e está sem enfermeira aparece na lista dos nascidos.
+    expect(
+      radar.nasceram.find((n) => n.nome === "Família Teste Tulipa"),
+    ).toMatchObject({ titular: null });
     // Não entra no radar quem já nasceu; entra na lista dos que aguardam a alta.
     expect(
       radar.familias.some((f) => f.nome === "Família Teste Margarida"),
@@ -652,13 +879,18 @@ describe("radar, nascimento e alta (P36)", () => {
     expect(aloc.acompanhamento?.listaVisitas ?? []).toHaveLength(0);
   });
 
-  it("família em estado sensível não recebe oferta nem marcação", async () => {
+  it("família em estado sensível não recebe designação nem marcação", async () => {
     const { operacao } = repos("coordenacao");
     const familiaId = await idDaFamilia("Lírio");
     const f = obterLojaOperacao().familias.find((x) => x.id === familiaId)!;
     f.estadoSensivel = "bloqueio_total";
     await recusaCom(
-      operacao.oferecer({ familiaId, profissionalId: SUL_1, papel: "titular" }),
+      operacao.atribuir({
+        familiaId,
+        profissionalId: SUL_1,
+        papel: "titular",
+        motivo: null,
+      }),
       "familia_em_estado_sensivel",
     );
     await recusaCom(

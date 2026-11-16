@@ -13,14 +13,19 @@ export const ROTULO_PERIODO: Record<PeriodoVisita, string> = {
   noite_avaliar: "Noite (a avaliar)",
 };
 
+/**
+ * [v4.8] D-25: enfermeira backup saiu da tela. O valor continua no enum e em
+ * registros antigos; onde aparecer, a tela mostra "Reserva" sem criar nem
+ * pedir uma.
+ */
 export const ROTULO_PAPEL_DESIGNACAO: Record<PapelDesignacao, string> = {
-  titular: "Titular",
-  backup: "Backup",
+  titular: "Enfermeira",
+  backup: "Reserva",
 };
 
 export const ROTULO_STATUS_DESIGNACAO: Record<StatusDesignacao, string> = {
   oferecida: "Oferta sem resposta",
-  aceita: "Aceita",
+  aceita: "Designada",
   recusada: "Recusada",
   expirada: "Prazo vencido",
   cancelada: "Cancelada",
@@ -38,8 +43,6 @@ export const ROTULO_ESTADO_ENFERMEIRA: Record<string, string> = {
   em_visita: "Em visita",
   em_atendimento: "Em atendimento",
   reservada: "Reservada",
-  backup: "Backup",
-  oferta_pendente: "Oferta pendente",
   folga: "Folga ou bloqueio",
   livre: "Livre",
 };

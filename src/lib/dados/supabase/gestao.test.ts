@@ -72,6 +72,53 @@ describe("capacidade do banco para a tela", () => {
     expect(c.limites.sobrevendaProbPct).toBeGreaterThan(0);
   });
 
+  // A resposta gravada é de antes da 0073: sem "meses" e sem o limite mensal.
+  it("antes da 0073 a tela recebe só a semana, sem quebrar", () => {
+    expect(c.meses).toEqual([]);
+    expect(c.limites.familiasMes).toBeNull();
+  });
+
+  it("depois da 0073 traz a medida do mês e o limite mensal", () => {
+    const base = fixture("capacidade") as Record<string, unknown>;
+    const d = capacidadeDoBanco({
+      ...base,
+      limites: { alerta_pct: 80, sobrevenda_prob_pct: 10, familias_mes: 20 },
+      meses: [
+        {
+          mes: "2026-11-01",
+          familias_esperadas: 16.4,
+          limite_familias: 20,
+          ocupacao_pct: 82,
+          nivel: "atencao",
+        },
+        {
+          mes: "2026-12-01",
+          familias_esperadas: 3,
+          limite_familias: 20,
+          ocupacao_pct: 15,
+          nivel: "qualquer_coisa",
+        },
+      ],
+    } as never);
+    expect(d.limites).toMatchObject({ alertaPct: 80, familiasMes: 20 });
+    expect(d.meses).toEqual([
+      {
+        mes: "2026-11-01",
+        familiasEsperadas: 16.4,
+        limiteFamilias: 20,
+        ocupacaoPct: 82,
+        nivel: "atencao",
+      },
+      {
+        mes: "2026-12-01",
+        familiasEsperadas: 3,
+        limiteFamilias: 20,
+        ocupacaoPct: 15,
+        nivel: "folga",
+      },
+    ]);
+  });
+
   it("os alertas trazem a sobrevenda antes da atenção", () => {
     expect(c.alertas.length).toBeGreaterThan(0);
     expect(c.alertas[0]?.nivel).toBe("sobrevenda");

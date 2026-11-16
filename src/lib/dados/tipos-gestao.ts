@@ -27,6 +27,23 @@ export interface SemanaCapacidade {
   nivel: NivelCapacidade;
 }
 
+/** [v4.8] Medida do mês (PRD 3.4): folga, atenção a partir do alerta, ou acima do limite. */
+export type NivelMes = "folga" | "atencao" | "acima";
+
+export interface MesCapacidade {
+  /** Primeiro dia do mês. */
+  mes: string;
+  /**
+   * Famílias esperadas em atendimento no mês, somando as praças: fato quando
+   * o início é conhecido, senão a chance de ter algum dia de atendimento no mês.
+   */
+  familiasEsperadas: number;
+  /** `parametro.capacidade_limite_familias_mes`. */
+  limiteFamilias: number;
+  ocupacaoPct: number;
+  nivel: NivelMes;
+}
+
 export interface RegiaoCapacidade {
   regiaoId: string;
   regiao: string;
@@ -66,8 +83,15 @@ export interface CapacidadeVisao {
   geradoEm: string;
   semanas: number;
   distribuicao: OrigemDistribuicao;
-  limites: { alertaPct: number; sobrevendaProbPct: number };
+  limites: {
+    alertaPct: number;
+    sobrevendaProbPct: number;
+    /** Limite de famílias por mês; nulo enquanto o parâmetro não existe. */
+    familiasMes: number | null;
+  };
   regioes: RegiaoCapacidade[];
+  /** [v4.8] Um por mês do recorte; vazio sem o limite mensal. */
+  meses: MesCapacidade[];
   alertas: AlertaCapacidade[];
 }
 

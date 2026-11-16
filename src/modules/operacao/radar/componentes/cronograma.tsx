@@ -9,7 +9,7 @@ import type {
 } from "@/lib/dados/tipos-operacao";
 import { formatarData } from "@/lib/formatacao";
 import { cn } from "@/lib/utils";
-import { pontosDeAtencao } from "../agrupar";
+import { pontosDeAtencao, semTitular } from "../agrupar";
 import {
   montarCronograma,
   type BarraFamilia,
@@ -33,10 +33,6 @@ const FUNDO_COLUNA: Record<SemanaCronograma["destaque"], string> = {
 };
 
 const ROTULO_PONTO: Record<string, string> = {
-  sem_titular: "Sem titular",
-  titular_sem_resposta: "Titular pendente",
-  sem_backup: "Sem backup",
-  backup_sem_resposta: "Backup pendente",
   dpp_sem_contato: "DPP sem sinal",
   dpp_sem_confirmacao: "DPP passou",
   checkin: "Check-in pendente",
@@ -62,7 +58,7 @@ function Tag({
 
 function SituacaoFamilia({ f }: { f: RadarFamilia }) {
   const p = pontosDeAtencao(f)[0];
-  if (!p) return <Tag variante="sucesso">Dupla aceita</Tag>;
+  if (!p) return <Tag variante="sucesso">Em dia</Tag>;
   return (
     <Tag
       variante={
@@ -178,9 +174,7 @@ function LinhaFamilia({
           {f.nome}
         </Link>
         <div className="text-tinta-50 mt-px truncate text-[11px]">
-          {[f.regiao, f.ig, f.titular?.nome ?? "a designar"]
-            .filter(Boolean)
-            .join(" · ")}
+          {[f.regiao, f.ig].filter(Boolean).join(" · ")}
         </div>
       </div>
       <Trilha semanas={semanas} hojePct={hojePct}>
@@ -234,7 +228,7 @@ function LinhaNasceu({
           {n.nome}
         </Link>
         <div className="text-tinta-50 mt-px truncate text-[11px]">
-          {`Nasceu em ${data} · ${n.titular ?? "a designar"}`}
+          {`Nasceu em ${data} · ${n.titular ?? "sem enfermeira designada"}`}
         </div>
       </div>
       <Trilha semanas={semanas} hojePct={hojePct}>
@@ -257,7 +251,14 @@ function LinhaNasceu({
         )}
       </Trilha>
       <div className="text-right">
-        {n.previsaoAlta ? (
+        {semTitular(n) ? (
+          <Tag
+            variante="alerta"
+            titulo="O bebê nasceu e ninguém foi designada. Abra a família para registrar a enfermeira."
+          >
+            Sem titular
+          </Tag>
+        ) : n.previsaoAlta ? (
           <Tag
             variante="sucesso"
             titulo={`Alta prevista para ${formatarData(n.previsaoAlta) ?? n.previsaoAlta} (estimativa).`}
@@ -298,7 +299,7 @@ function Legenda({
       </li>
       <li className="flex items-center gap-1.5">
         <span className="bg-alerta-lavado border-alerta-borda inline-block h-2 w-[22px] border" />
-        semana com família sem titular
+        semana com bebê nascido e sem titular
       </li>
       <li className="flex items-center gap-1.5">
         <span className="bg-aviso-lavado border-aviso-borda inline-block h-2 w-[22px] border" />
@@ -313,7 +314,7 @@ function Legenda({
  * sobre uma só régua de semanas, com a janela provável da DPP, o marcador da
  * data, a linha de hoje e a situação; abaixo, quem já nasceu com a faixa
  * firme até a alta prevista. As colunas das semanas ficam coloridas quando
- * há cruzamento (família sem titular ou praça acima do limite), de modo que
+ * há cruzamento (bebê nascido sem titular ou praça acima do limite), de modo que
  * tudo aparece sincronizado na vertical. Grade CSS pura; no celular a régua
  * rola para os lados. A DPP é estimativa e só posiciona a barra.
  */

@@ -48,7 +48,7 @@ const NOMES: Record<string, string> = {
   regua_28_34: "Régua de nutrição: de 28 a 34 semanas",
   regua_35_mais: "Régua de nutrição: 35 semanas ou mais",
   regua_nasceu: "Régua de nutrição: bebê já nasceu",
-  checkin_dpp: "Contato perto da data provável do parto",
+  checkin_dpp: "Conferência do nascimento na data provável do parto",
   parabens_nascimento: "Parabéns pelo nascimento",
   alta_boas_vindas: "Boas-vindas em casa depois da alta",
   pesquisa_convite: "Convite para a pesquisa de satisfação",

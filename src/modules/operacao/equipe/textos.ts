@@ -17,12 +17,18 @@ import type {
  * visitas por dia, os dias de aviso e as faixas de hora chegam do banco.
  */
 
+/**
+ * [v4.8] D-25: "backup" e "oferta pendente" saíram da tela. A camada de
+ * dados entrega os dois como "livre" (`src/lib/dados/equipe-na-tela.ts`); as
+ * chaves ficam aqui só porque o enum do banco as mantém, com o mesmo texto
+ * de "livre".
+ */
 export const ROTULO_ESTADO: Record<EstadoProfissional, string> = {
   em_visita: "Em visita",
   em_atendimento: "Em atendimento",
   reservada: "Reservada",
-  backup: "Backup",
-  oferta_pendente: "Oferta pendente",
+  backup: "Livre",
+  oferta_pendente: "Livre",
   folga: "Folga",
   livre: "Livre",
 };
@@ -30,11 +36,11 @@ export const ROTULO_ESTADO: Record<EstadoProfissional, string> = {
 /** Uma frase curta que diz o que o estado quer dizer (leitor de tela e dica). */
 export const EXPLICACAO_ESTADO: Record<EstadoProfissional, string> = {
   em_visita: "Chegou na casa da família e ainda não saiu.",
-  em_atendimento: "Titular de uma família em acompanhamento nesta semana.",
+  em_atendimento: "Designada para uma família em acompanhamento nesta semana.",
   reservada:
-    "Titular de uma família que ainda espera o bebê nascer, com a janela da DPP nesta semana.",
-  backup: "Cobre uma família na janela da DPP.",
-  oferta_pendente: "Tem uma oferta de família esperando resposta.",
+    "Designada para uma família que ainda espera o bebê nascer, com a janela da DPP nesta semana.",
+  backup: "Nada marcado nem reservado.",
+  oferta_pendente: "Nada marcado nem reservado.",
   folga: "Agenda bloqueada no dia.",
   livre: "Nada marcado nem reservado.",
 };
@@ -43,8 +49,8 @@ export const ROTULO_CELULA: Record<EstadoCelulaEscala, string> = {
   visita: "Visita",
   folga: "Folga",
   reservada: "Reservada",
-  backup: "Backup",
-  oferta: "Oferta",
+  backup: "Livre",
+  oferta: "Livre",
   livre: "Livre",
 };
 
@@ -111,7 +117,6 @@ export function fraseSinteseEquipe(resumo: ResumoEquipe): string {
       `${n(resumo.reservada, "reservada", "reservadas")} para esta semana`,
     );
   }
-  if (resumo.backup > 0) partes.push(`${resumo.backup} de backup`);
   if (resumo.folga > 0) partes.push(`${resumo.folga} de folga`);
   if (resumo.ofertaPendente > 0) {
     const horas = resumo.ofertaMaisAntigaHoras;

@@ -19,6 +19,7 @@ import type {
   TurnoVisita,
   VisitaAgenda,
 } from "../tipos-equipe";
+import { equipeNaTela, escalaNaTela } from "../equipe-na-tela";
 import { exigir, type ContextoSupabase } from "./comum";
 
 /**
@@ -269,27 +270,32 @@ export function criarEquipeSupabase(contexto: ContextoSupabase): EquipeRepositor
   const api = () => contexto.cliente.schema("api");
 
   return {
+    // [v4.8] D-25: backup e oferta pendente não chegam à tela (equipe-na-tela.ts).
     async obterEquipe(filtro = {}) {
-      return equipeDoBanco(
-        exigir(
-          await api().rpc("equipe", {
-            regiao_id: filtro.regiaoId ?? undefined,
-            dia: filtro.dia ?? undefined,
-            incluir_inativas: filtro.incluirInativas ?? undefined,
-          }),
-          "api.equipe",
+      return equipeNaTela(
+        equipeDoBanco(
+          exigir(
+            await api().rpc("equipe", {
+              regiao_id: filtro.regiaoId ?? undefined,
+              dia: filtro.dia ?? undefined,
+              incluir_inativas: filtro.incluirInativas ?? undefined,
+            }),
+            "api.equipe",
+          ),
         ),
       );
     },
 
     async obterEscala(filtro = {}) {
-      return escalaDoBanco(
-        exigir(
-          await api().rpc("escala_semanal", {
-            semana: filtro.semana ?? undefined,
-            regiao_id: filtro.regiaoId ?? undefined,
-          }),
-          "api.escala_semanal",
+      return escalaNaTela(
+        escalaDoBanco(
+          exigir(
+            await api().rpc("escala_semanal", {
+              semana: filtro.semana ?? undefined,
+              regiao_id: filtro.regiaoId ?? undefined,
+            }),
+            "api.escala_semanal",
+          ),
         ),
       );
     },

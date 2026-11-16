@@ -12,8 +12,8 @@ export function PainelEquipe() {
       <CardHead titulo="Equipe designada" />
       <CardBody>
         <p className="text-tinta-50 text-[11.5px] leading-[1.65]">
-          Quem escolhe a enfermeira responsável e a backup é a coordenação, no
-          Radar, onde os nomes aparecem.
+          Quem registra a enfermeira responsável é a coordenação, no Radar,
+          depois do nascimento. É lá que o nome aparece.
         </p>
       </CardBody>
     </Card>

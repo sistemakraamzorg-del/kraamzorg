@@ -56,7 +56,9 @@ export async function abrirAlocacao(page: Page, nome: string): Promise<void> {
   const cartao = cartaoRadar(page, nome);
   await expect(cartao).toBeVisible();
   await cartao
-    .getByRole("link", { name: /Abrir alocação|Registrar a alta/ })
+    .getByRole("link", {
+      name: /Abrir alocação|Registrar a alta|Designar enfermeira/,
+    })
     .click();
   await page.waitForURL(/\/radar\/[0-9a-f-]+$/);
   await expect(

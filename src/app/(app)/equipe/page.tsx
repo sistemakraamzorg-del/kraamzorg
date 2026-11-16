@@ -158,11 +158,9 @@ export default async function PaginaEquipe({
             rotulo="Profissionais ativas"
             valor={ativas.length}
             delta={
-              visao.resumo.ofertaPendente === 0
-                ? "nenhuma oferta sem resposta"
-                : visao.resumo.ofertaPendente === 1
-                  ? "1 oferta sem resposta"
-                  : `${visao.resumo.ofertaPendente} ofertas sem resposta`
+              visao.resumo.livre === 1
+                ? "1 livre hoje"
+                : `${visao.resumo.livre} livres hoje`
             }
           />
           <Kpi
@@ -246,7 +244,7 @@ export default async function PaginaEquipe({
             texto={
               regiaoId
                 ? "Cadastre uma profissional nesta praça em Nova profissional. Quando ela estiver ativa, o estado dela aparece aqui."
-                : "Cadastre a primeira em Nova profissional. O estado de cada uma aparece aqui, calculado das ofertas, das visitas e das folgas."
+                : "Cadastre a primeira em Nova profissional. O estado de cada uma aparece aqui, calculado das designações, das visitas e das folgas."
             }
             acao={
               <Botao asChild variante="secundario" tamanho="compacto">
@@ -362,10 +360,9 @@ export default async function PaginaEquipe({
         </div>
 
         <Nota>
-          <b>Vínculo a definir.</b> O vínculo de cada profissional decide se a
-          escala é atribuição ou oferta e como o pagamento é calculado. Onde
-          está &ldquo;A definir&rdquo;, o sistema não assume nada e espera a
-          definição da coordenação.
+          <b>Vínculo a definir.</b> O vínculo de cada profissional decide como o
+          pagamento é calculado. Onde está &ldquo;A definir&rdquo;, o sistema
+          não assume nada e espera a definição da coordenação.
         </Nota>
       </div>
     </>

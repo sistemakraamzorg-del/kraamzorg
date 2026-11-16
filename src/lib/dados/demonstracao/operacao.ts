@@ -160,7 +160,23 @@ interface VisitaOp {
   data: string;
   horaPrevista: string | null;
   profissionalId: string;
+  /**
+   * Estado da visita, como no banco. Esta loja só gera as visitas (o
+   * atendimento mora na loja assistencial), então fica vazio, que vale
+   * "agendada". Existe para a troca de enfermeira seguir a regra da 0073.
+   */
+  estado?: string;
 }
+
+/** Visita de quem sai que ainda pede a mão dela: a troca espera (0073). */
+const VISITA_EM_ANDAMENTO = new Set([
+  "a_caminho",
+  "iniciada",
+  "concluida",
+  "ficha_pendente",
+]);
+/** Visita que ainda não começou: passa para a nova enfermeira na troca. */
+const VISITA_NAO_COMECOU = new Set(["agendada", "confirmada"]);
 
 interface TarefaOp {
   id: string;
@@ -989,17 +1005,10 @@ export function criarOperacaoDemonstracao(
       c.versao += 1;
       fecharTarefas(l, f.id, "agendar_prenatal");
       if (f.dataNascimento === null) {
-        // [v4.8] 0071b: segue até a espera do nascimento com ou sem titular
-        // (antes do nascimento não há titular, D-25)
+        // [v4.8] 0071b + 0073 (D-25): a consulta concluída leva o P2 até a
+        // espera do nascimento, com ou sem titular, e não abre mais a tarefa
+        // de designar (a designação é depois do nascimento).
         avancarP2(f, "aguardando_nascimento");
-        if (!designada(l, f.id, "titular"))
-          tarefa(
-            l,
-            f.id,
-            "designar_profissional",
-            "Designar a titular e o backup",
-            c.urgente ? "alta" : "normal",
-          );
       }
       return { estagioP2: f.estagioP2 };
     },
@@ -1083,6 +1092,7 @@ export function criarOperacaoDemonstracao(
           venceEm: null,
         }));
       return {
+        ofertaAppAtiva: P.designacao_oferta_app_ativa,
         familia: {
           id: f.id,
           nome: f.nome,
@@ -1143,6 +1153,13 @@ export function criarOperacaoDemonstracao(
               outra.dpp <= somarDias(janelaFim, antes)
             );
           }).length,
+          familiasEmCurso: l.designacoes.filter(
+            (d) =>
+              d.profissionalId === p.id &&
+              d.papel === "titular" &&
+              d.status === "aceita" &&
+              d.familiaId !== f.id,
+          ).length,
           bloqueioNaJanela: false,
           ofertaPendente: l.designacoes.some(
             (d) => d.profissionalId === p.id && d.status === "oferecida",
@@ -1157,6 +1174,8 @@ export function criarOperacaoDemonstracao(
 
     async oferecer(pedido) {
       exigirCoordenacao();
+      // [v4.8] D-25 e O-21: a oferta pelo app fica guardada, desligada por parâmetro.
+      if (!P.designacao_oferta_app_ativa) recusar("oferta_desligada");
       const l = loja();
       const f = familia(l, pedido.familiaId);
       if (
@@ -1167,6 +1186,8 @@ export function criarOperacaoDemonstracao(
       }
       if (POSICAO[f.estagioP2] === undefined)
         recusar("sem_contrato", "só se designa depois do pagamento");
+      if (f.dataNascimento === null && P.designacao_exige_nascimento)
+        recusar("sem_nascimento");
       const p = PROFISSIONAIS.find((x) => x.id === pedido.profissionalId);
       if (!p || !p.ativa || p.funcao === "coordenacao")
         recusar("profissional_invalida");
@@ -1202,8 +1223,7 @@ export function criarOperacaoDemonstracao(
       exigirCoordenacao();
       const l = loja();
       const f = familia(l, pedido.familiaId);
-      const motivo = pedido.motivo.trim().slice(0, 300);
-      if (!motivo) recusar("motivo_obrigatorio");
+      const motivo = (pedido.motivo ?? "").trim().slice(0, 300);
       if (
         f.estadoSensivel === "bloqueio_total" ||
         f.estadoSensivel === "encerrado_sensivel"
@@ -1212,9 +1232,32 @@ export function criarOperacaoDemonstracao(
       }
       if (POSICAO[f.estagioP2] === undefined)
         recusar("sem_contrato", "só se designa depois do pagamento");
+      // [v4.8] D-25: só se designa com o nascimento registrado (0073).
+      if (f.dataNascimento === null && P.designacao_exige_nascimento)
+        recusar("sem_nascimento");
       const p = PROFISSIONAIS.find((x) => x.id === pedido.profissionalId);
       if (!p || !p.ativa || p.funcao === "coordenacao")
         recusar("profissional_invalida");
+      // Com alguém aceita no papel é troca: pede motivo, espera a visita em
+      // andamento de quem sai (ela perderia o acesso antes de fechar a ficha)
+      // e passa à nova enfermeira as visitas que ainda não começaram. Oferta
+      // que ficou pendente sai sem motivo.
+      const atual = ativas(l, f.id).find((d) => d.papel === pedido.papel);
+      const troca = atual?.status === "aceita";
+      if (troca && atual.profissionalId === p.id) recusar("mesma_profissional");
+      if (troca && !motivo) recusar("motivo_obrigatorio");
+      if (
+        troca &&
+        pedido.papel === "titular" &&
+        l.visitas.some(
+          (v) =>
+            v.familiaId === f.id &&
+            v.profissionalId === atual.profissionalId &&
+            VISITA_EM_ANDAMENTO.has(v.estado ?? "agendada"),
+        )
+      ) {
+        recusar("visita_em_andamento");
+      }
       for (const d of ativas(l, f.id)) {
         if (d.papel === pedido.papel || d.profissionalId === p.id) {
           d.status = "cancelada";
@@ -1234,13 +1277,40 @@ export function criarOperacaoDemonstracao(
         direta: true,
         motivoRecusa: null,
       });
-      aviso(l, {
-        papel: "enfermeira",
-        usuarioId: p.usuarioId,
-        titulo: "Você foi designada em um acompanhamento",
-        corpo: "Atribuição direta da coordenação.",
-        prioridade: "alta",
-      });
+      if (troca && pedido.papel === "titular") {
+        const h = hoje();
+        for (const v of l.visitas) {
+          if (
+            v.familiaId === f.id &&
+            v.profissionalId === atual.profissionalId &&
+            VISITA_NAO_COMECOU.has(v.estado ?? "agendada") &&
+            v.data >= h
+          ) {
+            v.profissionalId = p.id;
+          }
+        }
+        const saiu = PROFISSIONAIS.find((x) => x.id === atual.profissionalId);
+        if (saiu?.usuarioId) {
+          aviso(l, {
+            papel: "enfermeira",
+            usuarioId: saiu.usuarioId,
+            titulo: "Um acompanhamento seu passou para outra enfermeira",
+            corpo:
+              "A coordenação registrou a troca. As visitas que faltavam saíram da sua agenda.",
+            prioridade: "alta",
+          });
+        }
+      }
+      if (p.usuarioId) {
+        aviso(l, {
+          papel: "enfermeira",
+          usuarioId: p.usuarioId,
+          titulo: "Você foi designada como titular de um acompanhamento",
+          corpo:
+            "A coordenação registrou a sua designação. Os dados da família estão em Minhas famílias.",
+          prioridade: "alta",
+        });
+      }
       if (pedido.papel === "titular")
         fecharTarefas(l, f.id, "designar_profissional");
       avancarDesignacao(l, f);
@@ -1424,7 +1494,12 @@ export function criarOperacaoDemonstracao(
             f.dataNascimento !== null &&
             (f.estagioP2 === "bebe_nasceu" ||
               f.estagioP2 === "enfermeira_designada" ||
-              f.estagioP2 === "aguardando_alta") &&
+              f.estagioP2 === "aguardando_alta" ||
+              // [0073] alta registrada antes da designação: continua no
+              // radar, que é onde a enfermeira é registrada
+              (f.estagioP2 === "atendimento_liberado" &&
+                acompanhamento(l, f.id) !== undefined &&
+                !designada(l, f.id, "titular"))) &&
             (!regiaoId || f.regiaoId === regiaoId),
         )
         .map((f) => ({
@@ -1539,8 +1614,8 @@ export function criarOperacaoDemonstracao(
             l,
             f.id,
             "designar_profissional",
-            "O bebê nasceu: designar a titular com urgência",
-            "maxima",
+            "O bebê nasceu: registrar a enfermeira que vai atender",
+            "alta",
           );
         aviso(l, {
           papel: "coordenacao",

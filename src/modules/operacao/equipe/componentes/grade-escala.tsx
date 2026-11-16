@@ -34,9 +34,7 @@ function resumoDoDia(d: DiaEscala): { tom: TomCelula; texto: string } {
     };
   }
   const estados = [d.manha.estado, d.tarde.estado];
-  if (estados.includes("backup")) return { tom: "on", texto: "backup" };
   if (estados.includes("reservada")) return { tom: "on", texto: "reservada" };
-  if (estados.includes("oferta")) return { tom: "on", texto: "oferta" };
   return { tom: "livre", texto: "livre" };
 }
 
@@ -123,7 +121,7 @@ export function GradeEscala({
 }
 
 const LEGENDA: { tom: TomCelula; rotulo: string }[] = [
-  { tom: "on", rotulo: "Alocada, backup ou reservada" },
+  { tom: "on", rotulo: "Com visita ou reservada" },
   { tom: "livre", rotulo: "Disponível" },
   { tom: "off", rotulo: "Folga ou bloqueio" },
   { tom: "conf", rotulo: "Conflito ou acima do limite do dia" },

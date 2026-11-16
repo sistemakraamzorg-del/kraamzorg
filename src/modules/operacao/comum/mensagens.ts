@@ -39,9 +39,13 @@ const FRASES: Record<string, string> = {
   obrigatorios_faltando:
     "Ainda faltam respostas obrigatórias. A lista está no fim da entrevista.",
   papel_ocupado:
-    "Esse papel já tem uma enfermeira. Espere a resposta dela ou use a atribuição direta.",
+    "Esta família já tem uma enfermeira. Para mudar, use a troca de enfermeira.",
   mesma_profissional:
-    "Essa enfermeira já está nesta família. Escolha outra para o outro papel.",
+    "Essa enfermeira já é a designada desta família. Escolha outra para a troca.",
+  visita_em_andamento:
+    "A enfermeira atual está com uma visita em andamento ou com a ficha por fechar nesta família. Peça para ela fechar a ficha e registre a troca em seguida.",
+  oferta_desligada:
+    "A oferta pelo aplicativo está desligada. Combine com a enfermeira e registre a designação.",
   profissional_invalida:
     "Essa enfermeira não está disponível para a escala. Escolha outra.",
   sem_contrato:
@@ -61,7 +65,8 @@ const FRASES: Record<string, string> = {
     "A previsão de alta não pode ser antes do nascimento.",
   nascimento_ja_registrado:
     "O nascimento desta família já foi registrado com outra data. Para corrigir, fale com a diretoria.",
-  sem_nascimento: "Registre o nascimento antes da alta.",
+  sem_nascimento:
+    "Registre o nascimento primeiro. Isso só pode ser feito depois que o bebê nasce.",
   alta_ja_registrada:
     "A alta desta família já foi registrada com outra data. Para corrigir, fale com a diretoria.",
   alta_antes_do_nascimento: "A alta não pode ser antes do nascimento.",

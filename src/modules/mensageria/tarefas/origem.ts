@@ -110,9 +110,10 @@ const POR_TIPO: Record<TipoTarefa, ExplicacaoTarefa> = {
     oQueFazer: "Confira o formulário do contrato e siga para a assinatura.",
   },
   checkin_dpp: {
-    origem: "A data prevista do parto está chegando.",
+    origem:
+      "A data provável do parto chegou e o nascimento ainda não foi registrado.",
     oQueFazer:
-      "Fale com a família e confirme que a enfermeira e o backup estão combinados.",
+      "Confira com a família se o bebê nasceu. Se nasceu, registre o nascimento.",
   },
   agendar_prenatal: {
     origem:
@@ -120,8 +121,9 @@ const POR_TIPO: Record<TipoTarefa, ExplicacaoTarefa> = {
     oQueFazer: "Marque a consulta na tela de pré-natal.",
   },
   designar_profissional: {
-    origem: "A família precisa de uma enfermeira designada para o atendimento.",
-    oQueFazer: "Escolha a enfermeira e o backup na agenda da equipe.",
+    origem: "O bebê nasceu e a família ainda não tem enfermeira designada.",
+    oQueFazer:
+      "Combine com a enfermeira e registre a designação no Radar, na família.",
   },
   obter_contato_medico: {
     origem:

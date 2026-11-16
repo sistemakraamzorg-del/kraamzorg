@@ -61,6 +61,7 @@ import { obterTelaCapacidade } from "@/modules/operacao/capacidade/dados";
 import { tituloDoAlerta } from "@/modules/operacao/capacidade/textos";
 import { ROTULO_ESTADO_VISITA } from "@/modules/operacao/equipe/textos";
 import { fraseSinteseEquipe } from "@/modules/operacao/equipe/textos";
+import { semTitular as nasceuSemTitular } from "@/modules/operacao/radar/agrupar";
 import { obterTelaPainel, type DadosPainel } from "@/modules/painel/dados";
 import { contraAnterior, fraseDoPainel } from "@/modules/painel/textos";
 import {
@@ -71,7 +72,6 @@ import {
   fichasSemAssinatura,
   linhaDaEnfermeira,
   linhaNasceu,
-  radarDaSemana,
   ROTULO_SEVERIDADE,
   visitasPorEnfermeira,
   visitasQueContam,
@@ -368,7 +368,8 @@ function indicadoresDoDia(e: EntradaIndicadores): Indicador[] {
         }
       : null,
     indicadorNascimento(e.radar),
-    ofertas !== null
+    // [v4.8] D-25: oferta pelo app desligada; o indicador só aparece se houver alguma.
+    ofertas !== null && ofertas > 0
       ? {
           rotulo:
             ofertas === 1 ? "Oferta sem resposta" : "Ofertas sem resposta",
@@ -740,10 +741,9 @@ function CorpoDoDia({
   const nasceram = radar?.nasceram ?? [];
   const agenda = sessoes ? separarAgenda(sessoes) : null;
   const pedemRegistro = agenda?.pedemRegistro.length ?? 0;
-  const domingo = somarDias(inicioDaSemana(dia.hoje), 6);
-  const semTitular = radar
-    ? radarDaSemana(radar.familias, dia.hoje, domingo).filter((f) => !f.titular)
-    : [];
+  // [v4.8] D-25: antes do nascimento não há enfermeira por regra; a pendência
+  // é de quem já nasceu e ainda não tem ninguém designada.
+  const semTitular = nasceram.filter(nasceuSemTitular);
   const conflitos = contam
     ? contam.filter((v) => v.conflitos.length > 0).length
     : 0;
@@ -933,9 +933,9 @@ function CorpoDoDia({
                 ) : null}
                 {semTitular.length > 0 ? (
                   <DecisaoItem
-                    tag="Sem enfermeira titular"
+                    tag="Bebê nascido, sem enfermeira"
                     tom="aviso"
-                    texto={`${semTitular.length === 1 ? "Uma família da semana está" : `${semTitular.length} famílias da semana estão`} sem enfermeira titular.`}
+                    texto={`${semTitular.length === 1 ? "Uma família com bebê nascido está" : `${semTitular.length} famílias com bebê nascido estão`} sem enfermeira designada.`}
                     acao={{ rotulo: "Abrir radar", href: "/radar" }}
                   />
                 ) : null}

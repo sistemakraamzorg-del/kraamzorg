@@ -10,7 +10,6 @@ import {
   ListTodo,
   Sparkles,
   UserRound,
-  UsersRound,
 } from "lucide-react";
 import { z } from "zod";
 import { CabecalhoTela } from "@/components/shell/cabecalho-tela";
@@ -26,7 +25,6 @@ import { obterRepositorios } from "@/lib/dados/fabrica";
 import type {
   AlocacaoFamilia,
   DesignacaoLinha,
-  PapelDesignacao,
 } from "@/lib/dados/tipos-operacao";
 import { formatarData, formatarDataHora } from "@/lib/formatacao";
 import { cn } from "@/lib/utils";
@@ -34,13 +32,21 @@ import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import { ROTULO_ESTAGIO_P2 } from "@/modules/crm/pipeline/estagios";
 import {
   ROTULO_ESTADO_VISITA,
-  ROTULO_PAPEL_DESIGNACAO,
   ROTULO_PERIODO,
   ROTULO_STATUS_DESIGNACAO,
 } from "@/modules/operacao/comum/rotulos";
 import { fraseErroOperacao } from "@/modules/operacao/comum/mensagens";
 import { TituloSecao } from "@/modules/operacao/comum/titulo-secao";
-import { FormularioDesignar } from "@/modules/operacao/radar/componentes/designar";
+import {
+  historicoDaDesignacao,
+  passoDaDesignacao,
+  titularAtual,
+} from "@/modules/operacao/radar/candidatas";
+import {
+  FormularioDesignar,
+  FormularioOferta,
+  FormularioTrocar,
+} from "@/modules/operacao/radar/componentes/designar";
 import {
   FormularioAlta,
   FormularioNascimento,
@@ -52,8 +58,6 @@ import { obterFichaTela } from "@/modules/crm/ficha/dados";
 
 // Título sem nome de família (DESIGN.md, microcopy 11).
 export const metadata: Metadata = { title: "Alocação · Kraamzorg OS" };
-
-const VIVAS = new Set(["oferecida", "aceita"]);
 
 /**
  * Um assunto da alocação (direção "Colo"): título com o tile do assunto e,
@@ -141,7 +145,6 @@ function LinhaDesignacao({ d }: { d: DesignacaoLinha }) {
         >
           {ROTULO_STATUS_DESIGNACAO[d.status]}
         </Selo>
-        {d.direta ? <Selo variante="neutro">Atribuição direta</Selo> : null}
       </span>
       {d.status === "oferecida" && d.prazoRespostaEm ? (
         <span className="text-apoio text-texto-2">
@@ -157,61 +160,90 @@ function LinhaDesignacao({ d }: { d: DesignacaoLinha }) {
   );
 }
 
-function BlocoPapel({
-  papel,
+/**
+ * A enfermeira da família (PRD 6.5 [v4.8], D-25). Três passos: antes do
+ * nascimento só explica que a designação vem depois; com o bebê nascido e
+ * ninguém designada, o registro do que foi combinado; com enfermeira, quem é
+ * e a troca. Com alguém designada o bloco é das pessoas (argila); sem
+ * ninguém, é trabalho a fazer (branco com sombra).
+ */
+function BlocoDesignacao({
   familiaId,
   alocacao,
 }: {
-  papel: PapelDesignacao;
   familiaId: string;
   alocacao: AlocacaoFamilia;
 }) {
-  const doPapel = alocacao.designacoes.filter((d) => d.papel === papel);
-  const viva = doPapel.find((d) => VIVAS.has(d.status));
-  // Com alguém vivo no papel, o bloco é das pessoas (argila); sem ninguém,
-  // é trabalho a fazer (branco com sombra, com o formulário da oferta).
+  const passo = passoDaDesignacao(alocacao);
+  const atual = titularAtual(alocacao.designacoes);
+  const historico = historicoDaDesignacao(
+    alocacao.designacoes,
+    alocacao.ofertaAppAtiva,
+  );
   return (
     <Cartao
-      variante={viva ? "argila" : "padrao"}
+      variante={atual ? "argila" : "padrao"}
       className="flex flex-col gap-4"
-      data-papel={papel}
+      data-designacao={passo}
     >
       <div className="flex items-center gap-3">
         <TileIcone tom="argila" tamanho="p">
-          {papel === "titular" ? <UserRound /> : <UsersRound />}
+          <UserRound />
         </TileIcone>
         <h3 className="font-titulo text-2 text-texto font-medium">
-          {ROTULO_PAPEL_DESIGNACAO[papel]}
+          {atual ? atual.profissional : "Nenhuma enfermeira designada ainda"}
         </h3>
+        {atual ? <Selo variante="sucesso">Designada</Selo> : null}
       </div>
-      {doPapel.length > 0 ? (
-        <ul className="flex flex-col gap-3">
-          {doPapel.map((d) => (
-            <LinhaDesignacao key={d.id} d={d} />
-          ))}
-        </ul>
-      ) : (
+      {passo === "aguarda_nascimento" ? (
         <p className="text-corpo text-texto-2">
-          Nenhuma enfermeira designada ainda.
+          A enfermeira é designada depois do nascimento. Registre o nascimento
+          logo abaixo e a designação abre aqui.
         </p>
-      )}
-      {!viva ? (
-        <FormularioDesignar
+      ) : null}
+      {passo === "registrar" ? (
+        <>
+          <FormularioDesignar
+            familiaId={familiaId}
+            candidatas={alocacao.candidatas}
+          />
+          {alocacao.ofertaAppAtiva ? (
+            <FormularioOferta
+              familiaId={familiaId}
+              candidatas={alocacao.candidatas}
+            />
+          ) : null}
+        </>
+      ) : null}
+      {atual ? (
+        <FormularioTrocar
           familiaId={familiaId}
-          papel={papel}
+          atual={atual.profissional}
+          atualId={atual.profissionalId}
           candidatas={alocacao.candidatas}
         />
+      ) : null}
+      {historico.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <h4 className="text-mini text-texto-2">Antes</h4>
+          <ul className="flex flex-col gap-3">
+            {historico.map((d) => (
+              <LinhaDesignacao key={d.id} d={d} />
+            ))}
+          </ul>
+        </div>
       ) : null}
     </Cartao>
   );
 }
 
 /**
- * Alocação e registros de uma família (P36, fluxo C): titular e backup por
- * oferta ou atribuição direta, registro do nascimento, previsão e registro
- * da alta, e as visitas que a alta gerou. As quatro datas aparecem separadas
- * e nomeadas: a data provável é estimativa; nascimento, alta e início
- * efetivo são fatos.
+ * Alocação e registros de uma família (P36, fluxo C): registro do
+ * nascimento, a enfermeira designada depois dele ([v4.8] D-25: combinada
+ * fora do sistema, sem oferta e sem backup na tela, com a troca no mesmo
+ * lugar), previsão e registro da alta, e as visitas que a alta gerou. As
+ * quatro datas aparecem separadas e nomeadas: a data provável é estimativa;
+ * nascimento, alta e início efetivo são fatos.
  */
 export default async function PaginaAlocacao({
   params,
@@ -284,7 +316,7 @@ export default async function PaginaAlocacao({
             variante="sensivel"
             titulo="Esta família está em estado sensível"
           >
-            Nada é oferecido nem marcado até a coordenação liberar. Fale com a
+            Nada é designado nem marcado até a coordenação liberar. Fale com a
             supervisão antes de qualquer registro.
           </FaixaAlerta>
         ) : null}
@@ -404,23 +436,12 @@ export default async function PaginaAlocacao({
           <section aria-labelledby="designacao" className="flex flex-col gap-3">
             <TituloSecao
               id="designacao"
-              icone={<UsersRound />}
+              icone={<UserRound />}
               tom="argila"
-              titulo="Titular e backup"
-              texto="A oferta dá à enfermeira o prazo configurado para responder. Se a titular recusar, o backup assume e a coordenação é avisada."
+              titulo="Enfermeira designada"
+              texto="A conversa com a enfermeira acontece fora do sistema. Aqui fica o registro do que foi combinado, e a troca quando for preciso."
             />
-            <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
-              <BlocoPapel
-                papel="titular"
-                familiaId={familiaId}
-                alocacao={alocacao}
-              />
-              <BlocoPapel
-                papel="backup"
-                familiaId={familiaId}
-                alocacao={alocacao}
-              />
-            </div>
+            <BlocoDesignacao familiaId={familiaId} alocacao={alocacao} />
           </section>
         ) : null}
 

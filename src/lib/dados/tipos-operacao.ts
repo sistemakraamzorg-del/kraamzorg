@@ -155,6 +155,8 @@ export interface Candidata {
   estadoHoje: Enums<"status_profissional"> | null;
   naRegiao: boolean;
   titularesNaJanela: number;
+  /** Famílias que ela já acompanha (designação aceita, acompanhamento não terminado). */
+  familiasEmCurso: number;
   bloqueioNaJanela: boolean;
   ofertaPendente: boolean;
   jaNestaFamilia: boolean;
@@ -169,6 +171,12 @@ export interface PendenciaOperacao {
 }
 
 export interface AlocacaoFamilia {
+  /**
+   * `parametro.designacao_oferta_app_ativa` (PRD 6.5 [v4.8], D-25): falso por
+   * padrão. Com falso a tela só registra a designação combinada fora do
+   * sistema; a oferta com aceite pelo app fica guardada.
+   */
+  ofertaAppAtiva: boolean;
   familia: {
     id: string;
     nome: string;
@@ -212,7 +220,8 @@ export interface PedidoOferecer {
 }
 
 export interface PedidoAtribuir extends PedidoOferecer {
-  motivo: string;
+  /** Obrigatório só na troca (já há enfermeira no papel); nulo no primeiro registro. */
+  motivo: string | null;
 }
 
 export interface Oferta {

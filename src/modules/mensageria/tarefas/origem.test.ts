@@ -30,6 +30,26 @@ describe("explicarTarefa", () => {
     ).toBe("Aberta por alguém da equipe.");
   });
 
+  // PRD 6.5 e 10.1 [v4.8] (reunião de 10/11): sem enfermeira backup (D-25),
+  // designação depois do nascimento e check-in na data da DPP (D-28).
+  it("nenhuma tarefa fala em backup; check-in e designação dizem a regra nova", () => {
+    for (const tipo of TIPOS) {
+      const { origem, oQueFazer } = explicarTarefa({ tipo, payload: {} });
+      expect(`${origem} ${oQueFazer}`.toLowerCase(), tipo).not.toContain(
+        "backup",
+      );
+    }
+    const checkin = explicarTarefa({ tipo: "checkin_dpp", payload: {} });
+    expect(checkin.origem).toMatch(/data provável do parto chegou/);
+    expect(checkin.oQueFazer).toMatch(/se o bebê nasceu/);
+    const designar = explicarTarefa({
+      tipo: "designar_profissional",
+      payload: {},
+    });
+    expect(designar.origem).toMatch(/bebê nasceu/);
+    expect(designar.oQueFazer).toMatch(/Radar/);
+  });
+
   it("sem travessão, sem meia-risca e sem número de prazo no texto", () => {
     const textos = [
       ...TIPOS.map((tipo) => explicarTarefa({ tipo, payload: {} })),
