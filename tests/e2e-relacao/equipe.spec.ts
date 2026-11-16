@@ -50,7 +50,7 @@ test("indicação de médico entra no relatório por médico e na origem do mark
   await page.goto("/marketing");
   await expect(
     page.getByRole("table", { name: "Leads e receita por origem" }),
-  ).toContainText("Indicação médica");
+  ).toContainText("Indicação do obstetra");
 });
 
 test("parceiros: cada médico numa ficha inteira e o cadastro abre quando pedido", async ({

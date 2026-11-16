@@ -71,7 +71,8 @@ Revisão:
 - pgTAP `supabase/tests/072_origem_nomes_clientes.sql` (38 testes, com os casos de AAL, enfermeira atribuída, financeiro com contrato e indicação por especialidade): escrito, não rodado.
 - pgTAP `supabase/tests/027_p50_indicacoes.sql`: duas asserções trocadas de `indicacao_medica` para `indicacao_obstetra` (a médica do teste é obstetra). Não rodado.
 - `familia_id` em `privado.pagamento_equipe_json` e `api.extrato` não tem caso de pgTAP próprio; o mapeamento está coberto em `nome-cliente.test.ts`.
-- Busca pelo nome da paciente (Supabase): lê até 200 pacientes por termo, em ordem alfabética. Termo muito comum numa base maior que isso corta o resto; a saída é levar o filtro para uma função de `api`.
+- Busca pelo nome da paciente (Supabase): usa as 100 primeiras pacientes que combinam com o termo, em ordem alfabética (antes o recorte variava a cada consulta). Termo muito comum numa base maior que isso corta o resto; a saída é levar o filtro para uma função de `api`.
+- `pnpm test -- --maxWorkers=2` não limita os workers: o script é `vitest run` e o que vem depois do `--` vira filtro de arquivo, não opção. Para limitar de verdade: `pnpm vitest run --maxWorkers=2`.
 - Confirmar com a cliente o título "Parceiros médicos" da aba, já que a classificação saiu da tela.
 - Caminho Supabase nunca rodado contra banco: `filtroDeNome` (`.or` com `referencedTable`) e a RPC `nomes_de_clientes`.
 - E2E (`tests/e2e/p16-ficha`, `p15-p17-pipeline`, `tests/e2e-relacao`) atualizados para os nomes novos, não rodados.
