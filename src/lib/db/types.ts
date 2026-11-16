@@ -62,6 +62,10 @@ export type Database = {
         Args: { familia_id: string };
         Returns: Json;
       };
+      apresentacao_profissional: {
+        Args: { profissional_id: string };
+        Returns: string;
+      };
       aprovar_desconto: {
         Args: { oportunidade_id: string };
         Returns: Json;
@@ -214,6 +218,10 @@ export type Database = {
       };
       buscar_duplicatas_pipeline: {
         Args: never;
+        Returns: Json;
+      };
+      card_enfermeira: {
+        Args: { familia_id: string };
         Returns: Json;
       };
       capacidade: {
@@ -1090,6 +1098,10 @@ export type Database = {
       salvar_pipeline_colunas: {
         Args: { p_colunas: Json; p_pipeline: number };
         Returns: undefined;
+      };
+      salvar_apresentacao_profissional: {
+        Args: { apresentacao: string; profissional_id: string };
+        Returns: Json;
       };
       salvar_profissional: {
         Args: {
@@ -3840,6 +3852,7 @@ export type Database = {
       profissional: {
         Row: {
           adicional_deslocamento_centavos: number;
+          apresentacao: string | null;
           ativa: boolean;
           atualizado_em: string;
           conselho: string | null;
@@ -3858,6 +3871,7 @@ export type Database = {
         };
         Insert: {
           adicional_deslocamento_centavos?: number;
+          apresentacao?: string | null;
           ativa?: boolean;
           atualizado_em?: string;
           conselho?: string | null;
@@ -3876,6 +3890,7 @@ export type Database = {
         };
         Update: {
           adicional_deslocamento_centavos?: number;
+          apresentacao?: string | null;
           ativa?: boolean;
           atualizado_em?: string;
           conselho?: string | null;

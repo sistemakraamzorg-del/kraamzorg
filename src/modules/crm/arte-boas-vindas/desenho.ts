@@ -33,7 +33,7 @@ export interface FontesArte {
 }
 
 /** Cores do modelo do Canva, puxadas para a paleta da marca (PRD 20.2). */
-const COR = {
+export const COR = {
   fundo: "#F3ECE3",
   sombra: "rgba(15, 31, 52, 0.16)",
   pasta: "#FCF8E9",
@@ -46,9 +46,12 @@ const COR = {
   painelMiolo: "#F2EEE5",
   dourado: "#B89757",
   marinho: "#0F1F34",
+  /** Halo atrás da foto do card da enfermeira (R6d). */
+  haloCard: "rgba(15, 31, 52, 0.10)",
+  haloFim: "rgba(15, 31, 52, 0)",
 };
 
-type Ctx = CanvasRenderingContext2D;
+export type Ctx = CanvasRenderingContext2D;
 
 /** Troca {nome}; nunca deixa a variável literal na arte. */
 export function textoDoNome(modelo: string, nome: string): string {
@@ -91,7 +94,7 @@ export function quebrarNome(
     : [texto.slice(0, corte), texto.slice(corte + 1)];
 }
 
-function comSombra(
+export function comSombra(
   ctx: Ctx,
   desfoque: number,
   dy: number,
@@ -125,7 +128,7 @@ function blocoCentralizado(
   return y;
 }
 
-function desenharFoto(
+export function desenharFoto(
   ctx: Ctx,
   foto: CanvasImageSource & { width: number; height: number },
   x: number,

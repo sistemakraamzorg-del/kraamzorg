@@ -4,6 +4,7 @@ import type { Json } from "@/lib/db/types";
 import { lerDefinicao } from "@/lib/instrumentos/schema";
 import type { RespostasBloco } from "@/lib/instrumentos/respostas";
 import doc1 from "../../../../supabase/dados/instrumentos/doc1.json";
+import { criarArmazenamentoMemoria } from "@/lib/armazenamento/memoria";
 import { ErroRepositorio } from "../erros";
 import { garantirDemonstracaoPermitida } from "../modo";
 import type { OperacaoRepositorio } from "../repositorios";
@@ -32,6 +33,8 @@ import {
   REGIAO_LONDRINA,
   REGIAO_SP,
 } from "./operacao-fixtures";
+import { obterLojaEquipe } from "./equipe";
+import { FOTO_DEMO_PNG_BASE64 } from "./foto-enfermeira-demo";
 
 /**
  * Operação no modo demonstração (P35 e P36): as mesmas regras de
@@ -1661,6 +1664,44 @@ export function criarOperacaoDemonstracao(
       a.previsaoAlta = previsao;
       avancarP2(f, "aguardando_alta");
       fecharTarefas(l, f.id, "outro");
+    },
+
+    async titularDoCard(familiaId) {
+      exigirCoordenacao();
+      const l = loja();
+      const f = familia(l, familiaId);
+      if (f.estadoSensivel !== "normal" && f.estadoSensivel !== "atencao")
+        return null;
+      const d = designada(l, f.id, "titular");
+      if (!d || d.status !== "aceita") return null;
+      const p = PROFISSIONAIS.find((x) => x.id === d.profissionalId);
+      if (!p) return null;
+      // ponytail: a demonstração tem duas lojas de equipe com ids diferentes;
+      // a apresentação editada na tela da equipe vem de lá, casada pelo nome.
+      const apresentacao =
+        obterLojaEquipe().profissionais.find((x) => x.nome === p.nome)
+          ?.apresentacao ?? null;
+      let fotoPath: string | null = null;
+      if (p.fotoAutorizada) {
+        // Sem storage na demonstração: a ilustração entra na memória.
+        fotoPath = `profissionais/${p.id}/foto.png`;
+        const armazenamento = criarArmazenamentoMemoria();
+        if (!(await armazenamento.ler(fotoPath))) {
+          await armazenamento.salvar(
+            fotoPath,
+            Uint8Array.from(Buffer.from(FOTO_DEMO_PNG_BASE64, "base64")),
+            "image/png",
+            true,
+          );
+        }
+      }
+      return {
+        profissionalId: p.id,
+        nome: p.nome,
+        funcao: p.funcao,
+        apresentacao,
+        fotoPath,
+      };
     },
 
     async registrarAlta(pedido) {

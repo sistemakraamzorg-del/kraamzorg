@@ -927,6 +927,23 @@ export function criarEquipeDemonstracao(
       return { id: nova.id, nova: true };
     },
 
+    async apresentacao(profissionalId) {
+      const l = exigirCoordenacao();
+      return (
+        l.profissionais.find((p) => p.id === profissionalId)?.apresentacao ??
+        null
+      );
+    },
+
+    async salvarApresentacao(profissionalId, texto) {
+      const l = exigirCoordenacao();
+      const p = l.profissionais.find((x) => x.id === profissionalId);
+      if (!p) recusar("profissional_inexistente");
+      const limpo = texto?.trim() || null;
+      if (limpo && limpo.length > 500) recusar("apresentacao_longa");
+      p.apresentacao = limpo;
+    },
+
     async listarLoginsVinculaveis(profissionalId) {
       const l = exigirCoordenacao();
       return obterLoja()

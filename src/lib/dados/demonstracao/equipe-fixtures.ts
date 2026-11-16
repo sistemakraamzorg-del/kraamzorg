@@ -76,6 +76,8 @@ export interface ProfissionalDemo {
   valorHoraCentavos: number | null;
   adicionalDeslocamentoCentavos: number;
   ativa: boolean;
+  /** Texto do card da enfermeira (0090, R6d); vazio usa o texto padrão. */
+  apresentacao?: string | null;
 }
 
 export const ID_PROFISSIONAL_SUL_1 = id(30, 1);
@@ -108,6 +110,8 @@ export const PROFISSIONAIS: ProfissionalDemo[] = [
     valorHoraCentavos: 10000,
     adicionalDeslocamentoCentavos: 0,
     ativa: true,
+    apresentacao:
+      "Enfermeira obstetra há oito anos, gosta de explicar cada cuidado com calma e de deixar a casa mais tranquila para a família.",
   },
   {
     id: ID_PROFISSIONAL_SUL_2,

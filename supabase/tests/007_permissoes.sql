@@ -1115,7 +1115,10 @@ select set_eq(
             ('api.salvar_pipeline_colunas'), ('api.pipeline_colunas_p1'),
             -- 0089 (R6c, ação 59): caixa de solicitações do suporte
             ('api.solicitacoes_suporte'), ('api.solicitacao_suporte'), ('api.abrir_solicitacao_suporte'),
-            ('api.comentar_solicitacao_suporte'), ('api.mudar_estado_solicitacao_suporte') $$,
+            ('api.comentar_solicitacao_suporte'), ('api.mudar_estado_solicitacao_suporte'),
+            -- 0090 (R6d): card da enfermeira
+            ('api.card_enfermeira'), ('api.apresentacao_profissional'),
+            ('api.salvar_apresentacao_profissional') $$,
   'authenticated executa exatamente a lista do ADR 0002 seção 6');
 
 select is_empty(

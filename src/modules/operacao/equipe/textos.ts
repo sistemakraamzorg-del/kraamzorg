@@ -190,6 +190,8 @@ const FRASES_RECUSA: Record<string, string> = {
     "Você não pode tirar de si o papel de diretoria. Peça a outra pessoa da diretoria.",
   tipo_obrigatorio: "Escreva o tipo do documento.",
   profissional_inexistente: "Não achamos esta profissional.",
+  apresentacao_longa:
+    "A apresentação passou de 500 caracteres. Encurte o texto e salve de novo.",
   documento_inexistente: "Não achamos este documento.",
   sem_arquivo: "Este documento ainda não tem arquivo anexado.",
   caminho_invalido: "Não foi possível guardar o arquivo. Tente de novo.",

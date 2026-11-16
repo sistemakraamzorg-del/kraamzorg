@@ -902,3 +902,31 @@ describe("radar, nascimento e alta (P36)", () => {
     );
   });
 });
+
+describe("card da enfermeira (0090, R6d)", () => {
+  it("devolve a titular aceita com a foto autorizada e a apresentação do cadastro", async () => {
+    const familiaId = await idDaFamilia("Margarida"); // nasceu ontem, titular Sul 1
+    const { operacao } = repos("coordenacao");
+    const titular = await operacao.titularDoCard(familiaId);
+    expect(titular?.profissionalId).toBe(SUL_1);
+    expect(titular?.fotoPath).toBe(`profissionais/${SUL_1}/foto.png`);
+    expect(titular?.apresentacao).toMatch(/Enfermeira obstetra/);
+  });
+
+  it("sem titular aceita ou com o freio puxado, não há card", async () => {
+    const { operacao } = repos("coordenacao");
+    expect(await operacao.titularDoCard(await idDaFamilia("Jasmim"))).toBeNull();
+    const familiaId = await idDaFamilia("Margarida");
+    obterLojaOperacao().familias.find(
+      (x) => x.id === familiaId,
+    )!.estadoSensivel = "bloqueio_total";
+    expect(await operacao.titularDoCard(familiaId)).toBeNull();
+  });
+
+  it("só coordenação e diretoria leem", async () => {
+    const familiaId = await idDaFamilia("Margarida");
+    await expect(
+      repos("comercial").operacao.titularDoCard(familiaId),
+    ).rejects.toBeInstanceOf(ErroRepositorio);
+  });
+});
