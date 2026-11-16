@@ -310,6 +310,9 @@ insert into matriz values
   ('public.designacao',              '{comercial,enfermeira,coordenacao,diretoria}', 'perfil'),
   ('public.visita',                  '{comercial,enfermeira,coordenacao,diretoria}', 'perfil'),
   ('public.consulta_prenatal',       '{}', 'nega'),
+  -- R6 (0077): transcrição da consulta e sugestões da extração, só por funções
+  ('public.consulta_prenatal_transcricao', '{}', 'nega'),
+  ('public.sugestao_extracao',       '{}', 'nega'),
   ('public.registro_atendimento',    '{}', 'nega'),
   ('public.registro_adendo',         '{}', 'nega'),
   ('public.anexo_audio',             '{}', 'nega'),
@@ -1024,6 +1027,8 @@ select set_eq(
             ('api.gerar_cobranca'), ('api.cobrancas'), ('api.cobranca'), ('api.dados_link_pagamento'),
             ('api.registrar_link_pagamento'), ('api.baixar_cobranca_manual'),
             ('api.prenatal_consultas'), ('api.prenatal_estado'), ('api.agendar_consulta_prenatal'),
+            ('api.prenatal_transcricao'), ('api.registrar_transcricao_prenatal'), ('api.sugestoes_extracao'),
+            ('api.registrar_sugestoes_extracao'), ('api.decidir_sugestao_extracao'),
             ('api.prenatal_abrir'), ('api.prenatal_salvar_campo'), ('api.prenatal_concluir'),
             ('api.alocacao_familia'), ('api.oferecer_designacao'), ('api.atribuir_designacao'),
             ('api.minhas_ofertas'), ('api.responder_designacao'), ('api.radar_nascimentos'),

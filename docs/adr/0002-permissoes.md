@@ -325,6 +325,15 @@ A contadora emite as notas fiscais e nada mais. Privilégio mínimo:
 - **MFA:** obrigatório (`privado.perfil_exige_mfa`, `PAPEIS_COM_MFA` no app).
 - **Telas:** Início próprio, Notas fiscais e o guia de emissão (`/notas/guia`). Sem família, cobrança, conversa, tarefas ou financeiro geral. Contadora que também tenha o papel financeiro vê como o financeiro (os papéis somam).
 
+### 10. Transcrição das reuniões e sugestões da extração (0077, R6, PRD v4.8 D-30)
+
+- **Tabelas:** `public.consulta_prenatal_transcricao` e `public.sugestao_extracao`, as duas **sem política e sem `grant`** para todos os papéis, inclusive `service_role` (matriz do teste 007: `nega`). Leitura e escrita só pelas funções abaixo.
+- **Permissão:** a da transcrição de origem. Sessão de orientação: quem conduziu e a diretoria (a mesma de `api.sessao_venda_gravacao`). Consulta pré-natal: coordenação e diretoria (a do registro assistencial). Sempre AAL2.
+- **Funções** (todas com `authenticated`, conferidas na seção 6 pelo teste 007): `api.prenatal_transcricao(consulta_id)` (leitura no log antes de devolver), `api.registrar_transcricao_prenatal(consulta_id, transcricao, origem)`, `api.sugestoes_extracao(sessao_venda_id, consulta_prenatal_id, familia_id)` (leitura no log), `api.registrar_sugestoes_extracao(...)` e `api.decidir_sugestao_extracao(sugestao_id, decisao)`. Nenhuma escreve em `consulta_prenatal`, `familia` ou `bebe`: o valor confirmado entra por `api.prenatal_salvar_campo`, como o de quem digita.
+- **Envio a terceiro:** `api.registrar_sugestoes_extracao` recusa com `parametro.transcricao_extracao_ativa` falso (padrão, L-06) e, ligada, grava no log o envio com o modelo, sem texto.
+- **Colunas ocultas no log (seção 7):** `consulta_prenatal_transcricao.transcricao`, `sugestao_extracao.valor_sugerido` e `sugestao_extracao.trecho`.
+- **Eliminação do titular:** `api.eliminar_titular` apaga as duas tabelas da família depois de `privado.eliminar_titular`.
+
 ## Consequências
 
 - Tela que precisar de uma coluna fora do `grant` ou de uma tabela sem `grant` pede função nova em `api`, com a mesma checagem de papel e AAL, entrada na seção 6 e no teste 007. Nunca se reabre `grant` direto em tabela assistencial.
