@@ -20,7 +20,7 @@
 
 begin;
 
-select plan(63);
+select plan(64);
 
 -- -----------------------------------------------------------------------------
 -- 0. Preparação
@@ -227,9 +227,12 @@ update automacao set ativa = true where id in ('followup_d1', 'followup_d3_d14')
 select ok((select qualificacao ? 'retornos_parados_em' from oportunidade where familia_id = testes.r6_fam(3)),
   'sem_interesse grava a marca retornos_parados_em');
 
--- 3 disse sem_interesse hoje; 7 é o controle, sem a marca. As duas com um dia de silêncio.
+-- 3 disse sem_interesse hoje; 7 é o controle, sem a marca; 2 tem a marca velha mas o estágio
+-- andou por outra porta (está em qualificado). As três com um dia de silêncio.
+update oportunidade set qualificacao = qualificacao || '{"retornos_parados_em": "2026-01-01T00:00:00Z"}'::jsonb
+ where familia_id = testes.r6_fam(2);
 update conversa set ultima_entrada_em = now() - interval '25 hours', ultima_saida_em = now() - interval '24 hours'
- where id in (testes.r6_conv(3), testes.r6_conv(7));
+ where id in (testes.r6_conv(2), testes.r6_conv(3), testes.r6_conv(7));
 insert into mensagem (conversa_id, direcao, enviado_por, conteudo) values
   (testes.r6_conv(7), 'entrada', 'cliente', 'Oi'), (testes.r6_conv(7), 'entrada', 'cliente', 'Tenho 30 semanas');
 do $$ begin perform privado.agendar_followup_d1(); end $$;
@@ -239,6 +242,9 @@ select is((select count(*)::integer from automacao_execucao
 select is((select count(*)::integer from automacao_execucao
            where familia_id = testes.r6_fam(7) and automacao_id = 'followup_d1' and status = 'agendada'), 1,
   'controle: o lead sem a marca recebe o primeiro retorno');
+select is((select count(*)::integer from automacao_execucao
+           where familia_id = testes.r6_fam(2) and automacao_id = 'followup_d1' and status = 'agendada'), 1,
+  'marca antiga com o P1 fora de nutricao e perdido não segura a cadência');
 
 -- cadência de 7: etapas 1 e 2 enviadas, depois a 3
 update automacao_execucao set status = 'executada', executada_em = now()

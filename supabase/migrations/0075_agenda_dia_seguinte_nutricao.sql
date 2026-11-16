@@ -31,8 +31,8 @@
 --        para perdido com motivo optou_outro_servico (de nutricao, passando por
 --        em_conversa_ia, as duas transições que a máquina já tem). Os dois
 --        cancelam os retornos agendados e gravam qualificacao.retornos_parados_em:
---        enquanto a marca existir, o motor não agenda cadência nova para a
---        família. Nenhum marco leva a nao_qualificado.
+--        com a marca e o P1 em nutricao ou perdido, o motor não agenda cadência
+--        nova para a família. Nenhum marco leva a nao_qualificado.
 --      * agente.atualizar_lead aceita as chaves fechou_com_outro e nutricao
 --        (viram marco; nutricao é para quem vai pensar ou achou caro e não para
 --        a cadência) e reabre também quem está em nutricao e volta a informar
@@ -565,7 +565,7 @@ exception
     return privado.agente_erro(sqlstate, sqlerrm);
 end;
 $$;
-comment on function agente.registrar_marco(uuid, text, text) is 'Apêndice A [v4.3]: pdf_enviado, sessao_interesse, quer_contratar (qualificacao.quer_contratar_em), proximo_contato (data ou semanas-alvo pela DPP), nao_contatar (cancela conteúdo e marketing agendados), nutricao (P1 para nutricao, sem cancelar a cadência), anotacao_comercial (texto curto, mascarado, guardado em qualificacao.anotacoes_comerciais, as 10 últimas, para o resumo do Leonardo) e, [0075, D-23], sem_interesse (P1 para nutricao, cancela follow-ups e retorno combinado; antes ia para perdido) e fechou_com_outro (a pessoa informou que fechou com outra empresa ou outra solução: P1 para perdido com motivo optou_outro_servico, de nutricao passando por em_conversa_ia; cancela follow-ups, retorno e régua). Os dois gravam qualificacao.retornos_parados_em, que impede o motor de agendar cadência nova. Nenhum marco leva a nao_qualificado. Grava evento na linha do tempo.';
+comment on function agente.registrar_marco(uuid, text, text) is 'Apêndice A [v4.3]: pdf_enviado, sessao_interesse, quer_contratar (qualificacao.quer_contratar_em), proximo_contato (data ou semanas-alvo pela DPP), nao_contatar (cancela conteúdo e marketing agendados), nutricao (P1 para nutricao, sem cancelar a cadência), anotacao_comercial (texto curto, mascarado, guardado em qualificacao.anotacoes_comerciais, as 10 últimas, para o resumo do Leonardo) e, [0075, D-23], sem_interesse (P1 para nutricao, cancela follow-ups e retorno combinado; antes ia para perdido) e fechou_com_outro (a pessoa informou que fechou com outra empresa ou outra solução: P1 para perdido com motivo optou_outro_servico, de nutricao passando por em_conversa_ia; cancela follow-ups, retorno e régua). Os dois gravam qualificacao.retornos_parados_em, que impede o motor de agendar cadência nova enquanto o P1 estiver em nutricao ou perdido. Nenhum marco leva a nao_qualificado. Grava evento na linha do tempo.';
 
 create or replace function agente.atualizar_lead(conversa_id uuid, dados jsonb) returns jsonb
   language plpgsql
@@ -918,7 +918,7 @@ comment on function agente.atualizar_lead(uuid, jsonb) is 'Apêndice A [v4.2]: c
 
 
 -- O motor da cadência (corpo da 0028). Duas diferenças: não agenda retorno para a
--- família com a marca retornos_parados_em, e leva para nutrição quem recebeu a
+-- família com a marca retornos_parados_em que continua em nutricao ou perdido, e leva para nutrição quem recebeu a
 -- cadência inteira sem responder (parametro.agente_nutricao_apos_cadencia).
 create or replace function privado.agendar_followup_d1() returns integer
   language plpgsql
@@ -967,8 +967,12 @@ begin
       and c.ultima_entrada_em <= pg_catalog.clock_timestamp() - pg_catalog.make_interval(secs => (v_cad[v_etapa] * 86400)::double precision)
       and f.mesclada_em_id is null
       -- [0075, D-23] a família disse que não quer ou que fechou com outra empresa: nenhum
-      -- retorno novo enquanto a marca existir (sai quando ela volta a conversar, em atualizar_lead)
-      and not coalesce((privado.agente_oportunidade_aberta(c.familia_id)).qualificacao ? 'retornos_parados_em', false)
+      -- retorno novo enquanto a marca existir e ela continuar em nutricao ou perdido. A marca
+      -- sai na reabertura (atualizar_lead); se o estágio andou por outra porta (reunião
+      -- marcada, equipe), a marca deixa de valer sozinha.
+      and not exists (select 1 from privado.agente_oportunidade_aberta(c.familia_id) o
+                      where o.qualificacao ? 'retornos_parados_em'
+                        and o.estagio_p2 is null and o.estagio_p1 in ('nutricao', 'perdido'))
       and not exists (select 1 from public.handoff h where h.conversa_id = c.id and h.status in ('aberto', 'assumido'))
       -- reunião marcada ou feita: a cadência antes da reunião acabou
       and not exists (select 1 from public.sessao_venda s
@@ -1022,7 +1026,7 @@ begin
   return v_n;
 end;
 $$;
-comment on function privado.agendar_followup_d1() is 'Agenda a cadência da Isadora antes da reunião (PRD 10.1, D-21): uma execução por etapa (1 em followup_d1; 2 e 3 em followup_d3_d14) para a conversa de lead sem resposta há os dias de agente_cadencia_dias, sem transferência aberta, sem reunião agendada ou realizada, fora de humano_comercial, só a etapa seguinte à última enviada neste silêncio e no máximo 2 etapas para quem nunca respondeu à abertura. [0075, D-23] Nunca agenda para a família com qualificacao.retornos_parados_em (disse sem_interesse ou fechou_com_outro e ainda não voltou a conversar) e, com parametro.agente_nutricao_apos_cadencia ligado, leva o P1 de novo, em_conversa_ia ou qualificado para nutricao quando a cadência inteira saiu neste silêncio sem resposta. Nunca executa: agente.followups_devidos consome. O nome ficou por compatibilidade. Resposta nova da família cancela o agendamento velho. Sem grant.';
+comment on function privado.agendar_followup_d1() is 'Agenda a cadência da Isadora antes da reunião (PRD 10.1, D-21): uma execução por etapa (1 em followup_d1; 2 e 3 em followup_d3_d14) para a conversa de lead sem resposta há os dias de agente_cadencia_dias, sem transferência aberta, sem reunião agendada ou realizada, fora de humano_comercial, só a etapa seguinte à última enviada neste silêncio e no máximo 2 etapas para quem nunca respondeu à abertura. [0075, D-23] Nunca agenda para a família com qualificacao.retornos_parados_em (disse sem_interesse ou fechou_com_outro) enquanto o P1 estiver em nutricao ou perdido e, com parametro.agente_nutricao_apos_cadencia ligado, leva o P1 de novo, em_conversa_ia ou qualificado para nutricao quando a cadência inteira saiu neste silêncio sem resposta. Nunca executa: agente.followups_devidos consome. O nome ficou por compatibilidade. Resposta nova da família cancela o agendamento velho. Sem grant.';
 
 
 -- =============================================================================
