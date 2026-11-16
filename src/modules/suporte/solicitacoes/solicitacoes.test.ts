@@ -14,15 +14,21 @@ import type { SessaoUsuario } from "@/lib/auth/tipos";
 import { USUARIOS } from "@/lib/dados/demonstracao/fixtures";
 import { obterLoja, reiniciarLoja } from "@/lib/dados/demonstracao/loja";
 import {
-  listarNotificacoes,
+  notificacoesDemoParaTestes,
   reiniciarNotificacoesDemoParaTestes,
 } from "@/modules/mensageria/notificacoes/central";
+import type { NotificacaoInterna } from "@/modules/mensageria/notificacoes/tipos";
 import {
   abrirSolicitacaoAction,
   comentarSolicitacaoAction,
   mudarEstadoSolicitacaoAction,
 } from "./acoes";
 import { reiniciarSolicitacoesDemoParaTestes } from "./demonstracao";
+
+// A central da R6b (central.ts) troca a lista crua por lerCentral, que filtra
+// por quem está logado; aqui o teste confere o que foi gravado, com papel e destino.
+const listarNotificacoes = async (): Promise<NotificacaoInterna[]> =>
+  notificacoesDemoParaTestes();
 import {
   decidirMudanca,
   destinoDoAviso,
