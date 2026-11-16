@@ -126,7 +126,12 @@ pnpm test -- --maxWorkers=2
 ```
 
 - pgTAP: `supabase/tests/075_agenda_dia_seguinte_nutricao.sql` (64 asserções; a parte 5 cobre a marca, o motor sem retorno depois de `sem_interesse` com um lead de controle e um com a marca velha fora de nutrição, a cadência inteira com o parâmetro desligado e ligado, a chave `nutricao`, a reabertura e o lembrete nulo) **escrito, não rodado**. Atenção ao rodar: `028_agenda_isadora.sql` leva duas famílias de teste até o fim da cadência e, com o parâmetro ligado, elas passam a `nutricao`; nenhuma asserção de lá lê o estágio delas depois disso, mas isso foi conferido por leitura. `013_agente_parte1.sql` (lista de funções do `n8n_agente` e `sem_interesse`) e `028_agenda_isadora.sql` (parâmetros e a opção do limite, que dependia da hora do relógio) foram ajustados e também **não foram rodados**.
-- Suíte inteira (`pnpm test -- --maxWorkers=2`), em 16/11 com as outras frentes rodando na mesma máquina (carga acima de 80): os arquivos desta frente passam; as falhas são estouro do limite de 5 segundos em arquivos que esta frente não tocou (contrato, PDF, tarefas, instrumentos) e mudam de uma rodada para outra. Com o limite alargado (`pnpm vitest run --maxWorkers=2 --testTimeout=60000 --hookTimeout=60000`) a suíte inteira passa: 258 arquivos e 3612 testes, 80 pulados, nenhuma falha.
+- Rodada da revisão, 16/11, com as outras frentes rodando na mesma máquina (carga entre 60 e 200):
+  - `pnpm typecheck`: limpo. `pnpm lint`: 0 erros, 2 avisos em arquivos que esta frente não tocou (`rotina.test.ts`, `operacao/equipe/acoes.ts`).
+  - `pnpm test -- --maxWorkers=2`: 251 arquivos passam e 7 falham, 3595 testes passam e 17 falham, 80 pulados. As 17 falhas são estouro do limite de 5 segundos em arquivos que esta frente não tocou (contrato, pedido, folha de perda do pipeline, entre outros).
+  - Com o limite alargado (`pnpm vitest run --maxWorkers=2 --testTimeout=60000 --hookTimeout=60000`): 257 arquivos passam e 1 falha, 3611 testes passam e 1 falha (`src/modules/operacao/portal/portal-offline.test.tsx`, que esta frente não tocou). Esse arquivo rodado sozinho passa: 6 de 6.
+  - `node --test n8n/build.test.mjs n8n/fluxo-4.test.mjs n8n/fluxo-4-equipe.test.mjs`: 479 testes, 478 passam, 0 falham, 1 pulado.
+  - `node --test n8n/fluxo-3.test.mjs`: uma falha na primeira rodada, o teste de tempo SEG-BANCO-01 (1183 ms contra o limite de 1000 ms, com a máquina carregada); rodado sozinho, passa.
 - Roteiro local da Isadora (`tests/agente/local`): **não rodado** (precisa do Postgres local). O preparo passou a usar 23:59 como hora do lembrete; C28 ("Sem interesse") não afirma estágio.
 
 Roteiro manual, em demonstração (`pnpm dev:demo`):
