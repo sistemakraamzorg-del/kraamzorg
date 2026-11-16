@@ -88,6 +88,12 @@ Para a cliente:
 
 pgTAP: `supabase/tests/073_operacao_revisao2.sql` **escrito, não rodado**; `008_seed.sql` e `021_prenatal_nascimento.sql` ajustados, **não rodados**.
 
+## Resultado dos testes
+
+- `pnpm typecheck`: limpo. `pnpm lint`: 0 erros e 2 avisos, em arquivos que esta frente não tocou (`rotina.test.ts` e `equipe/acoes.ts`). `gitleaks detect`: nenhum vazamento.
+- `pnpm test -- --maxWorkers=2` no commit `078b62b`: 260 arquivos, 3642 testes passaram, 80 pulados, nenhuma falha.
+- Depois do último commit de código (navegação, faixa do pré-natal e e2e), a suíte inteira foi rodada de novo com a máquina saturada pelas outras frentes (carga média perto de 95): 12 e depois 29 testes estouraram o tempo de 5 s, todos em arquivos que esta frente não tocou (PDF, contrato, instrumentos, tarefas) e diferentes a cada rodada. Uma amostra deles passou inteira com o tempo limite maior. Os arquivos tocados passam. **Rodar a suíte de novo com a máquina livre antes de juntar os branches.**
+
 ## Comandos para testar
 
 ```bash
