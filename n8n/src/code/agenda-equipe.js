@@ -2,9 +2,11 @@
 // agenda da Isadora, chamada pelo servidor do app para a tela "Agenda da
 // Edilaine" em Sessões de venda: a equipe vê os horários livres da Edilaine e
 // marca a reunião inicial à mão, com Google Meet, mesmo com a Isadora
-// desligada. As regras de horário são as de `agenda.js` (faixas, bloco,
-// antecedência, intervalo e ocupado do Google), com os parâmetros de
-// `agente.parametros_agenda()`; nada de horário mora aqui.
+// desligada. As regras de horário são as de `agenda.js` (faixas, bloco, hora
+// mínima, intervalo e ocupado do Google), com os parâmetros de
+// `agente.parametros_agenda()`; nada de horário mora aqui. [v4.8, D-22] A
+// antecedência em dias é só da Isadora: a equipe vê e marca também os horários
+// de hoje que ainda não passaram, porque o mesmo dia é exceção feita à mão.
 //
 // Três operações (corpo do webhook):
 //   horarios  { de, ate } (AAAA-MM-DD, no máximo 14 dias): os blocos livres;
@@ -116,12 +118,14 @@ export function prepararConsultaEquipe(estado, { calendarios }) {
   return lista.map((calendarId) => ({ calendar_id: calendarId, ...janela, estado: proximoEstado }));
 }
 
-// Blocos livres de agora até `ateMs`, pela mesma regra da Isadora.
+// Blocos livres de agora até `ateMs`: a regra da Isadora, sem a antecedência
+// em dias.
 function livresAte(parametros, agoraMs, ateMs, ocupados) {
   return horariosLivres({
     faixas: parametros?.faixas,
     blocoMinutos: parametros?.bloco_minutos,
-    antecedenciaHoras: parametros?.antecedencia_horas,
+    antecedenciaDias: 0,
+    horaMinima: parametros?.hora_minima,
     intervaloMinutos: parametros?.intervalo_minutos,
     janelaDias: Math.max(0, Math.ceil((ateMs - agoraMs) / UM_DIA_MS)),
     agoraMs,
@@ -131,8 +135,8 @@ function livresAte(parametros, agoraMs, ateMs, ocupados) {
 
 // Nó "Calcular Horários": itens do Google (ocupados, ou erro).
 //   horarios: responde a lista;
-//   marcar: o horário pedido tem de ser um bloco da faixa, fora da
-//   antecedência e livre agora; senão, recusa sem criar nada.
+//   marcar: o horário pedido tem de ser um bloco da faixa, ainda no futuro
+//   e livre agora; senão, recusa sem criar nada.
 export function calcularEquipe(estado, itens) {
   const lista = Array.isArray(itens) ? itens : [];
   const falha = lista.find((item) => item && (item.error !== undefined || item.calendar_id !== undefined));

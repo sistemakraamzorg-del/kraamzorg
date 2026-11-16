@@ -34,7 +34,8 @@ const PARAMETROS = {
     sex: [['09:00', '12:00'], ['14:00', '18:00']],
   },
   periodos: {},
-  antecedencia_horas: 24,
+  antecedencia_dias: 1,
+  hora_minima: '09:00',
   intervalo_minutos: 0,
   janela_dias: 14,
   titulo_evento: 'Reunião inicial Kraamzorg',
@@ -78,7 +79,9 @@ describe('fluxo 4 · entrada C, agenda da equipe', () => {
     const resposta = chamar({ operacao: 'horarios', de: '2026-10-01', ate: '2026-10-02' });
     assert.equal(resposta.ok, true);
     const textos = resposta.horarios.map((h) => h.texto);
-    assert.equal(textos[0], 'sexta, 02/10, às 15h', 'antes das 15h de sexta ainda está dentro das 24 horas');
+    // [v4.8, D-22] a antecedência em dias é só da Isadora: a equipe vê os horários de hoje que ainda não passaram
+    assert.equal(textos[0], 'quinta, 01/10, às 15h30', 'hoje, depois de agora (15h)');
+    assert.ok(textos.includes('sexta, 02/10, às 9h'), 'o dia seguinte inteiro, a partir da hora mínima');
     assert.ok(!textos.includes('sexta, 02/10, às 16h') && !textos.includes('sexta, 02/10, às 16h30'), 'ocupado não aparece');
     assert.ok(textos.includes('sexta, 02/10, às 17h30'));
     assert.ok(!JSON.stringify(resposta).includes(CALENDARIO), 'o id do calendário não sai');
@@ -114,7 +117,7 @@ describe('fluxo 4 · entrada C, agenda da equipe', () => {
     assert.ok(ops.indexOf('livre-ocupado') < ops.indexOf('criar'), 'consulta antes de criar');
   });
 
-  test('marcar: horário ocupado, fora da faixa ou dentro da antecedência não cria nada', async () => {
+  test('marcar: horário ocupado, fora da faixa ou que já passou não cria nada', async () => {
     const fluxo = await fluxo4();
     const { calendario, chamar } = ambiente(fluxo);
     calendario.ocupar(CALENDARIO, '2026-10-05T10:00:00-03:00', '2026-10-05T10:30:00-03:00');
@@ -122,8 +125,16 @@ describe('fluxo 4 · entrada C, agenda da equipe', () => {
     assert.deepEqual(pedir('2026-10-05T10:00:00-03:00'), { ok: false, erro: 'horario_ocupado' });
     assert.deepEqual(pedir('2026-10-05T12:30:00-03:00'), { ok: false, erro: 'horario_ocupado' }, 'fora da faixa');
     assert.deepEqual(pedir('2026-10-05T10:10:00-03:00'), { ok: false, erro: 'horario_ocupado' }, 'fora do bloco');
-    assert.deepEqual(pedir('2026-10-02T09:00:00-03:00'), { ok: false, erro: 'horario_ocupado' }, 'antecedência');
+    assert.deepEqual(pedir('2026-10-01T14:30:00-03:00'), { ok: false, erro: 'horario_ocupado' }, 'horário de hoje que já passou');
     assert.equal(calendario.chamadasDe('criar').length, 0);
+  });
+
+  test('[v4.8, D-22] marcar para o mesmo dia é da equipe: horário de hoje ainda livre cria o evento', async () => {
+    const fluxo = await fluxo4();
+    const { calendario, chamar } = ambiente(fluxo);
+    const resposta = chamar({ operacao: 'marcar', pedido_id: PEDIDO, inicio: '2026-10-01T16:00:00-03:00', email: 'familia@exemplo.invalid' });
+    assert.equal(resposta.ok, true, JSON.stringify(resposta));
+    assert.equal(calendario.chamadasDe('criar').length, 1);
   });
 
   test('marcar: o mesmo pedido duas vezes não cria dois eventos', async () => {

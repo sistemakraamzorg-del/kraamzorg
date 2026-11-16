@@ -634,12 +634,46 @@ export function compararSessaoComEvento(sessao, leitura) {
 // Nó "Concluir": ponto único de saída. Decide se ainda falta abrir a consulta
 // à equipe, avisar o grupo ou marcar a consulta como notificada; só então
 // responde. O nó é revisitado depois de cada um desses passos.
+//
+// [v4.8, D-22] Reunião criada ou remarcada: depois do aviso ao grupo, o fluxo
+// pede ao banco o aviso à coordenadora (`agente.aviso_coordenacao_reuniao`) e o
+// envia ao WhatsApp dela. Sem telefone ou sem texto no banco, esse passo não
+// envia nada e a resposta segue igual. `aviso_da_vez` é o que o nó de envio lê.
 export function concluirAgenda(estado, { textos = {} } = {}) {
   let saida = 'resposta';
+  let avisoDaVez = null;
   if (estado.abrir_consulta && !estado.consulta_aberta) saida = 'consulta';
-  else if (estado.aviso && !estado.aviso_enviado) saida = 'aviso';
-  else if (estado.consulta_id && estado.aviso_enviado && !estado.consulta_notificada) saida = 'notificada';
-  return comMarca({ ...estado, saida, consulta_params: saida === 'consulta' ? parametrosDaConsulta(estado.abrir_consulta, textos) : null });
+  else if (estado.aviso && !estado.aviso_enviado) {
+    saida = 'aviso';
+    avisoDaVez = { ...estado.aviso, para: 'grupo' };
+  } else if (REUNIAO_CONFIRMADA.includes(estado.resultado?.estado) && !estado.coordenacao_consultada) saida = 'coordenacao';
+  else if (estado.aviso_coordenacao && !estado.aviso_coordenacao_enviado) {
+    saida = 'aviso';
+    avisoDaVez = { ...estado.aviso_coordenacao, para: 'coordenacao' };
+  } else if (estado.consulta_id && estado.aviso_enviado && !estado.consulta_notificada) saida = 'notificada';
+  return comMarca({
+    ...estado,
+    saida,
+    aviso_da_vez: avisoDaVez,
+    consulta_params: saida === 'consulta' ? parametrosDaConsulta(estado.abrir_consulta, textos) : null,
+  });
+}
+
+const REUNIAO_CONFIRMADA = ['criada', 'remarcada'];
+
+// Depois de `agente.aviso_coordenacao_reuniao`. O banco devolve o telefone da
+// coordenadora (`coordenacao_clinica_telefone`, E.164) e o texto pronto; a
+// UAZAPI recebe só os dígitos. Telefone vazio, texto ausente ou banco fora:
+// nenhum aviso direto, e nada mais muda (o aviso ao grupo já saiu).
+export function lerAvisoCoordenacao(estado, resposta) {
+  const aviso = resultadoDoBanco(resposta);
+  const numero = String(aviso?.telefone ?? '').replace(/\D/g, '');
+  const texto = textoLimpo(aviso?.mensagem);
+  return comMarca({
+    ...estado,
+    coordenacao_consultada: true,
+    aviso_coordenacao: aviso?.ok === true && numero && texto ? { jid: numero, texto } : null,
+  });
 }
 
 // Argumentos de `agente.registrar_consulta_equipe`: tipo, pergunta e a
@@ -680,10 +714,15 @@ export function lerConsultaAberta(estado, resposta) {
   });
 }
 
-// Depois do envio do aviso ao grupo (UAZAPI). Aviso interno: não passa por
-// `agente.pode_enviar`. Falha do aviso não desfaz a reunião nem a consulta.
+// Depois do envio de um aviso interno (UAZAPI), ao grupo ou à coordenadora.
+// Aviso interno: não passa por `agente.pode_enviar`. Falha do aviso não desfaz
+// a reunião nem a consulta.
 export function lerAvisoEnviado(estado, resposta) {
-  return comMarca({ ...estado, aviso_enviado: true, aviso_saiu: !falhouChamada(resposta) });
+  const saiu = !falhouChamada(resposta);
+  if (estado.aviso_da_vez?.para === 'coordenacao') {
+    return comMarca({ ...estado, aviso_coordenacao_enviado: true, aviso_coordenacao_saiu: saiu });
+  }
+  return comMarca({ ...estado, aviso_enviado: true, aviso_saiu: saiu });
 }
 
 export function lerConsultaNotificada(estado) {

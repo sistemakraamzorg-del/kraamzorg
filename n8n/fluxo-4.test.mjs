@@ -25,7 +25,17 @@ import { simularFluxo } from './src/lib/simulador.mjs';
 import { criarCalendarioSimulado } from './src/lib/calendario-simulado.mjs';
 import { executarTodosOsValidadoresEstruturais, codeCompila } from './src/lib/validadores.mjs';
 import { NOS, ENTRADAS } from './src/fluxo-4-agenda-isadora.mjs';
-import { descreverHorario, textoDoHorario, idEventoDaOpcao, lerPreferencia, conferirEmails } from './src/code/agenda.js';
+import {
+  descreverHorario,
+  textoDoHorario,
+  idEventoDaOpcao,
+  lerPreferencia,
+  conferirEmails,
+  horariosLivres,
+  calcularOpcoes,
+  diasDeAntecedencia,
+  janelaDeConsulta,
+} from './src/code/agenda.js';
 import { conferirAgenda } from './src/code/agenda-validador.js';
 import { validarResposta } from './src/code/validar-resposta.js';
 
@@ -53,7 +63,8 @@ const PARAMETROS = {
     sab: [['09:00', '12:00']],
   },
   periodos: {},
-  antecedencia_horas: 23,
+  antecedencia_dias: 1,
+  hora_minima: '09:00',
   intervalo_minutos: 0,
   janela_dias: 14,
   titulo_evento: 'Reunião inicial Kraamzorg',
@@ -110,7 +121,8 @@ function criarBanco(opcoes = {}) {
     if (opcao.descartada) return { ok: false, erro: 'descartada' };
     if (Date.now() > opcao.valida_ate) return { ok: false, erro: 'expirada' };
     if (opcao.inicio <= Date.now()) return { ok: false, erro: 'expirada' };
-    if (opcao.inicio < opcao.consultada_em + parametros.antecedencia_horas * HORA) return { ok: false, erro: 'antecedencia' };
+    // [v4.8, D-22] como no banco: a data da opção é pelo menos o dia seguinte ao da consulta
+    if (fimDoDia(opcao.inicio) < fimDoDia(opcao.consultada_em) + (parametros.antecedencia_dias ?? 1) * DIA) return { ok: false, erro: 'antecedencia' };
     return { ok: true, opcao };
   };
 
@@ -195,6 +207,10 @@ function criarBanco(opcoes = {}) {
       };
     },
     fechar_consulta: () => ({ ok: true }),
+    aviso_coordenacao_reuniao: () => {
+      const telefone = opcoes.telefoneCoordenacao ?? '';
+      return { ok: true, telefone: telefone || null, mensagem: estado.sessao ? `[aviso à coordenadora: ${textoDoHorario(estado.sessao.inicio)}]` : null, aprovada: false };
+    },
     sincronizar_reuniao: (sessaoId, inicio, fim, status, link) => {
       estado.sincronizacoes ??= [];
       estado.sincronizacoes.push({ sessaoId, inicio, fim, status, link });
@@ -299,11 +315,11 @@ describe('regra: a família demonstrou interesse na reunião', () => {
     assert.equal(ambiente.calendario.chamadasDe('criar').length, 0, 'sugerir não cria nada');
 
     const [primeira, segunda] = resposta.opcoes;
-    assert.equal(primeira.texto, 'sexta, 02/10, às 14h', 'a primeira é a mais cedo depois da antecedência mínima');
-    assert.equal(segunda.texto, 'sábado, 03/10, às 9h', 'a segunda vem de outro dia e de outro turno');
+    assert.equal(primeira.texto, 'sexta, 02/10, às 9h', 'a primeira é a mais cedo do dia seguinte, a partir da hora mínima');
+    assert.equal(segunda.texto, 'segunda, 05/10, às 14h', 'a segunda vem de outro dia e de outro turno');
     for (const opcao of resposta.opcoes) {
       const inicio = ambiente.banco.estado.opcoes.get(opcao.id_opcao);
-      assert.ok(inicio.inicio - AGORA >= 23 * HORA, 'antecedência mínima do parâmetro');
+      assert.ok(inicio.inicio >= Date.parse('2026-10-02T00:00:00-03:00'), 'nunca no mesmo dia (D-22)');
       assert.equal(inicio.fim - inicio.inicio, 30 * 60000, 'bloco de 30 minutos do parâmetro');
     }
     assert.equal(ambiente.banco.chamadas('registrar_opcoes_horario').length, 1, 'as opções ficam gravadas com a data do dia');
@@ -312,12 +328,12 @@ describe('regra: a família demonstrou interesse na reunião', () => {
   test('horário ocupado na agenda nunca é oferecido', async () => {
     const fluxo = await fluxo4();
     const ambiente = criarAmbiente(fluxo);
-    ocupar(ambiente, Date.parse('2026-10-02T14:00:00-03:00'));
-    ocupar(ambiente, Date.parse('2026-10-03T09:00:00-03:00'));
+    ocupar(ambiente, Date.parse('2026-10-02T09:00:00-03:00'));
+    ocupar(ambiente, Date.parse('2026-10-05T14:00:00-03:00'));
     const { resposta } = sugerir(fluxo, ambiente);
     const textos = resposta.opcoes.map((o) => o.texto);
-    assert.ok(!textos.includes('sexta, 02/10, às 14h'));
-    assert.ok(!textos.includes('sábado, 03/10, às 9h'));
+    assert.ok(!textos.includes('sexta, 02/10, às 9h'));
+    assert.ok(!textos.includes('segunda, 05/10, às 14h'));
     assert.equal(resposta.opcoes.length, 2);
   });
 
@@ -392,7 +408,7 @@ describe('regra: a família escolheu uma opção no mesmo dia', () => {
     const ambiente = criarAmbiente(fluxo);
     const { resposta: opcoes } = sugerir(fluxo, ambiente);
     avancar(30 * 60000);
-    ocupar(ambiente, Date.parse('2026-10-02T14:00:00-03:00'));
+    ocupar(ambiente, Date.parse('2026-10-02T09:00:00-03:00'));
 
     const { resposta } = conferir(fluxo, ambiente, opcoes.opcoes[0].id_opcao);
     assert.equal(resposta.estado, 'ocupado');
@@ -411,7 +427,7 @@ describe('regra: a família escolheu uma opção no mesmo dia', () => {
     const { resposta: opcoes } = sugerir(fluxo, ambiente);
     avancar(10 * 60000);
     conferir(fluxo, ambiente, opcoes.opcoes[0].id_opcao);
-    ocupar(ambiente, Date.parse('2026-10-02T14:00:00-03:00'));
+    ocupar(ambiente, Date.parse('2026-10-02T09:00:00-03:00'));
 
     const { resposta } = agendar(fluxo, ambiente, opcoes.opcoes[0].id_opcao);
     assert.notEqual(resposta.estado, 'criada');
@@ -786,6 +802,100 @@ describe('remarcar, cancelar e a véspera', () => {
 // ---------------------------------------------------------------------------
 // Validador da resposta: itens 9 e 10 do 11.11 (funções puras)
 // ---------------------------------------------------------------------------
+
+describe('[v4.8, D-22] dia seguinte, hora mínima e aviso à coordenadora', () => {
+  relogioFalso();
+  const TELEFONE = '+5500900000000';
+  const base = { faixas: PARAMETROS.faixas, blocoMinutos: 30, intervaloMinutos: 0, janelaDias: 14, ocupados: [] };
+  const primeiro = (agora, extra = {}) => textoDoHorario(horariosLivres({ ...base, antecedenciaDias: 1, horaMinima: '09:00', agoraMs: Date.parse(agora), ...extra })[0]);
+
+  test('a Isadora nunca oferece horário para hoje, nem de manhã cedo nem perto da meia-noite', () => {
+    assert.equal(primeiro('2026-10-01T07:00:00-03:00'), 'sexta, 02/10, às 9h', 'quinta cedo, com a quinta inteira livre: só sexta');
+    assert.equal(primeiro('2026-10-01T23:50:00-03:00'), 'sexta, 02/10, às 9h', 'quinta às 23h50: sexta ainda é o dia seguinte');
+    assert.equal(primeiro('2026-10-02T00:10:00-03:00'), 'sábado, 03/10, às 9h', 'virou o dia em São Paulo: sexta passou a ser hoje');
+    // 02h UTC de sexta ainda é quinta, 23h, em São Paulo: quem decide o dia é o fuso da agenda
+    assert.equal(primeiro('2026-10-02T02:00:00Z'), 'sexta, 02/10, às 9h');
+  });
+
+  test('antecedência ausente, zero ou inválida conta como 1 dia para a Isadora', () => {
+    for (const valor of [undefined, null, 0, -3, 'x']) assert.equal(diasDeAntecedencia({ antecedencia_dias: valor }), 1);
+    assert.equal(diasDeAntecedencia({ antecedencia_dias: 2 }), 2);
+    const { opcoes } = calcularOpcoes({ parametros: { ...PARAMETROS, antecedencia_dias: 0 }, ocupados: [], preferenciaTexto: '', agora: new Date(AGORA).toISOString() });
+    assert.equal(opcoes[0].texto, 'sexta, 02/10, às 9h');
+    const comDois = calcularOpcoes({ parametros: { ...PARAMETROS, antecedencia_dias: 2 }, ocupados: [], preferenciaTexto: '', agora: new Date(AGORA).toISOString() });
+    assert.equal(comDois.opcoes[0].texto, 'sábado, 03/10, às 9h');
+  });
+
+  test('nenhuma opção começa antes da hora mínima, qualquer que seja a faixa cadastrada', () => {
+    const faixas = { sex: [['07:00', '10:00']] };
+    const livres = horariosLivres({ ...base, faixas, antecedenciaDias: 1, horaMinima: '09:00', agoraMs: AGORA }).map(textoDoHorario);
+    assert.deepEqual(livres.slice(0, 2), ['sexta, 02/10, às 9h', 'sexta, 02/10, às 9h30']);
+    assert.ok(!livres.some((t) => /às [78]h/.test(t)));
+    assert.equal(primeiro('2026-10-01T15:00:00-03:00', { faixas, horaMinima: undefined }), 'sexta, 02/10, às 7h', 'sem o parâmetro, vale a faixa');
+  });
+
+  test('a família pede para hoje: nenhuma opção de hoje é oferecida nem gravada', async () => {
+    const fluxo = await fluxo4();
+    const ambiente = criarAmbiente(fluxo);
+    const { resposta } = sugerir(fluxo, ambiente, 'hoje às 16h');
+    assert.notEqual(resposta.estado, 'opcoes');
+    assert.equal(ambiente.banco.estado.opcoes.size, 0);
+    assert.equal(ambiente.calendario.chamadasDe('criar').length, 0);
+  });
+
+  test('a janela consultada no Google começa no dia seguinte', () => {
+    const janela = janelaDeConsulta(PARAMETROS, new Date(AGORA).toISOString());
+    assert.equal(janela.time_min, '2026-10-02T00:00:00-03:00');
+  });
+
+  async function marcar(opcoesAmbiente) {
+    const fluxo = await fluxo4();
+    const ambiente = criarAmbiente(fluxo, opcoesAmbiente);
+    const { resposta: opcoes } = sugerir(fluxo, ambiente);
+    conferir(fluxo, ambiente, opcoes.opcoes[0].id_opcao);
+    const { resposta } = agendar(fluxo, ambiente, opcoes.opcoes[0].id_opcao);
+    return { fluxo, ambiente, resposta, opcoes };
+  }
+
+  test('reunião confirmada: o grupo é avisado e a coordenadora recebe o aviso no WhatsApp dela', async () => {
+    const { ambiente, resposta } = await marcar({ telefoneCoordenacao: TELEFONE });
+    assert.equal(resposta.estado, 'criada');
+    assert.equal(ambiente.avisos.length, 2);
+    assert.equal(ambiente.avisos[0].number, GRUPO);
+    assert.equal(ambiente.avisos[1].number, '5500900000000', 'só os dígitos do telefone do parâmetro');
+    assert.match(ambiente.avisos[1].text, /sexta, 02\/10, às 9h/);
+    assert.deepEqual(ambiente.banco.chamadas('aviso_coordenacao_reuniao')[0].argumentos, [CONVERSA], 'o conversa_id vem do estado do fluxo');
+    assert.ok(!JSON.stringify(resposta).includes('5500900000000'), 'o telefone não volta para o modelo');
+  });
+
+  test('telefone da coordenadora vazio: só o grupo é avisado e a reunião é confirmada igual', async () => {
+    const { ambiente, resposta } = await marcar({});
+    assert.equal(resposta.estado, 'criada');
+    assert.equal(ambiente.avisos.length, 1);
+    assert.equal(ambiente.avisos[0].number, GRUPO);
+    assert.equal(ambiente.banco.chamadas('aviso_coordenacao_reuniao').length, 1);
+  });
+
+  test('banco fora na hora do aviso à coordenadora: a reunião continua confirmada', async () => {
+    const { ambiente, resposta } = await marcar({ telefoneCoordenacao: TELEFONE, falhas: new Set(['aviso_coordenacao_reuniao']) });
+    assert.equal(resposta.estado, 'criada');
+    assert.equal(ambiente.avisos.length, 1);
+    assert.equal(ambiente.banco.estado.sessao.status, 'agendada');
+  });
+
+  test('reunião remarcada pela Isadora também avisa a coordenadora; consulta sem reunião não avisa', async () => {
+    const { fluxo, ambiente } = await marcar({ telefoneCoordenacao: TELEFONE });
+    const antes = ambiente.avisos.length;
+    const { resposta: novas } = sugerir(fluxo, ambiente, 'terça');
+    assert.equal(ambiente.avisos.length, antes, 'sugerir horário não avisa ninguém');
+    conferir(fluxo, ambiente, novas.opcoes[0].id_opcao);
+    const { resposta } = chamarFerramenta(fluxo, ambiente, { operacao: 'remarcar', id_opcao: novas.opcoes[0].id_opcao });
+    assert.equal(resposta.estado, 'remarcada');
+    assert.equal(ambiente.avisos.length, antes + 1);
+    assert.equal(ambiente.avisos.at(-1).number, '5500900000000');
+    assert.match(ambiente.avisos.at(-1).text, /terça/);
+  });
+});
 
 describe('validador da resposta · agenda (itens 9 e 10)', () => {
   const listas = {
