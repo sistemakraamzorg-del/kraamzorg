@@ -1096,7 +1096,9 @@ select set_eq(
             ('api.minhas_preferencias_notificacao'), ('api.definir_preferencia_notificacao'),
             ('api.respostas_pos_venda'),
             -- 0071b (R6, pipeline) e 0072b (R6, nomes)
-            ('api.pipeline_colunas'), ('api.pipeline_pendencias'), ('api.nomes_de_clientes') $$,
+            ('api.pipeline_colunas'), ('api.pipeline_pendencias'), ('api.nomes_de_clientes'),
+            -- 0085 (R6c, ação 10): editor de colunas dos quadros de vendas
+            ('api.salvar_pipeline_colunas'), ('api.pipeline_colunas_p1') $$,
   'authenticated executa exatamente a lista do ADR 0002 seção 6');
 
 select is_empty(
