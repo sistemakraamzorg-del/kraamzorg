@@ -153,8 +153,8 @@ export function BotaoCardEnfermeira({ card }: { card: CardEnfermeira }) {
           ) : null}
           {semFoto ? (
             <p className="text-apoio text-texto-2">
-              Sem foto autorizada, o card leva o logo da Kraamzorg. A foto entra
-              quando a enfermeira autoriza, em Portal da família.
+              Sem foto autorizada da enfermeira, o card leva o logo da
+              Kraamzorg.
             </p>
           ) : null}
           {erro ? <FaixaAlerta variante="erro" titulo={erro} /> : null}

@@ -210,7 +210,7 @@ function BlocoDesignacao({
             O card com a foto e a apresentação dela, para mandar à família no
             WhatsApp.
           </p>
-          <BotaoCardEnfermeira card={card} />
+          <BotaoCardEnfermeira key={card.profissionalId} card={card} />
         </div>
       ) : null}
       {passo === "aguarda_nascimento" ? (

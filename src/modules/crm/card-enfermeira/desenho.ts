@@ -185,7 +185,8 @@ export function desenharCard(
     (t) =>
       Math.floor((APRESENTACAO.base - APRESENTACAO.topo) / alturaLinha(t)) + 1,
     28,
-    20,
+    // 18 px no mínimo: os 500 caracteres do cadastro cabem sem corte.
+    18,
     (t, l) => {
       ctx.font = `400 ${t}px ${fontes.corpo}`;
       return ctx.measureText(l).width;

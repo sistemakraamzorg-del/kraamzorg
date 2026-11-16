@@ -20,6 +20,8 @@ export interface TextosCard {
 }
 
 export interface CardEnfermeira {
+  /** Chave do botão: trocar a titular monta o card do zero (foto inclusive). */
+  profissionalId: string;
   nome: string;
   formacao: string;
   apresentacao: string;
@@ -68,6 +70,7 @@ export function montarCard(
 ): CardEnfermeira | null {
   if (!titular || !textos || !titular.nome.trim()) return null;
   return {
+    profissionalId: titular.profissionalId,
     nome: titular.nome.trim(),
     formacao: ROTULO_FUNCAO[titular.funcao] ?? "",
     apresentacao: titular.apresentacao?.trim() || textos.apresentacaoPadrao,

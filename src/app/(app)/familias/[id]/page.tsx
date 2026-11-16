@@ -335,7 +335,10 @@ export default async function PaginaFicha({
               />
             ) : null}
             {cardEnfermeira ? (
-              <BotaoCardEnfermeira card={cardEnfermeira} />
+              <BotaoCardEnfermeira
+                key={cardEnfermeira.profissionalId}
+                card={cardEnfermeira}
+              />
             ) : null}
             <PainelEquipe />
             <PainelPessoas pessoas={ficha.pessoas} semTom={semTom} />
