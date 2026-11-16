@@ -57,8 +57,10 @@ const FRASE_ERRO: Record<string, string> = {
 
 /**
  * Agenda da Edilaine (docs/sessoes/agenda-edilaine.md): os horários livres
- * da reunião inicial, semana a semana, com a mesma regra que a Isadora usa
- * (faixas, antecedência e o que está ocupado no Google Agenda dela). O
+ * da reunião inicial, semana a semana, com as faixas e o que está ocupado no
+ * Google Agenda dela. [v4.8, D-22] A Isadora só oferece a partir do dia
+ * seguinte; aqui a equipe vê também os horários de hoje que ainda não
+ * passaram, porque marcar para o mesmo dia é exceção feita à mão. O
  * comercial e a diretoria tocam num horário, escolhem a família e o e-mail do
  * convite e marcam com Google Meet. Lista por dia com botões grandes (celular
  * primeiro). A URL leva só datas e ids, nunca nome de família.
@@ -175,7 +177,7 @@ export default async function PaginaAgendaEdilaine({
       {voltar}
       <CabecalhoTela
         titulo="Agenda da Edilaine"
-        subtitulo="Horários livres para a reunião inicial, com a mesma regra da Isadora."
+        subtitulo="Horários livres para a reunião inicial. A Isadora só oferece a partir do dia seguinte; aqui a equipe também marca para hoje."
       />
 
       {escolhido ? (

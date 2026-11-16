@@ -118,6 +118,8 @@ export const NOS = {
   lerConsulta: 'Ler Consulta à Equipe',
   avisarGrupo: 'Avisar Grupo',
   lerAviso: 'Ler Aviso do Grupo',
+  avisoCoordenacao: 'Aviso à Coordenadora',
+  lerAvisoCoordenacao: 'Ler Aviso à Coordenadora',
   fecharConsulta: 'Fechar Consulta',
   lerConsultaNotificada: 'Ler Consulta Notificada',
   resposta: 'Resposta da Ferramenta',
@@ -137,7 +139,7 @@ export const PROXIMOS_DA_CONSULTA = ['gravar_opcoes', 'livre', 'ocupado', 'concl
 export const ROTAS_DA_CONFERENCIA = ['concluir', 'preparar_evento', 'preparar_movimento'];
 export const PROXIMOS_DA_CRIACAO = ['registrar', 'recuperar', 'compensar', 'concluir'];
 export const PROXIMOS_DA_ORIGEM = ['validar_opcao', 'apagar', 'comparar', 'registrar_cancelamento', 'concluir'];
-export const SAIDAS_DO_FECHAMENTO = ['consulta', 'aviso', 'notificada', 'resposta'];
+export const SAIDAS_DO_FECHAMENTO = ['consulta', 'aviso', 'notificada', 'resposta', 'coordenacao'];
 
 function localizadorDoCalendario(valor) {
   return { __rl: true, mode: 'id', value: valor };
@@ -559,7 +561,7 @@ export function montarFluxo(config) {
       ...destinoTexto.autenticacao,
       sendBody: true,
       specifyBody: 'json',
-      jsonBody: corpoEnvioTexto('$json.aviso.jid', '$json.aviso.texto'),
+      jsonBody: corpoEnvioTexto('$json.aviso_da_vez.jid', '$json.aviso_da_vez.texto'),
       options: { timeout: 15000 },
     },
     [3500, 400],
@@ -584,6 +586,15 @@ export function montarFluxo(config) {
     [3720, 600],
   );
   code(NOS.resposta, 'agenda-fluxo4.js', 'return { json: montarRespostaAgenda($json) };', [3500, 800]);
+  // [v4.8, D-22] Aviso à coordenadora a cada reunião confirmada pela Isadora.
+  // O telefone e o texto vêm do banco; o conversa_id é o do estado, nunca do modelo.
+  postgres(NOS.avisoCoordenacao, 'select agente.aviso_coordenacao_reuniao($1) as resultado', ['$json.conversa_id'], [3500, 1000]);
+  code(
+    NOS.lerAvisoCoordenacao,
+    'agenda-fluxo4.js',
+    `return { json: lerAvisoCoordenacao($(${JSON.stringify(NOS.depoisDeConcluir)}).item.json, $json) };`,
+    [3720, 1000],
+  );
 
   // -------------------------------------------------------------------------
   // Entrada B: sincronização com o calendário, a cada 30 minutos
@@ -716,6 +727,9 @@ export function montarFluxo(config) {
   ligar(NOS.depoisDeConcluir, NOS.avisarGrupo, 1);
   ligar(NOS.depoisDeConcluir, NOS.fecharConsulta, 2);
   ligar(NOS.depoisDeConcluir, NOS.resposta, 3);
+  ligar(NOS.depoisDeConcluir, NOS.avisoCoordenacao, 4);
+  ligar(NOS.avisoCoordenacao, NOS.lerAvisoCoordenacao);
+  ligar(NOS.lerAvisoCoordenacao, NOS.concluir);
   ligar(NOS.consultaEquipe, NOS.lerConsulta);
   ligar(NOS.lerConsulta, NOS.concluir);
   ligar(NOS.avisarGrupo, NOS.lerAviso);

@@ -19,6 +19,10 @@ import type { SessaoVenda } from "@/lib/dados/tipos-venda";
 import { cn } from "@/lib/utils";
 import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import { fraseAgenda, separarAgenda } from "@/modules/crm/sessao-venda/agenda";
+import {
+  BotaoReagendar,
+  podeReagendar,
+} from "@/modules/crm/sessao-venda/agenda-reagendar";
 import { CartaoSessao } from "@/modules/crm/sessao-venda/componentes/cartao-sessao";
 import {
   listarPedidosDeConversa,
@@ -158,8 +162,16 @@ export default async function PaginaSessoesVenda() {
                     </h3>
                     <ul className="flex flex-col gap-2">
                       {grupo.sessoes.map((s) => (
-                        <li key={s.id}>
+                        <li key={s.id} className="flex flex-col">
                           <CartaoSessao sessao={s} hoje={hoje} />
+                          {/* R6, ação 4 (PRD 11.14, D-22): reagendar abre a conversa da família. */}
+                          {podeReagendar(s) ? (
+                            <BotaoReagendar
+                              sessaoId={s.id}
+                              variante="fantasma"
+                              className="self-end"
+                            />
+                          ) : null}
                         </li>
                       ))}
                     </ul>

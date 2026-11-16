@@ -57,6 +57,8 @@ insert into parametro (chave, valor) values
   ('agenda_bloco_minutos', '30'),
   ('agenda_faixas', '{"seg":[["09:00","12:00"]],"ter":[["09:00","12:00"]],"qua":[["09:00","12:00"]],"qui":[["09:00","12:00"]],"sex":[["09:00","12:00"]]}'),
   ('agenda_antecedencia_horas', '24'),
+  ('agenda_antecedencia_dias', '1'),    -- [0075, D-22] a regra de corte passou a ser o dia seguinte
+  ('agenda_hora_minima', '"09:00"'),
   ('agenda_intervalo_minutos', '0'),
   ('agenda_janela_dias', '14'),
   ('agenda_titulo_evento', '"Reunião inicial Kraamzorg"'),
@@ -148,7 +150,7 @@ select ok((select oportunidade.sessao_interesse_em is not null from oportunidade
   'registrar_opcoes_horario marca o interesse na reunião (sessao_interesse_em)');
 
 select is(testes.p25b_opcoes(1, array[testes.p25b_em(0, 23)]) ->> 'erro', 'antecedencia',
-  'opção dentro da antecedência mínima (24 horas) é recusada');
+  'opção para hoje é recusada (0075, D-22: só a partir do dia seguinte)');
 select is(agente.registrar_opcoes_horario(testes.p25b_conv(1), to_jsonb(array[testes.p25b_em(3, 10)]), now() - interval '1 hour') ->> 'erro',
   'consulta_antiga', 'consulta com mais de 15 minutos é recusada (nunca se oferece horário de outra consulta)');
 select is(agente.registrar_opcoes_horario(testes.p25b_conv(1), '[]'::jsonb, now()) ->> 'erro', 'opcoes_invalidas', 'lista vazia é recusada');
@@ -173,12 +175,13 @@ insert into sessao_venda_opcao (id, conversa_id, inicio, fim, consultada_em, val
 values ('e2800000-0000-4000-8000-000000000002', testes.p25b_conv(2), now() + interval '2 hours', now() + interval '150 minutes', now(), now() + interval '1 day');
 select is(agente.validar_opcao_horario(testes.p25b_conv(2), 'e2800000-0000-4000-8000-000000000002') ->> 'erro', 'antecedencia',
   'validar_opcao_horario: antecedência mínima respeitada');
--- a opção mais cedo fica no limite da antecedência: horas depois da oferta, no mesmo dia, ela continua valendo
+-- [0075] a opção mais cedo é a de amanhã, na hora mínima: horas depois da oferta ela continua valendo
+-- (inicio em hora fixa: com now() + 21 horas o teste dependia da hora em que roda)
 insert into sessao_venda_opcao (id, conversa_id, inicio, fim, consultada_em, valida_ate)
-values ('e2800000-0000-4000-8000-000000000003', testes.p25b_conv(4), now() + interval '21 hours', now() + interval '21 hours 30 minutes',
+values ('e2800000-0000-4000-8000-000000000003', testes.p25b_conv(4), testes.p25b_em(1, 9), testes.p25b_em(1, 9) + interval '30 minutes',
         now() - interval '3 hours', now() + interval '1 hour');
 select is((agente.validar_opcao_horario(testes.p25b_conv(4), 'e2800000-0000-4000-8000-000000000003') ->> 'ok')::boolean, true,
-  'antecedência medida na oferta: a opção do limite não vence horas depois de oferecida');
+  'antecedência medida na oferta: a opção de amanhã às 9h não vence horas depois de oferecida');
 insert into sessao_venda_opcao (id, conversa_id, inicio, fim, consultada_em, valida_ate)
 values ('e2800000-0000-4000-8000-000000000004', testes.p25b_conv(4), now() - interval '1 minute', now() + interval '29 minutes',
         now() - interval '1 day', now() + interval '1 hour');

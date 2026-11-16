@@ -581,7 +581,8 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
       {
         nome: "proximas",
         titulo: "Próximas conversas",
-        texto: "As conversas marcadas, por dia, com a família e quem conduz.",
+        texto:
+          "As conversas marcadas, por dia, com a família e quem conduz. Reagendar abre a conversa da família para combinar outro horário.",
       },
       {
         nome: "pedidos",

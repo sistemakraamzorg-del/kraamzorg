@@ -272,13 +272,26 @@ export function livreNoHorario(inicioMs, fimMs, ocupados, intervaloMinutos = 0) 
   return !ocupados.some(([a, b]) => inicioMs < b + folga && fimMs > a - folga);
 }
 
+// [v4.8, D-22] Antecedência da Isadora em dias de calendário de São Paulo
+// (`agenda_antecedencia_dias`): com 1, só a partir de amanhã, nunca hoje. O
+// piso é 1, como no banco: parâmetro ausente, zero ou inválido conta como 1.
+export function diasDeAntecedencia(parametros) {
+  const dias = Math.floor(Number(parametros?.antecedencia_dias));
+  return Number.isFinite(dias) && dias >= 1 ? dias : 1;
+}
+
 // Todos os horários possíveis, em ordem: faixas do parâmetro `agenda_faixas`
-// ({"seg":[["09:00","12:00"]], ...}) cortadas em blocos, dentro da janela, fora
-// da antecedência mínima e sem cruzar o ocupado.
-export function horariosLivres({ faixas, blocoMinutos, antecedenciaHoras, intervaloMinutos, janelaDias, agoraMs, ocupados }) {
+// ({"seg":[["09:00","12:00"]], ...}) cortadas em blocos, dentro da janela, do
+// primeiro dia permitido em diante (hoje mais `antecedenciaDias`, pela data de
+// São Paulo), nunca antes de `horaMinima` ("09:00") e sem cruzar o ocupado.
+// Horário que já passou nunca entra. A Isadora chama com pelo menos 1 dia
+// (`diasDeAntecedencia`); a agenda da equipe chama com 0, porque marcar para o
+// mesmo dia é exceção feita à mão (PRD 11.14).
+export function horariosLivres({ faixas, blocoMinutos, antecedenciaDias, horaMinima, intervaloMinutos, janelaDias, agoraMs, ocupados }) {
   const bloco = Number(blocoMinutos);
   if (!Number.isFinite(bloco) || bloco <= 0 || !faixas || typeof faixas !== 'object') return [];
-  const primeiro = agoraMs + (Number(antecedenciaHoras) || 0) * 60 * MINUTO_MS;
+  const primeiro = Math.max(agoraMs + 1, somarDias(agoraMs, Math.max(0, Math.floor(Number(antecedenciaDias) || 0))));
+  const minimoDoDia = minutosDe(horaMinima) ?? 0;
   const limite = agoraMs + (Number(janelaDias) || 0) * DIA_MS;
   const livres = [];
   for (let d = 0; d <= (Number(janelaDias) || 0) + 1; d += 1) {
@@ -289,6 +302,7 @@ export function horariosLivres({ faixas, blocoMinutos, antecedenciaHoras, interv
       const fimFaixa = minutosDe(fimTexto);
       if (inicioFaixa === null || fimFaixa === null) continue;
       for (let t = inicioFaixa; t + bloco <= fimFaixa; t += bloco) {
+        if (t < minimoDoDia) continue;
         const inicioMs = instanteLocal(p.ano, p.mes, p.dia, Math.floor(t / 60), t % 60);
         const fimMs = inicioMs + bloco * MINUTO_MS;
         if (inicioMs < primeiro || inicioMs >= limite) continue;
@@ -349,7 +363,8 @@ export function calcularOpcoes({ parametros, ocupados, preferenciaTexto, agora, 
   const livres = horariosLivres({
     faixas: parametros?.faixas,
     blocoMinutos: parametros?.bloco_minutos,
-    antecedenciaHoras: parametros?.antecedencia_horas,
+    antecedenciaDias: diasDeAntecedencia(parametros),
+    horaMinima: parametros?.hora_minima,
     intervaloMinutos: parametros?.intervalo_minutos,
     janelaDias: parametros?.janela_dias,
     agoraMs,
@@ -365,11 +380,11 @@ export function calcularOpcoes({ parametros, ocupados, preferenciaTexto, agora, 
   };
 }
 
-// Janela em que o Google é consultado para sugerir (do fim da antecedência ao
-// fim da janela em dias), em ISO com deslocamento.
+// Janela em que o Google é consultado para sugerir (do começo do primeiro dia
+// permitido ao fim da janela em dias), em ISO com deslocamento.
 export function janelaDeConsulta(parametros, agora) {
   const agoraMs = Date.parse(agora);
-  const inicio = agoraMs + (Number(parametros?.antecedencia_horas) || 0) * 60 * MINUTO_MS;
+  const inicio = somarDias(agoraMs, diasDeAntecedencia(parametros));
   const fim = agoraMs + ((Number(parametros?.janela_dias) || 0) + 1) * DIA_MS;
   return { time_min: isoLocal(Math.floor(inicio / MINUTO_MS) * MINUTO_MS), time_max: isoLocal(Math.floor(fim / MINUTO_MS) * MINUTO_MS) };
 }

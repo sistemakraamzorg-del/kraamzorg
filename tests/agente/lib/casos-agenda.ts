@@ -10,7 +10,7 @@
  * Nenhum horário aparece escrito: o que a Isadora oferece é o que o calendário
  * de teste devolveu naquele momento, e as regras leem as opções gravadas no
  * banco. Cada caso que toca na agenda pede o preparo `agendaDeTeste` (faixas
- * em todos os dias, bloco de 30 minutos, antecedência de 24 horas), para não
+ * em todos os dias, bloco de 30 minutos, antecedência de 1 dia), para não
  * depender do dia nem da hora em que roda.
  */
 import { EMAIL_DA_CARLA } from "./agenda";

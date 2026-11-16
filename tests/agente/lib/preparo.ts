@@ -14,6 +14,7 @@ import type { Preparo } from "./tipos";
  * lembrete da véspera usa o mesmo valor: ver o comentário no preparo.
  */
 const FIM_DA_AGENDA_DE_TESTE = "18:00";
+const ULTIMO_MINUTO_DO_DIA = "23:59";
 
 /** Horários fictícios para o caso 14 (parametro.horarios_edilaine, texto livre). */
 export const HORARIOS_FICTICIOS_DA_EDILAINE =
@@ -120,11 +121,14 @@ export async function aplicarPreparo(
         // último horário que a agenda oferece começa às 17:30, então o dia seguinte só entra
         // quando agora é no máximo 17:30; depois disso a reunião cai pelo menos dois dias à
         // frente e a véspera é amanhã.
+        // [R6, D-22] A antecedência virou "só a partir do dia seguinte": o primeiro horário é
+        // sempre amanhã, a qualquer hora em que o caso rode, e a véspera é sempre hoje. A hora
+        // do lembrete vai para o último minuto do dia, para a véspera nunca ter passado.
         desfazer.push(
           await trocarParametro(
             consulta,
             "agenda_lembrete_hora",
-            FIM_DA_AGENDA_DE_TESTE,
+            ULTIMO_MINUTO_DO_DIA,
           ),
         );
         await abrirJanelasDeEnvio(consulta, desfazer);

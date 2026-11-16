@@ -29,6 +29,10 @@ import {
   ROTULO_STATUS,
   VARIANTE_STATUS,
 } from "@/modules/crm/sessao-venda/agenda";
+import {
+  BotaoReagendar,
+  podeReagendar,
+} from "@/modules/crm/sessao-venda/agenda-reagendar";
 import { EditorResumo } from "@/modules/crm/sessao-venda/componentes/editor-resumo";
 import { FormularioAgendar } from "@/modules/crm/sessao-venda/componentes/formulario-agendar";
 import { PainelDesfecho } from "@/modules/crm/sessao-venda/componentes/painel-desfecho";
@@ -206,6 +210,10 @@ export default async function PaginaSessaoVenda({
                 />
               </a>
             </Botao>
+          ) : null}
+          {/* R6, ação 4 (PRD 11.14, D-22): reagendar abre a conversa da família. */}
+          {podeReagendar(sessao) ? (
+            <BotaoReagendar sessaoId={sessao.id} className="self-start" />
           ) : null}
         </header>
 
