@@ -12,6 +12,7 @@ import type {
 import type {
   EstadoAcaoSessao,
   ResultadoBuscarDados,
+  ResultadoConfirmar,
   ResultadoDecidir,
 } from "./estado-acoes";
 import { configuracaoExtracaoIa, extrairDadosIa } from "./ia";
@@ -166,6 +167,101 @@ export async function acaoDecidirSugestao(pedido: {
     return { ok: false, erro: fraseErroSessao(erro, "registrar a decisão") };
   }
   if (dados.data.caminho) revalidatePath(dados.data.caminho);
+  return { ok: true };
+}
+
+const esquemaConfirmarSessao = z.object({
+  sugestaoId: z.uuid(),
+  atualizarDpp: z.boolean(),
+  caminho: z.string().regex(/^\/sessoes-venda\/[0-9a-f-]{36}$/),
+});
+
+/**
+ * Tela da conversa de orientação (R6c, PRD 6.3): quem conduziu, a coordenação
+ * e a diretoria confirmam a sugestão. Com `atualizarDpp`, a DPP também grava
+ * em familia.dpp. O resto fica confirmado e espera o DOC 1. Endereço e origem
+ * nunca gravam na família (O-24).
+ */
+export async function acaoConfirmarSugestaoSessao(pedido: {
+  sugestaoId: string;
+  atualizarDpp: boolean;
+  caminho: string;
+}): Promise<ResultadoConfirmar> {
+  await exigirSessao("/sessoes-venda");
+  const dados = esquemaConfirmarSessao.safeParse(pedido);
+  if (!dados.success) {
+    return { ok: false, erro: "Não achei essa sugestão. Atualize a tela." };
+  }
+  let mudou: boolean;
+  try {
+    const { transcricao } = await obterRepositorios();
+    ({ mudou } = await transcricao.confirmarNaSessao(
+      dados.data.sugestaoId,
+      dados.data.atualizarDpp,
+    ));
+  } catch (erro) {
+    return { ok: false, erro: fraseErroSessao(erro, "confirmar a sugestão") };
+  }
+  revalidatePath(dados.data.caminho);
+  return { ok: true, mudou };
+}
+
+const esquemaAtualizarDpp = z.object({
+  sugestaoId: z.uuid(),
+  familiaId: z.uuid(),
+});
+
+/**
+ * Entrevista pré-natal (R6c): depois de confirmar a DPP sugerida, a coordenação
+ * escolheu também atualizar a DPP da família. Sem esta chamada, a DPP da
+ * família não muda.
+ */
+export async function acaoAtualizarDppDaFamilia(pedido: {
+  sugestaoId: string;
+  familiaId: string;
+}): Promise<ResultadoConfirmar> {
+  await exigirSessao("/prenatal");
+  const dados = esquemaAtualizarDpp.safeParse(pedido);
+  if (!dados.success) {
+    return { ok: false, erro: "Não achei essa sugestão. Atualize a tela." };
+  }
+  let mudou: boolean;
+  try {
+    const { transcricao } = await obterRepositorios();
+    ({ mudou } = await transcricao.atualizarDppDaFamilia(
+      dados.data.sugestaoId,
+    ));
+  } catch (erro) {
+    return { ok: false, erro: fraseErroSessao(erro, "atualizar a DPP") };
+  }
+  revalidatePath(`/prenatal/${dados.data.familiaId}`);
+  return { ok: true, mudou };
+}
+
+const esquemaAplicadas = z.object({
+  familiaId: z.uuid(),
+  sugestaoIds: z.array(z.uuid()).min(1).max(50),
+});
+
+/** A entrevista avisa que as confirmadas já entraram no DOC 1 (ou que o campo já tinha resposta). */
+export async function acaoMarcarSugestoesAplicadas(pedido: {
+  familiaId: string;
+  sugestaoIds: string[];
+}): Promise<ResultadoDecidir> {
+  await exigirSessao("/prenatal");
+  const dados = esquemaAplicadas.safeParse(pedido);
+  if (!dados.success) {
+    return { ok: false, erro: "Não achei essas sugestões. Atualize a tela." };
+  }
+  try {
+    const { transcricao } = await obterRepositorios();
+    await transcricao.marcarAplicadas(
+      dados.data.familiaId,
+      dados.data.sugestaoIds,
+    );
+  } catch (erro) {
+    return { ok: false, erro: fraseErroSessao(erro, "marcar as sugestões") };
+  }
   return { ok: true };
 }
 

@@ -4,6 +4,7 @@ import type {
   CampoExtracao,
   QuadroExtracao,
   StatusSugestao,
+  SugestaoConfirmada,
   SugestaoExtracao,
   TranscricaoRepositorio,
 } from "../tipos-transcricao";
@@ -37,6 +38,7 @@ export function quadroDoBanco(valor: Json): QuadroExtracao {
       id: String(c.id ?? ""),
       rotulo: String(c.rotulo ?? c.campo),
       tipo,
+      destino: texto(c.destino),
       opcoes: lista(c.opcoes).flatMap((o) => {
         const opcao = objeto(o);
         return typeof opcao.valor === "string"
@@ -68,6 +70,9 @@ export function quadroDoBanco(valor: Json): QuadroExtracao {
       origem: s.origem === "prenatal" ? "prenatal" : "sessao",
       criadoEm: texto(s.criado_em),
       decididoEm: texto(s.decidido_em),
+      sessaoVendaId: texto(s.sessao_venda_id),
+      aplicadaEm: texto(s.aplicada_em),
+      familiaAtualizadaEm: texto(s.familia_atualizada_em),
     });
   }
   return { ativa: r.ativa === true, campos, sugestoes };
@@ -131,6 +136,52 @@ export function criarTranscricaoSupabase({
       await rpcPendente(cliente, "decidir_sugestao_extracao", {
         sugestao_id: sugestaoId,
         decisao,
+      });
+    },
+
+    async confirmarNaSessao(sugestaoId, atualizarDpp) {
+      const r = objeto(
+        await rpcPendente(cliente, "confirmar_sugestao_sessao", {
+          sugestao_id: sugestaoId,
+          atualizar_dpp: atualizarDpp,
+        }),
+      );
+      return { mudou: r.mudou === true };
+    },
+
+    async atualizarDppDaFamilia(sugestaoId) {
+      const r = objeto(
+        await rpcPendente(cliente, "atualizar_dpp_da_familia", {
+          sugestao_id: sugestaoId,
+        }),
+      );
+      return { mudou: r.mudou === true };
+    },
+
+    async confirmadasParaFicha(familiaId) {
+      const itens: SugestaoConfirmada[] = [];
+      for (const item of lista(
+        await rpcPendente(cliente, "sugestoes_confirmadas_para_ficha", {
+          familia_id: familiaId,
+        }),
+      )) {
+        const s = objeto(item);
+        if (
+          typeof s.id === "string" &&
+          typeof s.campo === "string" &&
+          typeof s.valor === "string"
+        ) {
+          itens.push({ id: s.id, campo: s.campo, valor: s.valor });
+        }
+      }
+      return itens;
+    },
+
+    async marcarAplicadas(familiaId, sugestaoIds) {
+      if (sugestaoIds.length === 0) return;
+      await rpcPendente(cliente, "marcar_sugestoes_aplicadas", {
+        familia_id: familiaId,
+        sugestao_ids: sugestaoIds,
       });
     },
   };

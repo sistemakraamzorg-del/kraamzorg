@@ -12,6 +12,7 @@ import { obterLoja, reiniciarLoja } from "./loja";
 import { obterLojaOperacao, reiniciarLojaOperacao } from "./operacao";
 import {
   camposDaExtracao,
+  obterLojaTranscricao,
   reiniciarLojaTranscricao,
   TRANSCRICAO_PRENATAL_DEMO,
 } from "./transcricao";
@@ -146,7 +147,8 @@ describe("transcrição da consulta pré-natal (ação 15)", () => {
     const id = consultaMarcada().id;
     const { transcricao } = repos("coordenacao");
     const antes = await transcricao.sugestoes({ consultaPrenatalId: id });
-    expect(antes.sugestoes).toHaveLength(3);
+    // três pendentes, a DPP pendente e a origem já confirmada na conversa
+    expect(antes.sugestoes).toHaveLength(5);
     await transcricao.decidirSugestao(antes.sugestoes[0]!.id, "descartada");
 
     await transcricao.registrarTranscricaoPrenatal(
@@ -155,7 +157,11 @@ describe("transcrição da consulta pré-natal (ação 15)", () => {
       "arquivo",
     );
     const depois = await transcricao.sugestoes({ consultaPrenatalId: id });
-    expect(depois.sugestoes.map((s) => s.status)).toEqual(["descartada"]);
+    // as já decididas ficam: a descartada e a confirmada na conversa
+    expect(depois.sugestoes.map((s) => s.status)).toEqual([
+      "descartada",
+      "confirmada",
+    ]);
     expect((await transcricao.obterTranscricaoPrenatal(id))?.origem).toBe(
       "arquivo",
     );
@@ -228,6 +234,8 @@ describe("sugestões (ações 16 e 17)", () => {
     expect(
       quadro.sugestoes.map((s) => [s.campo, s.valor, s.status, s.origem]),
     ).toEqual([
+      // a confirmada na conversa fica; as pendentes foram trocadas
+      ["A.como_chegou", "instagram", "confirmada", "prenatal"],
       ["C.nome_do_bebe", "Lia", "pendente", "prenatal"],
       ["B.data_provavel_do_parto", "2027-03-15", "pendente", "prenatal"],
       ["A.como_chegou", "indicacao_medica", "pendente", "prenatal"],
@@ -262,8 +270,14 @@ describe("sugestões (ações 16 e 17)", () => {
       "confirmada",
       "corrigida",
       "descartada",
+      "pendente",
+      "confirmada",
     ]);
-    expect(quadro.sugestoes.every((s) => s.decididoEm)).toBe(true);
+    expect(
+      quadro.sugestoes
+        .filter((s) => s.status !== "pendente")
+        .every((s) => s.decididoEm),
+    ).toBe(true);
     expect(consultaMarcada().ficha).toEqual(fichaAntes);
   });
 
@@ -278,7 +292,7 @@ describe("sugestões (ações 16 e 17)", () => {
     const daFamilia = await transcricao.sugestoes({
       familiaId: consulta.familiaId,
     });
-    expect(daFamilia.sugestoes).toHaveLength(2);
+    expect(daFamilia.sugestoes).toHaveLength(3);
     expect(daFamilia.sugestoes.every((s) => s.status === "pendente")).toBe(
       true,
     );
@@ -410,7 +424,193 @@ describe("sugestões (ações 16 e 17)", () => {
     const depois = await transcricao.sugestoes({ consultaPrenatalId: id });
     expect(depois.sugestoes.map((s) => [s.status, s.valor])).toEqual([
       ["confirmada", "Menina"],
+      ["confirmada", "instagram"],
       ["pendente", "Lia Teste"],
     ]);
+  });
+});
+
+describe("confirmar na família (R6c, 0087)", () => {
+  const dppDaGruta = () => {
+    const f = obterLoja().familias.find((x) => x.nome.includes("Gruta"))!;
+    return f;
+  };
+  const daGruta = async (campo: string) => {
+    const quadro = await repos("coordenacao").transcricao.sugestoes({
+      sessaoVendaId: GRAVACAO_GRUTA.sessaoId,
+    });
+    return quadro.sugestoes.find((s) => s.campo === campo)!;
+  };
+  const somarDias = (data: string, dias: number) =>
+    new Date(Date.parse(`${data}T00:00:00Z`) + dias * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+
+  it("o destino de cada campo vem do parâmetro: só a DPP grava na família", async () => {
+    ligar(true);
+    const quadro = await repos("coordenacao").transcricao.sugestoes({
+      sessaoVendaId: GRAVACAO_GRUTA.sessaoId,
+    });
+    expect(quadro.campos.filter((c) => c.destino).map((c) => c.campo)).toEqual([
+      "B.data_provavel_do_parto",
+    ]);
+  });
+
+  it("confirmar sem a escolha não muda a DPP; com a escolha, grava e deixa evento", async () => {
+    ligar(true);
+    const sem = await daGruta("C.sexo_do_bebe");
+    const dppAntes = dppDaGruta().dpp;
+    const { transcricao } = repos("coordenacao");
+    expect(await transcricao.confirmarNaSessao(sem.id, false)).toEqual({
+      mudou: false,
+    });
+    expect(dppDaGruta().dpp).toBe(dppAntes);
+
+    const dpp = await daGruta("B.data_provavel_do_parto");
+    expect(dpp.status).toBe("pendente");
+    expect(await transcricao.confirmarNaSessao(dpp.id, true)).toEqual({
+      mudou: true,
+    });
+    expect(dppDaGruta().dpp).toBe(dpp.valor);
+    expect(
+      obterLoja().eventos.some(
+        (e) =>
+          e.familiaId === dppDaGruta().id &&
+          e.tipo === "dpp_atualizada" &&
+          !JSON.stringify(e).includes(dpp.valor),
+      ),
+    ).toBe(true);
+    const depois = await daGruta("B.data_provavel_do_parto");
+    expect(depois.status).toBe("confirmada");
+    expect(depois.familiaAtualizadaEm).toBeTruthy();
+    expect(depois.aplicadaEm ?? null).toBeNull();
+  });
+
+  it("campo sem destino não atualiza a família, e a recusa não deixa nada decidido pela metade", async () => {
+    ligar(true);
+    const sexo = await daGruta("C.sexo_do_bebe");
+    await expect(
+      repos("coordenacao").transcricao.confirmarNaSessao(sexo.id, true),
+    ).rejects.toThrow(/venda:sugestao_sem_destino/);
+    expect((await daGruta("C.sexo_do_bebe")).status).toBe("pendente");
+  });
+
+  it("DPP fora da faixa do parâmetro é recusada; alargando o parâmetro, passa", async () => {
+    ligar(true);
+    const dpp = await daGruta("B.data_provavel_do_parto");
+    const lt = obterLojaTranscricao();
+    lt.sugestoes.find((s) => s.id === dpp.id)!.valor = somarDias(
+      new Date().toISOString().slice(0, 10),
+      500,
+    );
+    const { transcricao } = repos("coordenacao");
+    await expect(transcricao.confirmarNaSessao(dpp.id, true)).rejects.toThrow(
+      /venda:dpp_fora_da_faixa/,
+    );
+    expect((await daGruta("B.data_provavel_do_parto")).status).toBe("pendente");
+    obterLoja().parametros.find(
+      (p) => p.chave === "dpp_confirmada_faixa_dias",
+    )!.valor = { antes: 60, depois: 600 };
+    expect(await transcricao.confirmarNaSessao(dpp.id, true)).toEqual({
+      mudou: true,
+    });
+  });
+
+  it("família que já nasceu não muda de DPP", async () => {
+    ligar(true);
+    const dpp = await daGruta("B.data_provavel_do_parto");
+    dppDaGruta().dataNascimento = "2026-11-01";
+    await expect(
+      repos("coordenacao").transcricao.confirmarNaSessao(dpp.id, true),
+    ).rejects.toThrow(/venda:nascimento_registrado/);
+  });
+
+  it("quem pode: coordenação, diretoria e quem conduziu; AAL2; a sugestão da consulta se confirma na entrevista", async () => {
+    ligar(true);
+    const sexo = await daGruta("C.sexo_do_bebe");
+    await expect(
+      repos("coordenacao", "aal1").transcricao.confirmarNaSessao(
+        sexo.id,
+        false,
+      ),
+    ).rejects.toMatchObject({ codigo: "sem_permissao" });
+    await expect(
+      repos("comercial").transcricao.confirmarNaSessao(sexo.id, false),
+    ).rejects.toThrow(/venda:so_quem_conduziu/);
+    expect(
+      await repos("diretoria").transcricao.confirmarNaSessao(sexo.id, false),
+    ).toEqual({ mudou: false });
+
+    const daConsulta = obterLojaTranscricao().sugestoes.find(
+      (s) => s.consultaPrenatalId && s.status === "pendente",
+    )!;
+    await expect(
+      repos("coordenacao").transcricao.confirmarNaSessao(daConsulta.id, false),
+    ).rejects.toThrow(/venda:sugestao_da_consulta/);
+    expect(daConsulta.status).toBe("pendente");
+  });
+
+  it("entrevista: atualizar a DPP da família só com sugestão confirmada, e marca como aplicada", async () => {
+    ligar(true);
+    const consulta = consultaMarcada();
+    const { transcricao } = repos("coordenacao");
+    const dpp = obterLojaTranscricao().sugestoes.find(
+      (s) =>
+        s.consultaPrenatalId === consulta.id &&
+        s.campo === "B.data_provavel_do_parto",
+    )!;
+    await expect(transcricao.atualizarDppDaFamilia(dpp.id)).rejects.toThrow(
+      /venda:sugestao_nao_confirmada/,
+    );
+    const outra = obterLojaTranscricao().sugestoes.find(
+      (s) =>
+        s.consultaPrenatalId === consulta.id && s.campo === "C.nome_do_bebe",
+    )!;
+    await transcricao.decidirSugestao(outra.id, "confirmada");
+    await expect(transcricao.atualizarDppDaFamilia(outra.id)).rejects.toThrow(
+      /venda:sugestao_sem_destino/,
+    );
+    await expect(
+      repos("comercial").transcricao.atualizarDppDaFamilia(dpp.id),
+    ).rejects.toMatchObject({ codigo: "sem_permissao" });
+
+    await transcricao.decidirSugestao(dpp.id, "confirmada");
+    expect(await transcricao.atualizarDppDaFamilia(dpp.id)).toEqual({
+      mudou: true,
+    });
+    expect(
+      obterLojaOperacao().familias.find((f) => f.id === consulta.familiaId)!
+        .dpp,
+    ).toBe(dpp.valor);
+    expect(dpp.aplicadaEm).toBeTruthy();
+    expect(await transcricao.atualizarDppDaFamilia(dpp.id)).toEqual({
+      mudou: false,
+    });
+  });
+
+  it("confirmadas na conversa esperam o DOC 1 até a entrevista marcar; extração desligada não devolve nada", async () => {
+    const consulta = consultaMarcada();
+    const { transcricao } = repos("coordenacao");
+    expect(await transcricao.confirmadasParaFicha(consulta.familiaId)).toEqual(
+      [],
+    );
+    ligar(true);
+    const lista = await transcricao.confirmadasParaFicha(consulta.familiaId);
+    expect(lista.map((c) => [c.campo, c.valor])).toEqual([
+      ["A.como_chegou", "instagram"],
+    ]);
+    expect(Object.keys(lista[0]!).sort()).toEqual(["campo", "id", "valor"]);
+    await expect(
+      repos("comercial").transcricao.confirmadasParaFicha(consulta.familiaId),
+    ).rejects.toMatchObject({ codigo: "sem_permissao" });
+
+    await transcricao.marcarAplicadas("outra-familia", [lista[0]!.id]);
+    expect(
+      await transcricao.confirmadasParaFicha(consulta.familiaId),
+    ).toHaveLength(1);
+    await transcricao.marcarAplicadas(consulta.familiaId, [lista[0]!.id]);
+    expect(await transcricao.confirmadasParaFicha(consulta.familiaId)).toEqual(
+      [],
+    );
   });
 });

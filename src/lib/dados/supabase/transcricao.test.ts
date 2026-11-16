@@ -72,6 +72,9 @@ describe("quadroDoBanco", () => {
         origem: "prenatal",
         criadoEm: "2026-11-16T12:00:00Z",
         decididoEm: null,
+        sessaoVendaId: null,
+        aplicadaEm: null,
+        familiaAtualizadaEm: null,
       },
     ]);
   });
@@ -146,5 +149,82 @@ describe("criarTranscricaoSupabase", () => {
     expect(
       await criarTranscricaoSupabase(contexto).obterTranscricaoPrenatal("c1"),
     ).toBeNull();
+  });
+});
+
+describe("criarTranscricaoSupabase, confirmar na família (0087)", () => {
+  it("chama as funções da 0087 com os argumentos certos e lê o que voltam", async () => {
+    const { chamadas, contexto } = clienteFalso({
+      confirmar_sugestao_sessao: { ok: true, mudou: true },
+      atualizar_dpp_da_familia: { ok: true, mudou: false },
+      sugestoes_confirmadas_para_ficha: [
+        { id: "g1", campo: "C.sexo_do_bebe", valor: "Menina" },
+        { id: 7, campo: "x" },
+      ],
+    });
+    const repositorio = criarTranscricaoSupabase(contexto);
+
+    expect(await repositorio.confirmarNaSessao("g1", true)).toEqual({
+      mudou: true,
+    });
+    expect(await repositorio.atualizarDppDaFamilia("g2")).toEqual({
+      mudou: false,
+    });
+    expect(await repositorio.confirmadasParaFicha("f1")).toEqual([
+      { id: "g1", campo: "C.sexo_do_bebe", valor: "Menina" },
+    ]);
+    await repositorio.marcarAplicadas("f1", ["g1"]);
+    await repositorio.marcarAplicadas("f1", []);
+
+    expect(chamadas).toEqual([
+      {
+        funcao: "confirmar_sugestao_sessao",
+        args: { sugestao_id: "g1", atualizar_dpp: true },
+      },
+      { funcao: "atualizar_dpp_da_familia", args: { sugestao_id: "g2" } },
+      {
+        funcao: "sugestoes_confirmadas_para_ficha",
+        args: { familia_id: "f1" },
+      },
+      {
+        funcao: "marcar_sugestoes_aplicadas",
+        args: { familia_id: "f1", sugestao_ids: ["g1"] },
+      },
+    ]);
+  });
+
+  it("o quadro traz o destino do campo e as marcas de cada sugestão", () => {
+    const quadro = quadroDoBanco({
+      ativa: true,
+      campos: [
+        {
+          campo: "B.data_provavel_do_parto",
+          bloco: "B",
+          id: "data_provavel_do_parto",
+          rotulo: "Data provável do parto",
+          tipo: "data",
+          destino: "familia_dpp",
+        },
+        { campo: "C.sexo_do_bebe", tipo: "texto", destino: null },
+      ],
+      sugestoes: [
+        {
+          id: "s1",
+          campo: "B.data_provavel_do_parto",
+          valor: "2027-03-15",
+          status: "confirmada",
+          origem: "sessao",
+          sessao_venda_id: "v1",
+          aplicada_em: "2026-11-16T13:00:00Z",
+          familia_atualizada_em: "2026-11-16T12:00:00Z",
+        },
+      ],
+    });
+    expect(quadro.campos.map((c) => c.destino)).toEqual(["familia_dpp", null]);
+    expect(quadro.sugestoes[0]).toMatchObject({
+      sessaoVendaId: "v1",
+      aplicadaEm: "2026-11-16T13:00:00Z",
+      familiaAtualizadaEm: "2026-11-16T12:00:00Z",
+    });
   });
 });
