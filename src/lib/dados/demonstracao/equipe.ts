@@ -28,6 +28,7 @@ import type {
   ItemSincronizacaoEntrada,
   ResultadoItemSincronizacao,
 } from "@/lib/sync/tipos";
+import { equipeNaTela, escalaNaTela } from "../equipe-na-tela";
 import { ErroRepositorio } from "../erros";
 import { garantirDemonstracaoPermitida } from "../modo";
 import type { EquipeRepositorio, PortalRepositorio } from "../repositorios";
@@ -495,7 +496,8 @@ export function criarEquipeDemonstracao(
         : null;
       const tipos = PARAMETROS_EQUIPE.documento_profissional_tipos;
 
-      return {
+      // [v4.8] D-25: backup e oferta pendente não chegam à tela.
+      return equipeNaTela({
         dia,
         hoje,
         semanaInicio,
@@ -515,7 +517,7 @@ export function criarEquipeDemonstracao(
           ofertaMaisAntigaHoras: maisAntiga,
         },
         profissionais,
-      };
+      });
     },
 
     async obterEscala(filtro = {}): Promise<EscalaSemana> {
@@ -653,11 +655,11 @@ export function criarEquipeDemonstracao(
           return { profissionalId: pr.id, nome: pr.nome, dias };
         });
 
-      return {
+      return escalaNaTela({
         semanaInicio: inicio,
         limiteVisitasDia: p.visitasPorDia,
         profissionais: linhas,
-      };
+      });
     },
 
     async obterAgenda(filtro): Promise<AgendaPeriodo> {

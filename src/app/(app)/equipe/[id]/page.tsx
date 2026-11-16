@@ -166,7 +166,6 @@ export default async function PaginaProfissional({
                       {f.nomeExibicao}
                     </Link>
                     <span className="text-tinta-50 font-mono text-[11.5px]">
-                      {f.papel === "backup" ? "backup · " : ""}
                       {f.diaAtual !== null
                         ? `D${f.diaAtual} de ${f.diasContratados}`
                         : f.dpp

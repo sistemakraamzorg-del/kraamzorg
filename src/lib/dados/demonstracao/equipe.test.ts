@@ -113,17 +113,22 @@ describe("equipe: estado sempre calculado", () => {
       visao.profissionais.find((p) => p.id === id)?.status;
     expect(por(ID_PROFISSIONAL_SUL_2)).toBe("em_atendimento");
     expect(por(ID_PROFISSIONAL_NORTE_1)).toBe("em_atendimento");
-    expect(por(ID_PROFISSIONAL_SUL_3)).toBe("oferta_pendente");
+    // [v4.8] D-25: a Sul 3 tem uma oferta antiga sem resposta; "oferta
+    // pendente" saiu da tela e ela aparece como livre.
+    expect(por(ID_PROFISSIONAL_SUL_3)).toBe("livre");
     expect(por(ID_PROFISSIONAL_SUL_1)).toBe("folga");
   });
 
-  it("o resumo conta só quem faz visita e traz a oferta mais antiga", async () => {
+  it("o resumo conta só quem faz visita, sem backup nem oferta pendente", async () => {
     const { resumo } = await repos("diretoria").equipe.obterEquipe();
     expect(resumo.emAtendimento).toBe(2);
-    expect(resumo.ofertaPendente).toBe(1);
     expect(resumo.folga).toBe(1);
     expect(resumo.emVisita).toBe(0);
-    expect(resumo.ofertaMaisAntigaHoras).toBe(18);
+    // [v4.8] D-25: a oferta antiga conta como livre
+    expect(resumo.livre).toBe(1);
+    expect(resumo.backup).toBe(0);
+    expect(resumo.ofertaPendente).toBe(0);
+    expect(resumo.ofertaMaisAntigaHoras).toBeNull();
   });
 
   it("a coordenação está na lista mas não conta como quem faz visita", async () => {

@@ -13,8 +13,8 @@ import { ROTULO_CELULA } from "../textos";
  * Semana da equipe (DESIGN.md, seção 6, `semana`): sete dias, dois turnos
  * por dia, legenda sempre visível. Cada célula diz o estado por forma e por
  * palavra (leitor de tela): visita é marinho cheio, reservada é hachura,
- * backup é tracejado, oferta é dourado lavado, folga é areia e livre fica
- * vazio. Conflito (duas visitas no turno, ou visita em dia de folga) ganha
+ * folga é areia e livre fica vazio ([v4.8] D-25: backup e oferta saíram da
+ * tela e aparecem como livre). Conflito (duas visitas no turno, ou visita em dia de folga) ganha
  * contorno e ícone de aviso; o dia em sobrecarga leva o aviso no cabeçalho.
  */
 
@@ -28,8 +28,8 @@ const CLASSE_CELULA: Record<EstadoCelulaEscala, string> = {
   visita: "bg-marinho text-texto-inverso border-marinho",
   reservada:
     "bg-hachura-aviso border-[1.5px] border-aviso-borda text-aviso-texto",
-  backup: "border-[1.5px] border-dashed border-marinho-50 text-texto-2",
-  oferta: "bg-dourado-lavado border-[1.5px] border-dourado text-texto",
+  backup: "bg-superficie border border-linha text-texto-3",
+  oferta: "bg-superficie border border-linha text-texto-3",
   folga: "bg-areia border border-linha text-texto-2",
   livre: "bg-superficie border border-linha text-texto-3",
 };
@@ -126,8 +126,6 @@ export function SemanaEquipe({
 const ESTADOS_LEGENDA: EstadoCelulaEscala[] = [
   "visita",
   "reservada",
-  "backup",
-  "oferta",
   "folga",
   "livre",
 ];
