@@ -67,6 +67,13 @@ Arquivos: `src/lib/dados/respostas-pesquisa.ts`, `tipos-ocorrencia.ts`, `supabas
 - **Consultas em paralelo em `/agente`.** A conversa pedida pela URL e os dados da aba (números do mês, limites) saíam em fila depois das listas; agora saem junto. Cada consulta continua falhando sozinha.
 - **`/pipeline`.** Só a ordem: a lista de pessoas (visões Lista e Tabela) saía sozinha antes das outras duas consultas; agora as três saem juntas. Nada mais mudou no arquivo.
 
+### Retomada de 16/11 · dois consertos na 0078, achados lendo o SQL contra as migrations antigas
+
+- **O registro do envio seria recusado.** `privado.transicionar` só deixa o sistema (chamada sem usuário) fazer transição marcada como automática, e a 0006 criou `protocolo_ultimo_dia_concluido` para `pesquisa_enviada` como manual. Como estava, a pesquisa sairia para a família e o registro falharia em seguida: o pós-venda não andava, a tarefa ficava aberta e alguém mandaria a pesquisa de novo. A 0078 agora marca essa transição como automática (mesmo caminho da 0028). Para quem está logado nada muda.
+- **Aviso de ocorrência podia ser desligado.** `/ocorrencias` estava na área Pós-venda. Ocorrência pode ser intercorrência, que o PRD 6.7 põe entre os avisos que nunca se desligam, e o link não diz o tipo. O começo `/ocorrencias` foi para a área clínica: todo aviso de ocorrência fica sempre ligado. A área Pós-venda ficou só com `/pos-venda`.
+- Conferidas, uma a uma, as origens de aviso das migrations 0012 a 0063: alerta do checklist (`/alertas-clinicos`), pré-natal urgente (`/prenatal`, prioridade máxima), alertas da Isadora (prioridade máxima), transferências (o link é o endereço completo da ficha, fora de qualquer área) e 34 semanas (`/familias/...`, fora de qualquer área) ficam sem área, ou seja, nunca se desligam. Desligáveis ficam só avisos de rotina: financeiro, candidatura, capacidade, radar e escala, evolução no prazo.
+- O pgTAP ganhou duas asserções (50 no total), ainda sem rodar.
+
 ## O que ficou de fora e por quê
 
 - **`loading.tsx` em `/pipeline`, `/familias`, `/ocorrencias`, `/radar`, `/prenatal`, `/evolucoes`, `/cobrancas`, `/notas`, `/talentos`, `/manuais` e `/minhas-evolucoes`.** Essas rotas têm tela de detalhe embaixo. Um `loading.tsx` na pasta vale também para as filhas: o Next devolve 200 antes de resolver a página, e o detalhe que a pessoa não pode ver deixaria de responder 404 (o mesmo motivo já registrado em `carregando-portal.tsx` para a visita). O caminho para essas é mover a `page.tsx` da lista para um grupo de rota (`(lista)/page.tsx` + `(lista)/loading.tsx`), que não muda a URL. Não foi feito agora porque são arquivos de outras frentes, em edição ao mesmo tempo. Enquanto isso, elas têm o ponto pulsando no menu.

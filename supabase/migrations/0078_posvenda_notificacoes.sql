@@ -15,6 +15,9 @@
 --            instante de sair. A tarefa humana enviar_pesquisa continua
 --            nascendo como antes (0024) e é a reserva: o envio que sai a
 --            conclui, o envio que não sai a deixa aberta.
+--            Ocorrência (pode ser intercorrência) fica na área clínica.
+--            Também marca como automática a transição do pipeline 4 para
+--            pesquisa_enviada, senão o registro do envio seria recusado.
 --   ação 48  todas as respostas de cada pesquisa, pergunta por pergunta, para
 --            coordenação e diretoria, com a leitura no log.
 --
@@ -35,12 +38,12 @@ insert into public.parametro (chave, valor, descricao) values
   ('notificacao_areas',
    '[
       {"chave": "clinico", "rotulo": "Alertas clínicos, de saúde e de freio", "clinica": true,
-       "links": ["/alertas", "/alertas-clinicos", "/transferencias", "/conversas", "/agente", "/prenatal"]},
+       "links": ["/alertas", "/alertas-clinicos", "/transferencias", "/conversas", "/agente", "/prenatal", "/ocorrencias"]},
       {"chave": "comercial", "rotulo": "Comercial", "links": ["/pipeline", "/sessoes-venda", "/sessoes", "/marketing", "/parceiros", "/medicos"]},
       {"chave": "operacao", "rotulo": "Operação", "links": ["/radar", "/agenda", "/equipe", "/talentos", "/capacidade", "/hoje", "/minhas-familias", "/ofertas"]},
       {"chave": "assistencial", "rotulo": "Assistencial", "links": ["/evolucoes", "/minhas-evolucoes"]},
       {"chave": "financeiro", "rotulo": "Financeiro", "links": ["/financeiro", "/cobrancas", "/notas"]},
-      {"chave": "pos_venda", "rotulo": "Pós-venda", "links": ["/pos-venda", "/ocorrencias"]},
+      {"chave": "pos_venda", "rotulo": "Pós-venda", "links": ["/pos-venda"]},
       {"chave": "sistema", "rotulo": "Sistema", "links": ["/configuracoes", "/auditoria"]}
     ]',
    '[0078] Áreas de notificação que cada pessoa pode desligar. Cada área tem a chave, o rótulo da tela e os começos de link que pertencem a ela. Área com "clinica" não se desliga. Aviso de prioridade máxima, aviso sem link e aviso cujo link não está em nenhuma área também nunca se desligam. [confirmar: Leonardo, O-22]')
@@ -330,6 +333,15 @@ comment on function api.respostas_pos_venda(uuid) is '[0078] Tudo o que a famíl
 -- do app  ->  pesquisa_envio_preparar  ->  adaptador de mensageria, que chama
 -- pesquisa_envio_liberado no instante de sair  ->  pesquisa_envio_registrar.
 -- =============================================================================
+
+-- O sistema passa a mandar a pesquisa, então o passo "pesquisa enviada" do
+-- pipeline 4 precisa aceitar chamada sem usuário (privado.transicionar só deixa
+-- o sistema fazer transição marcada como automática; a 0006 a criou manual).
+-- Para quem está logado nada muda: o papel exigido continua o mesmo. Mesmo
+-- caminho da 0028 para as transições que a Isadora passou a fazer.
+update privado.transicao_permitida
+   set automatica = true
+ where maquina = 'p4' and de = 'protocolo_ultimo_dia_concluido' and para = 'pesquisa_enviada';
 
 -- O banco só pede. Nada daqui pode desfazer a gravação do registro do último
 -- dia: sem parâmetro da rota, sem segredo no Vault ou com o pg_net fora do ar,

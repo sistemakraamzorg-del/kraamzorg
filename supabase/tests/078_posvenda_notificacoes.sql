@@ -2,7 +2,7 @@
 -- pesquisa (ação 47) e todas as respostas da pesquisa (ação 48).
 -- ESCRITO, NÃO RODADO nesta sessão (a etapa seguinte roda o pgTAP).
 begin;
-select plan(48);
+select plan(50);
 
 insert into auth.users (id, email) values
   ('a7800000-0000-4000-8000-000000000001', 'comercial.p78@exemplo.invalid'),
@@ -22,7 +22,7 @@ insert into parametro (chave, valor) values
   ('pesquisa_envio_automatico', 'true'),
   ('whatsapp_canal_agente', '"uazapi"'),
   ('notificacao_areas', '[
-     {"chave": "clinico", "rotulo": "Alertas clínicos", "clinica": true, "links": ["/alertas-clinicos", "/conversas", "/transferencias"]},
+     {"chave": "clinico", "rotulo": "Alertas clínicos", "clinica": true, "links": ["/alertas-clinicos", "/conversas", "/transferencias", "/ocorrencias"]},
      {"chave": "comercial", "rotulo": "Comercial", "links": ["/pipeline", "/sessoes-venda"]},
      {"chave": "financeiro", "rotulo": "Financeiro", "links": ["/financeiro", "/cobrancas"]},
      {"chave": "torta", "rotulo": "Marca mal escrita", "clinica": "sim", "links": ["/torta"]}
@@ -43,6 +43,12 @@ select is(privado.notificacao_area('/familias/abc', 'alta'), null, 'link fora de
 select is(privado.notificacao_area('/torta', 'normal'), null, 'marca de clínica mal escrita conta como clínica');
 select is(privado.notificacao_area('/alertas-clinicos', 'normal'), null,
   'o link real do alerta do checklist (0023), mesmo com prioridade normal, fica sem área');
+
+select is(privado.notificacao_area('/ocorrencias/abc', 'alta'), null,
+  'ocorrência (pode ser intercorrência) fica sem área: não se desliga');
+select is((select automatica from privado.transicao_permitida
+            where maquina = 'p4' and de = 'protocolo_ultimo_dia_concluido' and para = 'pesquisa_enviada'),
+  true, 'o sistema pode andar o pipeline 4 para pesquisa enviada (senão o registro do envio seria recusado)');
 
 -- uma origem por tipo, pelo gatilho
 insert into notificacao (id, papel, prioridade, titulo, link) values
