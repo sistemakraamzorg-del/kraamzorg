@@ -1034,6 +1034,8 @@ select set_eq(
             ('api.prenatal_consultas'), ('api.prenatal_estado'), ('api.agendar_consulta_prenatal'),
             ('api.prenatal_transcricao'), ('api.registrar_transcricao_prenatal'), ('api.sugestoes_extracao'),
             ('api.registrar_sugestoes_extracao'), ('api.decidir_sugestao_extracao'),
+            ('api.atualizar_dpp_da_familia'), ('api.confirmar_sugestao_sessao'), ('api.marcar_sugestoes_aplicadas'),
+            ('api.sugestoes_confirmadas_para_ficha'),
             ('api.prenatal_abrir'), ('api.prenatal_salvar_campo'), ('api.prenatal_concluir'),
             ('api.alocacao_familia'), ('api.oferecer_designacao'), ('api.atribuir_designacao'),
             ('api.minhas_ofertas'), ('api.responder_designacao'), ('api.radar_nascimentos'),
