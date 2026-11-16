@@ -52,8 +52,6 @@ export interface ProfissionalDemo {
   usuarioId: string | null;
   ativa: boolean;
   regioes: string[];
-  /** Card da enfermeira (0090, R6d): autorizou a foto (portal da família). */
-  fotoAutorizada?: boolean;
 }
 
 /** A enfermeira de teste do login é a "Sul 2", como no seed (perfil.profissional_id). */
@@ -67,7 +65,6 @@ export const PROFISSIONAIS: ProfissionalDemo[] = [
     usuarioId: null,
     ativa: true,
     regioes: [REGIAO_SP.id],
-    fotoAutorizada: true,
   },
   {
     id: id(11, 2),

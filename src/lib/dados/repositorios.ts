@@ -43,6 +43,7 @@ import type { GestaoRepositorio } from "./tipos-gestao";
 import type { RelacaoRepositorio } from "./tipos-relacao";
 import type {
   AgendaPeriodo,
+  CardDaProfissional,
   EquipeVisao,
   EscalaSemana,
   EstadoVisitaSync,
@@ -402,8 +403,16 @@ export interface EquipeRepositorio {
   ): Promise<LoginVinculavel[]>;
   salvarBloqueio(pedido: PedidoBloqueio): Promise<ResultadoBloqueio>;
   removerBloqueio(bloqueioId: string): Promise<void>;
-  /** Texto de apresentação do card da enfermeira (0090, R6d). */
-  apresentacao(profissionalId: string): Promise<string | null>;
+  /** Apresentação, limites e foto do card da enfermeira (0090, R6d). */
+  apresentacao(profissionalId: string): Promise<CardDaProfissional | null>;
+  /**
+   * Liga a foto já gravada no storage, ou tira a foto (nulo). Devolve o
+   * caminho anterior para o servidor apagar o arquivo (0090).
+   */
+  trocarFoto(
+    profissionalId: string,
+    caminho: string | null,
+  ): Promise<{ caminhoAnterior: string | null }>;
   /** Vazio limpa: o card volta ao texto padrão. */
   salvarApresentacao(
     profissionalId: string,

@@ -78,6 +78,14 @@
     "descricao": "PRD 3.4 [v4.8]: limite de famílias em atendimento no mesmo mês, somando as praças. A semana continua a medida principal (regiao.limite_familias_semana). [confirmar: Leonardo e Edilaine, equipe de hoje ou projetada, C-42]"
   },
   {
+    "chave": "card_enfermeira",
+    "valor": {
+      "apresentacao_max": 500,
+      "foto_max_bytes": 3145728
+    },
+    "descricao": "R6d, card da enfermeira: tamanho máximo, em caracteres, da apresentação escrita no cadastro da equipe (o desenho do card foi conferido com até 500) e, em bytes, da foto da profissional (3 MB; JPG ou PNG). O corpo de uma requisição passa de 4 MB e o bucket documentos limita cada arquivo em 4 MB."
+  },
+  {
     "chave": "comercial_resposta_no_app",
     "valor": true,
     "descricao": "[v4.8] PRD 6.8, 20.6, D-29: com verdadeiro, o campo de resposta aparece na conversa do app e a resposta sai pelo adaptador de mensageria (canal em conversa_resposta_canal). Com falso, a conversa é respondida só no WhatsApp do aparelho."

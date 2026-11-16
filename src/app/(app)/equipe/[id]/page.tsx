@@ -110,11 +110,8 @@ export default async function PaginaProfissional({
       .catch(() => ({ maxBytes: null, documentos: [] as string[] })),
     // Card da enfermeira (0090, R6d): só quem faz visita é designada.
     p.atendeVisitas
-      ? equipe.apresentacao(p.id).then(
-          (texto) => ({ ok: true as const, texto }),
-          () => ({ ok: false as const, texto: null }),
-        )
-      : Promise.resolve({ ok: false as const, texto: null }),
+      ? equipe.apresentacao(p.id).catch(() => null)
+      : Promise.resolve(null),
   ]);
   // Avaliações das famílias (0067): só coordenação e diretoria leem; para os
   // outros papéis, ou se a leitura falhar, a seção não aparece.
@@ -218,12 +215,9 @@ export default async function PaginaProfissional({
             hoje={visao.hoje}
           />
         </Secao>
-        {apresentacao.ok ? (
+        {apresentacao ? (
           <Secao id="apresentacao" titulo="Apresentação para a família">
-            <SecaoApresentacao
-              profissionalId={p.id}
-              apresentacao={apresentacao.texto}
-            />
+            <SecaoApresentacao profissionalId={p.id} card={apresentacao} />
           </Secao>
         ) : null}
         <Secao id="cadastro" titulo="Cadastro">

@@ -1,5 +1,6 @@
 import { exigeMfa, type Papel } from "@/lib/auth/papeis";
 import type { NivelAutenticacao } from "@/lib/auth/tipos";
+import type { Json } from "@/lib/db/types";
 import {
   dataEmBrasilia,
   diferencaEmDias,
@@ -75,6 +76,8 @@ import {
   type ProfissionalDemo,
   type VisitaDemo,
 } from "./equipe-fixtures";
+import { criarArmazenamentoMemoria } from "@/lib/armazenamento/memoria";
+import { FOTO_DEMO_PNG_BASE64 } from "./foto-enfermeira-demo";
 import { REGIOES } from "./fixtures";
 import { obterLoja } from "./loja";
 
@@ -115,6 +118,37 @@ export interface LojaEquipe {
 const CHAVE_GLOBAL = "__kraamzorgLojaEquipe";
 
 const TAMANHO_MAXIMO_ANEXO_DEMO = 3_145_728;
+
+/**
+ * Limites do card (parametro.card_enfermeira, na loja da demonstração vinda de
+ * parametros.json), com o mesmo padrão seguro do banco (0090) se faltar.
+ */
+function limitesCard(): { apresentacaoMax: number; fotoMaxBytes: number } {
+  const v = obterLoja().parametros.find((p) => p.chave === "card_enfermeira")
+    ?.valor as Record<string, Json> | undefined;
+  const n = (x: Json | undefined, padrao: number) =>
+    typeof x === "number" && x > 0 ? x : padrao;
+  return {
+    apresentacaoMax: n(v?.apresentacao_max, 500),
+    fotoMaxBytes: n(v?.foto_max_bytes, 3_145_728),
+  };
+}
+
+/**
+ * A foto ilustrada da Sul 1 nasce com o caminho antigo (foto.png). Sem storage
+ * na demonstração, os bytes entram na memória na primeira leitura.
+ */
+export async function garantirFotoDemo(caminho: string | null): Promise<void> {
+  if (!caminho?.endsWith("/foto.png")) return;
+  const armazenamento = criarArmazenamentoMemoria();
+  if (await armazenamento.ler(caminho)) return;
+  await armazenamento.salvar(
+    caminho,
+    Uint8Array.from(Buffer.from(FOTO_DEMO_PNG_BASE64, "base64")),
+    "image/png",
+    true,
+  );
+}
 
 export function criarLojaEquipe(agora = Date.now()): LojaEquipe {
   const hoje = hojeEmBrasilia(new Date(agora));
@@ -929,10 +963,31 @@ export function criarEquipeDemonstracao(
 
     async apresentacao(profissionalId) {
       const l = exigirCoordenacao();
-      return (
-        l.profissionais.find((p) => p.id === profissionalId)?.apresentacao ??
-        null
-      );
+      const p = l.profissionais.find((x) => x.id === profissionalId);
+      if (!p) return null;
+      await garantirFotoDemo(p.fotoPath ?? null);
+      return {
+        apresentacao: p.apresentacao ?? null,
+        ...limitesCard(),
+        fotoPath: p.fotoPath ?? null,
+        autorizaFoto: p.autorizaFoto ?? false,
+      };
+    },
+
+    async trocarFoto(profissionalId, caminho) {
+      const l = exigirCoordenacao();
+      const p = l.profissionais.find((x) => x.id === profissionalId);
+      if (!p) recusar("profissional_inexistente");
+      if (
+        caminho !== null &&
+        !new RegExp(
+          `^profissionais/${p.id}/foto-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png)$`,
+        ).test(caminho)
+      )
+        recusar("caminho_invalido");
+      const anterior = p.fotoPath ?? null;
+      p.fotoPath = caminho;
+      return { caminhoAnterior: anterior };
     },
 
     async salvarApresentacao(profissionalId, texto) {
@@ -940,7 +995,8 @@ export function criarEquipeDemonstracao(
       const p = l.profissionais.find((x) => x.id === profissionalId);
       if (!p) recusar("profissional_inexistente");
       const limpo = texto?.trim() || null;
-      if (limpo && limpo.length > 500) recusar("apresentacao_longa");
+      if (limpo && limpo.length > limitesCard().apresentacaoMax)
+        recusar("apresentacao_longa");
       p.apresentacao = limpo;
     },
 

@@ -6,8 +6,10 @@ import { z } from "zod";
 import { eDataValida, horaCurta } from "@/lib/agenda/datas";
 import {
   caminhoDocumentoProfissional,
+  caminhoFotoProfissional,
   codigoAleatorio,
   lerAnexoEnviado,
+  lerFotoEnviada,
   obterArmazenamento,
 } from "@/lib/armazenamento";
 import { exigirSessao } from "@/lib/auth/sessao";
@@ -18,6 +20,7 @@ import type {
   ResultadoVerificacaoCascata,
   ResultadoVerificacaoVisita,
 } from "./estado-acoes";
+import { recusaFotoProfissional } from "./foto";
 import { fraseErroEquipe } from "./textos";
 import { centavosDoTexto } from "./valores";
 
@@ -416,6 +419,79 @@ export async function acaoSalvarApresentacao(
       ? "Apresentação salva. O card da enfermeira já usa este texto."
       : "Apresentação apagada. O card volta ao texto padrão.",
   };
+}
+
+// --- Foto da profissional (0090, R6d) --------------------------------------------------
+
+/**
+ * Envia ou troca a foto da profissional: papel e MFA antes de tocar no
+ * storage, tamanho pelo parâmetro, tipo pelo conteúdo (JPG ou PNG), caminho só
+ * de ids com um uuid novo. Grava, liga no banco e apaga a foto anterior; se o
+ * banco recusar, apaga a nova. A autorização da foto não muda aqui.
+ */
+export async function acaoEnviarFotoProfissional(
+  _anterior: EstadoAcaoEquipe,
+  formulario: FormData,
+): Promise<EstadoAcaoEquipe> {
+  const sessao = await exigirSessao("/equipe");
+  const recusa = recusaFotoProfissional(sessao);
+  if (recusa) return { erro: recusa };
+  const profissionalId = texto(formulario, "profissionalId");
+  if (!z.uuid().safeParse(profissionalId).success)
+    return { erro: "Não achamos esta profissional." };
+  const arquivo = arquivoDoFormulario(formulario);
+  if (!arquivo) {
+    const erro = "Escolha a foto, em JPG ou PNG.";
+    return { erro, campos: { foto: erro } };
+  }
+  try {
+    const { equipe } = await obterRepositorios();
+    const card = await equipe.apresentacao(profissionalId);
+    if (!card) return { erro: "Não achamos esta profissional." };
+    const lido = await lerFotoEnviada(arquivo, card.fotoMaxBytes);
+    if (!lido.ok) return { erro: lido.erro, campos: { foto: lido.erro } };
+    const caminho = caminhoFotoProfissional(profissionalId, lido.extensao);
+    const armazenamento = obterArmazenamento();
+    await armazenamento.salvar(caminho, lido.bytes, lido.contentType, false);
+    try {
+      const { caminhoAnterior } = await equipe.trocarFoto(profissionalId, caminho);
+      if (caminhoAnterior)
+        await armazenamento.remover(caminhoAnterior).catch(() => {});
+    } catch (erro) {
+      await armazenamento.remover(caminho).catch(() => {});
+      throw erro;
+    }
+  } catch (erro) {
+    return { erro: fraseErroEquipe(erro, "guardar a foto") };
+  }
+  revalidarEquipe(profissionalId);
+  return {
+    sucesso:
+      "Foto guardada. O card da enfermeira usa a foto quando ela autoriza.",
+  };
+}
+
+/** Tira a foto da profissional e apaga o arquivo. O card volta ao logo. */
+export async function acaoRemoverFotoProfissional(
+  _anterior: EstadoAcaoEquipe,
+  formulario: FormData,
+): Promise<EstadoAcaoEquipe> {
+  const sessao = await exigirSessao("/equipe");
+  const recusa = recusaFotoProfissional(sessao);
+  if (recusa) return { erro: recusa };
+  const profissionalId = texto(formulario, "profissionalId");
+  if (!z.uuid().safeParse(profissionalId).success)
+    return { erro: "Não achamos esta profissional." };
+  try {
+    const { equipe } = await obterRepositorios();
+    const { caminhoAnterior } = await equipe.trocarFoto(profissionalId, null);
+    if (caminhoAnterior)
+      await obterArmazenamento().remover(caminhoAnterior).catch(() => {});
+  } catch (erro) {
+    return { erro: fraseErroEquipe(erro, "remover a foto") };
+  }
+  revalidarEquipe(profissionalId);
+  return { sucesso: "Foto removida. O card volta a mostrar o logo." };
 }
 
 // --- Reagendamento -------------------------------------------------------------------

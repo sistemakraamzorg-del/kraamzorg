@@ -14,12 +14,17 @@ export function CampoArquivo({
   maxBytes,
   erro,
   opcional = false,
+  formatos = "PDF, PNG ou JPG",
+  accept = "application/pdf,image/png,image/jpeg",
 }: {
   rotulo: string;
   name: string;
   maxBytes?: number | null;
   erro?: string;
   opcional?: boolean;
+  /** Formatos aceitos, para a dica (a foto da equipe aceita só JPG ou PNG). */
+  formatos?: string;
+  accept?: string;
 }) {
   const [nome, definirNome] = useState<string | null>(null);
   const entrada = useRef<HTMLInputElement>(null);
@@ -30,8 +35,8 @@ export function CampoArquivo({
     return () => formulario?.removeEventListener("reset", limpar);
   }, []);
   const dica = maxBytes
-    ? `PDF, PNG ou JPG, até ${(maxBytes / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB.`
-    : "PDF, PNG ou JPG.";
+    ? `${formatos}, até ${(maxBytes / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB.`
+    : `${formatos}.`;
   return (
     <div className="flex flex-col gap-2">
       <span className="text-corpo text-texto font-medium">
@@ -47,7 +52,7 @@ export function CampoArquivo({
           ref={entrada}
           type="file"
           name={name}
-          accept="application/pdf,image/png,image/jpeg"
+          accept={accept}
           className="sr-only"
           onChange={(e) => definirNome(e.target.files?.[0]?.name ?? null)}
         />

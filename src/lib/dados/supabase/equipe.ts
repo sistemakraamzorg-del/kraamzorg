@@ -471,14 +471,36 @@ export function criarEquipeSupabase(contexto: ContextoSupabase): EquipeRepositor
     },
 
     async apresentacao(profissionalId) {
-      return (
-        exigir(
-          await api().rpc("apresentacao_profissional", {
-            profissional_id: profissionalId,
-          }),
-          "api.apresentacao_profissional",
-        ) ?? null
+      const r = exigir(
+        await api().rpc("apresentacao_profissional", {
+          profissional_id: profissionalId,
+        }),
+        "api.apresentacao_profissional",
       );
+      if (!r) return null;
+      const o = objeto(r);
+      return {
+        apresentacao: texto(o.apresentacao),
+        apresentacaoMax: numero(o.apresentacao_max),
+        fotoMaxBytes: numero(o.foto_max_bytes),
+        fotoPath: texto(o.foto_path),
+        autorizaFoto: o.autoriza_foto === true,
+      };
+    },
+
+    async trocarFoto(profissionalId, caminho) {
+      const o = objeto(
+        exigir(
+          await api().rpc("trocar_foto_profissional", {
+            profissional_id: profissionalId,
+            caminho: caminho ?? (null as unknown as string),
+          }),
+          "api.trocar_foto_profissional",
+        ),
+      );
+      return {
+        caminhoAnterior: texto(o.caminho_anterior),
+      };
     },
 
     async salvarApresentacao(profissionalId, texto) {

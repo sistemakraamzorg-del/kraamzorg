@@ -64,7 +64,7 @@ export type Database = {
       };
       apresentacao_profissional: {
         Args: { profissional_id: string };
-        Returns: string;
+        Returns: Json;
       };
       aprovar_desconto: {
         Args: { oportunidade_id: string };
@@ -1098,6 +1098,10 @@ export type Database = {
       salvar_pipeline_colunas: {
         Args: { p_colunas: Json; p_pipeline: number };
         Returns: undefined;
+      };
+      trocar_foto_profissional: {
+        Args: { caminho: string; profissional_id: string };
+        Returns: Json;
       };
       salvar_apresentacao_profissional: {
         Args: { apresentacao: string; profissional_id: string };

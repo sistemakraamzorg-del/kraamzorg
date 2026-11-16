@@ -13,6 +13,8 @@ import {
   reiniciarLojaOperacao,
 } from "./operacao";
 import { PARAMETROS_OPERACAO, SUL_1, SUL_2, SUL_3 } from "./operacao-fixtures";
+import { reiniciarLojaEquipe } from "./equipe";
+import { ID_PROFISSIONAL_SUL_1 } from "./equipe-fixtures";
 
 /**
  * Operação na demonstração (P35 e P36): as mesmas regras de
@@ -909,7 +911,9 @@ describe("card da enfermeira (0090, R6d)", () => {
     const { operacao } = repos("coordenacao");
     const titular = await operacao.titularDoCard(familiaId);
     expect(titular?.profissionalId).toBe(SUL_1);
-    expect(titular?.fotoPath).toBe(`profissionais/${SUL_1}/foto.png`);
+    expect(titular?.fotoPath).toBe(
+      `profissionais/${ID_PROFISSIONAL_SUL_1}/foto.png`,
+    );
     expect(titular?.apresentacao).toMatch(/Enfermeira obstetra/);
   });
 
@@ -921,6 +925,44 @@ describe("card da enfermeira (0090, R6d)", () => {
       (x) => x.id === familiaId,
     )!.estadoSensivel = "bloqueio_total";
     expect(await operacao.titularDoCard(familiaId)).toBeNull();
+  });
+
+  it("a foto enviada no cadastro da equipe vai para o card; removida, o card fica sem foto", async () => {
+    reiniciarLojaEquipe();
+    const familiaId = await idDaFamilia("Margarida");
+    const { operacao, equipe } = repos("coordenacao");
+    const nova = `profissionais/${ID_PROFISSIONAL_SUL_1}/foto-0b0e0000-0000-4000-8000-000000000001.jpg`;
+    expect(await equipe.trocarFoto(ID_PROFISSIONAL_SUL_1, nova)).toEqual({
+      caminhoAnterior: `profissionais/${ID_PROFISSIONAL_SUL_1}/foto.png`,
+    });
+    expect((await operacao.titularDoCard(familiaId))?.fotoPath).toBe(nova);
+    await equipe.trocarFoto(ID_PROFISSIONAL_SUL_1, null);
+    expect((await operacao.titularDoCard(familiaId))?.fotoPath).toBeNull();
+    await expect(
+      equipe.trocarFoto(
+        ID_PROFISSIONAL_SUL_1,
+        `profissionais/${ID_PROFISSIONAL_SUL_1}/maria.jpg`,
+      ),
+    ).rejects.toBeInstanceOf(ErroRepositorio);
+    await expect(
+      repos("coordenacao", "aal1").equipe.trocarFoto(ID_PROFISSIONAL_SUL_1, null),
+    ).rejects.toBeInstanceOf(ErroRepositorio);
+    await expect(
+      repos("enfermeira").equipe.trocarFoto(ID_PROFISSIONAL_SUL_1, null),
+    ).rejects.toBeInstanceOf(ErroRepositorio);
+    reiniciarLojaEquipe();
+  });
+
+  it("o cadastro recebe o limite da apresentação do parâmetro", async () => {
+    reiniciarLojaEquipe();
+    const { equipe } = repos("coordenacao");
+    const card = await equipe.apresentacao(ID_PROFISSIONAL_SUL_1);
+    expect(card).toMatchObject({ apresentacaoMax: 500, autorizaFoto: true });
+    await expect(
+      equipe.salvarApresentacao(ID_PROFISSIONAL_SUL_1, "x".repeat(501)),
+    ).rejects.toBeInstanceOf(ErroRepositorio);
+    await equipe.salvarApresentacao(ID_PROFISSIONAL_SUL_1, "x".repeat(500));
+    reiniciarLojaEquipe();
   });
 
   it("só coordenação e diretoria leem", async () => {

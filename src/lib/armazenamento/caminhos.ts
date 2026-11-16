@@ -5,8 +5,9 @@
  *
  * - contratos/<id do contrato>.pdf e contratos/<id do contrato>-assinado.pdf
  * - comprovantes/<id da cobrança>-<código>.<pdf|png|jpg|jpeg>
- * - profissionais/<id da profissional>/foto.<jpg|jpeg|png|webp> (P49: a foto
- *   que a enfermeira autorizou a família a ver; a 0027 confere o mesmo formato)
+ * - profissionais/<id da profissional>/foto-<uuid>.<jpg|png> (0090: a foto
+ *   enviada no cadastro da equipe; o formato antigo da P49,
+ *   profissionais/<id>/foto.<jpg|jpeg|png|webp>, continua aceito na leitura)
  *
  * - profissionais/<id da profissional>/documentos/<id do documento>-<código>.<pdf|png|jpg|jpeg>
  *   (0063: arquivo do documento da equipe)
@@ -27,7 +28,7 @@ const RE_COMPROVANTE = new RegExp(
 const RE_EVOLUCAO = new RegExp(`^evolucoes/${UUID}\\.pdf$`);
 const RE_NOTA = new RegExp(`^notas/${UUID}\\.(pdf|xml)$`);
 const RE_FOTO_PROFISSIONAL = new RegExp(
-  `^profissionais/${UUID}/foto\\.(jpg|jpeg|png|webp)$`,
+  `^profissionais/${UUID}/foto(-${UUID})?\\.(jpg|jpeg|png|webp)$`,
 );
 
 const RE_DOCUMENTO_PROFISSIONAL = new RegExp(
@@ -66,6 +67,14 @@ export function caminhoAnexoCandidata(
   codigo: string,
 ): string {
   return `candidatas/${candidataId}/${codigo}.${extensao}`;
+}
+
+/** Foto da profissional (0090): só o id dela e um uuid novo a cada envio. */
+export function caminhoFotoProfissional(
+  profissionalId: string,
+  extensao: "jpg" | "png",
+): string {
+  return `profissionais/${profissionalId}/foto-${crypto.randomUUID()}.${extensao}`;
 }
 
 export function caminhoEvolucao(relatorioId: string): string {
@@ -171,13 +180,35 @@ export async function lerAnexoEnviado(
   | { ok: false; erro: string }
 > {
   if (maxBytes !== null && arquivo.size > maxBytes) {
-    return {
-      ok: false,
-      erro: `O arquivo é grande demais. Use um de até ${(maxBytes / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB.`,
-    };
+    return { ok: false, erro: erroTamanho(maxBytes) };
   }
   const bytes = new Uint8Array(await arquivo.arrayBuffer());
   const tipo = tipoDoArquivo(bytes);
   if (!tipo) return { ok: false, erro: "Envie um arquivo PDF, PNG ou JPG." };
   return { ok: true, bytes, ...tipo };
+}
+
+/**
+ * Confere a foto da profissional (0090): tamanho pelo parâmetro e tipo pelo
+ * conteúdo, só JPG ou PNG. A extensão e o tipo que o navegador diz não valem.
+ */
+export async function lerFotoEnviada(
+  arquivo: File,
+  maxBytes: number | null,
+): Promise<
+  | { ok: true; bytes: Uint8Array; extensao: "jpg" | "png"; contentType: string }
+  | { ok: false; erro: string }
+> {
+  if (maxBytes !== null && arquivo.size > maxBytes) {
+    return { ok: false, erro: erroTamanho(maxBytes) };
+  }
+  const bytes = new Uint8Array(await arquivo.arrayBuffer());
+  const tipo = tipoDoArquivo(bytes);
+  if (!tipo || tipo.extensao === "pdf")
+    return { ok: false, erro: "Envie uma foto em JPG ou PNG." };
+  return { ok: true, bytes, extensao: tipo.extensao, contentType: tipo.contentType };
+}
+
+function erroTamanho(maxBytes: number): string {
+  return `O arquivo é grande demais. Use um de até ${(maxBytes / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB.`;
 }

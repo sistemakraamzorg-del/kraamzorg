@@ -62,6 +62,19 @@ export interface DocumentoProfissional {
   situacao: SituacaoDocumento;
 }
 
+/**
+ * O que o cadastro da equipe mostra do card da enfermeira (0090, R6d): a
+ * apresentação, os limites (parametro.card_enfermeira) e a foto com a
+ * autorização dela (privado.profissional_portal).
+ */
+export interface CardDaProfissional {
+  apresentacao: string | null;
+  apresentacaoMax: number;
+  fotoMaxBytes: number;
+  fotoPath: string | null;
+  autorizaFoto: boolean;
+}
+
 export interface BloqueioAgenda {
   id: string;
   inicio: string;

@@ -78,6 +78,9 @@ export interface ProfissionalDemo {
   ativa: boolean;
   /** Texto do card da enfermeira (0090, R6d); vazio usa o texto padrão. */
   apresentacao?: string | null;
+  /** Foto da profissional (0090) e a autorização do portal (P49). */
+  fotoPath?: string | null;
+  autorizaFoto?: boolean;
 }
 
 export const ID_PROFISSIONAL_SUL_1 = id(30, 1);
@@ -112,6 +115,8 @@ export const PROFISSIONAIS: ProfissionalDemo[] = [
     ativa: true,
     apresentacao:
       "Enfermeira obstetra há oito anos, gosta de explicar cada cuidado com calma e de deixar a casa mais tranquila para a família.",
+    fotoPath: `profissionais/${ID_PROFISSIONAL_SUL_1}/foto.png`,
+    autorizaFoto: true,
   },
   {
     id: ID_PROFISSIONAL_SUL_2,

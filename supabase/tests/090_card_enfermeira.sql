@@ -1,8 +1,9 @@
 -- 0090 (R6d): card de apresentação da enfermeira. A coluna de apresentação, a
--- gravação com limite e log sem texto, quem lê, titular aceita, freio, foto só
--- com autorização e os textos em rascunho.
+-- gravação com limite em parametro e log sem texto, quem lê, titular aceita,
+-- freio, foto só com autorização, o envio e a remoção da foto e os textos em
+-- rascunho.
 begin;
-select plan(32);
+select plan(54);
 
 insert into auth.users (id, email) values
   ('a9000000-0000-4000-8000-000000000001', 'comercial.p90@exemplo.invalid'),
@@ -56,8 +57,12 @@ insert into privado.profissional_portal (profissional_id, autoriza_nome, autoriz
 select has_column('public', 'profissional', 'apresentacao', 'profissional tem a coluna apresentacao');
 select col_is_null('public', 'profissional', 'apresentacao', 'a apresentação é opcional (nullable)');
 select throws_ok(
-  $$ update profissional set apresentacao = repeat('x', 501) where id = 'd9000000-0000-4000-8000-000000000001' $$,
-  '23514', null, 'o banco recusa apresentação acima de 500 caracteres');
+  $$ update profissional set apresentacao = repeat('x', 4001) where id = 'd9000000-0000-4000-8000-000000000001' $$,
+  '23514', null, 'a coluna tem só um teto técnico largo; o limite de negócio é o parâmetro');
+select is(
+  (select valor from parametro where chave = 'card_enfermeira'),
+  '{"apresentacao_max": 500, "foto_max_bytes": 3145728}'::jsonb,
+  'os limites do card moram em parametro.card_enfermeira');
 select throws_ok(
   $$ update profissional set apresentacao = '' where id = 'd9000000-0000-4000-8000-000000000001' $$,
   '23514', null, 'texto vazio não é gravado: vazio é nulo');
@@ -72,13 +77,15 @@ select is(
 select ok(
   not has_function_privilege('anon', 'api.card_enfermeira(uuid)', 'execute')
   and not has_function_privilege('anon', 'api.salvar_apresentacao_profissional(uuid, text)', 'execute')
-  and not has_function_privilege('anon', 'api.apresentacao_profissional(uuid)', 'execute'),
+  and not has_function_privilege('anon', 'api.apresentacao_profissional(uuid)', 'execute')
+  and not has_function_privilege('anon', 'api.trocar_foto_profissional(uuid, text)', 'execute'),
   'anon não executa as funções do card');
 select ok(
   has_function_privilege('authenticated', 'api.card_enfermeira(uuid)', 'execute')
   and has_function_privilege('authenticated', 'api.salvar_apresentacao_profissional(uuid, text)', 'execute')
-  and has_function_privilege('authenticated', 'api.apresentacao_profissional(uuid)', 'execute'),
-  'authenticated executa as três funções de api');
+  and has_function_privilege('authenticated', 'api.apresentacao_profissional(uuid)', 'execute')
+  and has_function_privilege('authenticated', 'api.trocar_foto_profissional(uuid, text)', 'execute'),
+  'authenticated executa as quatro funções de api');
 select results_eq(
   $$ select chave, status::text from mensagem_modelo
       where chave in ('card_enfermeira_titulo', 'card_enfermeira_apresentacao_padrao') order by chave $$,
@@ -103,10 +110,18 @@ select throws_ok($$ select api.card_enfermeira('c9000000-0000-4000-8000-00000000
   'a enfermeira não gera o card');
 select throws_ok($$ select api.apresentacao_profissional('d9000000-0000-4000-8000-000000000001') $$, '42501', null,
   'a enfermeira não lê a apresentação pela função da coordenação');
+select throws_ok(
+  $$ select api.trocar_foto_profissional('d9000000-0000-4000-8000-000000000001',
+       'profissionais/d9000000-0000-4000-8000-000000000001/foto-0b0e0000-0000-4000-8000-000000000001.jpg') $$,
+  '42501', null, 'a enfermeira não envia foto');
 reset role;
 select testes.autenticar_authenticated('a9000000-0000-4000-8000-000000000002', 'aal1');
 select throws_ok($$ select api.card_enfermeira('c9000000-0000-4000-8000-000000000001') $$, '42501', null,
   'a coordenação sem MFA (aal1) é recusada');
+select throws_ok(
+  $$ select api.trocar_foto_profissional('d9000000-0000-4000-8000-000000000001',
+       'profissionais/d9000000-0000-4000-8000-000000000001/foto-0b0e0000-0000-4000-8000-000000000001.jpg') $$,
+  '42501', null, 'sem MFA (aal1), a coordenação não envia foto');
 reset role;
 select testes.autenticar_anon();
 select throws_ok($$ select api.card_enfermeira('c9000000-0000-4000-8000-000000000001') $$, '42501', null,
@@ -152,12 +167,33 @@ select throws_ok($$ select api.card_enfermeira('c9000000-0000-4000-8000-00000000
 -- =============================================================================
 select throws_ok(
   $$ select api.salvar_apresentacao_profissional('d9000000-0000-4000-8000-000000000001', repeat('x', 501)) $$,
-  'P0001', 'equipe:apresentacao_longa ', 'acima de 500 caracteres é recusada com frase própria');
+  'P0001', 'equipe:apresentacao_longa ', 'acima do parâmetro (500) é recusada com frase própria');
+select is(
+  (api.apresentacao_profissional('d9000000-0000-4000-8000-000000000001') ->> 'apresentacao_max')::integer, 500,
+  'a tela recebe o limite pela função (a coordenação não lê parametro)');
 select lives_ok(
   $$ select api.salvar_apresentacao_profissional('d9000000-0000-4000-8000-000000000001', '  Cuida com calma.  ') $$,
   'a coordenação grava a apresentação');
-select is(api.apresentacao_profissional('d9000000-0000-4000-8000-000000000001'), 'Cuida com calma.',
+select is(api.apresentacao_profissional('d9000000-0000-4000-8000-000000000001') ->> 'apresentacao', 'Cuida com calma.',
   'gravada sem espaço nas pontas e lida de volta');
+reset role;
+update parametro set valor = '{"apresentacao_max": 10, "foto_max_bytes": 1000}' where chave = 'card_enfermeira';
+select testes.autenticar_authenticated('a9000000-0000-4000-8000-000000000002', 'aal2');
+select throws_ok(
+  $$ select api.salvar_apresentacao_profissional('d9000000-0000-4000-8000-000000000001', repeat('x', 11)) $$,
+  'P0001', 'equipe:apresentacao_longa ', 'o limite segue o parâmetro: com 10, onze caracteres são recusados');
+select is(
+  (api.apresentacao_profissional('d9000000-0000-4000-8000-000000000001') ->> 'foto_max_bytes')::integer, 1000,
+  'o tamanho da foto também vem do parâmetro');
+reset role;
+delete from parametro where chave = 'card_enfermeira';
+select testes.autenticar_authenticated('a9000000-0000-4000-8000-000000000002', 'aal2');
+select throws_ok(
+  $$ select api.salvar_apresentacao_profissional('d9000000-0000-4000-8000-000000000001', repeat('x', 501)) $$,
+  'P0001', 'equipe:apresentacao_longa ', 'sem o parâmetro, vale o padrão seguro de 500');
+select lives_ok(
+  $$ select api.salvar_apresentacao_profissional('d9000000-0000-4000-8000-000000000001', repeat('x', 500)) $$,
+  'e 500 cabem');
 reset role;
 select is(
   (select l.valor_depois from log_auditoria l
@@ -171,6 +207,71 @@ select lives_ok(
 reset role;
 select ok((select apresentacao is null from profissional where id = 'd9000000-0000-4000-8000-000000000001'),
   'em branco vira nulo e o card volta ao texto padrão');
+
+-- =============================================================================
+-- A foto da profissional
+-- =============================================================================
+select testes.autenticar_authenticated('a9000000-0000-4000-8000-000000000002', 'aal2');
+select is(
+  api.apresentacao_profissional('d9000000-0000-4000-8000-000000000001') ->> 'foto_path',
+  'profissionais/d9000000-0000-4000-8000-000000000001/foto.jpg', 'o cadastro mostra a foto atual');
+select is(
+  (api.apresentacao_profissional('d9000000-0000-4000-8000-000000000002') ->> 'autoriza_foto')::boolean, false,
+  'e se a enfermeira autorizou a foto');
+select throws_ok(
+  $$ select api.trocar_foto_profissional('d9000000-0000-4000-8000-000000000001',
+       'profissionais/d9000000-0000-4000-8000-000000000001/maria-silva.jpg') $$,
+  'P0001', 'equipe:caminho_invalido ', 'caminho com nome de pessoa é recusado');
+select throws_ok(
+  $$ select api.trocar_foto_profissional('d9000000-0000-4000-8000-000000000001',
+       'profissionais/d9000000-0000-4000-8000-000000000002/foto-0b0e0000-0000-4000-8000-000000000001.jpg') $$,
+  'P0001', 'equipe:caminho_invalido ', 'caminho com o id de outra profissional é recusado');
+select throws_ok(
+  $$ select api.trocar_foto_profissional('d9000000-0000-4000-8000-000000000001',
+       'profissionais/d9000000-0000-4000-8000-000000000001/foto-0b0e0000-0000-4000-8000-000000000001.pdf') $$,
+  'P0001', 'equipe:caminho_invalido ', 'só JPG ou PNG');
+select throws_ok(
+  $$ select api.trocar_foto_profissional('d9000000-0000-4000-8000-0000000000ff', null) $$,
+  'P0001', 'equipe:profissional_inexistente ', 'profissional inexistente é recusada');
+select is(
+  api.trocar_foto_profissional('d9000000-0000-4000-8000-000000000001',
+    'profissionais/d9000000-0000-4000-8000-000000000001/foto-0b0e0000-0000-4000-8000-000000000001.png') ->> 'caminho_anterior',
+  'profissionais/d9000000-0000-4000-8000-000000000001/foto.jpg',
+  'a coordenação troca a foto e recebe o caminho anterior para apagar o arquivo');
+select is(
+  api.card_enfermeira('c9000000-0000-4000-8000-000000000001') -> 'titular' ->> 'foto_path',
+  'profissionais/d9000000-0000-4000-8000-000000000001/foto-0b0e0000-0000-4000-8000-000000000001.png',
+  'o card já usa a foto nova');
+reset role;
+select ok(
+  (select autoriza_foto and autoriza_nome from privado.profissional_portal
+    where profissional_id = 'd9000000-0000-4000-8000-000000000001'),
+  'trocar a foto não mexe na autorização');
+select is(
+  (select l.valor_depois from log_auditoria l
+    where l.acao = 'foto_profissional_enviada' and l.entidade_id = 'd9000000-0000-4000-8000-000000000001'),
+  '{"substituiu": true}'::jsonb, 'o log diz só que a foto foi trocada, sem caminho');
+insert into profissional (id, nome, funcao) values
+  ('d9000000-0000-4000-8000-000000000003', 'Enfermeira Teste Três P90', 'enfermeira_obstetrica');
+select testes.autenticar_authenticated('a9000000-0000-4000-8000-000000000003', 'aal2');
+select ok(
+  (api.trocar_foto_profissional('d9000000-0000-4000-8000-000000000003',
+    'profissionais/d9000000-0000-4000-8000-000000000003/foto-0b0e0000-0000-4000-8000-000000000003.jpg') -> 'caminho_anterior') = 'null'::jsonb,
+  'a diretoria envia a primeira foto de quem ainda não tinha registro');
+reset role;
+select ok(
+  (select not autoriza_foto and not autoriza_nome from privado.profissional_portal
+    where profissional_id = 'd9000000-0000-4000-8000-000000000003'),
+  'a foto nova nasce sem autorização: a família só vê depois que a enfermeira autorizar');
+select testes.autenticar_authenticated('a9000000-0000-4000-8000-000000000002', 'aal2');
+select is(
+  api.trocar_foto_profissional('d9000000-0000-4000-8000-000000000001', null) ->> 'caminho_anterior',
+  'profissionais/d9000000-0000-4000-8000-000000000001/foto-0b0e0000-0000-4000-8000-000000000001.png',
+  'remover a foto devolve o caminho para apagar o arquivo');
+select ok(
+  (api.card_enfermeira('c9000000-0000-4000-8000-000000000001') -> 'titular' -> 'foto_path') = 'null'::jsonb,
+  'sem foto, o card volta ao logo');
+reset role;
 
 select * from finish();
 rollback;

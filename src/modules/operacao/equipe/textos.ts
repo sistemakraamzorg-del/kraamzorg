@@ -191,7 +191,7 @@ const FRASES_RECUSA: Record<string, string> = {
   tipo_obrigatorio: "Escreva o tipo do documento.",
   profissional_inexistente: "Não achamos esta profissional.",
   apresentacao_longa:
-    "A apresentação passou de 500 caracteres. Encurte o texto e salve de novo.",
+    "A apresentação passou do tamanho máximo. Encurte o texto e salve de novo.",
   documento_inexistente: "Não achamos este documento.",
   sem_arquivo: "Este documento ainda não tem arquivo anexado.",
   caminho_invalido: "Não foi possível guardar o arquivo. Tente de novo.",
