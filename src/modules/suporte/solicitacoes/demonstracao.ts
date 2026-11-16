@@ -273,9 +273,14 @@ function avisar(
   });
 }
 
-/** Quem não abriu e respondeu passa a constar como quem respondeu. */
-function marcarResposta(r: Registro, autor: string): void {
-  if (autor !== r.abertaPor) r.respondidaPor = autor;
+/**
+ * Só a diretoria (o suporte) que não abriu passa a constar como quem
+ * respondeu: o comentário da coordenação não troca o destino dos avisos.
+ */
+function marcarResposta(r: Registro, ctx: ContextoDemo): void {
+  if (ctx.usuarioId !== r.abertaPor && ehQuemAtende(ctx.papeis)) {
+    r.respondidaPor = ctx.usuarioId;
+  }
   r.atualizadoEm = agora();
 }
 
@@ -387,7 +392,7 @@ export function comentarDemo(
     estadoPara: null,
     criadoEm: agora(),
   });
-  marcarResposta(r, ctx.usuarioId);
+  marcarResposta(r, ctx);
   avisar("comentario", r, ctx.usuarioId);
 }
 
@@ -415,7 +420,7 @@ export function mudarEstadoDemo(
     : null;
   r.estado = estado;
   r.resolvidaEm = estado === "resolvida" ? agora() : null;
-  marcarResposta(r, ctx.usuarioId);
+  marcarResposta(r, ctx);
   loja().historico.push({
     id: crypto.randomUUID(),
     solicitacaoId: r.id,

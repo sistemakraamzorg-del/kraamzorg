@@ -1,7 +1,7 @@
 -- 0089 (R6c, ação 59): caixa de solicitações do suporte. Estados, quem vê, quem
 -- muda o estado, histórico que só cresce, avisos sem o texto e auditoria.
 begin;
-select plan(87);
+select plan(88);
 
 insert into auth.users (id, email) values
   ('a8900000-0000-4000-8000-000000000001', 'comercial.p89@exemplo.invalid'),
@@ -176,8 +176,8 @@ select throws_ok(format($s$ select api.comentar_solicitacao_suporte(%L, '   ') $
 select throws_ok(format($s$ select api.comentar_solicitacao_suporte(%L, repeat('x', 1001)) $s$, current_setting('testes.sol1')), 'P0001', null,
   'comentário acima do limite do parâmetro é recusado');
 reset role;
-select is((select respondida_por from solicitacao_suporte where id = current_setting('testes.sol1')::uuid),
-  'a8900000-0000-4000-8000-000000000005'::uuid, 'quem respondeu fica guardado');
+select is((select respondida_por from solicitacao_suporte where id = current_setting('testes.sol1')::uuid), null,
+  'o comentário da coordenação não conta como resposta do suporte (só a diretoria)');
 select is((select count(*)::integer from notificacao
             where link = '/mais/solicitacoes/' || current_setting('testes.sol1')
               and usuario_id = 'a8900000-0000-4000-8000-000000000001' and titulo like 'Há um comentário novo%'),
@@ -189,8 +189,12 @@ select lives_ok(format($s$ select api.comentar_solicitacao_suporte(%L, 'Foi às 
 reset role;
 select is((select count(*)::integer from notificacao
             where link = '/mais/solicitacoes/' || current_setting('testes.sol1')
-              and usuario_id = 'a8900000-0000-4000-8000-000000000005' and titulo like 'Há um comentário novo%'),
-  1, 'o comentário de quem abriu avisa quem respondeu por último');
+              and papel = 'diretoria' and usuario_id is null and titulo like 'Há um comentário novo%'),
+  1, 'o comentário de quem abriu, sem resposta da diretoria ainda, avisa a diretoria (não a coordenação)');
+select is((select count(*)::integer from notificacao
+            where link = '/mais/solicitacoes/' || current_setting('testes.sol1')
+              and usuario_id = 'a8900000-0000-4000-8000-000000000005'),
+  0, 'a coordenação que comentou não recebe o aviso da resposta de quem abriu');
 
 select testes.autenticar_authenticated('a8900000-0000-4000-8000-000000000001', 'aal1');
 select is(jsonb_array_length(api.solicitacao_suporte(current_setting('testes.sol1')::uuid) -> 'comentarios'), 2,

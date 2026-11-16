@@ -3,9 +3,10 @@
 -- PRD v4.8 [R6c]: capítulo 12 (caixa de solicitações do suporte), 6.7, 13 e
 -- T-21 (22.1).
 --
--- Os primeiros 30 dias de homologação têm um grupo exclusivo do sistema. No
--- lugar de pedidos soltos nesse grupo, as solicitações viram registros com
--- estado, para nada se perder e os dois lados verem o que está em curso.
+-- Nos primeiros 30 dias de homologação o suporte atende num grupo exclusivo do
+-- sistema. Em vez de pedidos espalhados pelas mensagens do grupo, cada pedido
+-- vira um registro com estado, para que nenhum se perca e os dois lados saibam
+-- o que está em andamento.
 --
 --   1. parametro.solicitacoes_suporte: limites de tamanho, texto dos avisos e
 --      canais. Nenhum texto nem limite fica nas funções.
@@ -28,7 +29,8 @@
 --
 -- Quem muda o estado: só a diretoria (a Drop atende com esse papel). Quem
 -- abriu comenta e, se a solicitação estava resolvida, a reabre. A coordenação
--- lê e comenta todas, sem mudar o estado. Enfermeira e contadora não usam a
+-- lê e comenta todas, sem mudar o estado; o comentário dela não conta como
+-- resposta do suporte (respondida_por é só da diretoria). Enfermeira e contadora não usam a
 -- caixa (sem o menu Mais). O que a reunião não fechou está no T-21.
 --
 -- Título, descrição e comentários podem trazer o que a pessoa digitar: o texto
@@ -91,7 +93,7 @@ create table if not exists public.solicitacao_suporte (
 );
 comment on table public.solicitacao_suporte is '[v4.8, R6c] Caixa de solicitações do suporte (ação 59, T-21). Estado enum aberta, aguardando, resolvida. Sem grant de escrita: só as funções api.*_solicitacao_suporte gravam. Título e descrição entram no log como "[oculto]".';
 comment on column public.solicitacao_suporte.aberta_por is 'Quem abriu. Nunca muda.';
-comment on column public.solicitacao_suporte.respondida_por is 'Última pessoa que não é quem abriu e comentou ou mudou o estado (coordenação ou diretoria).';
+comment on column public.solicitacao_suporte.respondida_por is 'Última pessoa da diretoria (o suporte) que, sem ser quem abriu, comentou ou mudou o estado. Comentário da coordenação não conta: é a diretoria que muda o estado e precisa do aviso.';
 create index if not exists solicitacao_suporte_criado_por_idx on public.solicitacao_suporte (criado_por);
 create index if not exists solicitacao_suporte_aberta_por_idx on public.solicitacao_suporte (aberta_por);
 create index if not exists solicitacao_suporte_respondida_por_idx on public.solicitacao_suporte (respondida_por) where respondida_por is not null;
@@ -528,7 +530,7 @@ begin
   values (v_s.id, v_uid, v_t, v_uid);
   -- atualizado_em sobe junto, para a lista mostrar o que mexeu por último
   update public.solicitacao_suporte s
-     set respondida_por = case when v_uid <> s.aberta_por then v_uid else s.respondida_por end,
+     set respondida_por = case when v_uid <> s.aberta_por and privado.tem_papel('diretoria') then v_uid else s.respondida_por end,
          atualizado_em = pg_catalog.now()
    where s.id = v_s.id;
   perform privado.solicitacao_avisar(v_s.id, 'comentario');
@@ -578,7 +580,7 @@ begin
   update public.solicitacao_suporte s
      set estado = p_estado,
          resolvida_em = case when p_estado = 'resolvida' then pg_catalog.now() else null end,
-         respondida_por = case when v_uid <> s.aberta_por then v_uid else s.respondida_por end,
+         respondida_por = case when v_uid <> s.aberta_por and privado.tem_papel('diretoria') then v_uid else s.respondida_por end,
          atualizado_em = pg_catalog.now()
    where s.id = v_s.id;
   insert into public.solicitacao_suporte_comentario (solicitacao_id, autor_id, texto, estado_para, criado_por)

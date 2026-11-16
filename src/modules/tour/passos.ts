@@ -1112,7 +1112,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   "/mais/solicitacoes": {
     titulo: "Solicitações",
     serve:
-      "As solicitações são os pedidos de ajuda ao suporte do sistema. Cada uma tem um estado, para nada se perder.",
+      "As solicitações são os pedidos de ajuda ao suporte do sistema. Cada uma tem um estado que mostra em que ponto o pedido está.",
     fazer: [
       "Toque em Nova solicitação e conte o que aconteceu",
       "Acompanhe o estado: aberta, aguardando retorno ou resolvida",

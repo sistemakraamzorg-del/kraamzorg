@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useRef } from "react";
+import { startTransition, useActionState, useEffect, useRef } from "react";
+import type { FormEvent } from "react";
 import { Botao } from "@/components/ui/botao";
 import { CampoSelecao } from "@/components/ui/campo-selecao";
 import { CampoTexto } from "@/components/ui/campo-texto";
@@ -21,6 +22,18 @@ import {
 
 const inicial: EstadoAcaoSolicitacao = {};
 const T = TEXTOS_SOLICITACOES;
+
+/**
+ * Envia pela ação sem deixar o React 19 limpar os campos: se o envio falhar,
+ * a pessoa não perde o que escreveu (mesmo cuidado de `form-ocorrencia.tsx`).
+ */
+function enviarSemLimpar(enviar: (dados: FormData) => void) {
+  return (evento: FormEvent<HTMLFormElement>) => {
+    evento.preventDefault();
+    const dados = new FormData(evento.currentTarget);
+    startTransition(() => enviar(dados));
+  };
+}
 
 function Erro({ texto }: { texto?: string }) {
   return texto ? (
@@ -44,7 +57,10 @@ export function FormularioNovaSolicitacao({
     inicial,
   );
   return (
-    <form action={acao} className="flex max-w-[560px] flex-col gap-4">
+    <form
+      onSubmit={enviarSemLimpar(acao)}
+      className="flex max-w-[560px] flex-col gap-4"
+    >
       <p className="text-apoio text-texto-2">{T.formulario.dica}</p>
       <CampoTexto
         rotulo={T.formulario.titulo}
@@ -115,7 +131,11 @@ export function FormularioComentario({
     if (estado.ok) formulario.current?.reset();
   }, [estado]);
   return (
-    <form ref={formulario} action={acao} className="flex flex-col gap-3">
+    <form
+      ref={formulario}
+      onSubmit={enviarSemLimpar(acao)}
+      className="flex flex-col gap-3"
+    >
       <input type="hidden" name="id" value={id} />
       <CampoTexto
         rotulo={T.detalhe.comentarRotulo}
@@ -155,7 +175,7 @@ export function FormularioEstado({
     inicial,
   );
   return (
-    <form action={acao} className="flex flex-col gap-3">
+    <form onSubmit={enviarSemLimpar(acao)} className="flex flex-col gap-3">
       <input type="hidden" name="id" value={id} />
       <CampoSelecao
         rotulo={T.detalhe.estado}
@@ -195,7 +215,7 @@ export function FormularioReabrir({ id }: { id: string }) {
     inicial,
   );
   return (
-    <form action={acao} className="flex flex-col gap-3">
+    <form onSubmit={enviarSemLimpar(acao)} className="flex flex-col gap-3">
       <input type="hidden" name="id" value={id} />
       <input type="hidden" name="estado" value="aberta" />
       <p className="text-apoio text-texto-2">{T.detalhe.reabrirAjuda}</p>

@@ -507,6 +507,72 @@ describe("demonstração: abrir, comentar e mudar o estado", () => {
     ).toBe(TEXTOS_SOLICITACOES.erros.sem_permissao);
   });
 
+  it("o comentário da coordenação não conta como resposta do suporte: o aviso seguinte vai para a diretoria", async () => {
+    await expect(
+      abrirSolicitacaoAction(
+        {},
+        formulario({
+          titulo: "Outra dúvida",
+          descricao: "Como filtro por data?",
+          prioridade: "normal",
+          telaOrigem: "",
+        }),
+      ),
+    ).rejects.toThrow(/NEXT_REDIRECT/);
+    const nova = (await listarSolicitacoes()).itens.find(
+      (i) => i.titulo === "Outra dúvida",
+    )!;
+
+    await logarComo("coordenacao");
+    await comentarSolicitacaoAction(
+      {},
+      formulario({ id: nova.id, texto: "Posso ajudar com isso." }),
+    );
+    expect(
+      (await obterSolicitacao(nova.id))!.solicitacao.respondidaPorNome,
+    ).toBe(null);
+
+    await logarComo("comercial");
+    await comentarSolicitacaoAction(
+      {},
+      formulario({ id: nova.id, texto: "Obrigado, ainda preciso do suporte." }),
+    );
+    await logarComo("diretoria");
+    const daSolicitacao = (await listarNotificacoes()).filter((n) =>
+      n.link?.endsWith(nova.id),
+    );
+    expect(
+      daSolicitacao.filter(
+        (n) =>
+          n.papel === "diretoria" && n.titulo.startsWith("Há um comentário"),
+      ),
+    ).toHaveLength(1);
+    expect(
+      daSolicitacao.some((n) => n.usuarioId === usuario("coordenacao").id),
+    ).toBe(false);
+
+    // depois que a diretoria responde, o destino passa a ser ela
+    await comentarSolicitacaoAction(
+      {},
+      formulario({ id: nova.id, texto: "Vamos ver isso hoje." }),
+    );
+    expect(
+      (await obterSolicitacao(nova.id))!.solicitacao.respondidaPorNome,
+    ).toBe(usuario("diretoria").nome);
+    await logarComo("comercial");
+    await comentarSolicitacaoAction(
+      {},
+      formulario({ id: nova.id, texto: "Combinado." }),
+    );
+    await logarComo("diretoria");
+    expect(
+      (await listarNotificacoes()).filter(
+        (n) =>
+          n.link?.endsWith(nova.id) && n.usuarioId === usuario("diretoria").id,
+      ),
+    ).toHaveLength(1);
+  });
+
   it("pedido malformado vira a frase de entrada, sem chegar ao repositório", async () => {
     expect(
       (

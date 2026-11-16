@@ -79,8 +79,11 @@ export default async function PaginaSolicitacao({
   return (
     <>
       {voltar}
-      <CabecalhoTela titulo={s.titulo} />
+      <CabecalhoTela titulo={T.detalhe.tituloTela} />
       <div className="flex max-w-[760px] flex-col gap-4 pt-4">
+        <h2 className="font-titulo text-2 text-texto font-medium wrap-anywhere">
+          {s.titulo}
+        </h2>
         <div className="flex flex-wrap items-center gap-2">
           <SeloEstado estado={s.estado} />
           <SeloPrioridade prioridade={s.prioridade} />

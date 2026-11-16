@@ -2,7 +2,7 @@
 
 Branch `r6c-caixa-solicitacoes`, a partir de `r6-ata-revisao2` (ae082d5, "R6: fecha a junção das oito frentes com o pgTAP verde"). Revisão 2 da interface, reunião de 10/11/2026: ação 59 do plano de ação e capítulo 22.1 da ata (suporte pós-homologação).
 
-A reunião previu, para os primeiros 30 dias de homologação, um grupo exclusivo do sistema e, no lugar de pedidos soltos nesse grupo, uma caixa de solicitações com estado, para nada se perder e os dois lados verem o que está em curso. Esta sessão constrói essa caixa dentro do sistema.
+A reunião desenhou o suporte dos primeiros 30 dias de homologação com um grupo exclusivo do sistema e uma caixa de solicitações com estado, para que cada pedido tenha situação conhecida pelos dois lados. Esta sessão constrói essa caixa dentro do sistema.
 
 Migration `0089_caixa_solicitacoes.sql` **escrita, aplicada só no banco local de teste (porta 54366), não aplicada em homologação**. Teste de banco `supabase/tests/089_caixa_solicitacoes.sql`, rodado e verde no banco local.
 
@@ -13,7 +13,7 @@ Migration `0089_caixa_solicitacoes.sql` **escrita, aplicada só no banco local d
 - **Funções de api**, todas começando por `privado.autorizar`: `api.solicitacoes_suporte` (lista com contagem por estado e limites), `api.solicitacao_suporte` (uma com o histórico e o que a pessoa pode fazer), `api.abrir_solicitacao_suporte`, `api.comentar_solicitacao_suporte`, `api.mudar_estado_solicitacao_suporte`. Os nomes de quem abriu e respondeu saem por função, porque quem abre não lê o perfil dos colegas.
 - **Auditoria.** Gatilho `privado.auditar` nas duas tabelas. Título, descrição e texto do comentário entram no log como "[oculto]" mais HMAC (podem trazer nome por engano). O texto passa por `privado.mascarar_documentos` (CPF e cartão). A tela pede que ninguém escreva nome de família nem dado de saúde.
 - **Histórico fixo.** Gatilho recusa editar e apagar comentário, e trocar quem abriu ou a data.
-- **Aviso interno** em `public.notificacao`, para o outro lado de quem agiu: abrir avisa a diretoria; comentar ou mudar o estado avisa quem abriu; se quem abriu agiu, avisa quem respondeu por último (ou a diretoria, se ninguém respondeu). O aviso nunca leva título nem texto da solicitação. O link `/mais/solicitacoes/<id>` não pertence a nenhuma área de `notificacao_areas`, então o aviso nunca se desliga (não mexi no parâmetro da outra frente).
+- **Aviso interno** em `public.notificacao`, para o outro lado de quem agiu: abrir avisa a diretoria; comentar ou mudar o estado avisa quem abriu; se quem abriu agiu, avisa a pessoa da diretoria que respondeu por último (ou toda a diretoria, se ninguém respondeu). Só a diretoria conta como resposta do suporte: o comentário da coordenação não troca o destino dos avisos seguintes. O aviso nunca leva título nem texto da solicitação. O link `/mais/solicitacoes/<id>` não pertence a nenhuma área de `notificacao_areas`, então o aviso nunca se desliga (não mexi no parâmetro da outra frente).
 - **Parâmetro `solicitacoes_suporte`.** Limites de tamanho (título, descrição, comentário, caminho da tela, itens da lista), canais e o texto dos três avisos. Nada disso está no código das funções; a diretoria edita em Configurações. Parâmetro ausente ou incompleto recusa a operação inteira (nada é gravado pela metade).
 - **Tela.** Mais, "Solicitações" (rota `/mais/solicitacoes`, grupo Sistema da barra lateral e do Mais): lista com filtro por estado e contagem, "Nova solicitação" (`/nova`), detalhe com histórico, comentário, mudança de estado (diretoria) e "Reabrir" (quem abriu). 390 px e computador, mesmos componentes das outras telas. Sem anexo de arquivo.
 - **Demonstração.** Mesma regra em memória (`demonstracao.ts` usa as funções de `regras.ts` e o parâmetro da loja), com três exemplos fictícios (um por estado) e os avisos indo para a central de demonstração. Parâmetro espelhado em `parametros.json`.
@@ -35,7 +35,7 @@ Migration `0089_caixa_solicitacoes.sql` **escrita, aplicada só no banco local d
 
 ## Arquivos compartilhados mexidos, cada um em bloco próprio
 
-`PRD.md`, `supabase/tests/003`, `004` e `007`, `docs/adr/0002-permissoes.md`, `src/lib/navegacao/index.ts` (rota e item do grupo Sistema dos cinco papéis), `src/lib/navegacao/navegacao.test.ts`, `src/components/shell/icones-navegacao.tsx` (ícone), `src/modules/tour/passos.ts` e `montar.test.ts`, `src/lib/dados/demonstracao/parametros.json`.
+`PRD.md`, `supabase/tests/003`, `004`, `007` e `025` (contagem de enums públicos), `docs/adr/0002-permissoes.md`, `src/lib/navegacao/index.ts` (rota e item do grupo Sistema dos cinco papéis), `src/lib/navegacao/navegacao.test.ts`, `src/components/shell/icones-navegacao.tsx` (ícone), `src/modules/tour/passos.ts` e `montar.test.ts`, `src/lib/dados/demonstracao/parametros.json`.
 
 Não tocados: `src/lib/db/types.ts` (as funções entram por `rpcPendente`; depois de aplicar a 0089, rodar `pnpm db:types:local` e trocar as chamadas por `cliente.schema("api").rpc(...)` tipado), `supabase/seed.sql` (a demonstração mora na camada em memória), `mais/page.tsx` e `navegacao-app.tsx` (o item entra pelo registro de navegação), `notificacao_areas`.
 

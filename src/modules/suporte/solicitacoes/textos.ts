@@ -48,6 +48,7 @@ export const TEXTOS_SOLICITACOES = {
     cancelar: "Voltar para a lista",
   },
   detalhe: {
+    tituloTela: "Solicitação",
     descricao: "Descrição",
     tela: "Tela de origem",
     prioridade: "Prioridade",

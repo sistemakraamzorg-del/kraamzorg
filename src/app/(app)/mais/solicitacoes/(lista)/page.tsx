@@ -26,9 +26,8 @@ export const metadata: Metadata = { title: "Solicitações · Kraamzorg OS" };
 const CAMINHO = "/mais/solicitacoes";
 
 /**
- * Caixa de solicitações do suporte (PRD 12, T-21): em vez de pedidos soltos
- * no grupo, cada pedido é uma solicitação com estado (aberta, aguardando ou
- * resolvida) e histórico. Diretoria e coordenação veem todas; os demais, só
+ * Caixa de solicitações do suporte (PRD 12, T-21): cada pedido ao suporte é
+ * uma solicitação com estado (aberta, aguardando ou resolvida) e histórico. Diretoria e coordenação veem todas; os demais, só
  * as que abriram.
  */
 export default async function PaginaSolicitacoes({
