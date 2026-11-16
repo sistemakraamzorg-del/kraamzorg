@@ -99,7 +99,7 @@ Testes novos: `src/modules/mensageria/tarefas/dados.test.ts` (freio uma vez por 
 
 ## 7. Plano pago do Supabase
 
-Fonte: páginas oficiais do Supabase, lidas em 16/11/2026 (supabase.com/pricing; supabase.com/docs/guides/platform/compute-and-disk; supabase.com/docs/guides/database/postgres/timeouts). Preço e limite mudam: conferir as três páginas antes de decidir.
+Fonte: páginas oficiais do Supabase, lidas em 16/11/2026 (supabase.com/pricing; supabase.com/docs/guides/platform/compute-and-disk; supabase.com/docs/guides/database/postgres/timeouts). Preço e limite mudam: conferir as três páginas antes de decidir. Reconferidas uma segunda vez na revisão (seção 11): todos os valores da tabela e do parágrafo abaixo batem com o que as páginas mostram.
 
 | | Free | Pro |
 | :-- | :-- | :-- |
@@ -111,6 +111,8 @@ Fonte: páginas oficiais do Supabase, lidas em 16/11/2026 (supabase.com/pricing;
 | Log | 1 dia | 7 dias |
 | Projetos ativos | 2 | não informado |
 | Suporte | comunidade | e-mail |
+
+Outra informação oficial: em organização paga uma instância Nano é cobrada pelo preço da Micro, e o tamanho nunca sobe sozinho (a troca causa uma parada de poucos minutos).
 
 Outras duas informações oficiais: Micro e Nano têm 60 conexões diretas no máximo; as maiores cargas de disco "estouram" por um orçamento de IO que acaba, e o desempenho volta ao nível-base (5 MB/s no Nano, 11 MB/s no Micro). CPU dedicada só a partir do tamanho Large (2 vCPUs); até o Medium a CPU é compartilhada. O papel `authenticated` tem corte de 8 s por consulta; `anon`, 3 s.
 
@@ -163,3 +165,16 @@ supabase/sem-docker/scripts/parar.sh
 ```
 
 Resultado desta frente: pgTAP 64 arquivos e 5.921 asserções verdes; Vitest 286 arquivos e 3.987 testes verdes (1 arquivo e 80 testes já ignorados antes); `pnpm typecheck` limpo; `pnpm lint` sem erro (dois avisos antigos em arquivos que não toquei).
+
+## 11. Revisão (16/11/2026): o que foi conferido e o que ficou como está
+
+Conferido de novo, sem achado novo:
+
+- **Preços e limites do Supabase**: as três páginas foram lidas outra vez. Batem: Pro a partir de US$ 25, crédito de computação de US$ 10 (cobre uma Micro), 8 GB de disco e US$ 0,125 por GB acima, sem pausa, backup diário de 7 dias, recuperação ponto a ponto a US$ 100 por mês por 7 dias, log de 7 dias contra 1, Free pausa depois de 1 semana, 2 projetos ativos; Nano 0,5 GB e 5 MB/s, Micro 1 GB e 11 MB/s de base, ambas com CPU compartilhada e 60 conexões diretas; Large é a primeira com CPU dedicada (2 vCPUs, 8 GB); corte de 8 s para `authenticated` e 3 s para `anon`.
+- **Medidas**: a escala 1 foi refeita no banco local (mínimo de 5 execuções): Radar 77 ms, Capacidade 130 ms, painel executivo 56 ms, avisos 0,4 a 1,4 ms, Tarefas 4 a 5 ms. Estão na mesma ordem de grandeza da seção 2. A escala 10 não foi repetida (mais de 5 minutos só para carregar); os valores dela seguem como medidos e valem como ordem de grandeza.
+- **pgTAP**: 000, 003, 004, 007, 025, 053 (as duas), 066 e 088 verdes (1.858 asserções).
+
+Duas coisas ficam como estão, de propósito:
+
+- **Reescrita ou cache da projeção de capacidade**: a 0088 é só de índices e mexe em número que o pgTAP e os sócios conferem. Exige teste de equivalência número a número e decidir a frescura aceitável. Continua [confirmar] no O-24.
+- **Política de leitura de avisos e tarefas**: é política de segurança (RLS); só com revisão humana.
