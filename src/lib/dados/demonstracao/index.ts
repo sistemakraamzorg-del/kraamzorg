@@ -40,6 +40,7 @@ import {
 } from "./ocorrencia";
 import { criarGestaoDemonstracao } from "./gestao";
 import { criarRelacaoDemonstracao } from "./relacao";
+import { criarTranscricaoDemonstracao } from "./transcricao";
 import { criarVendaDemonstracao, dadosContratoDemonstracao } from "./venda";
 
 /** [v4.8] D-27: a busca acha a família também pelo nome da paciente. */
@@ -939,5 +940,6 @@ export function criarRepositoriosDemonstracao(
     notas: criarNotaDemonstracao(contexto),
     gestao: criarGestaoDemonstracao(contexto),
     relacao: criarRelacaoDemonstracao(contexto),
+    transcricao: criarTranscricaoDemonstracao(contexto),
   };
 }

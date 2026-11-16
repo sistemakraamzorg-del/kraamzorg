@@ -1,4 +1,8 @@
-import { codigoVenda, ErroRepositorio } from "@/lib/dados/erros";
+import {
+  codigoOperacao,
+  codigoVenda,
+  ErroRepositorio,
+} from "@/lib/dados/erros";
 
 /**
  * Frases para as recusas das funções de sessão de venda (0018_venda.sql,
@@ -52,6 +56,16 @@ const FRASES: Record<string, string> = {
     "Só a Edilaine, a coordenação e a diretoria registram como foi a reunião. Peça a uma delas.",
   sessao_da_isadora:
     "Esta reunião foi marcada pela Isadora e vive no Google Calendar. Para mudar, mova ou apague o evento lá: o CRM se atualiza sozinho em até 30 minutos. Se a família pedir, a Isadora remarca.",
+  // R6 (0077): transcrição das reuniões e sugestões da extração.
+  extracao_desligada:
+    "A busca de dados na transcrição está desligada. Ela só liga depois da aprovação por escrito da diretoria, em Configurações.",
+  sugestoes_invalidas:
+    "A busca devolveu um formato que o sistema não guarda. Nada foi alterado; tente de novo.",
+  sugestao_inexistente:
+    "Essa sugestão não está mais disponível. Atualize a tela.",
+  sugestao_decidida:
+    "Essa sugestão já foi confirmada ou descartada. Atualize a tela para ver como ficou.",
+  decisao_invalida: "Escolha confirmar, corrigir ou descartar a sugestão.",
   resultado_grande:
     "O resultado passou de 300 caracteres. Escreva o essencial: o que a família decidiu ou pediu.",
 };
@@ -59,6 +73,14 @@ const FRASES: Record<string, string> = {
 export function fraseErroSessao(erro: unknown, acao: string): string {
   const codigo = codigoVenda(erro);
   if (codigo && FRASES[codigo]) return FRASES[codigo];
+  // A transcrição da consulta pré-natal recusa com os códigos da operação.
+  const daOperacao = codigoOperacao(erro);
+  if (daOperacao === "sem_consulta") {
+    return "Essa consulta pré-natal não está mais disponível. Atualize a tela.";
+  }
+  if (daOperacao === "consulta_encerrada") {
+    return "Esta consulta foi encerrada e não recebe transcrição.";
+  }
   if (erro instanceof ErroRepositorio) {
     if (erro.codigo === "sem_permissao") {
       return "Seu acesso não permite fazer isso. Se deveria permitir, entre de novo com o código do aplicativo de verificação e tente outra vez.";

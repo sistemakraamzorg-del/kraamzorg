@@ -37,8 +37,10 @@ import { EditorResumo } from "@/modules/crm/sessao-venda/componentes/editor-resu
 import { FormularioAgendar } from "@/modules/crm/sessao-venda/componentes/formulario-agendar";
 import { PainelDesfecho } from "@/modules/crm/sessao-venda/componentes/painel-desfecho";
 import { PainelGravacao } from "@/modules/crm/sessao-venda/componentes/painel-gravacao";
+import { PainelSugestoes } from "@/modules/crm/sessao-venda/componentes/painel-sugestoes";
 import { FEITO_SESSAO } from "@/modules/crm/sessao-venda/mensagens";
 import {
+  lerExtracaoTela,
   lerGravacaoTela,
   listarCondutoresTela,
   obterSessaoTela,
@@ -108,6 +110,13 @@ export default async function PaginaSessaoVenda({
       : Promise.resolve([]),
     obterTermoGravacao(),
   ]);
+  // R6 (ações 16 e 17): sugestões da extração, só para quem abriu a transcrição.
+  const extracao =
+    leitura?.situacao === "ok" &&
+    leitura.gravacao?.consentimento &&
+    leitura.gravacao.transcricao
+      ? await lerExtracaoTela({ sessaoVendaId: sessao.id })
+      : null;
 
   const tempo = sensivel
     ? null
@@ -372,7 +381,7 @@ export default async function PaginaSessaoVenda({
                 <TileIcone tom="argila" forma="quadrado">
                   <Mic />
                 </TileIcone>
-                Gravação e resumo
+                Transcrição e resumo
               </h2>
               {leitura === null ? (
                 <FaixaAlerta
@@ -427,6 +436,21 @@ export default async function PaginaSessaoVenda({
                         sessaoId={sessao.id}
                         resumo={leitura.gravacao.resumo}
                         iaLigada={resumoIaLigado()}
+                      />
+                    </div>
+                  ) : null}
+                  {/* R6 (ações 16 e 17): o que a IA achou na transcrição, sempre como sugestão. */}
+                  {extracao?.quadro ? (
+                    <div className="border-linha flex flex-col gap-4 border-t pt-5">
+                      <h3 className="text-3 text-texto font-semibold">
+                        Dados para a entrevista pré-natal
+                      </h3>
+                      <PainelSugestoes
+                        origem={{ sessaoVendaId: sessao.id }}
+                        quadro={extracao.quadro}
+                        iaConfigurada={extracao.iaConfigurada}
+                        temTranscricao
+                        caminho={`/sessoes-venda/${sessao.id}`}
                       />
                     </div>
                   ) : null}

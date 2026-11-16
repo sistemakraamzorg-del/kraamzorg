@@ -13,7 +13,11 @@ import type { Transferencia } from "@/lib/dados/tipos";
 import { aplicarTexto } from "@/lib/messaging/aplicar-texto";
 import { obterFichaTela } from "../ficha/dados";
 import type { FichaTela } from "../ficha/tipos";
-import { resumoIaLigado } from "./ia";
+import type {
+  OrigemExtracao,
+  QuadroExtracao,
+} from "@/lib/dados/tipos-transcricao";
+import { configuracaoExtracaoIa, resumoIaLigado } from "./ia";
 
 /**
  * Dados das telas de sessão de venda (P29). Tudo passa pelo
@@ -154,3 +158,27 @@ export async function obterTermoGravacao(): Promise<string | null> {
 }
 
 export { resumoIaLigado };
+
+export interface ExtracaoTela {
+  /** null: o banco ainda não tem as funções da extração; a tela segue sem ela. */
+  quadro: QuadroExtracao | null;
+  /** Chave e modelo da IA presentes no servidor (nunca os valores). */
+  iaConfigurada: boolean;
+}
+
+/**
+ * Sugestões da extração de uma reunião, ou as pendentes de uma família (para
+ * a entrevista pré-natal). Qualquer falha aqui deixa a tela de transcrição
+ * funcionando sem a extração: a transcrição não depende dela.
+ */
+export async function lerExtracaoTela(
+  alvo: OrigemExtracao | { familiaId: string },
+): Promise<ExtracaoTela> {
+  const iaConfigurada = configuracaoExtracaoIa() !== null;
+  try {
+    const { transcricao } = await obterRepositorios();
+    return { quadro: await transcricao.sugestoes(alvo), iaConfigurada };
+  } catch {
+    return { quadro: null, iaConfigurada };
+  }
+}

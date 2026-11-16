@@ -88,6 +88,8 @@ import type {
   SessaoVenda,
   TransferenciaReuniao,
 } from "./tipos-venda";
+// R6 (ações 15 a 17): transcrição das reuniões e sugestões da extração.
+import type { TranscricaoRepositorio } from "./tipos-transcricao";
 import type {
   CobrancaDetalhe,
   AlteracaoClausula,
@@ -476,6 +478,8 @@ export interface Repositorios {
   gestao: GestaoRepositorio;
   /** Marketing, copiloto, portal da família (equipe), parceiros, manuais e talentos (P47 a P51). */
   relacao: RelacaoRepositorio;
+  /** Transcrição das reuniões e sugestões da extração por IA (R6, 0077). */
+  transcricao: TranscricaoRepositorio;
 }
 
 /** Pesquisa pública da família (P42): sem usuário logado, por isso fora de obterRepositorios(). */

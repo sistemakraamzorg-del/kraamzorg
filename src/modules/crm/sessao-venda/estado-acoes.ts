@@ -24,3 +24,10 @@ export interface ResumoGerado {
 
 export type ResultadoGerarResumo =
   { ok: true; resumo: ResumoGerado } | { ok: false; erro: string };
+
+/** Busca de dados na transcrição (acoes-extracao.ts). */
+export type ResultadoBuscarDados =
+  | { ok: true; quantidade: number; descartadas: number }
+  | { ok: false; erro: string };
+
+export type ResultadoDecidir = { ok: true } | { ok: false; erro: string };
