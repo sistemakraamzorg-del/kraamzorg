@@ -166,19 +166,38 @@ function naOrdem(
 /**
  * Coluna de um estágio só, como ela nasce quando o estágio volta a aparecer
  * sozinho: leva o nome do padrão se o estágio é o primeiro de uma coluna do
- * padrão, senão fica sem nome (vale o nome do estágio).
+ * padrão, senão fica sem nome (vale o nome do estágio). Com `soSePropria`
+ * (separar e remover), só leva o nome do padrão se aquela coluna do padrão era
+ * dele sozinho: o nome de um grupo não vai para uma etapa só.
  */
 function colunaSolta(
   universo: UniversoColunas,
   estagio: EstagioColuna,
+  soSePropria = false,
 ): ColunaConfig {
   const padrao = universo.padrao.find((c) => c.estagios.includes(estagio));
+  const leva =
+    padrao?.rotulo &&
+    padrao.estagios[0] === estagio &&
+    (!soSePropria || padrao.estagios.length === 1);
   return {
     estagios: [estagio],
-    ...(padrao?.rotulo && padrao.estagios[0] === estagio
-      ? { rotulo: padrao.rotulo }
-      : {}),
+    ...(leva ? { rotulo: padrao.rotulo } : {}),
     visivel: true,
+  };
+}
+
+/**
+ * Campos na ordem de sempre (estagios, rotulo, visivel, o resto): a tela
+ * compara o que vai salvar com o que veio do banco por texto.
+ */
+function emOrdem(c: Record<string, unknown>): Record<string, unknown> {
+  const { estagios, rotulo, visivel, ...resto } = c;
+  return {
+    ...(estagios !== undefined ? { estagios } : {}),
+    ...(rotulo !== undefined ? { rotulo } : {}),
+    ...(visivel !== undefined ? { visivel } : {}),
+    ...resto,
   };
 }
 
@@ -275,14 +294,13 @@ export function validarNomeColuna(
 export function aparaNomes<C>(colunas: readonly C[]): C[] {
   return colunas.map((c) => {
     if (typeof c !== "object" || c === null) return c;
-    // refaz o objeto na mesma ordem de campos (a tela compara por texto)
-    const copia: Record<string, unknown> = {};
-    for (const [chave, valor] of Object.entries(c)) {
-      if (chave !== "rotulo") copia[chave] = valor;
-      else if (typeof valor === "string" && valor.trim())
-        copia.rotulo = valor.trim();
+    const copia = { ...(c as Record<string, unknown>) };
+    if (typeof copia.rotulo === "string") {
+      const nome = copia.rotulo.trim();
+      if (nome) copia.rotulo = nome;
+      else delete copia.rotulo;
     }
-    return copia as C;
+    return emOrdem(copia) as C;
   });
 }
 
@@ -397,7 +415,7 @@ export function separarEstagio(
   lista[origem]!.estagios = lista[origem]!.estagios.filter(
     (e) => e !== estagio,
   );
-  lista.splice(origem + 1, 0, colunaSolta(universo, estagio));
+  lista.splice(origem + 1, 0, colunaSolta(universo, estagio, true));
   return lista;
 }
 
@@ -415,7 +433,7 @@ export function removerColuna(
   lista.splice(
     indice,
     1,
-    ...lista[indice]!.estagios.map((e) => colunaSolta(universo, e)),
+    ...lista[indice]!.estagios.map((e) => colunaSolta(universo, e, true)),
   );
   return lista;
 }
@@ -432,7 +450,9 @@ export function renomearColuna(
   return copiar(colunas).map((c, i) => {
     if (i !== indice) return c;
     const { rotulo: _antes, ...resto } = c;
-    return rotulo ? { ...resto, rotulo } : resto;
+    return emOrdem(
+      rotulo ? { ...resto, rotulo } : resto,
+    ) as unknown as ColunaConfig;
   });
 }
 

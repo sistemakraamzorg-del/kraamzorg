@@ -172,6 +172,36 @@ describe("editor de colunas na tela (R6c, ação 10)", () => {
     expect(salvar.disabled).toBe(false);
   });
 
+  it("renomear e escrever o nome de volta não conta como mudança, e o botão de remover só liga quando muda algo", () => {
+    montar();
+    const salvar = screen.getByRole("button", {
+      name: "Salvar as colunas",
+    }) as HTMLButtonElement;
+    const nome = screen.getByRole("textbox", { name: "Nome da coluna 2" });
+    fireEvent.change(nome, { target: { value: "Outro nome" } });
+    expect(salvar.disabled).toBe(false);
+    fireEvent.change(nome, { target: { value: "Negociação" } });
+    expect(salvar.disabled).toBe(true);
+    expect(
+      screen.queryByText(/Há mudanças que ainda não foram salvas/),
+    ).toBeNull();
+    // coluna sem nome próprio e de uma etapa só: remover não mudaria nada
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Remover a coluna Intercorrência",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(true);
+    expect(
+      (
+        screen.getByRole("button", {
+          name: "Remover a coluna Aguardando assinatura e pagamento",
+        }) as HTMLButtonElement
+      ).disabled,
+    ).toBe(false);
+  });
+
   it("voltar ao padrão fica desligado no padrão e restaura depois de mexer", async () => {
     const u = montar();
     const voltar = () =>

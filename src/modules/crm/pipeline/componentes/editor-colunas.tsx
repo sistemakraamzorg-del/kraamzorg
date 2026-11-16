@@ -224,6 +224,11 @@ export function EditorColunasPipeline({
                     type="button"
                     variante="icone"
                     aria-label={`Remover a coluna ${nome}`}
+                    // coluna de uma etapa só e sem nome próprio: remover não mudaria nada
+                    disabled={
+                      JSON.stringify(removerColuna(colunas, universo, i)) ===
+                      JSON.stringify(colunas)
+                    }
                     onClick={() =>
                       definirColunas((c) => removerColuna(c, universo, i))
                     }
