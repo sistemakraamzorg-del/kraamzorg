@@ -20,6 +20,7 @@ import type {
 } from "../tipos-evolucao";
 import { obterLojaAssistencial } from "./assistencial";
 import { DEFINICAO_DOC2 } from "./assistencial-fixtures";
+import { obterLoja } from "./loja";
 import {
   criarLojaEvolucao,
   type LojaEvolucao,
@@ -143,6 +144,77 @@ export function criarEvolucaoDemonstracao(
     const a = loja().audios.find((x) => x.id === audioId);
     if (!a) throw recusaAudio("inexistente");
     return a;
+  }
+
+  /**
+   * Áudios dos acompanhamentos da evolução (concluídos) mais os gravados na
+   * ficha da visita para a família de mesmo nome. A ficha da visita e a
+   * evolução são lojas separadas na demonstração, com ids diferentes: o
+   * áudio gravado de verdade entra casado pelo nome, com o id da visita da
+   * loja assistencial (é por ela que o Ouvir abre). Esses áudios têm a
+   * transcrição desligada na demonstração e contam como atendimento em curso.
+   */
+  function listaDeAudios(
+    acompanhamentoIds: string[],
+    familiaNome: string,
+    marcarEmCurso: boolean,
+  ): AudiosDoAtendimento {
+    const l = loja();
+    const visitas = new Map(
+      l.visitas
+        .filter((v) => acompanhamentoIds.includes(v.acompanhamentoId))
+        .map((v) => [v.id, v]),
+    );
+    const assistencial = obterLojaAssistencial();
+    const familiasDaFicha = new Set(
+      assistencial.familias
+        .filter((f) => f.nomeExibicao === familiaNome)
+        .map((f) => f.id),
+    );
+    const gravados = assistencial.audios.flatMap((x) => {
+      const v = assistencial.visitas.find((y) => y.id === x.visitaId);
+      if (!v || !familiasDaFicha.has(v.familiaId)) return [];
+      return [
+        {
+          id: x.id,
+          visitaId: x.visitaId,
+          diaNumero: v.diaNumero,
+          data: v.data,
+          duracaoSeg: x.duracaoSeg,
+          status: "pendente" as const,
+          criadoEm: x.criadoEm,
+          ...(marcarEmCurso ? { emCurso: true } : {}),
+          transcricao: null,
+        },
+      ];
+    });
+    return {
+      transcricaoAtiva: l.transcricaoAudioAtiva,
+      urlAssinadaSegundos: l.audioUrlAssinadaSegundos,
+      audios: l.audios
+        .filter((x) => visitas.has(x.visitaId))
+        .map((x) => {
+          const v = visitas.get(x.visitaId)!;
+          return {
+            id: x.id,
+            visitaId: x.visitaId,
+            diaNumero: v.diaNumero,
+            data: v.data,
+            duracaoSeg: x.duracaoSeg,
+            status: x.status,
+            criadoEm: x.criadoEm,
+            ...(marcarEmCurso ? { emCurso: false } : {}),
+            transcricao: l.transcricaoAudioAtiva ? x.transcricao : null,
+          };
+        })
+        .concat(gravados)
+        .sort(
+          (x, y) =>
+            x.data.localeCompare(y.data) ||
+            x.diaNumero - y.diaNumero ||
+            x.criadoEm.localeCompare(y.criadoEm),
+        ),
+    };
   }
 
   function detalhe(r: RelatorioDemo): EvolucaoDetalhe {
@@ -521,65 +593,21 @@ export function criarEvolucaoDemonstracao(
 
     async audios(acompanhamentoId): Promise<AudiosDoAtendimento> {
       exigirSessao("enfermeira", "coordenacao", "diretoria");
-      const l = loja();
       const a = acesso(acompanhamentoId, false);
-      const visitas = new Map(
-        l.visitas
-          .filter((v) => v.acompanhamentoId === a.id)
-          .map((v) => [v.id, v]),
-      );
-      // ponytail: a ficha da visita e a evolução são lojas separadas na
-      // demonstração, com ids diferentes para a mesma família de exemplo. O
-      // áudio gravado de verdade na ficha entra aqui casado pelo nome da
-      // família, com o id da visita da loja assistencial (é por ela que o
-      // Ouvir abre). Esses áudios não têm transcrição na demonstração; se um
-      // dia as lojas forem uma só, este bloco sai.
-      const assistencial = obterLojaAssistencial();
-      const familiasDaFicha = new Set(
-        assistencial.familias
-          .filter((f) => f.nomeExibicao === a.familiaNome)
-          .map((f) => f.id),
-      );
-      const gravados = assistencial.audios.flatMap((x) => {
-        const v = assistencial.visitas.find((y) => y.id === x.visitaId);
-        if (!v || !familiasDaFicha.has(v.familiaId)) return [];
-        return [
-          {
-            id: x.id,
-            visitaId: x.visitaId,
-            diaNumero: v.diaNumero,
-            data: v.data,
-            duracaoSeg: x.duracaoSeg,
-            status: "pendente" as const,
-            criadoEm: x.criadoEm,
-            transcricao: null,
-          },
-        ];
-      });
-      return {
-        transcricaoAtiva: l.transcricaoAudioAtiva,
-        urlAssinadaSegundos: l.audioUrlAssinadaSegundos,
-        audios: l.audios
-          .filter((x) => visitas.has(x.visitaId))
-          .map((x) => {
-            const v = visitas.get(x.visitaId)!;
-            return {
-              id: x.id,
-              visitaId: x.visitaId,
-              diaNumero: v.diaNumero,
-              data: v.data,
-              duracaoSeg: x.duracaoSeg,
-              status: x.status,
-              criadoEm: x.criadoEm,
-              transcricao: l.transcricaoAudioAtiva ? x.transcricao : null,
-            };
-          })
-          .concat(gravados)
-          .sort(
-            (x, y) =>
-              x.diaNumero - y.diaNumero || x.criadoEm.localeCompare(y.criadoEm),
-          ),
-      };
+      return listaDeAudios([a.id], a.familiaNome, false);
+    },
+
+    async audiosDaFamilia(familiaId): Promise<AudiosDoAtendimento> {
+      exigirSessao("coordenacao", "diretoria");
+      // ponytail: a ficha do cliente, a evolução e a ficha da visita são três
+      // lojas com ids diferentes para a mesma família de exemplo; o nome
+      // (Família Teste Aurora...) é o que casa. Se virarem uma loja só, sai.
+      const nome = obterLoja().familias.find((f) => f.id === familiaId)?.nome;
+      if (!nome) throw recusaAudio("familia_inexistente");
+      const ids = loja()
+        .acompanhamentos.filter((x) => x.familiaNome === nome)
+        .map((x) => x.id);
+      return listaDeAudios(ids, nome, true);
     },
 
     async iniciarTranscricaoAudio(audioId) {

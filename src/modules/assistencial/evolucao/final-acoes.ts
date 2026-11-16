@@ -40,6 +40,8 @@ const FRASES_AVISO = {
 function revalidar(): void {
   revalidatePath("/evolucoes", "layout");
   revalidatePath("/minhas-evolucoes", "layout");
+  // A transcrição também aparece na aba de áudios da ficha do cliente (0080).
+  revalidatePath("/familias", "layout");
 }
 
 /**

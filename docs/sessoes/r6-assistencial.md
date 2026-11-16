@@ -184,3 +184,38 @@ Um revisor apontou três achados importantes e três menores. Os seis procedem. 
   - última rodada, com a máquina livre (carga 7): **261 arquivos passaram e 1 foi pulado; 3642 testes passaram e 80 foram pulados; nenhuma falha**, em 95 s.
 - `evolucao.test.ts` sozinho, sob carga: 2 falhas por tempo esgotado, nos dois casos que geram PDF de verdade ("o acompanhamento do seed gera os dois PDFs..." e "assunto com nome de paciente é barrado..."). Era o que o revisor viu. Os dois ganharam limite de 60 s, como o caso de PDF do `r6-assistencial.test.ts`; depois disso, 16 de 16 sob carga.
 - pgTAP (074, com a checagem nova do bucket), Playwright e build: não rodados, fora do combinado desta etapa.
+
+## R6b (16/11)
+
+Ação 34 da ata, a parte que a R6 deixou de fora: o áudio de fechamento ficar acessível pela ficha do cliente (PRD 6.5: "a coordenação e a diretoria escutam pela ficha do cliente e pelas evoluções"), inclusive com o atendimento ainda em curso. Branch `r6b-audio-ficha`, a partir de `r6-ata-revisao2`. Nada foi aplicado em ambiente remoto, nada foi publicado.
+
+### O que mudou
+
+- **Aba "Áudios do atendimento" na ficha do cliente** (`/familias/[id]?aba=audios`), só para coordenação e diretoria com AAL2; os outros papéis nem veem a aba. Lista os áudios de todos os acompanhamentos da família, do mais antigo ao mais novo, com dia, data, duração, a marca "atendimento em curso", o Ouvir (URL assinada curta, pela rota que já grava a leitura) e a transcrição quando `transcricao_audio_ativa` estiver ligado (botão Transcrever só para a coordenação). Reaproveita o componente `AudiosDoAtendimento`, com a opção `embutido` (sem moldura nem título próprios, porque o cartão da ficha já tem). Em 390 px o componente quebra linha, como na evolução.
+- **A leitura só roda com a aba aberta.** A leitura é auditada (uma linha no log por abertura); abrir a ficha na linha do tempo não grava nada a mais. Se a leitura falhar, a aba diz "Não foi possível abrir os áudios agora", e não finge que não há áudio.
+- **Banco, `0080_audios_da_familia.sql`** (nova, sem tocar na 0074): `assistencial.ler_audios_familia(familia_id)` (sem grant, grava a leitura no log antes de devolver) e `api.audios_da_familia(familia_id)` (`privado.autorizar` coordenação e diretoria, AAL2; enfermeira e comercial recebem 42501). Resolve os acompanhamentos pela família, então a ficha não precisa do id do acompanhamento. Cada áudio traz `acompanhamento_id` e `em_curso` (estado fora de encerrado e das duas interrupções). Nunca devolve o caminho do arquivo. Sem tabela, coluna, enum nem campo clínico. Idempotente (aplicada duas vezes no banco local sem erro).
+- **Demonstração**: `audiosDaFamilia` no repositório de evolução. As três lojas de exemplo (ficha do cliente, evolução, ficha da visita) casam pelo nome da família (Aurora, Brisa, Cedro, Estrela, Violeta, Jasmim), com a marca de simplificação no código. Na família Aurora a lista traz os dois áudios de exemplo (concluídos) e o que a enfermeira gravar na visita de hoje (em curso).
+- `revalidar()` das ações de evolução passou a revalidar também `/familias`, para a transcrição pedida pela ficha aparecer.
+- Texto do tour de `/familias` ajustado (uma frase sobre os áudios).
+
+### Decisões
+
+1. **Aba, não bloco fixo.** Evita uma leitura auditada a cada abertura da ficha e mantém a ficha leve; a aba é um endereço (`?aba=audios`), como as outras.
+2. **A enfermeira não ganha caminho novo.** Ela não abre `/familias`; continua com os áudios da visita dela pela ficha da visita, e pela evolução nas famílias atribuídas, como na 0074.
+3. **A 0074 ficou como está.** `api.audios_do_acompanhamento` segue valendo para a tela da evolução.
+
+### Arquivos compartilhados tocados (menor mudança possível)
+
+`src/lib/db/types.ts` (uma função em `api`), `supabase/tests/007_permissoes.sql` (uma linha na lista), `docs/adr/0002-permissoes.md` (uma linha na seção 5), `src/modules/tour/passos.ts` (frase de `/familias`).
+
+### Testes
+
+- vitest (arquivos tocados e vizinhos: `src/modules/assistencial/evolucao`, `src/lib/dados`, `src/modules/crm/ficha`, `src/modules/tour`): ver o resultado final abaixo.
+- pgTAP: `supabase/tests/080_audios_da_familia.sql` (novo) mais a suíte inteira no banco local sem Docker (porta 54353).
+
+### Pendências
+
+- Aplicar a `0080` em homologação junto das demais da R6 (depois da 0074, que ela usa só pelo helper `privado.transcricao_audio_ativa`), depois de revisão humana.
+- Prova com bucket real, em homologação: gravar um áudio como enfermeira e ouvir pela ficha como coordenação e como diretoria.
+- Conferir em navegador a aba em 390 px (não foi aberto navegador nesta sessão, por combinado).
+

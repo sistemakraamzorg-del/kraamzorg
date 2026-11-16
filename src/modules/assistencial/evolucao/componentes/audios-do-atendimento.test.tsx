@@ -97,4 +97,31 @@ describe("AudiosDoAtendimento", () => {
       screen.getByText("Nenhum áudio foi gravado neste atendimento."),
     ).toBeTruthy();
   });
+
+  it("na ficha do cliente (embutido) não repete o título, marca o atendimento em curso e tem frase própria de lista vazia", () => {
+    const { container, rerender } = render(
+      <AudiosDoAtendimento
+        embutido
+        podeTranscrever={false}
+        dados={dados({
+          audios: [{ ...dados().audios[0]!, emCurso: true }],
+        })}
+      />,
+    );
+    expect(container.querySelector("h2")).toBeNull();
+    expect(screen.getByText(/atendimento em curso/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ouvir" })).toBeTruthy();
+    rerender(
+      <AudiosDoAtendimento
+        embutido
+        podeTranscrever={false}
+        dados={dados({ audios: [] })}
+      />,
+    );
+    expect(
+      screen.getByText(
+        "Nenhum áudio foi gravado nos atendimentos desta família.",
+      ),
+    ).toBeTruthy();
+  });
 });

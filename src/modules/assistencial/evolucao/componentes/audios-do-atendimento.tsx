@@ -31,10 +31,16 @@ const SITUACAO_TRANSCRICAO: Record<AudioDoAtendimento["status"], string> = {
 export function AudiosDoAtendimento({
   dados,
   podeTranscrever,
+  embutido = false,
 }: {
   dados: Dados;
   /** Coordenação, e só com a transcrição ligada no parâmetro. */
   podeTranscrever: boolean;
+  /**
+   * Dentro de um cartão que já tem título (a aba da ficha do cliente, 0080):
+   * sem moldura nem título próprios, e com a data de cada áudio em destaque.
+   */
+  embutido?: boolean;
 }) {
   const [ouvindo, definirOuvindo] = React.useState<{
     id: string;
@@ -62,20 +68,29 @@ export function AudiosDoAtendimento({
 
   return (
     <section
-      aria-labelledby="audios-atendimento-titulo"
-      className="rounded-3 bg-superficie shadow-1 flex min-w-0 flex-col gap-4 p-5 lg:p-6"
+      aria-labelledby={embutido ? undefined : "audios-atendimento-titulo"}
+      aria-label={embutido ? "Áudios do atendimento" : undefined}
+      className={
+        embutido
+          ? "flex min-w-0 flex-col gap-4"
+          : "rounded-3 bg-superficie shadow-1 flex min-w-0 flex-col gap-4 p-5 lg:p-6"
+      }
     >
       <div className="flex items-start gap-3">
-        <TileIcone tom="argila" forma="quadrado">
-          <Mic />
-        </TileIcone>
+        {embutido ? null : (
+          <TileIcone tom="argila" forma="quadrado">
+            <Mic />
+          </TileIcone>
+        )}
         <div className="flex min-w-0 flex-col gap-1 pt-1">
-          <h2
-            id="audios-atendimento-titulo"
-            className="font-titulo text-2 text-texto font-medium"
-          >
-            Áudios do atendimento
-          </h2>
+          {embutido ? null : (
+            <h2
+              id="audios-atendimento-titulo"
+              className="font-titulo text-2 text-texto font-medium"
+            >
+              Áudios do atendimento
+            </h2>
+          )}
           <p className="text-apoio text-texto-2 max-w-[64ch]">
             A enfermeira grava o resumo do dia dentro do sistema, na ficha da
             visita. O áudio fica guardado no prontuário e só quem tem acesso à
@@ -97,7 +112,9 @@ export function AudiosDoAtendimento({
 
       {dados.audios.length === 0 ? (
         <p className="text-corpo text-texto-2">
-          Nenhum áudio foi gravado neste atendimento.
+          {embutido
+            ? "Nenhum áudio foi gravado nos atendimentos desta família."
+            : "Nenhum áudio foi gravado neste atendimento."}
         </p>
       ) : (
         <ul className="flex flex-col gap-2">
@@ -116,6 +133,11 @@ export function AudiosDoAtendimento({
                       ? ` · ${textos.audio.duracao(audio.duracaoSeg)}`
                       : ""}
                   </span>
+                  {audio.emCurso ? (
+                    <span className="text-apoio text-texto-2">
+                      {" · "}atendimento em curso
+                    </span>
+                  ) : null}
                 </span>
                 <Botao
                   variante="secundario"
