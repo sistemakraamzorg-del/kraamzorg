@@ -101,16 +101,17 @@ describe("conexão com o n8n", () => {
 });
 
 describe("demonstração", () => {
-  it("só dias úteis, dentro das faixas, depois de 24 horas", () => {
+  it("só dias úteis, dentro das faixas, e hoje só o que ainda não passou (D-22: o mesmo dia é da equipe)", () => {
     const agora = new Date("2026-10-30T12:00:00-03:00");
     const lista = horariosDemonstracao("2026-10-26", "2026-11-08", agora);
-    expect(
-      lista.every((h) => Date.parse(h.inicio) >= agora.getTime() + 86_400_000),
-    ).toBe(true);
+    expect(lista.every((h) => Date.parse(h.inicio) > agora.getTime())).toBe(
+      true,
+    );
     const dias = agruparPorDia(lista);
-    expect(dias[0]!.titulo).toBe("Segunda, 02/11");
+    expect(dias[0]!.titulo).toBe("Sexta, 30/10");
+    expect(dias[0]!.horarios[0]!.texto).toBe("sexta, 30/10, às 14h");
     expect(dias.map((d) => d.chave)).not.toContain("31/10");
-    expect(dias[0]!.horarios[0]!.texto).toBe("segunda, 02/11, às 9h");
+    expect(dias[1]!.horarios[0]!.texto).toBe("segunda, 02/11, às 9h");
     expect(lista.some((h) => h.hora === "12h")).toBe(false);
   });
 });

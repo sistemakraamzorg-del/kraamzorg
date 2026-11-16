@@ -173,7 +173,8 @@ export async function desfazerNoCalendario(eventoId: string): Promise<boolean> {
 
 // ---------------------------------------------------------------------------
 // Demonstração: seg a sex, 9h às 12h e 14h às 18h, blocos de 30 minutos,
-// 24 horas de antecedência e alguns horários ocupados fixos.
+// alguns horários ocupados fixos e, [v4.8, D-22], os horários de hoje que
+// ainda não passaram (a antecedência em dias é só da Isadora).
 // ponytail: espelha só o padrão da 0049; a regra de verdade é a do n8n.
 // ---------------------------------------------------------------------------
 
@@ -198,7 +199,7 @@ export function horariosDemonstracao(
 ): HorarioLivre[] {
   const inicio = Date.parse(`${de}T00:00:00-03:00`);
   const fim = Date.parse(`${ate}T00:00:00-03:00`) + DIA_MS;
-  const primeiro = agora.getTime() + DIA_MS;
+  const agoraMs = agora.getTime();
   const lista: HorarioLivre[] = [];
   for (let dia = inicio; dia < fim; dia += DIA_MS) {
     const local = new Date(dia - 3 * 3_600_000);
@@ -210,7 +211,7 @@ export function horariosDemonstracao(
         const ms = dia + t * 60_000;
         // ocupados fixos da demonstração
         if (
-          ms < primeiro ||
+          ms <= agoraMs ||
           (t === 10 * 60 && semana % 2 === 1) ||
           t === 16 * 60
         )
