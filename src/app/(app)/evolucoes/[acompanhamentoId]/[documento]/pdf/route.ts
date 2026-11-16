@@ -2,7 +2,7 @@ import { abrirPdfEvolucao } from "@/modules/assistencial/evolucao/pdf-rota";
 
 export const runtime = "nodejs";
 
-/** PDF da evolução (P41): o enviado, por URL assinada curta, ou a prévia com `?previa=1`. */
+/** PDF da evolução (P41): só da versão aprovada (R6, ação 37); o já compartilhado sai por URL assinada curta. */
 export async function GET(
   request: Request,
   context: { params: Promise<{ acompanhamentoId: string; documento: string }> },

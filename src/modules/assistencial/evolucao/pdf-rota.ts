@@ -2,18 +2,26 @@ import "server-only";
 import { obterArmazenamento, SEGUNDOS_URL_ASSINADA } from "@/lib/armazenamento";
 import { obterSessao } from "@/lib/auth/sessao";
 import { obterRepositorios } from "@/lib/dados/fabrica";
+import type { StatusEvolucao } from "@/lib/dados/tipos-evolucao";
 import { renderizarEvolucao, type ConteudoEvolucao } from "@/lib/pdf";
 import { z } from "zod";
 import { resolverDocumento } from "./documento";
 
 /**
- * Abre o PDF de uma evolução (P41). O documento enviado sai do storage
+ * Abre o PDF de uma evolução (P41). O PDF só existe para a versão aprovada
+ * (PRD 9.5, reunião de 10/11): documento em rascunho ou em revisão é recusado
+ * aqui, com ou sem `?previa=1`. O documento já compartilhado sai do storage
  * privado por URL assinada de 60 segundos (na demonstração, os bytes saem
- * daqui). Antes do envio, "prévia" imprime o conteúdo salvo na hora, sem
- * guardar nada. A permissão vem do banco (`api.evolucao`, `api.pdf_evolucao`):
- * a enfermeira só abre o dos acompanhamentos dela. Nunca em cache; o nome do
- * arquivo é o id do documento.
+ * daqui); aprovado e ainda não compartilhado, o conteúdo aprovado é impresso
+ * na hora, sem guardar nada. A permissão vem do banco (`api.evolucao`,
+ * `api.pdf_evolucao`): a enfermeira só abre o dos acompanhamentos dela. Nunca
+ * em cache; o nome do arquivo é o id do documento.
  */
+export const STATUS_COM_PDF: readonly StatusEvolucao[] = [
+  "aprovado",
+  "enviado",
+  "erro_envio",
+];
 const CABECALHOS = {
   "Cache-Control": "no-store, max-age=0",
   "X-Content-Type-Options": "nosniff",
@@ -56,6 +64,12 @@ export async function abrirPdfEvolucao(
     if (!existente)
       return resposta("Este documento ainda não foi montado.", 404);
     const detalhe = await evolucoes.obter(existente.id);
+    if (!STATUS_COM_PDF.includes(detalhe.status)) {
+      return resposta(
+        "O PDF sai depois que a coordenação aprova a evolução.",
+        409,
+      );
+    }
 
     if (!previa && detalhe.temPdf) {
       const caminho = await evolucoes.caminhoPdf(existente.id);

@@ -282,7 +282,7 @@ export const textos = {
   audio: {
     titulo: "Áudio do resumo",
     ajuda:
-      "Grave ou anexe um áudio com o resumo. Ele fica no armazenamento privado da Kraamzorg e só quem tem acesso à família ouve.",
+      "Grave aqui, dentro do sistema, um áudio com o resumo do dia, ou anexe um já gravado. Ele fica guardado no prontuário da família e só quem tem acesso a ela ouve.",
     gravar: "Gravar áudio",
     parar: "Parar gravação",
     anexar: "Anexar áudio",

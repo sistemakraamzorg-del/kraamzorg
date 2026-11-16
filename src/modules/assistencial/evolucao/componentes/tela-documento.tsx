@@ -5,6 +5,7 @@ import { formatarData } from "@/lib/formatacao";
 import type { TelaDocumento } from "../dados";
 import { slugDoDocumento } from "../documento";
 import { montarRotina, separarCampos } from "../rotina";
+import { AudiosDoAtendimento } from "./audios-do-atendimento";
 import { DiaADia } from "./dia-a-dia";
 import { painelDoPeriodo, textoLivreDe } from "../final";
 import { EvolucaoFinal } from "./evolucao-final";
@@ -15,7 +16,7 @@ type TelaOk = Extract<TelaDocumento, { situacao: "ok" }>;
  * Um documento da evolução final, para a coordenação (`/evolucoes/...`) e
  * para a enfermeira (`/minhas-evolucoes/...`): o texto livre, o painel do
  * período para consulta e, depois da aprovação, o Compartilhar relatório
- * (reunião de 15/10). O nome da família aparece só aqui, dentro da página.
+ * (reunião de 15/10) e o PDF, e os áudios gravados nas visitas (0074). O nome da família aparece só aqui, dentro da página.
  */
 export function TelaDocumentoEvolucao({
   tela,
@@ -98,14 +99,16 @@ export function TelaDocumentoEvolucao({
           texto={textoLivreDe(detalhe?.conteudo)}
           painel={painelDoPeriodo(tela.base, documento.tipo, documento.bebeId)}
           ehCoordenacao={ehCoordenacao}
-          caminhoPdf={
-            detalhe
-              ? `${base}/${acompanhamentoId}/${slug}/pdf${detalhe.temPdf ? "" : "?previa=1"}`
-              : null
-          }
+          caminhoPdf={`${base}/${acompanhamentoId}/${slug}/pdf`}
         />
 
         <DiaADia base={tela.base} />
+        {tela.audios ? (
+          <AudiosDoAtendimento
+            dados={tela.audios}
+            podeTranscrever={ehCoordenacao && tela.audios.transcricaoAtiva}
+          />
+        ) : null}
       </div>
     </>
   );

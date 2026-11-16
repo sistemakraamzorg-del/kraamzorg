@@ -8,6 +8,11 @@ import { ItemBloco, ListaBlocos } from "@/components/ui/lista-blocos";
 import { somarDias } from "@/lib/agenda/datas";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { obterRepositorios } from "@/lib/dados/fabrica";
+import { Selo } from "@/components/ui/selo";
+import {
+  contarEvolucoesProntasParaEnviar,
+  fraseEvolucoesProntas,
+} from "@/modules/assistencial/evolucao/dados";
 import { HojeCliente } from "@/modules/operacao/portal/componentes/hoje-cliente";
 import { IndicadorPortal } from "@/modules/operacao/portal/componentes/indicador-portal";
 import {
@@ -32,9 +37,10 @@ export const metadata: Metadata = { title: "Hoje · Kraamzorg OS" };
 export default async function PaginaHoje() {
   const sessao = await exigirSessao("/hoje");
   const { portal } = await obterRepositorios();
-  const [hoje, familias] = await Promise.all([
+  const [hoje, familias, prontas] = await Promise.all([
     portal.obterHoje(),
     portal.listarFamilias(),
+    contarEvolucoesProntasParaEnviar(),
   ]);
   const amanha = visitasDoDiaSeguinte(familias, somarDias(hoje.dia, 1));
   const resumo = resumoDoHoje(hoje, amanha);
@@ -84,7 +90,13 @@ export default async function PaginaHoje() {
           icone={<ClipboardPen />}
           tom="salvia"
           titulo="Evoluções para os médicos"
-          apoio="As evoluções que você escreve e manda para a revisão."
+          apoio={
+            fraseEvolucoesProntas(prontas) ??
+            "As evoluções que você escreve e manda para a revisão."
+          }
+          lateral={
+            prontas > 0 ? <Selo variante="sucesso">Aprovada</Selo> : undefined
+          }
         />
       </ListaBlocos>
     </>

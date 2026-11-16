@@ -788,10 +788,10 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   "/evolucoes": {
     titulo: "Evoluções",
     serve:
-      "A evolução é o relatório final que vai para o obstetra e o pediatra depois do último dia de cada família. A coordenação revisa, aprova e envia.",
+      "A evolução é o relatório final para o obstetra e o pediatra, depois do último dia de cada família. A coordenação revisa e aprova; a enfermeira vê a aprovação na lista dela e envia.",
     fazer: [
       "Veja primeiro as de prazo vencido",
-      "Abra a evolução para revisar o texto",
+      "Abra a evolução para revisar o texto e ouvir os áudios do atendimento",
       "Cadastre o contato do médico quando faltar",
     ],
     ondeFica:
@@ -1264,7 +1264,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   "/minhas-evolucoes": {
     titulo: "Evoluções",
     serve:
-      "A evolução é o relatório que vai para o obstetra e o pediatra depois do último dia de cada família. Você escreve e manda para a revisão da coordenação.",
+      "A evolução é o relatório para o obstetra e o pediatra, depois do último dia de cada família. Você escreve e entrega; a coordenação aprova, ela aparece aprovada aqui e você envia.",
     fazer: [
       "Veja o prazo de cada família",
       "Abra a evolução da mãe ou do bebê para escrever",

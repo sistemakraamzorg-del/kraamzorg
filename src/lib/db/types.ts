@@ -169,6 +169,10 @@ export type Database = {
         Args: { audio_id: string };
         Returns: Json;
       };
+      audios_do_acompanhamento: {
+        Args: { p_acompanhamento_id: string };
+        Returns: Json;
+      };
       avancar_pos_venda: {
         Args: { p_pos_venda_id: string };
         Returns: Json;
@@ -405,6 +409,10 @@ export type Database = {
         Args: { oportunidade_id: string };
         Returns: Json;
       };
+      gravar_transcricao_audio: {
+        Args: { p_audio_id: string; p_texto: string };
+        Returns: Json;
+      };
       gerar_link_pesquisa: {
         Args: { p_pos_venda_id: string };
         Returns: Json;
@@ -428,6 +436,10 @@ export type Database = {
       };
       indicacoes_relatorio: {
         Args: { ate?: string; desde?: string };
+        Returns: Json;
+      };
+      iniciar_transcricao_audio: {
+        Args: { p_audio_id: string };
         Returns: Json;
       };
       iniciar_emissao_nota: {

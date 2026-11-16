@@ -3,6 +3,7 @@ import { ErroRepositorio } from "@/lib/dados/erros";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import { modoDados } from "@/lib/dados/modo";
 import type {
+  AudiosDoAtendimento,
   BaseEvolucao,
   EvolucaoDetalhe,
   ListaEvolucoes,
@@ -19,6 +20,34 @@ import { comSugestoes } from "./montar";
  * acompanhamentos em que atende; a coordenação e a diretoria recebem todos. A
  * tela só traduz "sem permissão" em uma frase.
  */
+
+/**
+ * Quantos documentos a coordenação já aprovou e ainda esperam o envio ao
+ * médico (ação 36 da Revisão 2). É o alerta de retorno dentro do app, na tela
+ * inicial da enfermeira: vale mesmo sem aviso no aparelho, e some sozinho
+ * quando ela envia. Qualquer falha vira zero: a tela inicial nunca cai por
+ * causa dele.
+ */
+export async function contarEvolucoesProntasParaEnviar(): Promise<number> {
+  try {
+    const { evolucoes } = await obterRepositorios();
+    const { acompanhamentos } = await evolucoes.listar("abertas");
+    return acompanhamentos
+      .flatMap((a) => a.documentos)
+      .filter((d) => d.status === "aprovado" || d.status === "erro_envio")
+      .length;
+  } catch {
+    return 0;
+  }
+}
+
+/** Frase do alerta acima; nula quando não há nada esperando o envio. */
+export function fraseEvolucoesProntas(quantas: number): string | null {
+  if (quantas <= 0) return null;
+  return quantas === 1
+    ? "A coordenação aprovou 1 evolução. Já pode enviar ao médico."
+    : `A coordenação aprovou ${quantas} evoluções. Já pode enviar aos médicos.`;
+}
 
 export type TelaListaEvolucoes =
   { situacao: "sem_permissao" } | { situacao: "ok"; lista: ListaEvolucoes };
@@ -59,6 +88,8 @@ export type TelaDocumento =
       /** Sem rascunho ainda: o que falta para o documento fechar. */
       faltas: string[];
       demonstracao: boolean;
+      /** Áudios gravados nas visitas (0074); nulo se a leitura não respondeu. */
+      audios: AudiosDoAtendimento | null;
     };
 
 export async function obterTelaDocumento(
@@ -100,6 +131,10 @@ export async function obterTelaDocumento(
     ),
   };
 
+  // Os áudios nunca seguram a tela: banco sem a 0074 ou falha de leitura
+  // escondem o bloco, e a evolução abre do mesmo jeito.
+  const audios = await evolucoes.audios(acompanhamentoId).catch(() => null);
+
   const existente = base.relatorios.find(
     (r) => r.tipo === ref.tipo && r.bebeId === ref.bebeId,
   );
@@ -113,6 +148,7 @@ export async function obterTelaDocumento(
       dados: detalhe.conteudo.dados,
       faltas: [],
       demonstracao: modoDados() === "demonstracao",
+      audios,
     };
   }
 
@@ -125,6 +161,7 @@ export async function obterTelaDocumento(
     dados: previa,
     faltas: faltasDaEntrada(ref.tipo, previa),
     demonstracao: modoDados() === "demonstracao",
+    audios,
   };
 }
 

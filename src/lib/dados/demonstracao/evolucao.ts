@@ -6,6 +6,8 @@ import { garantirDemonstracaoPermitida } from "../modo";
 import type {
   AberturaLinkEvolucao,
   AcompanhamentoEvolucao,
+  AudiosDoAtendimento,
+  AvisoEvolucao,
   BaseEvolucao,
   DadosEnvioEvolucao,
   DocumentoDaLista,
@@ -16,6 +18,7 @@ import type {
   ResultadoSalvarEvolucao,
   TipoEvolucao,
 } from "../tipos-evolucao";
+import { obterLojaAssistencial } from "./assistencial";
 import { DEFINICAO_DOC2 } from "./assistencial-fixtures";
 import {
   criarLojaEvolucao,
@@ -57,6 +60,11 @@ function recusa(codigo: string, detalhe = ""): ErroRepositorio {
     "recusado",
     `evolucao:${codigo} ${detalhe}`.trim(),
   );
+}
+
+/** Recusas das funções de áudio da 0074 ("audio:<código>"). */
+function recusaAudio(codigo: string): ErroRepositorio {
+  return new ErroRepositorio("recusado", `audio:${codigo}`);
 }
 
 export function criarEvolucaoDemonstracao(
@@ -119,13 +127,22 @@ export function criarEvolucaoDemonstracao(
     papel: Papel | null,
     usuarioId: string | null,
     titulo: string,
-  ) {
+    extra: { link: string; canais: AvisoEvolucao["canais"] } | null = null,
+  ): AvisoEvolucao | null {
     loja().notificacoes.push({
       papel,
       usuarioId,
       titulo,
       criadoEm: new Date().toISOString(),
+      ...extra,
     });
+    return extra ? { titulo, usuarioId, ...extra } : null;
+  }
+
+  function audioDemo(audioId: string) {
+    const a = loja().audios.find((x) => x.id === audioId);
+    if (!a) throw recusaAudio("inexistente");
+    return a;
   }
 
   function detalhe(r: RelatorioDemo): EvolucaoDetalhe {
@@ -438,11 +455,19 @@ export function criarEvolucaoDemonstracao(
       r.status = "em_revisao";
       r.notaRevisao = null;
       r.versao += 1;
-      avisar(
-        "coordenacao",
-        null,
-        "Evolução de enfermagem aguardando aprovação",
-      );
+      // Mesma regra da 0074: sem texto cadastrado, sai o aviso de sempre, só no app.
+      const titulo = loja().textosAvisos.coordenacao_evolucao_entregue.trim();
+      if (!titulo) {
+        return avisar(
+          "coordenacao",
+          null,
+          "Evolução de enfermagem aguardando aprovação",
+        );
+      }
+      return avisar("coordenacao", null, titulo, {
+        link: "/evolucoes",
+        canais: ["app", "push", "whatsapp_interno"],
+      });
     },
 
     async devolver(relatorioId, motivo) {
@@ -484,6 +509,99 @@ export function criarEvolucaoDemonstracao(
       r.aprovadoEm = new Date().toISOString();
       r.destinatarios = medicos.map((m) => ({ especialidade, medicoId: m.id }));
       r.versao += 1;
+      // Aviso de retorno à enfermeira (0074): app e aviso no aparelho.
+      const prof = l.profissionais.find((p) => p.id === r.profissionalId);
+      const titulo = l.textosAvisos.enfermeira_evolucao_aprovada.trim();
+      if (!prof?.usuarioId || !titulo) return null;
+      return avisar(null, prof.usuarioId, titulo, {
+        link: "/minhas-evolucoes",
+        canais: ["app", "push"],
+      });
+    },
+
+    async audios(acompanhamentoId): Promise<AudiosDoAtendimento> {
+      exigirSessao("enfermeira", "coordenacao", "diretoria");
+      const l = loja();
+      const a = acesso(acompanhamentoId, false);
+      const visitas = new Map(
+        l.visitas
+          .filter((v) => v.acompanhamentoId === a.id)
+          .map((v) => [v.id, v]),
+      );
+      // ponytail: a ficha da visita e a evolução são lojas separadas na
+      // demonstração, com ids diferentes para a mesma família de exemplo. O
+      // áudio gravado de verdade na ficha entra aqui casado pelo nome da
+      // família, com o id da visita da loja assistencial (é por ela que o
+      // Ouvir abre). Esses áudios não têm transcrição na demonstração; se um
+      // dia as lojas forem uma só, este bloco sai.
+      const assistencial = obterLojaAssistencial();
+      const familiasDaFicha = new Set(
+        assistencial.familias
+          .filter((f) => f.nomeExibicao === a.familiaNome)
+          .map((f) => f.id),
+      );
+      const gravados = assistencial.audios.flatMap((x) => {
+        const v = assistencial.visitas.find((y) => y.id === x.visitaId);
+        if (!v || !familiasDaFicha.has(v.familiaId)) return [];
+        return [
+          {
+            id: x.id,
+            visitaId: x.visitaId,
+            diaNumero: v.diaNumero,
+            data: v.data,
+            duracaoSeg: x.duracaoSeg,
+            status: "pendente" as const,
+            criadoEm: x.criadoEm,
+            transcricao: null,
+          },
+        ];
+      });
+      return {
+        transcricaoAtiva: l.transcricaoAudioAtiva,
+        urlAssinadaSegundos: l.audioUrlAssinadaSegundos,
+        audios: l.audios
+          .filter((x) => visitas.has(x.visitaId))
+          .map((x) => {
+            const v = visitas.get(x.visitaId)!;
+            return {
+              id: x.id,
+              visitaId: x.visitaId,
+              diaNumero: v.diaNumero,
+              data: v.data,
+              duracaoSeg: x.duracaoSeg,
+              status: x.status,
+              criadoEm: x.criadoEm,
+              transcricao: l.transcricaoAudioAtiva ? x.transcricao : null,
+            };
+          })
+          .concat(gravados)
+          .sort(
+            (x, y) =>
+              x.diaNumero - y.diaNumero || x.criadoEm.localeCompare(y.criadoEm),
+          ),
+      };
+    },
+
+    async iniciarTranscricaoAudio(audioId) {
+      exigirSessao("coordenacao");
+      if (!loja().transcricaoAudioAtiva)
+        throw recusaAudio("transcricao_desligada");
+      const a = audioDemo(audioId);
+      if (a.status === "transcrito") throw recusaAudio("ja_transcrito");
+      a.status = "transcrevendo";
+      return { arquivoPath: a.arquivoPath };
+    },
+
+    async gravarTranscricaoAudio(audioId, transcricao) {
+      exigirSessao("coordenacao");
+      if (!loja().transcricaoAudioAtiva)
+        throw recusaAudio("transcricao_desligada");
+      const a = audioDemo(audioId);
+      if (a.status !== "transcrevendo")
+        throw recusaAudio("fora_da_transcricao");
+      const limpo = transcricao?.trim() || null;
+      a.transcricao = limpo ? limpo.slice(0, 20_000) : a.transcricao;
+      a.status = limpo ? "transcrito" : "erro";
     },
 
     async dadosEnvio(relatorioId): Promise<DadosEnvioEvolucao> {
@@ -570,8 +688,9 @@ export function criarEvolucaoDemonstracao(
       if (!["aprovado", "erro_envio", "enviado"].includes(r.status))
         throw recusa("nao_aprovada");
       if (pdfPath !== `evolucoes/${r.id}.pdf`) throw recusa("caminho_invalido");
-      const token = Buffer.from(crypto.getRandomValues(new Uint8Array(18)))
-        .toString("base64url");
+      const token = Buffer.from(
+        crypto.getRandomValues(new Uint8Array(18)),
+      ).toString("base64url");
       const expiraEm = new Date(Date.now() + 30 * 86_400_000).toISOString();
       l.linksEvolucao.push({ token, relatorioId: r.id, expiraEm });
       if (r.status !== "enviado") {
@@ -586,11 +705,13 @@ export function criarEvolucaoDemonstracao(
       const vars: Record<string, string> = {
         medico:
           l.medicos.find(
-            (m) => m.familiaId === a.familiaId && m.especialidade === especialidade,
+            (m) =>
+              m.familiaId === a.familiaId && m.especialidade === especialidade,
           )?.nome ?? "",
         enfermeira:
           l.profissionais.find((p) => p.id === r.profissionalId)?.nome ?? "",
-        paciente: l.pessoas.find((p) => p.familiaId === a.familiaId)?.nome ?? "",
+        paciente:
+          l.pessoas.find((p) => p.familiaId === a.familiaId)?.nome ?? "",
         // Puerperal não tem bebê próprio: leva o(s) da família.
         bebe:
           nomeBebe(r.bebeId)?.nome ??
@@ -611,6 +732,9 @@ export function criarEvolucaoDemonstracao(
       exigirSessao("enfermeira", "coordenacao", "diretoria");
       const r = relatorio(relatorioId);
       acesso(r.acompanhamentoId, false);
+      // [0074] PDF só de documento que já passou pela aprovação.
+      if (!["aprovado", "enviado", "erro_envio"].includes(r.status))
+        throw recusa("nao_aprovada");
       if (!r.pdfPath) throw recusa("sem_pdf");
       return r.pdfPath;
     },

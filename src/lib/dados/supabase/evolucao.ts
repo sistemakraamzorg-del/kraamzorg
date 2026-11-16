@@ -3,6 +3,9 @@ import type { Json } from "@/lib/db/types";
 import { lerDefinicao, type DefinicaoInstrumento } from "@/lib/instrumentos/schema";
 import type {
   AcompanhamentoEvolucao,
+  AudioDoAtendimento,
+  AudiosDoAtendimento,
+  AvisoEvolucao,
   BaseEvolucao,
   ConteudoSalvo,
   DadosEnvioEvolucao,
@@ -273,6 +276,45 @@ export function envioDoBanco(valor: Json): DadosEnvioEvolucao {
   };
 }
 
+const CANAIS_AVISO = ["app", "push", "whatsapp_interno", "email"] as const;
+
+/** Aviso que a entrega e a aprovação devolvem (0074); nulo quando o banco não avisou. */
+export function avisoDoBanco(valor: Json): AvisoEvolucao | null {
+  const a = objeto(objeto(valor).aviso);
+  const titulo = texto(a.titulo);
+  if (!titulo) return null;
+  return {
+    titulo,
+    link: texto(a.link) ?? "",
+    canais: textos(a.canais).filter(
+      (c): c is AvisoEvolucao["canais"][number] =>
+        (CANAIS_AVISO as readonly string[]).includes(c),
+    ),
+    usuarioId: texto(a.usuario_id),
+  };
+}
+
+export function audiosDoBanco(valor: Json): AudiosDoAtendimento {
+  const r = objeto(valor);
+  return {
+    transcricaoAtiva: r.transcricao_ativa === true,
+    urlAssinadaSegundos: numero(r.url_assinada_segundos),
+    audios: lista(r.audios).map((x): AudioDoAtendimento => {
+      const au = objeto(x);
+      return {
+        id: String(au.id),
+        visitaId: String(au.visita_id),
+        diaNumero: numero(au.dia_numero),
+        data: texto(au.data) ?? "",
+        duracaoSeg: numeroOuNulo(au.duracao_seg),
+        status: (texto(au.status) ?? "pendente") as AudioDoAtendimento["status"],
+        criadoEm: texto(au.criado_em) ?? "",
+        transcricao: texto(au.transcricao),
+      };
+    }),
+  };
+}
+
 export function criarEvolucaoSupabase(
   contexto: ContextoSupabase,
 ): EvolucaoRepositorio {
@@ -309,18 +351,41 @@ export function criarEvolucaoSupabase(
       };
     },
     async enviarParaRevisao(relatorioId, versaoBase) {
-      await chamar("enviar_evolucao_para_revisao", {
-        p_relatorio_id: relatorioId,
-        p_versao_base: versaoBase,
-      });
+      return avisoDoBanco(
+        await chamar("enviar_evolucao_para_revisao", {
+          p_relatorio_id: relatorioId,
+          p_versao_base: versaoBase,
+        }),
+      );
     },
     async devolver(relatorioId, motivo) {
       await chamar("devolver_evolucao", { p_relatorio_id: relatorioId, p_motivo: motivo });
     },
     async aprovar(relatorioId, versaoBase) {
-      await chamar("aprovar_evolucao", {
-        p_relatorio_id: relatorioId,
-        p_versao_base: versaoBase,
+      return avisoDoBanco(
+        await chamar("aprovar_evolucao", {
+          p_relatorio_id: relatorioId,
+          p_versao_base: versaoBase,
+        }),
+      );
+    },
+    async audios(acompanhamentoId) {
+      return audiosDoBanco(
+        await chamar("audios_do_acompanhamento", {
+          p_acompanhamento_id: acompanhamentoId,
+        }),
+      );
+    },
+    async iniciarTranscricaoAudio(audioId) {
+      const r = objeto(
+        await chamar("iniciar_transcricao_audio", { p_audio_id: audioId }),
+      );
+      return { arquivoPath: String(r.arquivo_path) };
+    },
+    async gravarTranscricaoAudio(audioId, transcricao) {
+      await chamar("gravar_transcricao_audio", {
+        p_audio_id: audioId,
+        p_texto: transcricao ?? "",
       });
     },
     async dadosEnvio(relatorioId) {

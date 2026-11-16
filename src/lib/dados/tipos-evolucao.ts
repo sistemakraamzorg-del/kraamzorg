@@ -244,12 +244,23 @@ export interface EvolucaoRepositorio {
   base(acompanhamentoId: string): Promise<BaseEvolucao>;
   obter(relatorioId: string): Promise<EvolucaoDetalhe>;
   salvar(pedido: PedidoSalvarEvolucao): Promise<ResultadoSalvarEvolucao>;
+  /** Entrega para a coordenação e devolve o aviso a despachar (0074); nulo sem texto cadastrado. */
   enviarParaRevisao(
     relatorioId: string,
     versaoBase: number | null,
-  ): Promise<void>;
+  ): Promise<AvisoEvolucao | null>;
   devolver(relatorioId: string, motivo: string): Promise<void>;
-  aprovar(relatorioId: string, versaoBase: number | null): Promise<void>;
+  /** Aprova e devolve o aviso de retorno à enfermeira (0074); nulo sem login ou sem texto. */
+  aprovar(
+    relatorioId: string,
+    versaoBase: number | null,
+  ): Promise<AvisoEvolucao | null>;
+  /** Áudios gravados nas visitas do acompanhamento, com leitura auditada (0074). */
+  audios(acompanhamentoId: string): Promise<AudiosDoAtendimento>;
+  /** Abre a transcrição: recusa com `transcricao_audio_ativa` desligado (L-04). */
+  iniciarTranscricaoAudio(audioId: string): Promise<{ arquivoPath: string }>;
+  /** Guarda a transcrição; texto nulo marca a falha do provedor. */
+  gravarTranscricaoAudio(audioId: string, texto: string | null): Promise<void>;
   dadosEnvio(relatorioId: string): Promise<DadosEnvioEvolucao>;
   registrarEnvio(pedido: PedidoRegistroEnvio): Promise<void>;
   /** Caminho do PDF no storage privado (evolucoes/<id>.pdf). */
@@ -263,6 +274,37 @@ export interface EvolucaoRepositorio {
     relatorioId: string,
     pdfPath: string,
   ): Promise<LinkCompartilhado>;
+}
+
+/**
+ * Aviso interno que o banco gravou em `notificacao` e que o servidor do app
+ * despacha pelos canais além do app (0074). O título vem de
+ * `mensagem_modelo` e nunca leva nome de paciente.
+ */
+export interface AvisoEvolucao {
+  titulo: string;
+  link: string;
+  canais: ("app" | "push" | "whatsapp_interno" | "email")[];
+  /** Pessoa que recebe; nulo quando o aviso é para a coordenação inteira. */
+  usuarioId: string | null;
+}
+
+export interface AudioDoAtendimento {
+  id: string;
+  visitaId: string;
+  diaNumero: number;
+  data: string;
+  duracaoSeg: number | null;
+  status: "pendente" | "transcrevendo" | "transcrito" | "erro";
+  criadoEm: string;
+  /** Só vem com `transcricao_audio_ativa` ligado (L-04). */
+  transcricao: string | null;
+}
+
+export interface AudiosDoAtendimento {
+  transcricaoAtiva: boolean;
+  urlAssinadaSegundos: number;
+  audios: AudioDoAtendimento[];
 }
 
 export interface LinkCompartilhado {
