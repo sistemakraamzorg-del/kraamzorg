@@ -100,7 +100,7 @@ pnpm test -- --maxWorkers=2
 ```
 
 - pgTAP: `supabase/tests/075_agenda_dia_seguinte_nutricao.sql` (51 asserções) **escrito, não rodado**. `013_agente_parte1.sql` (lista de funções do `n8n_agente` e `sem_interesse`) e `028_agenda_isadora.sql` (parâmetros e a opção do limite, que dependia da hora do relógio) foram ajustados e também **não foram rodados**.
-- Suíte inteira (`pnpm test -- --maxWorkers=2`), em 16/11 com as outras frentes rodando na mesma máquina (carga acima de 80): os arquivos desta frente passam; as falhas são estouro do limite de 5 segundos em arquivos que esta frente não tocou (contrato, PDF, tarefas, instrumentos) e mudam de uma rodada para outra. Repetir com a máquina livre antes de juntar os branches.
+- Suíte inteira (`pnpm test -- --maxWorkers=2`), em 16/11 com as outras frentes rodando na mesma máquina (carga acima de 80): os arquivos desta frente passam; as falhas são estouro do limite de 5 segundos em arquivos que esta frente não tocou (contrato, PDF, tarefas, instrumentos) e mudam de uma rodada para outra. Com o limite alargado (`pnpm vitest run --maxWorkers=2 --testTimeout=60000 --hookTimeout=60000`) a suíte inteira passa: 258 arquivos e 3612 testes, 80 pulados, nenhuma falha.
 - Roteiro local da Isadora (`tests/agente/local`): **não rodado** (precisa do Postgres local). O preparo passou a usar 23:59 como hora do lembrete; C28 ("Sem interesse") não afirma estágio.
 
 Roteiro manual, em demonstração (`pnpm dev:demo`):
