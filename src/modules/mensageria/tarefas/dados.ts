@@ -47,7 +47,22 @@ export async function listarTarefasTela(
   const { tarefas } = await obterRepositorios();
   const lista = await tarefas.listarTarefas({ status: [...STATUS_ABERTOS] });
   const grupos = agruparTarefas(lista, agora);
-  const verificar = criarVerificadorFreio();
+  const verificarSemRepetir = criarVerificadorFreio();
+  // [v4.8, R6c] Uma ida ao banco por (família, categoria, canal), não por
+  // tarefa: a mesma família com várias tarefas de WhatsApp pergunta uma vez.
+  // A memória vive só nesta chamada (nunca entre requisições), então o freio
+  // continua sendo reconsultado a cada abertura da tela. Recusa e erro
+  // seguem recusa, como antes.
+  const respostas = new Map<string, ReturnType<typeof verificarSemRepetir>>();
+  const verificar: typeof verificarSemRepetir = (pedido) => {
+    const chave = `${pedido.familiaId ?? ""}|${pedido.categoria}|${pedido.canal ?? ""}`;
+    let resposta = respostas.get(chave);
+    if (!resposta) {
+      resposta = verificarSemRepetir(pedido);
+      respostas.set(chave, resposta);
+    }
+    return resposta;
+  };
 
   const gruposComFreio: GrupoTarefasComFreio[] = await Promise.all(
     grupos.map(async (grupo) => ({

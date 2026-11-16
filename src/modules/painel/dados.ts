@@ -33,6 +33,13 @@ export async function obterTelaPainel(
   if (usuario.aal !== "aal2") return { situacao: "mfa" };
   const { gestao, posVenda } = await obterRepositorios();
   try {
+    // [v4.8, R6c] As respostas da pesquisa não dependem do mês: saem junto com
+    // o painel do mês, em vez de esperar o anterior. Mesmos dados da tela de
+    // pós-venda (api.pos_vendas), só contados por mês; falha deixa sem série.
+    const respostas = posVenda
+      .listar("todos")
+      .then(({ itens }) => itens)
+      .catch(() => null);
     const atual = await gestao.painelExecutivo(mes);
     let anterior: PainelExecutivo | null = null;
     try {
@@ -40,16 +47,17 @@ export async function obterTelaPainel(
     } catch {
       anterior = null;
     }
-    // Mesmos dados da tela de pós-venda (api.pos_vendas), só contados por mês.
+    const itens = await respostas;
     let npsMensal: SerieNps | null = null;
     try {
-      const { itens } = await posVenda.listar("todos");
-      npsMensal = serieNpsMensal(
-        itens,
-        atual.mes,
-        MESES_DO_NPS,
-        atual.experiencia.amostraMinima,
-      );
+      npsMensal = itens
+        ? serieNpsMensal(
+            itens,
+            atual.mes,
+            MESES_DO_NPS,
+            atual.experiencia.amostraMinima,
+          )
+        : null;
     } catch {
       npsMensal = null;
     }

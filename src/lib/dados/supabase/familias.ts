@@ -210,14 +210,13 @@ export function criarFamiliasSupabase(
         await consulta,
         "pipeline",
       ) as unknown as LinhaCartao[];
-      const abertas = await familiasComTransferenciaAberta(
-        contexto,
-        linhas.map((l) => l.familia_id),
-      );
-      const origens = await origensDasFamilias(
-        cliente,
-        linhas.map((l) => l.familia_id),
-      );
+      // [v4.8, R6c] As duas leituras só dependem dos ids das linhas: saem
+      // juntas, uma ida ao banco a menos por carga do quadro.
+      const idsDasFamilias = linhas.map((l) => l.familia_id);
+      const [abertas, origens] = await Promise.all([
+        familiasComTransferenciaAberta(contexto, idsDasFamilias),
+        origensDasFamilias(cliente, idsDasFamilias),
+      ]);
       return linhas.map((linha) => ({
         ...cartaoDaLinha(linha, abertas),
         ...origens.get(linha.familia_id),

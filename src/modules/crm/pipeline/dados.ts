@@ -204,35 +204,41 @@ export async function listarPipelineTela(
     obterRepositorios(),
     obterSessao(),
   ]);
-  const cartoes = await familias.listarPipeline({
-    pipeline: filtro.pipeline,
-    estagio: filtro.estagio,
-    regiaoId: filtro.regiaoId,
-    classificacao: filtro.classificacao,
-    busca: filtro.busca,
-  });
   const hoje = hojeBrasilia();
   // Sem papel de venda a agenda não existe para a sessão (a função recusa):
   // a coluna simplesmente não recebe ninguém, sem erro para a tela.
   const podeVerSessoes =
     filtro.pipeline === 1 &&
     (sessao?.papeis.some((p) => PAPEIS_VEEM_SESSOES.includes(p)) ?? false);
-  // Falha da agenda deixa a coluna vazia; o pipeline continua de pé.
-  const sessoes = podeVerSessoes
-    ? await venda.listarSessoes().catch(() => [])
-    : [];
+  // [v4.8, R6c] A agenda não depende dos cartões: sai junto com eles. Falha da
+  // agenda deixa a coluna vazia; o pipeline continua de pé.
+  const [cartoes, sessoes] = await Promise.all([
+    familias.listarPipeline({
+      pipeline: filtro.pipeline,
+      estagio: filtro.estagio,
+      regiaoId: filtro.regiaoId,
+      classificacao: filtro.classificacao,
+      busca: filtro.busca,
+    }),
+    podeVerSessoes
+      ? venda.listarSessoes().catch(() => [])
+      : Promise.resolve([]),
+  ]);
   const comSituacao = anexarSituacaoSessao(cartoes, sessoes);
-  // Etiquetas só para quem está entre o contrato gerado e a venda realizada.
-  const pendencias =
+  // Etiquetas só para quem está entre o contrato gerado e a venda realizada, e
+  // o estágio de antes da pausa de quem está em intercorrência: as duas
+  // leituras só dependem dos cartões e saem juntas (R6c).
+  const [pendencias, anteriores] =
     filtro.pipeline === 2
-      ? await pendenciasDasFamilias(
-          cartoes
-            .filter((c) => temPendenciaDeVenda(c.estagioP2))
-            .map((c) => c.familiaId),
-        )
-      : null;
-  const anteriores =
-    filtro.pipeline === 2 ? await estagiosAntesDaPausa(cartoes) : null;
+      ? await Promise.all([
+          pendenciasDasFamilias(
+            cartoes
+              .filter((c) => temPendenciaDeVenda(c.estagioP2))
+              .map((c) => c.familiaId),
+          ),
+          estagiosAntesDaPausa(cartoes),
+        ])
+      : [null, null];
 
   return comSituacao
     .filter(
