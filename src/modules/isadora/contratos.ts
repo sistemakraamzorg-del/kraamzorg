@@ -1,0 +1,124 @@
+import "server-only";
+
+/**
+ * [v4.9] Motor nativo da Isadora (PRD D-31 a D-34, 11.15). Contratos entre as
+ * peças, para as frentes do R7 trabalharem em paralelo:
+ *
+ * - banco.ts    (núcleo):    conexão do servidor com o papel n8n_agente.
+ * - uazapi.ts   (núcleo):    envio e leitura pela UAZAPI, só no servidor.
+ * - pipeline.ts (núcleo):    uma execução por conversa, na ordem do fluxo 3.
+ * - agenda/     (agenda):    a Agenda da Isadora (fluxo 4) com o Google no servidor.
+ * - proativos/  (proativos): follow-up, lembrete, falta e consulta devolvida.
+ *
+ * Regra que nenhuma peça quebra: o conversa_id vem do banco
+ * (agente.registrar_mensagem), nunca de um valor que o modelo preenche.
+ */
+
+/** Funções do schema agente que o motor nativo chama (Apêndice A do PRD). */
+export type FuncaoAgente =
+  | "registrar_mensagem"
+  | "registrar_transcricao"
+  | "pode_responder"
+  | "pode_enviar"
+  | "mensagem_sistema"
+  | "sincronizar_memoria"
+  | "pausar"
+  | "contexto_conversa"
+  | "checar_termos_alerta"
+  | "mensagem_alerta"
+  | "planos_vigentes"
+  | "verificar_cobertura"
+  | "verificar_disponibilidade"
+  | "ficha_para_agente"
+  | "atualizar_lead"
+  | "registrar_marco"
+  | "registrar_handoff"
+  | "registrar_notificacao_handoff"
+  | "marcar_nao_lead"
+  | "followups_devidos"
+  | "registrar_followup"
+  | "janela_followup"
+  | "parametros_agenda"
+  | "registrar_opcoes_horario"
+  | "validar_opcao_horario"
+  | "registrar_conferencia_horario"
+  | "reuniao_da_conversa"
+  | "registrar_reuniao"
+  | "registrar_remarcacao"
+  | "registrar_cancelamento"
+  | "registrar_consulta_equipe"
+  | "proativos_agenda_devidos"
+  | "registrar_lembrete"
+  | "fechar_consulta"
+  | "sessoes_para_sincronizar"
+  | "sincronizar_reuniao"
+  | "aviso_coordenacao_reuniao"
+  | "reunioes_sem_transcricao"
+  | "gravar_transcricao_google"
+  // novas do R7 (migration 0092 em diante)
+  | "reivindicar_execucao"
+  | "liberar_execucao"
+  | "conversas_sem_resposta"
+  | "base_conhecimento_completa";
+
+export interface BancoAgente {
+  /** select agente.<funcao>($1..$n): devolve o jsonb da função. */
+  chamar<T = Record<string, unknown>>(funcao: FuncaoAgente, args: unknown[]): Promise<T>;
+}
+
+export interface ResultadoEnvio {
+  ok: boolean;
+  messageId?: string;
+  erro?: string;
+}
+
+export interface EnvioWhatsApp {
+  /** Texto com "digitando" antes (UAZAPI `delay`, em ms). */
+  texto(numero: string, texto: string, opcoes?: { digitandoMs?: number }): Promise<ResultadoEnvio>;
+  /** Documento (a apresentação em PDF). */
+  documento(numero: string, url: string, nomeArquivo: string): Promise<ResultadoEnvio>;
+  /** Transcrição de áudio recebido (UAZAPI /message/download com transcribe). */
+  transcreverAudio(messageId: string): Promise<{ texto: string | null }>;
+}
+
+/** Entrada da Agenda da Isadora: mesma forma do fluxo 4 (n8n/src/fluxo-4-agenda-isadora.mjs). */
+export type OperacaoAgenda =
+  | "consultar"
+  | "agendar"
+  | "remarcar"
+  | "cancelar"
+  | "consultar_equipe"
+  | "conferir_evento"
+  | "abrir_consulta_horario";
+
+export interface EntradaAgenda {
+  operacao: OperacaoAgenda;
+  conversa_id: string;
+  modo?: "sugerir" | "conferir";
+  id_opcao?: string;
+  preferencia?: string;
+  email?: string;
+  email_parceiro?: string;
+  motivo?: string;
+  tipo?: "area" | "duvida" | "mesmo_dia" | "sem_horario";
+  pergunta?: string;
+  maximo?: number;
+}
+
+/** Saída: a mesma de montarRespostaAgenda (n8n/src/code/agenda-fluxo4.js). */
+export interface RespostaAgenda {
+  origem: "agenda_isadora";
+  estado: string;
+  texto?: string;
+  dia_semana?: string;
+  data?: string;
+  hora?: string;
+  link?: string;
+  lembrete?: string;
+  inicio?: string;
+  consultada_em?: string;
+  valida_ate?: string;
+  erro?: string;
+  opcoes?: unknown[];
+  instrucao?: string;
+}
