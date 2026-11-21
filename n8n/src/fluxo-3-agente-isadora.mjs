@@ -337,7 +337,7 @@ const DESCRICOES = {
   cancelar_reuniao:
     'Cancela a reunião marcada, só quando a família pede para cancelar. motivo é curto e nas palavras dela. Estados: cancelada, falhou, indisponivel.',
   consultar_equipe:
-    'Pergunta algo à equipe sem passar a conversa adiante. tipo "area" para cidade ou bairro a confirmar, tipo "duvida" para pergunta que você não sabe responder; pergunta é a dúvida em uma frase, sem dado de saúde. A conversa continua com você e a resposta da equipe volta por aqui. Devolve uma instrução; siga a instrução.',
+    'Pergunta algo à equipe sem passar a conversa adiante. tipo "area" para cidade ou bairro a confirmar, tipo "duvida" para pergunta que você não sabe responder, tipo "mesmo_dia" quando a família pede para conversar hoje; pergunta é a dúvida em uma frase, sem dado de saúde. A conversa continua com você e a resposta da equipe volta por aqui. Devolve uma instrução; siga a instrução.',
   anotar_para_leonardo:
     'Guarda uma frase curta no resumo que o Leonardo recebe depois da reunião com a Edilaine: pedido de desconto, cupom, mais parcelas, outra condição de pagamento, indicação de médico, dúvida de contrato, vontade de contratar ou uma objeção com as palavras da família. Sem dado clínico. Obrigatória sempre que você disser que o Leonardo trata algo depois da reunião.',
 };
@@ -1105,7 +1105,7 @@ export function montarFluxo(config) {
     FERRAMENTAS.consultarEquipe,
     {
       operacao: 'consultar_equipe',
-      tipo: "={{ $fromAI('tipo', 'area para cidade ou bairro a confirmar, duvida para pergunta sem resposta', 'string') }}",
+      tipo: "={{ $fromAI('tipo', 'area para cidade ou bairro a confirmar, duvida para pergunta sem resposta, mesmo_dia para pedido de conversar hoje', 'string') }}",
       pergunta: "={{ $fromAI('pergunta', 'a dúvida em uma frase, sem dado de saúde', 'string') }}",
     },
     [10400, 1400],

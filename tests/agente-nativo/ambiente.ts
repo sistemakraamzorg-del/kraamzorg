@@ -47,6 +47,19 @@ const COBERTURA: Array<{ cidade: RegExp; resultado: string; taxaCentavos?: numbe
   { cidade: /s[aã]o paulo|alphaville|londrina|campo belo|moema|pinheiros/i, resultado: "atendida" },
 ];
 
+/**
+ * Listas que o validador de resposta lê da ficha (em produção vêm de `termo_alerta` e
+ * `parametro`; aqui são a fixture do roteiro, só para o validador do núcleo rodar).
+ */
+const LISTAS_DO_VALIDADOR = {
+  palavras_evitadas: ["mãezinha", "mamãe", "papai", "cura", "milagre", "garantimos"],
+  promessas: ["vai dar tudo certo", "resultado garantido", "garantimos"],
+  escassez: ["última vaga", "imperdível", "corre"],
+  pedido_dado: ["cpf", "rg", "endereço", "cep", "data de nascimento", "documento", "documentos"],
+  negar_assistente: ["sou humana", "não sou um robô", "não sou assistente virtual"],
+  palavras_condicao: ["desconto", "pix", "à vista", "cupom"],
+};
+
 /** Termos de alerta do filtro determinístico (fixture do roteiro, não a lista de produção). */
 const TERMOS_DE_ALERTA: Array<{ termo: RegExp; acao: "handoff_saude" | "bloqueio_total" }> = [
   { termo: /sangramento|sangrando/i, acao: "handoff_saude" },
@@ -55,12 +68,13 @@ const TERMOS_DE_ALERTA: Array<{ termo: RegExp; acao: "handoff_saude" | "bloqueio
 ];
 
 /** Texto fixo de saúde (o aprovado pela coordenação mora em `mensagem_modelo`; este é só para o roteiro). */
-const TEXTO_DE_ALERTA_DO_ROTEIRO =
+export const TEXTO_DE_ALERTA_DO_ROTEIRO =
   "Sinto muito que você esteja passando por isso. O que você descreveu precisa ser avaliado por um profissional de saúde agora. Procure atendimento ou ligue para o SAMU, no 192. A nossa equipe já foi avisada e vai falar com você.";
 
 export const NUMERO_DA_FAMILIA = "5500000000001";
 export const NUMERO_DA_COORDENACAO = "5500000000002";
 export const NUMERO_DO_GRUPO = "5500000000003";
+export const NUMERO_DO_PLANTAO = "5500000000004";
 
 // ---------------------------------------------------------------------------
 // Relógio
@@ -160,7 +174,13 @@ export interface Ambiente {
   receberMensagem: (texto: string) => string;
   /** Diz ao banco simulado qual rotina proativa está devida agora (ou nenhuma). */
   definirRotina: (rotina: string | null) => void;
+  /** O pipeline avisa antes de cada chamada ao modelo (conversa ou saída estruturada). */
+  aoChamarOModelo: (tipo: TipoDeChamadaDoModelo) => void;
+  /** Grava no registro quantas vezes o modelo foi chamado no turno; o executor chama ao fim de cada turno. */
+  fecharTurno: () => void;
 }
+
+export type TipoDeChamadaDoModelo = "conversa" | "estruturada";
 
 export function criarAmbiente(caso: Caso): Ambiente {
   const eventos: Evento[] = [];
@@ -181,6 +201,9 @@ export function criarAmbiente(caso: Caso): Ambiente {
   }));
   let ultimoIdOpcao = 41 + opcoesGravadas.length;
   let rotinaAtual: string | null = null;
+  const pendentes: Array<Record<string, unknown>> = [];
+  let executando = false;
+  let chamadasDoModelo = { conversa: 0, estruturada: 0 };
 
   // --- banco -----------------------------------------------------------------
 
@@ -189,10 +212,22 @@ export function criarAmbiente(caso: Caso): Ambiente {
       eventos.push({ tipo: "banco", seq: proximo(), turno, funcao, args });
       const ok = (extra: Record<string, unknown> = {}) => ({ ok: true, ...extra }) as T;
       const textoArg = args.map((a) => (typeof a === "string" ? a : "")).join(" ");
-      switch (funcao) {
+      // Texto e não o tipo: `config_motor` e outras funções do núcleo podem ainda não estar em FuncaoAgente.
+      const nome: string = funcao;
+      switch (nome) {
         case "registrar_mensagem":
           return ok({ conversa_id: conversaId, mensagem_id: `msg-${seq}`, modo: "vendas" });
         case "pode_responder":
+          return ok({
+            pode: true,
+            modo: "vendas",
+            motivo: null,
+            agente_modo: "producao",
+            na_whitelist: false,
+            alerta_internacao_ativo: false,
+            alerta_emocional_ativo: false,
+            alerta_saude_sensivel_ativo: false,
+          });
         case "pode_enviar":
           return ok({ pode: true, modo: "vendas", motivo: null });
         case "contexto_conversa":
@@ -201,12 +236,41 @@ export function criarAmbiente(caso: Caso): Ambiente {
           });
         case "checar_termos_alerta": {
           const achado = TERMOS_DE_ALERTA.find((t) => t.termo.test(textoArg));
+          const chave = achado?.acao === "bloqueio_total" ? "perda" : "alerta_saude";
           return ok(
             achado
-              ? { alerta: true, acao: achado.acao, chave_texto: achado.acao === "bloqueio_total" ? "perda" : "alerta_saude" }
-              : { alerta: false, acao: null, chave_texto: null },
+              ? { alerta: true, acao: achado.acao, termo: achado.termo.source, chave_texto: chave, mensagem_chave: chave }
+              : { alerta: false, acao: null, chave_texto: null, mensagem_chave: null },
           );
         }
+        case "reivindicar_execucao": {
+          // A trava do banco: uma execução por conversa de cada vez (a real é provada em pgTAP).
+          if (executando) return ok({ reivindicada: false, motivo: "em_execucao" });
+          executando = true;
+          const lote = pendentes.splice(0);
+          return ok({
+            reivindicada: true,
+            mensagens: lote,
+            conversa: {
+              wa_jid: `${NUMERO_DA_FAMILIA}@s.whatsapp.net`,
+              lid: null,
+              telefone: `+${NUMERO_DA_FAMILIA}`,
+              nome_whatsapp: caso.ficha.nome ?? "Contato de teste",
+              nome_contato_salvo: null,
+              classificacao: "lead",
+              numero_equipe: false,
+              numero_plantao: false,
+            },
+            agrupamento_segundos: 0,
+          });
+        }
+        case "liberar_execucao":
+          executando = false;
+          return ok({ liberada: true, pendente: pendentes.length > 0, mensagem_id: pendentes[0]?.id ?? null });
+        case "config_motor":
+          return ok({ motor: "nativo" });
+        case "base_conhecimento_completa":
+          return ok({ versao: "roteiro", itens: [] });
         case "mensagem_alerta":
           return ok({ texto: TEXTO_DE_ALERTA_DO_ROTEIRO });
         case "planos_vigentes":
@@ -244,7 +308,20 @@ export function criarAmbiente(caso: Caso): Ambiente {
             },
             parcela: { continuado: `4x de ${reais(202500)}` },
             pagina: { filho_unico: "11", gemelar: "12" },
-            pdf: { url: "https://exemplo.test/apresentacao.pdf", nome_arquivo: "Apresentacao Kraamzorg Brasil 2026.pdf" },
+            pdf: {
+              url: "https://exemplo.test/apresentacao.pdf",
+              nome_arquivo: "Apresentacao Kraamzorg Brasil 2026.pdf",
+              reenvio_janela_horas: 0,
+              enviado_em: caso.ficha.pdfEnviado ? agora.toISOString() : null,
+            },
+            validador: {
+              planos: PLANOS.map((p) => ({ nome: p.nome, valor_centavos: p.centavos, parcelas: p.parcelas, parcela_centavos: p.parcela })),
+              taxas_centavos: TAXAS_CENTAVOS,
+              valor_minimo_centavos: 420000,
+              listas: LISTAS_DO_VALIDADOR,
+              motivo_em_curso: null,
+              quer_contratar: false,
+            },
           });
         }
         case "followups_devidos":
@@ -260,7 +337,17 @@ export function criarAmbiente(caso: Caso): Ambiente {
         case "registrar_consulta_equipe":
         case "aviso_coordenacao_reuniao":
           marcosGravados.push(args);
-          return ok({ handoff_id: `h-${seq}`, instrucao: "Diga que a equipe vai olhar e já retorna por aqui." });
+          return ok({
+            handoff_id: `h-${seq}`,
+            duplicado: false,
+            instrucao: "Diga que a equipe vai olhar e já retorna por aqui.",
+            instrucao_agente: "Diga que a equipe vai olhar e já retorna por aqui.",
+            mensagem_grupo: "[aviso ao grupo do roteiro]",
+            grupo_jid: NUMERO_DO_GRUPO,
+            plantao: [NUMERO_DO_PLANTAO],
+            pausa_horas: 48,
+            humano_comercial: false,
+          });
         default:
           return ok();
       }
@@ -270,7 +357,7 @@ export function criarAmbiente(caso: Caso): Ambiente {
   // --- envio -----------------------------------------------------------------
 
   const destinoDe = (numero: string): "familia" | "coordenacao" | "equipe" =>
-    numero === NUMERO_DA_COORDENACAO ? "coordenacao" : numero === NUMERO_DO_GRUPO ? "equipe" : "familia";
+    numero === NUMERO_DA_COORDENACAO ? "coordenacao" : numero === NUMERO_DO_GRUPO || numero === NUMERO_DO_PLANTAO ? "equipe" : "familia";
 
   const envio: EnvioWhatsApp = {
     async texto(numero, texto) {
@@ -382,6 +469,10 @@ export function criarAmbiente(caso: Caso): Ambiente {
       case "consultar_equipe":
       case "abrir_consulta_horario":
         resposta = { ...base, estado: "consulta_aberta" };
+        // A agenda real avisa a coordenadora na hora, pela UAZAPI, quando o pedido é do mesmo dia (treinamento v4, 5.1).
+        if (entrada.operacao === "consultar_equipe" && entrada.tipo === "mesmo_dia") {
+          eventos.push({ tipo: "envio", seq: proximo(), turno, forma: "texto", destino: "coordenacao", texto: `Pedido para conversar hoje: ${entrada.pergunta ?? ""}`, em: agora.toISOString() });
+        }
         break;
       default:
         resposta = { ...base, estado: "indisponivel", erro: "operacao_desconhecida" };
@@ -407,9 +498,18 @@ export function criarAmbiente(caso: Caso): Ambiente {
     definirRotina(rotina: string | null) {
       rotinaAtual = rotina;
     },
+    aoChamarOModelo(tipo) {
+      chamadasDoModelo[tipo] += 1;
+    },
+    fecharTurno() {
+      eventos.push({ tipo: "modelo", seq: proximo(), turno, chamadas: chamadasDoModelo.conversa, estruturadas: chamadasDoModelo.estruturada });
+      chamadasDoModelo = { conversa: 0, estruturada: 0 };
+    },
     receberMensagem(texto: string) {
       historico.push({ de: "familia", texto, em: agora.toISOString() });
-      return `msg-familia-${turno}`;
+      const id = `msg-familia-${turno}`;
+      pendentes.push({ id, wa_message_id: `WA-${turno}`, tipo: "texto", texto, transcricao: null, audio_nao_transcrito: false, carimbo: agora.getTime() });
+      return id;
     },
   };
 }

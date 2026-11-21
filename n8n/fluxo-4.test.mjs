@@ -1030,3 +1030,23 @@ describe('fluxo 4 · estrutura do JSON gerado', () => {
     assert.equal(idEventoDaOpcao('não é uuid'), null);
   });
 });
+
+// [v4.9] O prompt manda `consultar_equipe` com `mesmo_dia`. No motor legado o banco ainda não tem esse tipo:
+// a consulta vira `duvida` de prioridade alta, com a pergunta marcada, em vez de a ferramenta recusar.
+describe('consultar_equipe com mesmo_dia no motor legado', async () => {
+  const { decidirRota } = await import('./src/code/agenda-fluxo4.js');
+  const base = { operacao: 'consultar_equipe', conversa_id: CONVERSA, pergunta: 'quer hoje à tarde', parametros: { ok: true, configurada: true } };
+
+  test('vira consulta duvida com a pergunta marcada', () => {
+    const r = decidirRota({ ...base, tipo: 'mesmo_dia' }, null);
+    assert.equal(r.rota, 'concluir');
+    assert.equal(r.abrir_consulta.tipo, 'duvida');
+    assert.equal(r.abrir_consulta.prioridade, 'alta');
+    assert.match(r.abrir_consulta.pergunta, /^Pedido para conversar hoje: quer hoje à tarde/);
+  });
+
+  test('area e duvida seguem como antes e tipo desconhecido continua recusado', () => {
+    assert.equal(decidirRota({ ...base, tipo: 'area' }, null).abrir_consulta.tipo, 'area');
+    assert.equal(decidirRota({ ...base, tipo: 'horario_edilaine' }, null).abrir_consulta ?? null, null);
+  });
+});

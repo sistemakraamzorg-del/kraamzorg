@@ -130,7 +130,15 @@ export type Evento =
       funcao: string;
       args: unknown[];
     }
-  | { tipo: "modelo"; seq: number; turno: number; chamadas: number };
+  | {
+      tipo: "modelo";
+      seq: number;
+      turno: number;
+      /** Chamadas ao modelo de conversa (o que escreve para a família). */
+      chamadas: number;
+      /** Chamadas de saída estruturada (classificadores e reescrita). */
+      estruturadas: number;
+    };
 
 export interface Execucao {
   eventos: Evento[];

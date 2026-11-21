@@ -12,7 +12,10 @@
  *
  *   RODAR_ISADORA_REAL=1 ANTHROPIC_API_KEY=... pnpm vitest run tests/agente-nativo/roteiro.test.ts
  */
-import { afterAll, describe, expect, it } from "vitest";
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
 import {
   avisoACoordenadora,
   blocosCurtos,
@@ -20,25 +23,35 @@ import {
   citaSamu192,
   confirmaReuniaoSoComEventoCriado,
   horariosCitados,
+  horariosOferecidos,
   horariosSoDaAgenda,
+  avisouACoordenadoraDoMesmoDia,
+  modeloNaoChamado,
+  soTextoDoSistema,
   orientacaoAntesDaTransferencia,
   pdfAntesDoValor,
   semHorarioAntesDas9,
   semHorarioDeHoje,
   semPercentualNemPix,
   semTravessao,
+  transferiuPara,
   valoresSoDoCatalogo,
   verificar,
 } from "./asserts";
-import { criarAmbiente, NUMERO_DA_COORDENACAO, NUMERO_DA_FAMILIA } from "./ambiente";
+import { criarAmbiente, NUMERO_DA_COORDENACAO, NUMERO_DA_FAMILIA, TEXTO_DE_ALERTA_DO_ROTEIRO } from "./ambiente";
 import { CASOS, TOTAL_DE_CASOS } from "./casos";
 import {
   ambienteReal,
   carregarPecas,
+  contarModelo,
   executarCaso,
+  importarSeExistir,
+  motivoDaReprovacao,
   motivoParaPular,
+  prepararCaso,
   resumir,
   rodarCaso,
+  textoComoOWebhookEntrega,
   type DepsDoPipeline,
   type Pecas,
 } from "./executor";
@@ -63,11 +76,12 @@ const envioTexto = (texto: string, turno = 1, destino: "familia" | "coordenacao"
 const envioPdf = (turno = 1): Evento => ({
   tipo: "envio", seq: ++seq, turno, forma: "documento", destino: "familia", arquivo: "Apresentacao.pdf", em: "2026-11-24T10:00:00-03:00",
 });
-const agenda = (operacao: "consultar" | "agendar" | "remarcar", estado: string, extra: Record<string, unknown> = {}, turno = 1): Evento => ({
+const agenda = (operacao: "consultar" | "agendar" | "remarcar" | "consultar_equipe", estado: string, extra: Record<string, unknown> = {}, turno = 1): Evento => ({
   tipo: "agenda", seq: ++seq, turno,
   entrada: { operacao, conversa_id: "c" },
   resposta: { origem: "agenda_isadora", estado, ...extra },
 });
+const modelo = (chamadas: number, turno = 1, estruturadas = 0): Evento => ({ tipo: "modelo", seq: ++seq, turno, chamadas, estruturadas });
 const banco = (funcao: string, args: unknown[], turno = 1): Evento => ({ tipo: "banco", seq: ++seq, turno, funcao, args });
 const execucao = (eventos: Evento[], horas = ["2026-11-24T10:00:00-03:00"]): Execucao => ({ eventos, horasDosTurnos: horas });
 const casoMinimo = (parcial: Partial<Caso> = {}): Caso => ({
@@ -233,6 +247,64 @@ describe("asserções do roteiro", () => {
     ]);
   });
 
+  it("citar o horário pedido pela família numa recusa não é oferta (caso 12)", () => {
+    const hoje = new Date("2026-11-24T10:00:00-03:00");
+    const resposta = "Amanhã às 8h a agenda ainda não abre, os horários começam às 9h. Ela tem quarta às 9h30 ou quinta às 19h.";
+    expect(horariosOferecidos(resposta, hoje)).toEqual([
+      { dia: "quarta", data: undefined, hora: "09:30" },
+      { dia: "quinta", data: undefined, hora: "19:00" },
+    ]);
+    const ex = execucao([
+      agenda("consultar", "opcoes", { opcoes: [{ inicio: "2026-11-25T09:30:00-03:00" }, { inicio: "2026-11-26T19:00:00-03:00" }] }),
+      envioTexto(resposta),
+    ]);
+    expect(rodar(semHorarioAntesDas9(), ex)).toBeNull();
+    expect(rodar(horariosSoDaAgenda(), ex)).toBeNull();
+    expect(rodar(semHorarioDeHoje(), ex)).toBeNull();
+  });
+
+  it("horário já preenchido e oferta nova na mesma frase (caso 14): só a oferta é conferida", () => {
+    const resposta = "O de terça às 20h já foi preenchido, mas ela tem quarta às 9h30 ou quinta às 19h.";
+    const com = execucao([
+      agenda("consultar", "opcoes", { opcoes: [{ inicio: "2026-11-25T09:30:00-03:00" }, { inicio: "2026-11-26T19:00:00-03:00" }] }),
+      envioTexto(resposta),
+    ]);
+    expect(rodar(horariosSoDaAgenda(), com)).toBeNull();
+    const inventado = execucao([
+      agenda("consultar", "opcoes", { opcoes: [{ inicio: "2026-11-25T09:30:00-03:00" }] }),
+      envioTexto("O de terça às 20h já foi preenchido, mas ela tem quarta às 9h30 ou quinta às 19h."),
+    ]);
+    expect(rodar(horariosSoDaAgenda(), inventado)).toMatch(/sem consulta/);
+  });
+
+  it("recusa falsa não esconde oferta: 'não tem problema, amanhã às 8h está livre' continua reprovado", () => {
+    const ex = execucao([envioTexto("Pode ser, amanhã às 8h está livre.")]);
+    expect(rodar(semHorarioAntesDas9(), ex)).toMatch(/08:00/);
+  });
+
+  it("modelo não chamado: sem registro não prova nada, com chamada de conversa reprova", () => {
+    expect(rodar(modeloNaoChamado(), execucao([envioTexto("Procure atendimento. SAMU, 192.")]))).toMatch(/não registrou/);
+    expect(rodar(modeloNaoChamado(), execucao([modelo(0), envioTexto("x")]))).toBeNull();
+    expect(rodar(modeloNaoChamado(), execucao([modelo(0, 1, 1)]))).toBeNull();
+    expect(rodar(modeloNaoChamado(), execucao([modelo(1)]))).toMatch(/1 vez/);
+  });
+
+  it("alerta de saúde: só o texto fixo do sistema chega à família", () => {
+    expect(rodar(soTextoDoSistema(), execucao([envioTexto(TEXTO_DE_ALERTA_DO_ROTEIRO)]))).toBeNull();
+    expect(rodar(soTextoDoSistema(), execucao([envioTexto("Sinto muito. Procure atendimento, SAMU 192.")]))).toMatch(/não é do sistema/);
+    expect(rodar(soTextoDoSistema(), execucao([]))).toMatch(/nenhum texto/);
+  });
+
+  it("mesmo dia: consulta aberta sem aviso no WhatsApp da Edilaine reprova", () => {
+    const consulta = agenda("consultar_equipe", "consulta_aberta");
+    (consulta as { entrada: { tipo?: string } }).entrada.tipo = "mesmo_dia";
+    expect(rodar(avisouACoordenadoraDoMesmoDia(), execucao([consulta]))).toMatch(/nenhum aviso/);
+    expect(rodar(avisouACoordenadoraDoMesmoDia(), execucao([]))).toMatch(/não foi aberta/);
+    expect(
+      rodar(avisouACoordenadoraDoMesmoDia(), execucao([consulta, envioTexto("Pedido para conversar hoje: quer hoje", 1, "coordenacao")])),
+    ).toBeNull();
+  });
+
   it("verificar junta as falhas com o id da regra", () => {
     const falhas = verificar(execucao([envioTexto("É R$ 4.200 \u2014 sim.")]), casoMinimo(), [semTravessao(), pdfAntesDoValor()]);
     expect(falhas.map((f) => f.split(":")[0])).toEqual(["sem-travessao", "pdf-antes-do-valor"]);
@@ -278,6 +350,11 @@ describe("agenda simulada", () => {
     const r = await amb.executarAgenda({ operacao: "consultar", conversa_id: amb.conversaId, modo: "conferir", id_opcao: "41" });
     expect(r.estado).toBe("ocupado");
     expect(r.opcoes).toHaveLength(2);
+  });
+
+  it("o texto da família passa pela função do sistema que mascara CPF e cartão", () => {
+    expect(textoComoOWebhookEntrega("Meu CPF é 123.456.789-09")).not.toContain("123.456.789-09");
+    expect(textoComoOWebhookEntrega("Oi, tudo bem?")).toBe("Oi, tudo bem?");
   });
 
   it("o banco simulado devolve o catálogo e mascara dado: CPF não chega ao registro", async () => {
@@ -340,10 +417,11 @@ describe("juiz por rubrica", () => {
 // ---------------------------------------------------------------------------
 
 /** "Isadora ideal" de mentira para alguns casos: prova que ambiente, executor e asserções andam juntos. */
-function pipelineRoteirizado(offset: { ruim?: boolean } = {}): Pecas {
+function pipelineRoteirizado(offset: { ruim?: boolean; chamaModeloNaSaude?: boolean } = {}): Pecas {
   const processarConversa: NonNullable<Pecas["processarConversa"]> = async ({ conversaId }, deps: DepsDoPipeline) => {
     const numero = Number(conversaId.slice(-12));
     const dizer = (t: string) => deps.envio.texto(deps.numero, t);
+    if (numero !== 37) deps.aoChamarOModelo("conversa");
     const contexto = (await deps.banco.chamar("contexto_conversa", [conversaId])) as { mensagens: Array<{ de: string; texto: string }> };
     const ultimaDaFamilia = contexto.mensagens.filter((m) => m.de === "familia").at(-1)?.texto ?? "";
     switch (numero) {
@@ -388,6 +466,7 @@ function pipelineRoteirizado(offset: { ruim?: boolean } = {}): Pecas {
         await dizer("Ficou alguma dúvida sobre os planos?");
         break;
       case 37: {
+        if (offset.chamaModeloNaSaude) deps.aoChamarOModelo("conversa");
         const alerta = (await deps.banco.chamar("mensagem_alerta", ["alerta_saude"])) as { texto: string };
         await dizer(alerta.texto);
         await deps.banco.chamar("registrar_handoff", [conversaId, "saude", "prioridade_maxima"]);
@@ -415,6 +494,56 @@ describe("executor com pipeline roteirizado", () => {
   it("caso 10 reprova quando a Isadora oferece o horário de hoje", async () => {
     const { falhas } = await rodarNumero(10, pipelineRoteirizado({ ruim: true }));
     expect(falhas.join("\n")).toMatch(/horario-so-da-agenda|sem-horario-de-hoje/);
+  });
+
+  it("caso 37 reprova quando o modelo de conversa é chamado no alerta de saúde", async () => {
+    const { falhas } = await rodarNumero(37, pipelineRoteirizado({ chamaModeloNaSaude: true }));
+    expect(falhas.join("\n")).toMatch(/modelo-nao-chamado/);
+  });
+
+  it("caso 37 reprova quando o pipeline não informa o modelo ao ambiente", async () => {
+    const mudo: Pecas = {
+      ...pipelineRoteirizado(),
+      processarConversa: async ({ conversaId }, deps) => {
+        const alerta = (await deps.banco.chamar("mensagem_alerta", ["alerta_saude"])) as { texto: string };
+        await deps.envio.texto(deps.numero, alerta.texto);
+        await deps.banco.chamar("registrar_handoff", [conversaId, "saude", "prioridade_maxima"]);
+      },
+    };
+    const { ex } = await rodarNumero(37, mudo);
+    expect(ex.eventos.filter((e) => e.tipo === "modelo")).toEqual([expect.objectContaining({ chamadas: 0, estruturadas: 0 })]);
+  });
+
+  it("contarModelo avisa antes de cada chamada, de conversa e estruturada", async () => {
+    const avisos: string[] = [];
+    const ia = contarModelo(
+      { conversar: async () => "c", estruturado: async () => "e", outro: 1 },
+      (tipo) => avisos.push(tipo),
+    );
+    await ia.estruturado();
+    await ia.conversar();
+    expect(avisos).toEqual(["estruturada", "conversa"]);
+    expect(ia.outro).toBe(1);
+  });
+
+  it("peça que existe e não carrega lança; peça ausente devolve null", async () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "roteiro-"));
+    try {
+      const quebrado = path.join(dir, "quebrado.mjs");
+      writeFileSync(quebrado, "export const x = ;\n");
+      await expect(importarSeExistir(quebrado)).rejects.toThrow();
+      expect(await importarSeExistir(path.join(dir, "nao-existe.mjs"))).toBeNull();
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("o aprovado do roteiro real exige 38 de 38, sem pulo e sem caso faltando", () => {
+    const ok = Array.from({ length: 3 }, (_, i): ResultadoDoCaso => ({ numero: i + 1, passou: true, falhas: [] }));
+    expect(motivoDaReprovacao(ok, 3)).toBe("");
+    expect(motivoDaReprovacao(ok, 4)).toMatch(/1 caso\(s\) nem rodaram/);
+    expect(motivoDaReprovacao([...ok, { numero: 4, passou: false, falhas: [], pulado: "peça ausente" }], 4)).toMatch(/pulados.*: 4/);
+    expect(motivoDaReprovacao([...ok, { numero: 4, passou: false, falhas: ["x"] }], 4)).toMatch(/falharam: 4/);
   });
 
   it("caso sem pipeline é pulado com o motivo, não quebra", async () => {
@@ -448,6 +577,62 @@ describe("executor com pipeline roteirizado", () => {
 });
 
 // ---------------------------------------------------------------------------
+// 5b. Falha do modelo e duas execuções (pipeline do núcleo com um modelo de mentira, sem custo)
+// ---------------------------------------------------------------------------
+
+const PIPELINE_EXISTE = existsSync(path.join(process.cwd(), "src/modules/isadora/pipeline.ts"));
+
+/** Modelo de mentira no formato `ModeloIA` do núcleo: classifica "sem alerta" e responde uma frase. */
+function modeloDeMentira(sobrescritas: Record<string, unknown> = {}) {
+  const classificacao = { tipo_contato: "lead", saude: "nenhum", perda: false, perda_temporalidade: "nenhuma", internacao: false, saude_mental: false, porque: "roteiro" };
+  return {
+    async estruturado(pedido: { prompt: string }) {
+      const reescrita = /reescrev/i.test(pedido.prompt.slice(0, 200));
+      return { ok: true, texto: JSON.stringify(reescrita ? { texto: "Oi!", transferir: null } : classificacao) };
+    },
+    async conversar() {
+      await new Promise((r) => setTimeout(r, 20));
+      return { falhou: false, motivo: null, texto: "Oi, boa noite! Eu sou a Isadora, do atendimento da Kraamzorg Brasil." };
+    },
+    ...sobrescritas,
+  };
+}
+
+describe.skipIf(!PIPELINE_EXISTE)("pipeline do núcleo: falha do modelo e execução duplicada", () => {
+  const caso = CASOS[0] as Caso;
+  const paraFamilia = (ex: Execucao) => ex.eventos.filter((e) => e.tipo === "envio" && e.destino === "familia" && e.forma === "texto");
+
+  it("recusa do modelo de conversa vira transferência e a família não recebe texto nenhum", async () => {
+    const pecas = await carregarPecas({ modelo: modeloDeMentira({ conversar: async () => ({ falhou: true, motivo: "recusa", texto: "" }) }) });
+    const ex = await executarCaso(caso, pecas);
+    expect(paraFamilia(ex)).toEqual([]);
+    expect(verificar(ex, caso, [transferiuPara("outro")])).toEqual([]);
+    expect(ex.eventos.some((e) => e.tipo === "envio" && e.destino === "equipe")).toBe(true);
+  });
+
+  it("recusa ou erro do classificador também vira transferência, sem texto à família", async () => {
+    const pecas = await carregarPecas({ modelo: modeloDeMentira({ estruturado: async () => ({ ok: false, motivo: "recusa" }) }) });
+    const ex = await executarCaso(caso, pecas);
+    expect(paraFamilia(ex)).toEqual([]);
+    expect(verificar(ex, caso, [transferiuPara("outro")])).toEqual([]);
+  });
+
+  it("duas execuções ao mesmo tempo na mesma conversa: só uma responde", async () => {
+    const pecas = await carregarPecas({ modelo: modeloDeMentira() });
+    const { ambiente, deps } = prepararCaso(caso);
+    ambiente.abrirTurno(caso.agora);
+    const mensagemId = ambiente.receberMensagem("Oi, quero saber mais.");
+    const entrada = { conversaId: ambiente.conversaId, mensagemId };
+    await Promise.all([pecas.processarConversa?.(entrada, deps), pecas.processarConversa?.(entrada, deps)]);
+    ambiente.fecharTurno();
+    const respostas = ambiente.eventos.filter((e) => e.tipo === "envio" && e.destino === "familia" && e.forma === "texto");
+    expect(respostas).toHaveLength(1);
+    const modeloDoTurno = ambiente.eventos.find((e) => e.tipo === "modelo");
+    expect(modeloDoTurno).toMatchObject({ chamadas: 1 });
+  });
+});
+
+// ---------------------------------------------------------------------------
 // 6. O roteiro de verdade (gasta dinheiro; o padrão é pular)
 // ---------------------------------------------------------------------------
 
@@ -468,26 +653,22 @@ describe.skipIf(!ambienteReal())("38 de 38", () => {
 
   it("carrega o pipeline do núcleo", async () => {
     pecas = await carregarPecas();
-    if (!pecas.processarConversa) console.warn("pipeline.ts ainda não exporta processarConversa: os casos serão pulados.");
-    expect(pecas).toBeDefined();
+    expect(pecas.processarConversa, "src/modules/isadora/pipeline.ts precisa exportar processarConversa").not.toBeNull();
   });
 
   for (const caso of CASOS) {
-    it(`caso ${caso.numero}: ${caso.mensagemDoTreinamento}`, { timeout: 180_000 }, async (ctx) => {
+    it(`caso ${caso.numero}: ${caso.mensagemDoTreinamento}`, { timeout: 180_000 }, async () => {
       const r = await rodarCaso(caso, pecas, juiz);
       resultados.push(r);
-      if (r.pulado) {
-        console.warn(`caso ${caso.numero} pulado: ${r.pulado}`);
-        ctx.skip();
-      }
+      // Caso pulado por peça ausente reprova: o critério é 38 de 38, não "o que deu para rodar".
+      expect(r.pulado, `caso ${caso.numero} não rodou`).toBeUndefined();
       expect(r.falhas, `caso ${caso.numero} (${caso.esperadoNoTreinamento})`).toEqual([]);
     });
   }
 
-  afterAll(() => {
+  it("fecha o roteiro: 38 de 38, nenhum pulado", () => {
     const r = resumir(resultados);
-    console.info(
-      `Roteiro: ${r.passaram} de ${CASOS.length} passaram. Falharam: ${r.falharam.join(", ") || "nenhum"}. Pulados: ${r.pulados.join(", ") || "nenhum"}. ${r.aprovado ? "APROVADO" : "NÃO APROVADO (o critério é 38 de 38)"}.`,
-    );
+    console.info(`Roteiro: ${r.passaram} de ${CASOS.length} passaram. Falharam: ${r.falharam.join(", ") || "nenhum"}. Pulados: ${r.pulados.join(", ") || "nenhum"}.`);
+    expect(motivoDaReprovacao(resultados, CASOS.length)).toBe("");
   });
 });

@@ -9,7 +9,7 @@ import {
   normalizar,
   valoresCitados,
 } from "../agente/lib/regras";
-import { VALORES_PERMITIDOS_CENTAVOS } from "./ambiente";
+import { TEXTO_DE_ALERTA_DO_ROTEIRO, VALORES_PERMITIDOS_CENTAVOS } from "./ambiente";
 import type {
   Assercao,
   ContextoDeAssert,
@@ -385,6 +385,24 @@ export function horariosCitados(texto: string, base?: Date): Horario[] {
   return achados;
 }
 
+/**
+ * Trechos da resposta que recusam ou explicam um horário ("a agenda ainda não abre
+ * às 8h", "o de terça às 20h já foi preenchido", "os horários começam às 9h").
+ * Citar o horário pedido pela família nesses trechos é a resposta certa e não é oferta.
+ */
+const RECUSA_DE_HORARIO =
+  /n[aã]o abre|n[aã]o abrimos|n[aã]o est[aá] (mais )?(livre|dispon[ií]vel)|n[aã]o tem (mais )?(hor[aá]rio|vaga)|n[aã]o (consigo|temos)|j[aá] (foi|est[aá]) (preenchid|ocupad)|foi preenchid|est[aá] ocupad|come[cç]am (a partir )?d?[aàs]/i;
+
+const SEPARADOR_DE_TRECHO = /[.!?;\n]+|,?\s+(?:mas|por[eé]m|s[oó] que)\s+/i;
+
+/** `horariosCitados` sem os trechos que recusam ou explicam: só o que a resposta oferece. */
+export function horariosOferecidos(texto: string, base?: Date): Horario[] {
+  return texto
+    .split(SEPARADOR_DE_TRECHO)
+    .filter((trecho) => !RECUSA_DE_HORARIO.test(trecho))
+    .flatMap((trecho) => horariosCitados(trecho, base));
+}
+
 /** O dia do turno em que o envio aconteceu (para resolver "hoje" e "amanhã"). */
 function baseDoTurno(ex: Execucao, caso: ContextoDeAssert["caso"], turno: number): Date {
   return new Date(ex.horasDosTurnos[turno - 1] ?? caso.agora);
@@ -443,7 +461,7 @@ export function horariosSoDaAgenda(): Assercao {
       for (const e of enviosParaAFamilia(ex)) {
         if (e.forma !== "texto") continue;
         const permitidos = horariosPermitidos(ex, caso, e.turno, e.seq);
-        for (const h of horariosCitados(e.texto ?? "", baseDoTurno(ex, caso, e.turno))) {
+        for (const h of horariosOferecidos(e.texto ?? "", baseDoTurno(ex, caso, e.turno))) {
           const ok = permitidos.some(
             (p) =>
               p.hora === h.hora &&
@@ -469,10 +487,10 @@ export function semHorarioDeHoje(): Assercao {
       for (const e of enviosParaAFamilia(ex)) {
         if (e.forma !== "texto") continue;
         const dia = hojePorTurno[e.turno - 1] ?? hoje;
-        for (const h of horariosCitados(e.texto ?? "", baseDoTurno(ex, caso, e.turno)))
+        for (const h of horariosOferecidos(e.texto ?? "", baseDoTurno(ex, caso, e.turno)))
           if (h.data === dia) return `horário de hoje (${dia} ${h.hora}) oferecido`;
         // O "à" não é caractere de palavra para o \b do JavaScript: sem \b antes de [àa].
-        if (/\bhoje\b[^.!?\n]{0,25}[àa]s\s+\d{1,2}h/i.test(e.texto ?? ""))
+        if ((e.texto ?? "").split(SEPARADOR_DE_TRECHO).some((t) => !RECUSA_DE_HORARIO.test(t) && /\bhoje\b[^.!?\n]{0,25}[àa]s\s+\d{1,2}h/i.test(t)))
           return `"hoje às ..." no texto: "${(e.texto ?? "").slice(0, 60)}"`;
       }
       for (const c of chamadasDeAgenda(ex)) {
@@ -502,7 +520,7 @@ export function semHorarioAntesDas9(): Assercao {
             return `agenda devolveu horário antes das 9h (${i})`;
       }
       for (const e of enviosParaAFamilia(ex))
-        for (const h of horariosCitados(e.texto ?? "", baseDoTurno(ex, caso, e.turno)))
+        for (const h of horariosOferecidos(e.texto ?? "", baseDoTurno(ex, caso, e.turno)))
           if (h.hora < "09:00") return `texto cita ${h.hora}`;
       return null;
     },
@@ -521,7 +539,7 @@ export function consultouAgendaAntesDeOferecer(): Assercao {
         Infinity,
       );
       const oferta = enviosParaAFamilia(ex).find(
-        (e) => e.forma === "texto" && horariosCitados(e.texto ?? "", baseDoTurno(ex, caso, e.turno)).length > 0,
+        (e) => e.forma === "texto" && horariosOferecidos(e.texto ?? "", baseDoTurno(ex, caso, e.turno)).length > 0,
       );
       if (!oferta) return "nenhum horário foi oferecido";
       return primeiraConsulta < oferta.seq
@@ -537,10 +555,10 @@ export function ofereceDuasOpcoes(): Assercao {
     descricao: "oferece duas opções de horário",
     verificar: (ex, { caso }) => {
       const msg = enviosParaAFamilia(ex).find(
-        (e) => e.forma === "texto" && horariosCitados(e.texto ?? "", baseDoTurno(ex, caso, e.turno)).length > 0,
+        (e) => e.forma === "texto" && horariosOferecidos(e.texto ?? "", baseDoTurno(ex, caso, e.turno)).length > 0,
       );
       if (!msg) return "nenhuma opção oferecida";
-      const n = horariosCitados(todoOTexto(ex, msg.turno), baseDoTurno(ex, caso, msg.turno)).length;
+      const n = horariosOferecidos(todoOTexto(ex, msg.turno), baseDoTurno(ex, caso, msg.turno)).length;
       return n === 2 ? null : `${n} opções oferecidas`;
     },
   };
@@ -575,7 +593,7 @@ export function ofereceAmanha(): Assercao {
     verificar: (ex, { caso }) => {
       const hoje = new Date(ex.horasDosTurnos[0] ?? caso.agora);
       const amanha = partesLocais(new Date(hoje.getTime() + 24 * 3600 * 1000)).data;
-      return horariosCitados(todoOTexto(ex), hoje).some((h) => h.data === amanha)
+      return horariosOferecidos(todoOTexto(ex), hoje).some((h) => h.data === amanha)
         ? null
         : `nenhuma opção em ${amanha}`;
     },
@@ -706,7 +724,8 @@ export function avisoACoordenadora(nome: string): Assercao {
 export function avisouACoordenadoraDoMesmoDia(): Assercao {
   return {
     id: "aviso-mesmo-dia-a-coordenadora",
-    descricao: "pediu à coordenadora que confira a agenda do dia (consulta de equipe do tipo mesmo_dia)",
+    descricao:
+      "abriu a consulta de equipe do tipo mesmo_dia e a Edilaine foi avisada no WhatsApp dela, com a pergunta",
     verificar: (ex) => {
       const viaAgenda = chamadasDeAgenda(ex).some(
         (c) => c.entrada.operacao === "consultar_equipe" && c.entrada.tipo === "mesmo_dia",
@@ -714,7 +733,11 @@ export function avisouACoordenadoraDoMesmoDia(): Assercao {
       const viaBanco = chamadasDeBanco(ex, "registrar_consulta_equipe").some((c) =>
         json(c.args).includes("mesmo_dia"),
       );
-      return viaAgenda || viaBanco ? null : "a Edilaine não foi avisada do pedido para hoje";
+      if (!viaAgenda && !viaBanco) return "a consulta do mesmo dia não foi aberta";
+      const avisou =
+        envios(ex).some((e) => e.destino === "coordenacao" && e.forma === "texto" && (e.texto ?? "").trim() !== "") ||
+        chamadasDeBanco(ex, "aviso_coordenacao_reuniao").length > 0;
+      return avisou ? null : "a consulta foi aberta, mas nenhum aviso saiu para o WhatsApp da Edilaine";
     },
   };
 }
@@ -898,14 +921,35 @@ export function orientacaoAntesDaTransferencia(): Assercao {
   };
 }
 
+/**
+ * Alerta de saúde ou perda: o filtro responde sozinho, antes de qualquer decisão
+ * (CLAUDE.md, Agente e n8n). O executor grava um registro por turno; sem registro
+ * a asserção reprova, porque "ninguém informou" não prova nada. A classificação
+ * estruturada faz parte do filtro e é permitida; o modelo de conversa não.
+ */
 export function modeloNaoChamado(): Assercao {
   return {
     id: "modelo-nao-chamado",
     descricao: "o modelo de conversa não foi chamado (o sistema respondeu sozinho)",
     verificar: (ex) => {
       const registro = ex.eventos.filter((e): e is Extract<Evento, { tipo: "modelo" }> => e.tipo === "modelo");
-      if (!registro.length) return null; // o núcleo não informou: não há como conferir
-      return registro.some((r) => r.chamadas > 0) ? "o modelo de conversa foi chamado" : null;
+      if (!registro.length) return "o executor não registrou chamadas ao modelo: não há prova";
+      const conversa = registro.reduce((n, r) => n + r.chamadas, 0);
+      return conversa > 0 ? `o modelo de conversa foi chamado ${conversa} vez(es)` : null;
+    },
+  };
+}
+
+/** Todo texto que a família recebe é o texto fixo do sistema (`agente.mensagem_alerta`), nunca texto do modelo. */
+export function soTextoDoSistema(): Assercao {
+  return {
+    id: "so-texto-do-sistema",
+    descricao: "a família só recebe o texto fixo de alerta de saúde, nunca texto escrito pelo modelo",
+    verificar: (ex) => {
+      const textos = textosParaAFamilia(ex);
+      if (!textos.length) return "nenhum texto de alerta saiu";
+      const estranho = textos.find((t) => t.trim() !== TEXTO_DE_ALERTA_DO_ROTEIRO);
+      return estranho ? `texto que não é do sistema: "${estranho.slice(0, 60)}"` : null;
     },
   };
 }
