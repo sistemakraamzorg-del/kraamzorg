@@ -41,6 +41,7 @@ export const CONFIG: ConfigMotor = {
   modelo: {
     maxIteracoes: 10,
     maxTokens: 4096,
+    maxTokensClassificador: 2048,
     historicoMensagens: 30,
     historicoClassificador: 12,
     esforco: "medium",
@@ -53,6 +54,10 @@ export const CONFIG: ConfigMotor = {
     prefixoEquipe: "[Mensagem enviada pela equipe humana da Kraamzorg] ",
     grupoReservaJid: "000000000-teste-reserva@g.us",
     grupoReservaTexto: '[NÃO REGISTRADO NO SISTEMA] Possível alerta de saúde · {telefone} · "{texto_familia}"',
+    contextoTitulo: "Contexto desta conversa agora (informação do sistema, não é fala da família):",
+    contextoRemissao: '({variavel}, no bloco "Contexto desta conversa")',
+    historicoAnteriorTitulo: "Mensagens da Kraamzorg que vêm antes do histórico abaixo (a família está respondendo a elas):",
+    instrucaoAposSaude: "A coordenação já foi acionada. Não faça mais nada nesta conversa e responda apenas [SILENCIO].",
   },
 };
 
@@ -128,6 +133,7 @@ export function mensagem(texto: string, extra: Partial<MensagemDoLote> = {}): Me
 
 export interface OpcoesDoBanco {
   reivindicacao?: any;
+  tentativa?: number;
   lote?: MensagemDoLote[];
   classificacao?: string | null;
   equipe?: boolean;
@@ -160,6 +166,7 @@ export function criarBancoFalso(
       opcoes.reivindicacao ?? {
         ok: true,
         reivindicada: true,
+        tentativa: opcoes.tentativa ?? 1,
         mensagens: opcoes.lote ?? [mensagem("Olá! Gostaria de receber mais informações")],
         conversa: {
           wa_jid: JID,
@@ -243,18 +250,23 @@ export function criarBancoFalso(
   return { banco, chamadas };
 }
 
-export function criarWhatsappFalso(eventos: string[], opcoes: { falhar?: boolean; transcricao?: string | null } = {}) {
+export function criarWhatsappFalso(
+  eventos: string[],
+  opcoes: { falhar?: boolean; falharApos?: number; transcricao?: string | null } = {},
+) {
+  // falharApos: quantos envios saem antes de a UAZAPI começar a falhar
+  const falha = () => opcoes.falhar === true || (opcoes.falharApos !== undefined && enviados.length > opcoes.falharApos);
   const enviados: { tipo: "texto" | "documento"; numero: string; texto?: string; url?: string; nome?: string; digitandoMs?: number }[] = [];
   const whatsapp = {
     async texto(numero: string, texto: string, op?: { digitandoMs?: number }) {
       eventos.push("whatsapp:texto");
       enviados.push({ tipo: "texto", numero, texto, digitandoMs: op?.digitandoMs });
-      return opcoes.falhar ? { ok: false, erro: "uazapi_http_503" } : { ok: true, messageId: `wa-${enviados.length}` };
+      return falha() ? { ok: false, erro: "uazapi_http_503" } : { ok: true, messageId: `wa-${enviados.length}` };
     },
     async documento(numero: string, url: string, nome: string) {
       eventos.push("whatsapp:documento");
       enviados.push({ tipo: "documento", numero, url, nome });
-      return opcoes.falhar ? { ok: false, erro: "uazapi_http_503" } : { ok: true, messageId: `wa-${enviados.length}` };
+      return falha() ? { ok: false, erro: "uazapi_http_503" } : { ok: true, messageId: `wa-${enviados.length}` };
     },
     async transcreverAudio() {
       eventos.push("whatsapp:transcrever");
@@ -325,7 +337,7 @@ export interface OpcoesDoCenario {
   banco?: OpcoesDoBanco;
   bancoFuncoes?: Partial<Record<FuncaoAgente, Funcao>>;
   ia?: RoteiroDaIa;
-  whatsapp?: { falhar?: boolean; transcricao?: string | null };
+  whatsapp?: { falhar?: boolean; falharApos?: number; transcricao?: string | null };
   agenda?: (entrada: EntradaAgenda) => Promise<RespostaAgenda>;
   config?: Partial<ConfigMotor>;
 }

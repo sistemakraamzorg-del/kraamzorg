@@ -90,6 +90,12 @@ export interface ResumoDoEnvio {
   pdfSaiu: boolean;
   /** `pode_enviar` fechou no meio (ou um envio falhou): o resto não saiu. */
   interrompido: boolean;
+  /**
+   * Por que parou: "negado" é intencional (a equipe assumiu, pausa); "falhou" é a
+   * UAZAPI que não entregou, e quem chama decide entre tentar de novo (nada saiu)
+   * e avisar a equipe (saiu parte, reenviar duplicaria).
+   */
+  motivo: "negado" | "falhou" | null;
 }
 
 export async function executarPlano(
@@ -102,6 +108,7 @@ export async function executarPlano(
     textosEnviados: [],
     pdfSaiu: false,
     interrompido: false,
+    motivo: null,
   };
   const registrar = envio.registrarMensagem !== false;
 
@@ -123,6 +130,7 @@ export async function executarPlano(
         erro: `pode_enviar: ${pode.pode_enviar_motivo ?? "negado"}`,
       });
       resumo.interrompido = true;
+      resumo.motivo = "negado";
       break;
     }
 
@@ -142,6 +150,7 @@ export async function executarPlano(
       // A ordem da conversa importa: se uma mensagem não saiu, as seguintes não saem.
       dep.log("envio_falhou", { erro: resultado.erro });
       resumo.interrompido = true;
+      resumo.motivo = "falhou";
       break;
     }
 

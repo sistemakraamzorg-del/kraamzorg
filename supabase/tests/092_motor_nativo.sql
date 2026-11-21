@@ -20,7 +20,7 @@
 
 begin;
 
-select plan(66);
+select plan(69);
 
 create temp table t_msg (chave text primary key, conversa uuid, mensagem uuid) on commit drop;
 grant all on t_msg to public;
@@ -186,6 +186,18 @@ select pg_temp.entrada('g_outro', '5511900009209@s.whatsapp.net', 'Mensagem de u
 select is(agente.reivindicar_execucao((select conversa from t_msg where chave = 'g_outro'), (select mensagem from t_msg where chave = 'g_outro')) ->> 'reivindicada',
           'true', '`outro` com texto entra como texto');
 select agente.liberar_execucao((select conversa from t_msg where chave = 'g_outro'), (select mensagem from t_msg where chave = 'g_outro'), true);
+
+-- entrada anterior à janela (parametro.agente_varredura.janela_horas): a conversa que já
+-- existia antes do motor nativo não despeja o histórico no lote
+select pg_temp.entrada('h_texto', '5511900009210@s.whatsapp.net', 'Mensagem de hoje', 'texto', 'R7-092-H2');
+insert into public.mensagem (conversa_id, direcao, enviado_por, tipo, conteudo, wa_message_id, enviada_em)
+select conversa, 'entrada', 'cliente', 'texto', 'Mensagem de meses atrás', 'R7-092-H1', clock_timestamp() - interval '90 days'
+  from t_msg where chave = 'h_texto';
+insert into t_r select 'h_texto', agente.reivindicar_execucao((select conversa from t_msg where chave = 'h_texto'), (select mensagem from t_msg where chave = 'h_texto'));
+select is((select r ->> 'reivindicada' from t_r where chave = 'h_texto'), 'true', 'conversa com histórico antigo reivindica a mensagem de hoje');
+select is(jsonb_array_length((select r -> 'mensagens' from t_r where chave = 'h_texto')), 1, 'o lote não traz a mensagem de 90 dias atrás');
+select is((select r -> 'mensagens' -> 0 ->> 'texto' from t_r where chave = 'h_texto'), 'Mensagem de hoje', 'o lote leva só o que está dentro da janela');
+select agente.liberar_execucao((select conversa from t_msg where chave = 'h_texto'), (select mensagem from t_msg where chave = 'h_texto'), true);
 
 -- -----------------------------------------------------------------------------
 -- 5. Varredura e base de conhecimento

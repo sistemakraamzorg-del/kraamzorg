@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { criarFerramentas } from "./ferramentas";
 import { MODELO_DA_ISADORA, criarModeloIA, montarMensagens } from "./modelo";
 import type { PedidoConversa } from "./tipos";
-import { CONVERSA, criarBancoFalso, criarEventos } from "./testes/duble";
+import { CONFIG, CONVERSA, criarBancoFalso, criarEventos } from "./testes/duble";
 
 /**
  * O SDK de verdade (`@anthropic-ai/sdk`), com o `fetch` roteirizado: o Tool Runner
@@ -52,6 +52,7 @@ function pedidoBase(ferramentas: PedidoConversa["ferramentas"], extra: Partial<P
     ],
     entrada: "Estou com 30 semanas",
     ferramentas,
+    tituloMensagensAnteriores: CONFIG.textos.historicoAnteriorTitulo,
     maxIteracoes: 10,
     maxTokens: 4096,
     esforco: "medium",
@@ -70,6 +71,7 @@ describe("conversar (Tool Runner do SDK)", () => {
       handoff: async () => {
         throw new Error("não deveria transferir");
       },
+      instrucaoAposSaude: CONFIG.textos.instrucaoAposSaude,
       jid: "000000000001@s.whatsapp.net",
       telefone: "+5500000000001",
       nome: "Ana",
@@ -140,6 +142,7 @@ describe("conversar (Tool Runner do SDK)", () => {
       handoff: async () => {
         throw new Error("não");
       },
+      instrucaoAposSaude: CONFIG.textos.instrucaoAposSaude,
       jid: "x",
       telefone: "",
       nome: "",

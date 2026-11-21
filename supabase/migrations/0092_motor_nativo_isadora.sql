@@ -54,11 +54,11 @@ insert into public.parametro (chave, valor, descricao) values
    '{"max_blocos": 4, "tamanho_alvo": 220, "digitacao_min_ms": 1500, "digitacao_max_ms": 4500, "pausa_min_ms": 800, "pausa_max_ms": 2200}',
    '[R7, D-33] Ritmo humanizado da resposta: no máximo max_blocos mensagens por vez (uma ideia por mensagem), de cerca de tamanho_alvo caracteres; "digitando" entre digitacao_min_ms e digitacao_max_ms, proporcional ao tamanho do bloco; pausa entre blocos entre pausa_min_ms e pausa_max_ms. [confirmar: Leonardo]'),
   ('agente_modelo',
-   '{"max_iteracoes": 10, "max_tokens": 4096, "historico_mensagens": 30, "historico_classificador": 12, "esforco": "medium", "esforco_classificador": "low"}',
-   '[R7, 11.15] Limites do modelo de conversa: max_iteracoes de ferramentas por resposta, max_tokens da saída, mensagens de histórico, mensagens que o classificador lê, esforço (output_config.effort) da conversa e dos classificadores.'),
+   '{"max_iteracoes": 10, "max_tokens": 4096, "max_tokens_classificador": 2048, "historico_mensagens": 30, "historico_classificador": 12, "esforco": "medium", "esforco_classificador": "low"}',
+   '[R7, 11.15] Limites do modelo de conversa: max_iteracoes de ferramentas por resposta, max_tokens da saída da conversa, max_tokens_classificador da saída dos classificadores (com raciocínio ligado o JSON divide o espaço com ele), mensagens de histórico, mensagens que o classificador lê, esforço (output_config.effort) da conversa e dos classificadores.'),
   ('agente_textos_motor',
-   '{"resumo_ia_fora_do_ar": "IA fora do ar, responder a família", "linha_midia": "[a família enviou {midia} com a legenda: {legenda}; a equipe já foi avisada]", "nomes_midia": {"imagem": "uma foto", "video": "um vídeo", "documento": "um documento", "padrao": "um arquivo"}, "prefixo_equipe": "[Mensagem enviada pela equipe humana da Kraamzorg] ", "grupo_reserva_jid": "", "grupo_reserva_texto": "[NÃO REGISTRADO NO SISTEMA] Possível alerta de saúde · {telefone} · \"{texto_familia}\""}',
-   '[R7] Textos internos do motor nativo (nunca vão à família, exceto onde a mensagem_modelo manda): resumo da transferência quando o modelo cai, linha da mídia com legenda que vai ao modelo ({midia}, {legenda}), o prefixo que marca no histórico do modelo a fala da equipe humana (prefixo_equipe) e o aviso ao grupo de reserva quando o registro da transferência falha em saúde ou perda ({telefone}, {texto_familia}). grupo_reserva_jid fica vazio até a Kraamzorg informar o grupo. Mudança passa pela mesma aprovação dos prompts.')
+   '{"resumo_ia_fora_do_ar": "IA fora do ar, responder a família", "linha_midia": "[a família enviou {midia} com a legenda: {legenda}; a equipe já foi avisada]", "nomes_midia": {"imagem": "uma foto", "video": "um vídeo", "documento": "um documento", "padrao": "um arquivo"}, "prefixo_equipe": "[Mensagem enviada pela equipe humana da Kraamzorg] ", "grupo_reserva_jid": "", "grupo_reserva_texto": "[NÃO REGISTRADO NO SISTEMA] Possível alerta de saúde · {telefone} · \"{texto_familia}\"", "contexto_titulo": "Contexto desta conversa agora (informação do sistema, não é fala da família):", "contexto_remissao": "({variavel}, no bloco \"Contexto desta conversa\")", "historico_anterior_titulo": "Mensagens da Kraamzorg que vêm antes do histórico abaixo (a família está respondendo a elas):", "instrucao_apos_saude": "A coordenação já foi acionada. Não faça mais nada nesta conversa e responda apenas [SILENCIO]."}',
+   '[R7] Textos internos do motor nativo (nunca vão à família, exceto onde a mensagem_modelo manda): resumo da transferência quando o modelo cai, linha da mídia com legenda que vai ao modelo ({midia}, {legenda}), o prefixo que marca no histórico do modelo a fala da equipe humana (prefixo_equipe), o aviso ao grupo de reserva quando o registro da transferência falha em saúde ou perda ({telefone}, {texto_familia}), e as frases de instrução que o motor acrescenta ao modelo: contexto_titulo (cabeçalho do bloco de contexto), contexto_remissao (no lugar de cada variável do prompt de sistema, que muda a cada mensagem e por isso vai ao bloco de contexto; {variavel}), historico_anterior_titulo (falas da Kraamzorg que antecedem o histórico) e instrucao_apos_saude (resposta de ferramenta depois que a saúde foi acionada). grupo_reserva_jid fica vazio até a Kraamzorg informar o grupo. Mudança passa pela mesma aprovação dos prompts.')
 on conflict (chave) do nothing;
 
 -- D-34: a cadência passa a D+1, D+3, D+7 e D+14. Só troca o valor que ainda é o
@@ -139,6 +139,17 @@ create index on agente.entrada_processada (conversa_id);
 alter table agente.entrada_processada enable row level security;
 revoke all on agente.entrada_processada from public, anon, authenticated, service_role, n8n_agente;
 
+-- Tudo o que já existe é do motor legado (o n8n respondeu ou a equipe tratou): nasce
+-- marcado como processado, para a primeira reivindicação de uma conversa antiga não
+-- trazer o histórico inteiro ao modelo. Idempotente. Mensagens que chegam entre esta
+-- migration e a virada de agente_motor para 'nativo' ficam cobertas pela janela da
+-- varredura; o passo de virada em docs/sessoes/r7-nucleo.md repete este insert.
+insert into agente.entrada_processada (mensagem_id, conversa_id, estado)
+select m.id, m.conversa_id, 'processada'
+from public.mensagem m
+where m.direcao = 'entrada'
+on conflict (mensagem_id) do nothing;
+
 
 -- =============================================================================
 -- 4. Funções
@@ -166,6 +177,10 @@ create function privado.agente_entradas_prontas(conversa_id uuid)
   from public.mensagem m
   where m.conversa_id = agente_entradas_prontas.conversa_id
     and m.direcao = 'entrada'
+    -- só o que está dentro da janela da varredura: o que é mais antigo não volta ao lote
+    -- (a conversa que já existia antes do motor nativo não despeja o histórico no modelo)
+    and m.enviada_em >= pg_catalog.clock_timestamp()
+        - pg_catalog.make_interval(hours => coalesce((privado.agente_parametro('agente_varredura') ->> 'janela_horas')::numeric, 24)::integer)
     -- a mesma rota do n8n (rotaDoTipo): texto, mídia e áudio, e `outro` só com texto;
     -- figurinha e reação nunca entram, mesmo que o payload traga um emoji em `conteudo`
     and (m.tipo in ('texto', 'imagem', 'video', 'documento', 'audio')
@@ -176,7 +191,7 @@ create function privado.agente_entradas_prontas(conversa_id uuid)
          or exists (select 1 from agente.entrada_processada p where p.mensagem_id = m.id and p.estado = 'audio_falhou'))
   order by m.enviada_em, m.criado_em, m.id
 $$;
-comment on function privado.agente_entradas_prontas(uuid) is '[R7] Mensagens de entrada prontas e ainda não processadas da conversa, em ordem: texto e mídia na hora; áudio depois de transcrito ou de marcado audio_falhou. Sem grant.';
+comment on function privado.agente_entradas_prontas(uuid) is '[R7] Mensagens de entrada prontas e ainda não processadas da conversa, dentro de parametro.agente_varredura.janela_horas, em ordem: texto e mídia na hora; áudio depois de transcrito ou de marcado audio_falhou. Sem grant.';
 
 -- --- 4.2 agente.config_motor ------------------------------------------------------
 create function agente.config_motor() returns jsonb

@@ -9,6 +9,7 @@ import {
   preencherPrompt,
   promptDeSistemaDaIsadora,
 } from "./prompts";
+import { CONFIG } from "./testes/duble";
 
 /**
  * Os prompts reais de `n8n/prompts/` (a frente de prompt os reescreve): o motor
@@ -37,12 +38,12 @@ describe("prompts de n8n/prompts", () => {
   });
 
   it("prompt de sistema da Isadora é estável (sem variável por mensagem) e remete ao bloco de contexto", () => {
-    const sistema = promptDeSistemaDaIsadora();
+    const sistema = promptDeSistemaDaIsadora(CONFIG.textos.contextoRemissao);
     expect(sistema).not.toMatch(/\{\{/);
     expect(sistema).toContain("Contexto desta conversa");
     expect(sistema.length).toBeGreaterThan(5000);
     // mesma string toda vez: o cache de prompt depende disso
-    expect(promptDeSistemaDaIsadora()).toBe(sistema);
+    expect(promptDeSistemaDaIsadora(CONFIG.textos.contextoRemissao)).toBe(sistema);
   });
 
   it("toda variável do prompt de sistema tem lugar no bloco de contexto", () => {
@@ -51,7 +52,7 @@ describe("prompts de n8n/prompts", () => {
   });
 
   it("bloco de contexto e base de conhecimento em texto, na ordem recebida", () => {
-    const contexto = contextoDaConversa({ data_hora: "terça", ficha: "Nome: Ana\nSemanas: 30" });
+    const contexto = contextoDaConversa({ data_hora: "terça", ficha: "Nome: Ana\nSemanas: 30" }, CONFIG.textos.contextoTitulo);
     expect(contexto).toContain("data_hora: terça");
     expect(contexto).toContain("ficha:\nNome: Ana\nSemanas: 30");
     const base = baseDeConhecimentoEmTexto([

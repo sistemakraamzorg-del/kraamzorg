@@ -45,6 +45,8 @@ export interface PedidoConversa {
   historico: TurnoDoHistorico[];
   /** Mensagens novas da família, já agrupadas. */
   entrada: string;
+  /** Cabeçalho das falas da Kraamzorg que antecedem o histórico (parametro.agente_textos_motor). */
+  tituloMensagensAnteriores: string;
   ferramentas: FerramentaExecutavel[];
   maxIteracoes: number;
   maxTokens: number;

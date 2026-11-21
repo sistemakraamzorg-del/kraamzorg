@@ -150,6 +150,14 @@ describe("mídia", () => {
     menor(c.eventos, "ia:classificar_mensagem", "banco:registrar_handoff");
   });
 
+  it("texto do sistema que a UAZAPI não entregou: a execução falha para a varredura tentar de novo", async () => {
+    const c = criarCenario({ banco: { lote: [mensagem("", { tipo: "imagem" })] }, whatsapp: { falhar: true } });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.ok).toBe(false);
+    expect(chamadasDe(c.chamadas, "liberar_execucao")[0]?.args).toEqual([CONVERSA, MENSAGEM, false]);
+    expect(chamadasDe(c.chamadas, "registrar_mensagem").filter((x) => x.args[1] === "saida")).toHaveLength(0);
+  });
+
   it("com legenda: avisa a equipe e segue ao modelo, com a linha da mídia", async () => {
     const c = criarCenario({ banco: { lote: [mensagem("Segue o exame", { tipo: "imagem" })] } });
     await processarConversa(c.dep, ENTRADA);
@@ -444,6 +452,44 @@ describe("resposta em mensagens curtas", () => {
         expect(["banco:pode_enviar", "whatsapp:texto", "whatsapp:documento"]).toContain(anterior);
       }
     }
+  });
+
+  it("UAZAPI falha no primeiro bloco: nada saiu, a entrada NÃO é marcada e a varredura tenta de novo, sem transferir ainda", async () => {
+    const c = criarCenario({
+      whatsapp: { falhar: true },
+      ia: { conversa: () => ({ falhou: false, motivo: null, texto: TEXTO }) },
+    });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.ok).toBe(false);
+    expect(chamadasDe(c.chamadas, "liberar_execucao")[0]?.args).toEqual([CONVERSA, MENSAGEM, false]);
+    expect(chamadasDe(c.chamadas, "registrar_mensagem").filter((x) => x.args[1] === "saida")).toHaveLength(0);
+    // a transferência pausaria a Isadora e travaria a nova tentativa
+    expect(chamadasDe(c.chamadas, "registrar_handoff")).toHaveLength(0);
+  });
+
+  it("UAZAPI falha no primeiro bloco na última tentativa: a equipe é avisada (nunca silêncio)", async () => {
+    const c = criarCenario({
+      banco: { tentativa: 3 },
+      whatsapp: { falhar: true },
+      ia: { conversa: () => ({ falhou: false, motivo: null, texto: TEXTO }) },
+    });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.ok).toBe(false);
+    expect(chamadasDe(c.chamadas, "liberar_execucao")[0]?.args).toEqual([CONVERSA, MENSAGEM, false]);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("outro");
+  });
+
+  it("UAZAPI falha no meio da resposta: não reenvia (duplicaria), avisa a equipe e a execução termina ok", async () => {
+    const c = criarCenario({
+      whatsapp: { falharApos: 1 },
+      ia: { conversa: () => ({ falhou: false, motivo: null, texto: TEXTO }) },
+    });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.ok).toBe(true);
+    expect(chamadasDe(c.chamadas, "liberar_execucao")[0]?.args).toEqual([CONVERSA, MENSAGEM, true]);
+    expect(c.enviados.filter((x) => x.numero === JID)).toHaveLength(2); // um que saiu e o que falhou
+    expect(chamadasDe(c.chamadas, "registrar_mensagem").filter((x) => x.args[1] === "saida" && x.args[2] === "ia")).toHaveLength(1);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("outro");
   });
 
   it("sem o arquivo da apresentação, valor nenhum sai: a equipe é avisada", async () => {

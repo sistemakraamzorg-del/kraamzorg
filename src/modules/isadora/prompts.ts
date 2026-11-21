@@ -49,11 +49,11 @@ export function preencherPrompt(
  * outras mudam a cada mensagem, então não entram aqui: cada uma vira uma remissão
  * ao bloco de contexto, que vai depois do ponto de cache (`contextoDaConversa`).
  */
-export function promptDeSistemaDaIsadora(): string {
+export function promptDeSistemaDaIsadora(remissao: string): string {
   const bruto = lerPrompt("isadora-system.md");
-  return bruto.replace(
-    PADRAO_VARIAVEL,
-    (_inteiro, nome: string) => `(${nome}, no bloco "Contexto desta conversa")`,
+  // `remissao` vem de parametro.agente_textos_motor.contexto_remissao ({variavel}).
+  return bruto.replace(PADRAO_VARIAVEL, (_inteiro, nome: string) =>
+    remissao.replaceAll("{variavel}", nome),
   );
 }
 
@@ -61,16 +61,15 @@ export function promptDeSistemaDaIsadora(): string {
 export const CAMPOS_DO_CONTEXTO: readonly string[] = VARIAVEIS_PROMPT_ISADORA;
 
 /** Bloco de contexto da mensagem (depois do ponto de cache): um campo por linha. */
-export function contextoDaConversa(campos: Record<string, string>): string {
+export function contextoDaConversa(
+  campos: Record<string, string>,
+  titulo: string,
+): string {
   const linhas = CAMPOS_DO_CONTEXTO.map((nome) => {
     const valor = campos[nome] ?? "";
     return valor.includes("\n") ? `${nome}:\n${valor}` : `${nome}: ${valor}`;
   });
-  return [
-    "Contexto desta conversa agora (informação do sistema, não é fala da família):",
-    "",
-    ...linhas,
-  ].join("\n");
+  return [titulo, "", ...linhas].join("\n");
 }
 
 export interface ItemDaBase {

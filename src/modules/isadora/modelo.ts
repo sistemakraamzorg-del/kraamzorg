@@ -77,7 +77,7 @@ export function montarMensagens(pedido: PedidoConversa): Anthropic.Beta.Messages
         type: "text",
         text:
           antes.length > 0
-            ? `${pedido.contexto}\n\nMensagens da Kraamzorg que vêm antes do histórico abaixo (a família está respondendo a elas):\n${antes.join("\n\n")}`
+            ? `${pedido.contexto}\n\n${pedido.tituloMensagensAnteriores}\n${antes.join("\n\n")}`
             : pedido.contexto,
       },
       { type: "text", text: pedido.entrada },

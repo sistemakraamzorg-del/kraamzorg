@@ -39,6 +39,8 @@ export interface ContextoDasFerramentas {
   banco: BancoAgente;
   agenda: (entrada: EntradaAgenda) => Promise<RespostaAgenda>;
   handoff: (entrada: EntradaHandoff) => Promise<RetornoHandoff>;
+  /** parametro.agente_textos_motor.instrucao_apos_saude: o que o modelo lê depois da saúde acionada. */
+  instrucaoAposSaude: string;
   /** Só para enviar e para o aviso de reserva; o modelo nunca vê. */
   jid: string;
   telefone: string;
@@ -47,12 +49,6 @@ export interface ContextoDasFerramentas {
   modo: string;
   ativacao: { alerta_internacao_ativo: boolean; alerta_emocional_ativo: boolean };
 }
-
-const NO_OP_APOS_SAUDE = {
-  ok: true,
-  instrucao:
-    "A coordenação já foi acionada. Não faça mais nada nesta conversa e responda apenas [SILENCIO].",
-};
 
 const MOTIVOS_DE_TRANSFERENCIA = [
   "pediu_humano",
@@ -78,7 +74,7 @@ export function criarFerramentas(ctx: ContextoDasFerramentas): {
   ): Promise<string> => {
     let observacao: unknown;
     if (registro.saudeAcionada) {
-      observacao = NO_OP_APOS_SAUDE;
+      observacao = { ok: true, instrucao: ctx.instrucaoAposSaude };
     } else {
       try {
         observacao = await corpo();

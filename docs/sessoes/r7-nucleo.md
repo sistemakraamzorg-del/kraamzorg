@@ -57,6 +57,9 @@ Lido inteiro. O que cabe na frente núcleo (capítulos 4, 7, 8, 9, 12 e 14) e o 
 - **`thread: false` no Tool Runner.** O padrão do runner é uma conversa guardada pelo servidor da Anthropic entre as chamadas; o histórico vai inteiro a cada chamada para o texto das famílias não ficar lá (L-07).
 - **Cache de prompt.** Prefixo: ferramentas, prompt de sistema, base de conhecimento (ponto de cache). Depois: contexto da conversa (ficha, data e hora, planos, valores, PDF, agenda), histórico e a mensagem nova. Os `{{variáveis}}` do `isadora-system.md` não entram no bloco em cache (quebrariam o cache a cada mensagem): cada uma vira uma remissão ao bloco "Contexto desta conversa", com os mesmos nomes, funcione ou não o texto novo da frente de prompt.
 - **Saúde acionada por ferramenta**: as ferramentas seguintes viram no-op e a fala do modelo é descartada (como no fluxo 3). Em vez de interromper o laço, o modelo recebe a instrução de responder só `[SILENCIO]`.
+- **Falha de envio da UAZAPI (revisão).** `executarPlano` agora diz por que parou (`motivo`: `negado`, intencional, a equipe assumiu; ou `falhou`). Nada saiu (nem texto nem PDF): a execução termina com `ok=false`, `liberar_execucao(..., false)` solta sem marcar e a varredura tenta de novo até `tentativas_max`; a transferência "IA fora do ar" só abre na última tentativa (ela pausa a Isadora e travaria a nova tentativa). Saiu parte: não reenvia (duplicaria o que a família leu), abre "IA fora do ar" na hora e fecha a entrada como processada. Vale também para o texto do sistema (mídia sem legenda, não lead, áudio). Limite conhecido: na nova tentativa o pipeline refaz o modelo, e a transferência que a própria execução abriu antes do envio (reescrita, mídia, áudio) é pedida de novo ao fluxo 2.
+- **Janela nas entradas prontas (revisão).** `privado.agente_entradas_prontas` só olha as últimas `agente_varredura.janela_horas` (a mesma da varredura), e a própria migration marca como processado tudo o que já existe (`insert ... on conflict do nothing` logo depois de criar `entrada_processada`). O motor nativo não precisa mais do passo manual para não despejar o histórico de uma família antiga no modelo.
+- **Limites e instruções ao modelo em `parametro` (revisão).** `agente_modelo.max_tokens_classificador` (2048) vale para o classificador de pedido e para o de mensagem. As quatro frases que o motor acrescenta ao modelo foram para `agente_textos_motor`: `contexto_titulo`, `contexto_remissao` (`{variavel}`), `historico_anterior_titulo`, `instrucao_apos_saude`. Mudança passa pela aprovação do Leonardo, como os prompts.
 - **Falha do modelo** (`refusal`, `max_tokens`, ainda pedindo ferramenta no limite de iterações, erro da API, sem chave) vira o caminho "IA fora do ar": transferência de prioridade alta, nada vai à família. Recusa do classificador sem alerta de termos faz o mesmo (não cai em "nenhum"); timeout e JSON inválido mantêm o fallback do n8n. Recusa nunca rebaixa um alerta de termos.
 - **Sem `ANTHROPIC_API_KEY`** o filtro de termos e o caminho de alerta seguem funcionando (só precisam do banco e da UAZAPI); o resto vai para a equipe.
 - **Sem `AGENTE_DATABASE_URL`**: o webhook e a varredura respondem 503 ou 200 com o motivo (`banco_nao_configurado`), sem quebrar.
@@ -70,9 +73,9 @@ Lido inteiro. O que cabe na frente núcleo (capítulos 4, 7, 8, 9, 12 e 14) e o 
 
 `supabase/migrations/0092_motor_nativo_isadora.sql`, escrita e testada no banco local (`supabase/sem-docker`), parada para revisão humana do SQL.
 
-- Parâmetros (todos restritos pelo prefixo `agente_`): `agente_motor` (`"n8n"`), `agente_execucao_expira_segundos` (420), `agente_varredura`, `agente_envio`, `agente_modelo`, `agente_textos_motor` (resumo "IA fora do ar", linha da mídia, nomes de mídia, prefixo da fala da equipe no histórico, grupo de reserva). `agente_cadencia_dias` passa a `[1,3,7,14]` (D-34); só troca o valor se ainda for o padrão antigo `[1,3,14]`.
+- Parâmetros (todos restritos pelo prefixo `agente_`): `agente_motor` (`"n8n"`), `agente_execucao_expira_segundos` (420), `agente_varredura`, `agente_envio`, `agente_modelo` (inclui `max_tokens_classificador`), `agente_textos_motor` (resumo "IA fora do ar", linha da mídia, nomes de mídia, prefixo da fala da equipe no histórico, grupo de reserva, e as quatro frases de instrução ao modelo). `agente_cadencia_dias` passa a `[1,3,7,14]` (D-34); só troca o valor se ainda for o padrão antigo `[1,3,14]`.
 - `privado.agente_cadencia()` aceita até quatro valores (antes, três: `[1,3,7,14]` caía na reserva `agente_followup_horas` e a cadência virava um retorno só). `seed.sql` também mudou (o seed roda depois das migrations).
-- Tabelas `agente.execucao_conversa` e `agente.entrada_processada` (RLS, sem grant).
+- Tabelas `agente.execucao_conversa` e `agente.entrada_processada` (RLS, sem grant). A migration marca como processadas as entradas que já existem (backfill idempotente); `agente_entradas_prontas` respeita `janela_horas`.
 - Funções, só para `n8n_agente`: `config_motor`, `reivindicar_execucao`, `liberar_execucao`, `conversas_sem_resposta`, `base_conhecimento_completa`.
 
 Antes de aplicar: revisar o SQL; definir `agente_textos_motor.grupo_reserva_jid` (vem vazio de propósito); só virar `agente_motor` para `nativo` com o webhook da UAZAPI apontado para a rota do app e o fluxo 3 do n8n desligado.
@@ -81,7 +84,7 @@ Antes de aplicar: revisar o SQL; definir `agente_textos_motor.grupo_reserva_jid`
 
 ```bash
 pnpm typecheck && pnpm lint
-pnpm vitest run src/modules/isadora        # 87 testes do núcleo
+pnpm vitest run src/modules/isadora        # 91 testes do núcleo
 pnpm vitest run --maxWorkers=3
 node --test n8n/*.test.mjs                 # n8n continua verde
 
@@ -114,13 +117,14 @@ Cruzando com as outras frentes do R7 (agenda, proativos, prompt):
 - **Parcial.** Depois de `acionar_equipe_saude` as ferramentas seguintes viram no-op e a resposta é descartada, mas o laço do Tool Runner não é interrompido (o modelo recebe a ordem de responder só `[SILENCIO]` e gasta mais uma chamada). Texto do sistema (mídia sem legenda, não lead, áudio) sai em uma mensagem só, sem blocos e sem "digitando".
 - **Critério de pronto do PRD (38 testes do capítulo 13 do treinamento v4, com agenda de teste):** não rodado. Precisa de agenda de teste, chave da Anthropic e o texto novo do prompt.
 - **Decisões e credenciais da Kraamzorg:** L-07 (Anthropic como processadora das conversas comerciais), `agente_textos_motor.grupo_reserva_jid` (vazio até informarem o grupo), `AGENTE_URL_PUBLICA_MARKETING`, senha do papel `n8n_agente` e `AGENTE_DATABASE_URL`, `ANTHROPIC_API_KEY`, `UAZAPI_WEBHOOK_SEGREDO` e `UAZAPI_INSTANCIA`.
-- **Virada do motor (cutover).** Ao mudar `agente_motor` para `nativo`, a varredura responde toda entrada dos últimos `janela_horas` que ficou sem saída, inclusive as da era n8n. Antes de virar, um passo no banco, como dono (`postgres`), marca o que já existe como processado:
+- **Virada do motor (cutover).** A migration já marca como processado o que existia quando rodou, e as entradas prontas respeitam `janela_horas`. O que chegou entre a migration e a virada (até `janela_horas` atrás, respondido pelo n8n) ainda entraria no lote: na hora de virar `agente_motor` para `nativo`, repetir como dono (`postgres`) o mesmo passo, que é idempotente:
   ```sql
   insert into agente.entrada_processada (mensagem_id, conversa_id, estado)
   select m.id, m.conversa_id, 'processada' from public.mensagem m where m.direcao = 'entrada'
   on conflict (mensagem_id) do nothing;
   ```
-  (ou, no mínimo, baixar `agente_varredura.janela_horas` para 1 na hora da virada.)
+  (ou baixar `agente_varredura.janela_horas` para 1 na hora da virada.)
+- **Aviso de reserva sem grupo.** `agente_textos_motor.grupo_reserva_jid` sai vazio de propósito: enquanto a Kraamzorg não informar o grupo, o registro de transferência que falha em alerta de saúde ou perda só gera log (sem aviso à equipe). Configurar antes de ligar o motor nativo.
 - **Só testado com dublê, não contra a API real:** dois esquemas. O `z.record(...)` das ferramentas `atualizar_ficha` e `transferir_para_equipe` (o zod v4 gera `propertyNames` no JSON Schema) e o `anyOf` com ramo `null` do `ESQUEMA_REESCRITA`. O fetch roteirizado dos testes não pega um 400 da API nesses dois pontos; conferir na primeira chamada real em homologação (se `propertyNames` for recusado, trocar por `z.object({}).passthrough()`).
 - **`gitleaks detect --no-banner`**: nenhum vazamento em 416 commits. O aviso de um hook sobre um roteiro de segurança antes de publicar não se aplica: nada foi publicado nem enviado (`git push`) nesta frente.
 - **Varredura.** A rota existe (`/api/agente/varredura`, `CRON_SECRET`, GET ou POST); agendá-la (`pg_cron` com `pg_net`, ou cron da Vercel) é da frente de proativos.

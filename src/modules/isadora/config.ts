@@ -34,6 +34,7 @@ const esquema = z.object({
   modelo: z.object({
     max_iteracoes: inteiroPositivo,
     max_tokens: inteiroPositivo,
+    max_tokens_classificador: inteiroPositivo,
     historico_mensagens: inteiroPositivo,
     historico_classificador: inteiroPositivo,
     esforco,
@@ -46,6 +47,10 @@ const esquema = z.object({
     prefixo_equipe: z.string().min(1),
     grupo_reserva_jid: z.string(),
     grupo_reserva_texto: z.string().min(1),
+    contexto_titulo: z.string().min(1),
+    contexto_remissao: z.string().min(1),
+    historico_anterior_titulo: z.string().min(1),
+    instrucao_apos_saude: z.string().min(1),
   }),
 });
 
@@ -70,6 +75,7 @@ export interface ConfigMotor {
   modelo: {
     maxIteracoes: number;
     maxTokens: number;
+    maxTokensClassificador: number;
     historicoMensagens: number;
     historicoClassificador: number;
     esforco: z.infer<typeof esforco>;
@@ -82,6 +88,10 @@ export interface ConfigMotor {
     prefixoEquipe: string;
     grupoReservaJid: string;
     grupoReservaTexto: string;
+    contextoTitulo: string;
+    contextoRemissao: string;
+    historicoAnteriorTitulo: string;
+    instrucaoAposSaude: string;
   };
 }
 
@@ -120,6 +130,7 @@ export function lerConfigDoResultado(bruto: unknown): ConfigMotor {
     modelo: {
       maxIteracoes: c.modelo.max_iteracoes,
       maxTokens: c.modelo.max_tokens,
+      maxTokensClassificador: c.modelo.max_tokens_classificador,
       historicoMensagens: c.modelo.historico_mensagens,
       historicoClassificador: c.modelo.historico_classificador,
       esforco: c.modelo.esforco,
@@ -132,6 +143,10 @@ export function lerConfigDoResultado(bruto: unknown): ConfigMotor {
       prefixoEquipe: c.textos.prefixo_equipe,
       grupoReservaJid: c.textos.grupo_reserva_jid,
       grupoReservaTexto: c.textos.grupo_reserva_texto,
+      contextoTitulo: c.textos.contexto_titulo,
+      contextoRemissao: c.textos.contexto_remissao,
+      historicoAnteriorTitulo: c.textos.historico_anterior_titulo,
+      instrucaoAposSaude: c.textos.instrucao_apos_saude,
     },
   };
 }

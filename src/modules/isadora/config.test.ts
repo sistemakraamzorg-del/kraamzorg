@@ -11,6 +11,7 @@ const DO_BANCO = {
   modelo: {
     esforco: "medium",
     max_tokens: 4096,
+    max_tokens_classificador: 2048,
     max_iteracoes: 10,
     historico_mensagens: 30,
     esforco_classificador: "low",
@@ -23,6 +24,10 @@ const DO_BANCO = {
     grupo_reserva_jid: "",
     grupo_reserva_texto: '[NÃO REGISTRADO NO SISTEMA] Possível alerta de saúde · {telefone} · "{texto_familia}"',
     resumo_ia_fora_do_ar: "IA fora do ar, responder a família",
+    contexto_titulo: "Contexto desta conversa agora (informação do sistema, não é fala da família):",
+    contexto_remissao: '({variavel}, no bloco "Contexto desta conversa")',
+    historico_anterior_titulo: "Mensagens da Kraamzorg que vêm antes do histórico abaixo (a família está respondendo a elas):",
+    instrucao_apos_saude: "A coordenação já foi acionada. Não faça mais nada nesta conversa e responda apenas [SILENCIO].",
   },
   varredura: { lote: 20, janela_horas: 24, tentativas_max: 3, minutos_sem_resposta: 5 },
   agrupamento_segundos: 20,
@@ -34,7 +39,7 @@ describe("config do motor", () => {
     const c = lerConfigDoResultado(DO_BANCO);
     expect(c.motor).toBe("nativo");
     expect(c.envio).toMatchObject({ maxBlocos: 4, tamanhoAlvo: 220, digitacaoMinMs: 1500, pausaMaxMs: 2200 });
-    expect(c.modelo).toMatchObject({ maxIteracoes: 10, esforco: "medium", esforcoClassificador: "low" });
+    expect(c.modelo).toMatchObject({ maxIteracoes: 10, esforco: "medium", esforcoClassificador: "low", maxTokensClassificador: 2048 });
     expect(c.textos.prefixoEquipe).toContain("equipe humana");
     expect(c.agrupamentoSegundos).toBe(20);
     expect(c.execucaoExpiraSegundos).toBe(420);

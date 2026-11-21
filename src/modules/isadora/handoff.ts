@@ -173,7 +173,7 @@ export async function acionarHandoff(
       prompt,
       esquema: ESQUEMA_CLASSIFICAR_PEDIDO,
       esforco: dep.config.modelo.esforcoClassificador,
-      maxTokens: 400,
+      maxTokens: dep.config.modelo.maxTokensClassificador,
     });
     // Falha ou recusa do classificador: vale o motivo do agente (o nó 8 já trata
     // resposta ausente como `classificador_falhou`).

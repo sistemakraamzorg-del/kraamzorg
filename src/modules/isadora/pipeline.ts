@@ -47,6 +47,7 @@ import {
   prepararTransferenciaValidacao,
   validarRespostaDoAgente,
 } from "./regras";
+import type { ResultadoEnvio } from "./contratos";
 import type { DepMotor, TurnoDoHistorico } from "./tipos";
 
 /**
@@ -97,6 +98,8 @@ export interface ReivindicacaoDoBanco {
     numero_plantao: boolean;
   };
   agrupamento_segundos?: number | null;
+  /** Vezes seguidas em que esta mensagem foi reivindicada (1 na primeira). */
+  tentativa?: number;
 }
 
 export interface EntradaDoProcessamento {
@@ -117,6 +120,18 @@ export interface ResultadoDoProcessamento {
 }
 
 const MIDIAS = ["imagem", "video", "documento"];
+
+/**
+ * A UAZAPI não entregou e nenhuma mensagem desta resposta saiu. A execução termina
+ * com `ok=false`: a trava solta sem marcar a entrada como processada e a varredura
+ * tenta de novo (até `tentativas_max`); na última tentativa a equipe é avisada.
+ */
+class EnvioNaoSaiu extends Error {
+  constructor(readonly erro: string) {
+    super("envio_nao_saiu");
+    this.name = "EnvioNaoSaiu";
+  }
+}
 
 function entradaDoHandoff(estado: Estado, conversaId: string) {
   return {
@@ -169,10 +184,15 @@ async function enviarTextoDoSistema(
     dep.log("texto_do_sistema_bloqueado", { motivo: liberado.pode_enviar_motivo });
     return;
   }
-  const r = await dep.whatsapp.texto(estado.jid, estado.texto_sistema);
+  let r: ResultadoEnvio;
+  try {
+    r = await dep.whatsapp.texto(estado.jid, estado.texto_sistema);
+  } catch {
+    r = { ok: false, erro: "envio_lancou" };
+  }
   if (!r.ok) {
     dep.log("texto_do_sistema_nao_saiu", { erro: r.erro });
-    return;
+    throw new EnvioNaoSaiu(r.erro ?? "envio");
   }
   await chamarNo(dep.banco, "registrar_mensagem", [
     estado.jid,
@@ -317,7 +337,7 @@ async function executarReivindicada(
     prompt: promptMensagem,
     esquema: ESQUEMA_CLASSIFICAR_MENSAGEM,
     esforco: config.modelo.esforcoClassificador,
-    maxTokens: config.modelo.maxTokens,
+    maxTokens: config.modelo.maxTokensClassificador,
   });
   // Falha ou recusa nunca rebaixa o que o filtro de termos já decidiu: a leitura
   // trata a saída ausente como `classificador_falhou`.
@@ -421,7 +441,7 @@ async function executarReivindicada(
   let sistema: string;
   let base: ItemDaBase[];
   try {
-    sistema = promptDeSistemaDaIsadora();
+    sistema = promptDeSistemaDaIsadora(config.textos.contextoRemissao);
     const bruto = await dep.banco.chamar<{ ok?: boolean; itens?: ItemDaBase[] }>(
       "base_conhecimento_completa",
       [],
@@ -447,6 +467,7 @@ async function executarReivindicada(
     banco: dep.banco,
     agenda: dep.agenda,
     handoff: (entrada) => acionarHandoff(dep, entrada),
+    instrucaoAposSaude: config.textos.instrucaoAposSaude,
     jid: estado.jid,
     telefone: estado.telefone ?? "",
     nome: estado.nome_whatsapp ?? "",
@@ -460,7 +481,8 @@ async function executarReivindicada(
   const conversado = await dep.ia.conversar({
     sistema,
     base: baseDeConhecimentoEmTexto(base),
-    contexto: contextoDaConversa(estado.prompt),
+    contexto: contextoDaConversa(estado.prompt, config.textos.contextoTitulo),
+    tituloMensagensAnteriores: config.textos.historicoAnteriorTitulo,
     historico,
     entrada: estado.entrada_agente,
     ferramentas,
@@ -579,7 +601,15 @@ async function executarReivindicada(
     mensagens: resumo.textosEnviados.length,
     pdf: resumo.pdfSaiu,
     interrompido: resumo.interrompido,
+    motivo: resumo.motivo,
   });
+  if (resumo.motivo === "falhou") {
+    if (resumo.textosEnviados.length === 0 && !resumo.pdfSaiu) {
+      throw new EnvioNaoSaiu(resumo.resultados[resumo.resultados.length - 1]?.erro ?? "envio");
+    }
+    // Saiu parte: reenviar duplicaria o que a família já leu. A equipe termina a conversa.
+    await iaForaDoAr(dep, estado, conversaId, "envio_incompleto");
+  }
 }
 
 /**
@@ -634,16 +664,21 @@ export async function processarConversa(
         conversa_id: conversaId,
         erro: erro instanceof Error ? erro.name : "erro",
       });
-      // Falha inesperada: a equipe é avisada (nunca silêncio) e a varredura tenta de novo.
-      try {
-        await iaForaDoAr(
-          dep,
-          { jid: reivindicacao.conversa?.wa_jid ?? "", telefone: reivindicacao.conversa?.telefone ?? "" },
-          conversaId,
-          "execucao_falhou",
-        );
-      } catch {
-        // sem mais nada a fazer: o log já registrou
+      // Envio que não saiu: tenta de novo (varredura) e só avisa a equipe na última
+      // tentativa, porque a transferência pausa a Isadora e travaria a nova tentativa.
+      // Qualquer outra falha inesperada avisa a equipe na hora (nunca silêncio).
+      const envioNaoSaiu = erro instanceof EnvioNaoSaiu;
+      if (!envioNaoSaiu || (reivindicacao.tentativa ?? 1) >= dep.config.varredura.tentativasMax) {
+        try {
+          await iaForaDoAr(
+            dep,
+            { jid: reivindicacao.conversa?.wa_jid ?? "", telefone: reivindicacao.conversa?.telefone ?? "" },
+            conversaId,
+            envioNaoSaiu ? "envio_nao_saiu" : "execucao_falhou",
+          );
+        } catch {
+          // sem mais nada a fazer: o log já registrou
+        }
       }
     }
 
