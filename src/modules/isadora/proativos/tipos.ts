@@ -80,6 +80,32 @@ export function semTempo(deps: { agora(): Date; orcamentoMs?: number }, inicio: 
 
 export type Estado = Record<string, unknown>;
 
+/**
+ * [revisão de segurança] Marco de envio (`agente.marcar_envio_proativo`), gravado
+ * imediatamente antes de mandar uma mensagem proativa já reservada. O envio sai com
+ * `registrarMensagem: false` e o registro vem depois; se a função morrer no meio, ou o
+ * registro falhar, a reserva expira. Com o marco, a reserva expirada não volta a ser
+ * devida (reenviaria a mesma mensagem): vira tarefa do comercial. Sem o marco gravado
+ * (banco fora, item não reservado), devolve falso e quem chama NÃO envia.
+ * `enviando` falso desfaz o marco da consulta quando o envio comprovadamente não saiu.
+ */
+export async function marcarEnvio(
+  deps: Pick<DepsProativos, "banco">,
+  alvo: { execucaoId?: string; consultaId?: string },
+  enviando = true,
+): Promise<boolean> {
+  try {
+    const r = await deps.banco.chamar<Estado>("marcar_envio_proativo", [
+      alvo.execucaoId || null,
+      alvo.consultaId || null,
+      enviando,
+    ]);
+    return r?.ok === true;
+  } catch {
+    return false;
+  }
+}
+
 export function texto(valor: unknown): string {
   return typeof valor === "string" ? valor : valor == null ? "" : String(valor);
 }

@@ -3,7 +3,7 @@ import { betaZodTool } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import type { BancoAgente, EntradaAgenda, RespostaAgenda } from "./contratos";
 import type { EntradaHandoff, RetornoHandoff } from "./handoff";
-import { DESCRICOES } from "./regras";
+import { conferirEmails, DESCRICOES } from "./regras";
 import type { FerramentaExecutavel } from "./tipos";
 
 /**
@@ -29,8 +29,14 @@ export interface PassoDeFerramenta {
 
 export interface RegistroDeFerramentas {
   passos: PassoDeFerramenta[];
-  /** `acionar_equipe_saude` rodou: tudo depois disso é no-op e a fala do modelo é descartada. */
+  /** `acionar_equipe_saude` rodou e a equipe foi avisada: tudo depois disso é no-op e a fala do modelo é descartada. */
   saudeAcionada: boolean;
+  /**
+   * `acionar_equipe_saude` rodou e a equipe NÃO foi avisada (registro falhou e o grupo
+   * de reserva não recebeu). O pipeline termina a execução com erro, para a varredura
+   * repetir; as ferramentas seguintes também viram no-op.
+   */
+  saudeSemAviso: boolean;
 }
 
 export interface ContextoDasFerramentas {
@@ -47,6 +53,8 @@ export interface ContextoDasFerramentas {
   nome: string;
   textoFamilia: string;
   modo: string;
+  /** O texto de alerta já foi à família numa tentativa anterior: a ferramenta de saúde não reenvia. */
+  textoAlertaJaSaiu?: boolean;
   ativacao: { alerta_internacao_ativo: boolean; alerta_emocional_ativo: boolean };
 }
 
@@ -63,7 +71,7 @@ export function criarFerramentas(ctx: ContextoDasFerramentas): {
   ferramentas: FerramentaExecutavel[];
   registro: RegistroDeFerramentas;
 } {
-  const registro: RegistroDeFerramentas = { passos: [], saudeAcionada: false };
+  const registro: RegistroDeFerramentas = { passos: [], saudeAcionada: false, saudeSemAviso: false };
 
   // Toda ferramenta passa por aqui: registra o passo, trava depois da saúde e
   // devolve o resultado como texto JSON (nunca uma exceção para o modelo).
@@ -73,7 +81,7 @@ export function criarFerramentas(ctx: ContextoDasFerramentas): {
     corpo: () => Promise<unknown>,
   ): Promise<string> => {
     let observacao: unknown;
-    if (registro.saudeAcionada) {
+    if (registro.saudeAcionada || registro.saudeSemAviso) {
       observacao = { ok: true, instrucao: ctx.instrucaoAposSaude };
     } else {
       try {
@@ -81,7 +89,12 @@ export function criarFerramentas(ctx: ContextoDasFerramentas): {
       } catch {
         observacao = { ok: false, erro: "falha_na_ferramenta" };
       }
-      if (nome === "acionar_equipe_saude") registro.saudeAcionada = true;
+      if (nome === "acionar_equipe_saude") {
+        // Só conta como acionada se o registro aconteceu ou o grupo de reserva recebeu.
+        const r = observacao as Partial<RetornoHandoff> | null;
+        if (r?.rodou === true || r?.reserva_avisada === true) registro.saudeAcionada = true;
+        else registro.saudeSemAviso = true;
+      }
     }
     registro.passos.push({ action: { tool: nome, toolInput: entrada }, observation: observacao });
     return JSON.stringify(observacao);
@@ -214,8 +227,10 @@ export function criarFerramentas(ctx: ContextoDasFerramentas): {
         resumo: z.string().describe("uma frase com o que a família contou"),
       }),
       run: (entrada) =>
-        executar("acionar_equipe_saude", entrada, () =>
-          ctx.handoff({
+        executar("acionar_equipe_saude", entrada, async () => {
+          // Marca antes do aviso: se ele não sair, a varredura retoma a conversa.
+          await chamarBanco("marcar_alerta_pendente", [ctx.conversaId]).catch(() => undefined);
+          return ctx.handoff({
             ...fixosDoHandoff,
             acao: "alerta_saude",
             motivo: "saude",
@@ -223,10 +238,10 @@ export function criarFerramentas(ctx: ContextoDasFerramentas): {
             resumo: entrada.resumo,
             solicitacao: "",
             dados: {},
-            enviar_texto: true,
+            enviar_texto: ctx.textoAlertaJaSaiu !== true,
             chave_texto: "",
-          }),
-        ),
+          });
+        }),
     }),
     betaZodTool({
       name: "consultar_horarios_edilaine",
@@ -268,16 +283,20 @@ export function criarFerramentas(ctx: ContextoDasFerramentas): {
           .describe("e-mail de quem mais vai participar, ou vazio"),
       }),
       run: (entrada) =>
-        executar("agendar_reuniao", entrada, () =>
-          ctx.agenda({
+        executar("agendar_reuniao", entrada, async () => {
+          // O e-mail é texto livre que o modelo repassa: o formato é conferido aqui, antes
+          // de qualquer chamada à agenda ou ao Google (a agenda confere de novo).
+          const emails = conferirEmails({ email: entrada.email, email_parceiro: entrada.email_parceiro ?? "" });
+          if (!emails.ok) return { origem: "agenda_isadora", estado: "email_invalido", erro: emails.erro };
+          return ctx.agenda({
             operacao: "agendar",
             conversa_id: ctx.conversaId,
             id_opcao: entrada.id_opcao,
-            email: entrada.email,
-            email_parceiro: entrada.email_parceiro ?? "",
+            email: emails.email,
+            email_parceiro: emails.email_parceiro,
             maximo: 2,
-          }),
-        ),
+          });
+        }),
     }),
     betaZodTool({
       name: "remarcar_reuniao",

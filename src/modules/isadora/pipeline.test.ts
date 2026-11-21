@@ -5,6 +5,7 @@ import { criarModeloIA } from "./modelo";
 import { processarConversa } from "./pipeline";
 import {
   CLASSIFICACAO_NENHUM,
+  CONFIG,
   CONVERSA,
   FICHA,
   GRUPO,
@@ -531,5 +532,190 @@ describe("validação e reescrita", () => {
     await processarConversa(c.dep, ENTRADA);
     expect(paraFamilia(c.enviados).map((x) => x.texto)).toEqual(["[texto fallback_confirmar]"]);
     expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("validacao_resposta");
+  });
+});
+
+describe("revisão de segurança: alerta de saúde nunca se perde", () => {
+  const RESERVA = CONFIG.textos.grupoReservaJid;
+  const semReserva = { textos: { ...CONFIG.textos, grupoReservaJid: "" } };
+  const alerta = { termos: [["sangramento", "handoff_saude", null]] as [string, string, string | null][], lote: [mensagem("Estou com sangramento")] };
+  const registroFalha = { handoff: { ok: false, erro: "erro_interno" } };
+
+  it("registro falhou e não há grupo de reserva: a execução falha (ok=false) e a varredura repete", async () => {
+    const c = criarCenario({ banco: { ...alerta, ...registroFalha }, config: semReserva });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.ok).toBe(false);
+    expect(chamadasDe(c.chamadas, "liberar_execucao")[0]?.args).toEqual([CONVERSA, MENSAGEM, false]);
+    // a marca de alerta pendente é gravada antes do texto e do registro
+    menor(c.eventos, "banco:marcar_alerta_pendente", "banco:mensagem_alerta");
+    menor(c.eventos, "banco:marcar_alerta_pendente", "banco:registrar_handoff");
+    expect(c.logs).toContainEqual({ evento: "grupo_reserva_sem_jid", dados: { nivel: "erro" } });
+    expect(c.logs.find((l) => l.evento === "execucao_falhou")?.dados).toMatchObject({ nivel: "erro", erro: "AlertaSemAviso" });
+  });
+
+  it("registro falhou e a UAZAPI recusou o aviso de reserva: também falha", async () => {
+    const c = criarCenario({ banco: { ...alerta, ...registroFalha }, whatsapp: { falhar: true } });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.ok).toBe(false);
+    expect(chamadasDe(c.chamadas, "liberar_execucao")[0]?.args[2]).toBe(false);
+  });
+
+  it("registro falhou e o grupo de reserva recebeu (com o telefone e a fala): a execução termina bem", async () => {
+    const c = criarCenario({ banco: { ...alerta, ...registroFalha } });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.ok).toBe(true);
+    const aviso = c.enviados.find((x) => x.numero === RESERVA);
+    expect(aviso?.texto).toContain("Estou com sangramento");
+    expect(aviso?.texto).toContain("+5500000000001");
+  });
+
+  it("o handoff inteiro lançou (banco fora): o aviso de reserva sai pelo pipeline", async () => {
+    const c = criarCenario({ banco: { ...alerta, falhas: ["mensagem_alerta", "registrar_handoff", "marcar_alerta_pendente"] } });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(c.enviados.map((x) => x.numero)).toContain(RESERVA);
+    expect(r.ok).toBe(true);
+  });
+
+  it("nova tentativa com o texto de alerta já registrado: avisa a equipe e não reenvia o texto à família", async () => {
+    const c = criarCenario({
+      banco: { ...alerta, tentativa: 2, reivindicacaoExtra: { alerta_pendente: true, texto_alerta_saiu: true } },
+    });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.ok).toBe(true);
+    expect(paraFamilia(c.enviados)).toHaveLength(0);
+    expect(c.eventos).not.toContain("banco:mensagem_alerta");
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("saude");
+    expect(c.enviados.some((x) => x.numero === GRUPO)).toBe(true);
+  });
+
+  it("alerta pendente de uma tentativa anterior (veio da ferramenta): refaz o aviso mesmo sem o filtro acusar, sem modelo de conversa", async () => {
+    const c = criarCenario({ banco: { tentativa: 2, reivindicacaoExtra: { alerta_pendente: true } } });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.ok).toBe(true);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("saude");
+    expect(c.eventos).not.toContain("ia:conversar");
+    expect(paraFamilia(c.enviados)).toHaveLength(0);
+  });
+
+  const comFerramentaDeSaude = {
+    conversa: async (pedido: any) => {
+      await chamarFerramenta(pedido, "acionar_equipe_saude", { tipo: "saude", resumo: "relatou sangramento" });
+      const depois = await chamarFerramenta(pedido, "atualizar_ficha", { dados: { nome: "Ana" } });
+      expect(depois).toContain("[SILENCIO]");
+      return { falhou: false, motivo: null, texto: "Quer ver os planos?" };
+    },
+  };
+
+  it("acionar_equipe_saude sem aviso à equipe: não conta como acionada, a execução falha e nada do modelo sai", async () => {
+    const c = criarCenario({ banco: registroFalha, config: semReserva, ia: comFerramentaDeSaude });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.ok).toBe(false);
+    expect(chamadasDe(c.chamadas, "liberar_execucao")[0]?.args[2]).toBe(false);
+    menor(c.eventos, "banco:marcar_alerta_pendente", "banco:registrar_handoff");
+    expect(chamadasDe(c.chamadas, "atualizar_lead")).toHaveLength(0);
+    expect(paraFamilia(c.enviados).map((x) => x.texto)).toEqual(["[alerta alerta_saude]"]);
+    expect(c.logs.find((l) => l.evento === "execucao_falhou")?.dados).toMatchObject({ erro: "AlertaSemAviso" });
+  });
+
+  it("acionar_equipe_saude com registro falho e reserva avisada: conta como acionada e a fala do modelo é descartada", async () => {
+    const c = criarCenario({ banco: registroFalha, ia: comFerramentaDeSaude });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.ok).toBe(true);
+    expect(c.enviados.map((x) => x.numero)).toContain(RESERVA);
+    expect(chamadasDe(c.chamadas, "sincronizar_memoria").at(-1)?.args[1]).toBe("descartado");
+  });
+});
+
+describe("revisão de segurança: teto de execuções por conversa", () => {
+  const chamadasAoModelo = (eventos: string[]) => eventos.filter((e) => e.startsWith("ia:"));
+
+  it("acima do teto, primeira vez: nenhum modelo é chamado, uma transferência com o resumo do parâmetro e silêncio", async () => {
+    const c = criarCenario({ banco: { reivindicacaoExtra: { acima_do_teto: true, avisar_teto: true } } });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.ok).toBe(true);
+    expect(chamadasAoModelo(c.eventos)).toEqual([]);
+    const handoffs = chamadasDe(c.chamadas, "registrar_handoff");
+    expect(handoffs).toHaveLength(1);
+    expect(handoffs[0]?.args[1]).toBe("outro");
+    expect(handoffs[0]?.args[2]).toBe(CONFIG.textos.resumoTetoExecucoes);
+    expect(paraFamilia(c.enviados)).toHaveLength(0);
+    expect(c.eventos).toContain("banco:checar_termos_alerta");
+  });
+
+  it("acima do teto, já avisado: silêncio, sem modelo e sem nova transferência", async () => {
+    const c = criarCenario({ banco: { reivindicacaoExtra: { acima_do_teto: true, avisar_teto: false } } });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.ok).toBe(true);
+    expect(chamadasAoModelo(c.eventos)).toEqual([]);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")).toHaveLength(0);
+    expect(c.enviados).toHaveLength(0);
+  });
+
+  it("acima do teto, o filtro de termos continua: alerta de saúde sai inteiro, sem modelo", async () => {
+    const c = criarCenario({
+      banco: {
+        termos: [["sangramento", "handoff_saude", null]],
+        lote: [mensagem("Estou com sangramento")],
+        reivindicacaoExtra: { acima_do_teto: true, avisar_teto: false },
+      },
+    });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.ok).toBe(true);
+    expect(chamadasAoModelo(c.eventos)).toEqual([]);
+    expect(paraFamilia(c.enviados).map((x) => x.texto)).toEqual(["[alerta alerta_saude]"]);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("saude");
+    expect(c.enviados.some((x) => x.numero === GRUPO)).toBe(true);
+  });
+
+  it("a transferência do teto não foi registrada: a execução falha, para a próxima pedir de novo", async () => {
+    const c = criarCenario({
+      banco: { handoff: { ok: false, erro: "erro_interno" }, reivindicacaoExtra: { acima_do_teto: true, avisar_teto: true } },
+    });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe("revisão de segurança: e-mail do convite", () => {
+  it.each([
+    ["e-mail principal", { email: "carla arroba example" }],
+    ["e-mail com dois endereços", { email: "carla@example.com, outra@example.com" }],
+    ["e-mail do parceiro", { email: "carla@example.com", email_parceiro: "ruim" }],
+  ])("agendar_reuniao com %s inválido devolve email_invalido sem chamar a agenda", async (_nome, emails) => {
+    const agenda: any[] = [];
+    let observado = "";
+    const c = criarCenario({
+      agenda: async (entrada) => {
+        agenda.push(entrada);
+        return { origem: "agenda_isadora", estado: "criada" };
+      },
+      ia: {
+        conversa: async (pedido) => {
+          observado = await chamarFerramenta(pedido, "agendar_reuniao", { id_opcao: "aaaaaaaa-aaaa-4aaa-8aaa-000000000001", ...emails });
+          return { falhou: false, motivo: null, texto: "[SILENCIO]" };
+        },
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(JSON.parse(observado).estado).toBe("email_invalido");
+    expect(agenda).toHaveLength(0);
+  });
+
+  it("agendar_reuniao com e-mails válidos chama a agenda com os endereços normalizados", async () => {
+    const agenda: any[] = [];
+    const c = criarCenario({
+      agenda: async (entrada) => {
+        agenda.push(entrada);
+        return { origem: "agenda_isadora", estado: "criada" };
+      },
+      ia: {
+        conversa: async (pedido) => {
+          await chamarFerramenta(pedido, "agendar_reuniao", { id_opcao: "aaaaaaaa-aaaa-4aaa-8aaa-000000000001", email: " Carla@Example.com " });
+          return { falhou: false, motivo: null, texto: "[SILENCIO]" };
+        },
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(agenda[0]).toMatchObject({ operacao: "agendar", email: "carla@example.com", email_parceiro: "" });
   });
 });

@@ -70,8 +70,10 @@ export interface RetornoHandoff {
   instrucao_chave: string;
   motivo: string | null;
   acao: string | null;
-  /** O registro falhou num alerta e o aviso foi para o grupo de reserva. */
+  /** O registro falhou num alerta e o aviso deveria ir para o grupo de reserva. */
   usar_grupo_reserva: boolean;
+  /** O aviso ao grupo de reserva saiu de fato (a UAZAPI aceitou). */
+  reserva_avisada: boolean;
   /** O registro do handoff aconteceu (a execução do fluxo 2 chegou ao banco). */
   rodou: boolean;
 }
@@ -92,28 +94,51 @@ async function enviarTexto(
   }
 }
 
-/** Aviso ao grupo de reserva (PRD 19.1 e 23.3), quando o registro não aconteceu. */
+/**
+ * Aviso ao grupo de reserva (PRD 19.1 e 23.3), quando o registro não aconteceu.
+ * Devolve se o aviso saiu. Sem `grupo_reserva_jid` configurado não há para onde
+ * avisar: log de nível erro, e quem chama decide (no alerta de saúde, a execução
+ * falha e a varredura repete).
+ */
 export async function avisarGrupoDeReserva(
   dep: DepMotor,
   estado: Record<string, unknown>,
-): Promise<void> {
+): Promise<boolean> {
   const jid = dep.config.textos.grupoReservaJid;
   if (!jid) {
-    dep.log("grupo_reserva_sem_jid");
-    return;
+    dep.log("grupo_reserva_sem_jid", { nivel: "erro" });
+    return false;
   }
-  const aviso = montarAvisoReserva(estado, {
-    modelo: dep.config.textos.grupoReservaTexto,
-    jid,
-  });
+  // O estado pode ser o do pipeline (`jid`, `texto_agrupado`) ou o do handoff
+  // (`wa_jid`, `texto_familia`): o aviso leva o telefone e a fala nos dois casos.
+  const aviso = montarAvisoReserva(
+    {
+      ...estado,
+      jid: estado.jid ?? estado.wa_jid,
+      texto_agrupado: estado.texto_agrupado ?? estado.texto_familia,
+    },
+    { modelo: dep.config.textos.grupoReservaTexto, jid },
+  );
   const resposta = await enviarTexto(dep, aviso.aviso_reserva_jid, aviso.aviso_reserva_texto);
-  if ("error" in resposta) dep.log("grupo_reserva_falhou");
+  if ("error" in resposta) {
+    dep.log("grupo_reserva_falhou", { nivel: "erro" });
+    return false;
+  }
+  return true;
 }
 
-function retorno(estado: Record<string, unknown>, rodou: boolean): RetornoHandoff {
+function retorno(
+  estado: Record<string, unknown>,
+  rodou: boolean,
+  reservaAvisada = false,
+): RetornoHandoff {
   return {
-    ...(montarRetorno(estado) as Omit<RetornoHandoff, "usar_grupo_reserva" | "rodou">),
+    ...(montarRetorno(estado) as Omit<
+      RetornoHandoff,
+      "usar_grupo_reserva" | "rodou" | "reserva_avisada"
+    >),
     usar_grupo_reserva: estado.usar_grupo_reserva === true,
+    reserva_avisada: reservaAvisada,
     rodou,
   };
 }
@@ -221,8 +246,9 @@ export async function acionarHandoff(
   estado = lerRegistroHandoff(estado, registro);
 
   if (estado.registro_ok !== true) {
-    if (estado.usar_grupo_reserva === true) await avisarGrupoDeReserva(dep, estado);
-    return retorno(estado, false);
+    const reservaAvisada =
+      estado.usar_grupo_reserva === true ? await avisarGrupoDeReserva(dep, estado) : false;
+    return retorno(estado, false, reservaAvisada);
   }
 
   // Nós 15 a 18: aviso ao grupo e ao plantão (alerta repetido sempre reenvia; só

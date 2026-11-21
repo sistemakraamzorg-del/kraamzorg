@@ -28,9 +28,15 @@
 --                                  entra no lote depois de transcrito ou
 --                                  falhado, como entrava no buffer do Redis).
 --      mensagem continua append-only: nenhuma marca de processamento nela.
---   4. Cinco funções do schema agente, só para n8n_agente:
+--   4. Seis funções do schema agente, só para n8n_agente:
 --        config_motor, reivindicar_execucao, liberar_execucao,
---        conversas_sem_resposta, base_conhecimento_completa.
+--        conversas_sem_resposta, base_conhecimento_completa,
+--        marcar_alerta_pendente.
+--   5. [revisão de segurança] Teto de execuções por conversa
+--      (agente_teto_execucoes, conferido em reivindicar_execucao) e alerta de
+--      saúde pendente (execucao_conversa.alerta_pendente): o alerta cujo aviso
+--      à equipe não saiu volta na varredura mesmo com o texto de alerta já
+--      enviado à família, e a nova tentativa não reenvia esse texto.
 --
 -- Regra que as funções novas seguem, como as da 0013: security definer, search_path
 -- vazio, nomes qualificados, primeira linha privado.agente_contexto(), devolvem
@@ -47,6 +53,8 @@ insert into public.parametro (chave, valor, descricao) values
    '[R7, D-31] Quem é dono do webhook da UAZAPI: "n8n" (motor legado, padrão) ou "nativo" (a Isadora dentro do app, /api/webhooks/uazapi). Só um motor responde; o webhook do app só age com "nativo" e o fluxo 3 do n8n deve ser desligado ao virar para "nativo".'),
   ('agente_execucao_expira_segundos', '420',
    '[R7, 11.15] Validade da trava de execução por conversa (agente.reivindicar_execucao). Precisa ser maior que o tempo máximo da rota do app (maxDuration), para uma execução viva nunca perder a trava para outra.'),
+  ('agente_teto_execucoes', '{"por_hora": 20, "por_dia": 60}',
+   '[R7, revisão de segurança] Teto de custo: quantas execuções da Isadora uma mesma conversa pode ter por hora e por dia (cada execução é uma leva de mensagens da família depois do agrupamento). Acima do teto nenhum modelo é chamado: só o filtro de termos de alerta roda (alerta de saúde e de perda seguem com o texto fixo e o aviso à equipe), a equipe recebe uma única transferência (resumo em agente_textos_motor.resumo_teto_execucoes) e a Isadora cala até a janela passar. Zero ou ausente: sem teto. [confirmar: Leonardo]'),
   ('agente_varredura',
    '{"minutos_sem_resposta": 5, "janela_horas": 24, "tentativas_max": 3, "lote": 20}',
    '[R7, 11.15] Varredura das entradas sem processamento: minutos_sem_resposta, tempo mínimo desde a última mensagem de entrada pronta e ainda não processada; janela_horas, quão antiga a entrada pode ser para ser retomada; tentativas_max, quantas vezes a mesma mensagem é tentada; lote, conversas por rodada.'),
@@ -57,8 +65,8 @@ insert into public.parametro (chave, valor, descricao) values
    '{"max_iteracoes": 10, "max_tokens": 4096, "max_tokens_classificador": 2048, "historico_mensagens": 30, "historico_classificador": 12, "esforco": "medium", "esforco_classificador": "low"}',
    '[R7, 11.15] Limites do modelo de conversa: max_iteracoes de ferramentas por resposta, max_tokens da saída da conversa, max_tokens_classificador da saída dos classificadores (com raciocínio ligado o JSON divide o espaço com ele), mensagens de histórico, mensagens que o classificador lê, esforço (output_config.effort) da conversa e dos classificadores.'),
   ('agente_textos_motor',
-   '{"resumo_ia_fora_do_ar": "IA fora do ar, responder a família", "linha_midia": "[a família enviou {midia} com a legenda: {legenda}; a equipe já foi avisada]", "nomes_midia": {"imagem": "uma foto", "video": "um vídeo", "documento": "um documento", "padrao": "um arquivo"}, "prefixo_equipe": "[Mensagem enviada pela equipe humana da Kraamzorg] ", "grupo_reserva_jid": "", "grupo_reserva_texto": "[NÃO REGISTRADO NO SISTEMA] Possível alerta de saúde · {telefone} · \"{texto_familia}\"", "contexto_titulo": "Contexto desta conversa agora (informação do sistema, não é fala da família):", "contexto_remissao": "({variavel}, no bloco \"Contexto desta conversa\")", "historico_anterior_titulo": "Mensagens da Kraamzorg que vêm antes do histórico abaixo (a família está respondendo a elas):", "instrucao_apos_saude": "A coordenação já foi acionada. Não faça mais nada nesta conversa e responda apenas [SILENCIO]."}',
-   '[R7] Textos internos do motor nativo (nunca vão à família, exceto onde a mensagem_modelo manda): resumo da transferência quando o modelo cai, linha da mídia com legenda que vai ao modelo ({midia}, {legenda}), o prefixo que marca no histórico do modelo a fala da equipe humana (prefixo_equipe), o aviso ao grupo de reserva quando o registro da transferência falha em saúde ou perda ({telefone}, {texto_familia}), e as frases de instrução que o motor acrescenta ao modelo: contexto_titulo (cabeçalho do bloco de contexto), contexto_remissao (no lugar de cada variável do prompt de sistema, que muda a cada mensagem e por isso vai ao bloco de contexto; {variavel}), historico_anterior_titulo (falas da Kraamzorg que antecedem o histórico) e instrucao_apos_saude (resposta de ferramenta depois que a saúde foi acionada). grupo_reserva_jid fica vazio até a Kraamzorg informar o grupo. Mudança passa pela mesma aprovação dos prompts.')
+   '{"resumo_ia_fora_do_ar": "IA fora do ar, responder a família", "linha_midia": "[a família enviou {midia} com a legenda: {legenda}; a equipe já foi avisada]", "nomes_midia": {"imagem": "uma foto", "video": "um vídeo", "documento": "um documento", "padrao": "um arquivo"}, "prefixo_equipe": "[Mensagem enviada pela equipe humana da Kraamzorg] ", "grupo_reserva_jid": "", "grupo_reserva_texto": "[NÃO REGISTRADO NO SISTEMA] Possível alerta de saúde · {telefone} · \"{texto_familia}\"", "contexto_titulo": "Contexto desta conversa agora (informação do sistema, não é fala da família):", "contexto_remissao": "({variavel}, no bloco \"Contexto desta conversa\")", "historico_anterior_titulo": "Mensagens da Kraamzorg que vêm antes do histórico abaixo (a família está respondendo a elas):", "instrucao_apos_saude": "A coordenação já foi acionada. Não faça mais nada nesta conversa e responda apenas [SILENCIO].", "resumo_teto_execucoes": "Volume de mensagens fora do comum nesta conversa. A Isadora parou de responder por enquanto. Ler a conversa e assumir o atendimento"}',
+   '[R7] Textos internos do motor nativo (nunca vão à família, exceto onde a mensagem_modelo manda): resumo da transferência quando o modelo cai, linha da mídia com legenda que vai ao modelo ({midia}, {legenda}), o prefixo que marca no histórico do modelo a fala da equipe humana (prefixo_equipe), o aviso ao grupo de reserva quando o registro da transferência falha em saúde ou perda ({telefone}, {texto_familia}), e as frases de instrução que o motor acrescenta ao modelo: contexto_titulo (cabeçalho do bloco de contexto), contexto_remissao (no lugar de cada variável do prompt de sistema, que muda a cada mensagem e por isso vai ao bloco de contexto; {variavel}), historico_anterior_titulo (falas da Kraamzorg que antecedem o histórico) e instrucao_apos_saude (resposta de ferramenta depois que a saúde foi acionada), e resumo_teto_execucoes (resumo da transferência única quando a conversa passa de agente_teto_execucoes) [confirmar: Leonardo]. grupo_reserva_jid fica vazio até a Kraamzorg informar o grupo: enquanto estiver vazio, um alerta de saúde cujo registro falha não tem para onde avisar (o motor registra log de erro e repete pela varredura); preencher antes de virar agente_motor para nativo. Mudança passa pela mesma aprovação dos prompts.')
 on conflict (chave) do nothing;
 
 -- D-34: a cadência de quatro valores ([1,3,7,14]) fica pronta (seção 2), mas o
@@ -118,9 +126,15 @@ create table agente.execucao_conversa (
   expira_em timestamptz,                    -- nulo = livre
   tentativa_mensagem_id uuid,               -- última mensagem tentada
   tentativas integer not null default 0,    -- tentativas desta mensagem sem sucesso
+  alerta_pendente boolean not null default false,  -- alerta de saúde ou perda ainda sem aviso confirmado à equipe
+  execucoes timestamptz[] not null default '{}',   -- início das execuções das últimas 24 horas (teto de custo)
+  teto_avisado_em timestamptz,              -- a equipe já recebeu a transferência do teto nesta janela
   atualizada_em timestamptz not null default pg_catalog.now()
 );
 comment on table agente.execucao_conversa is '[R7, 11.15] Trava de execução da Isadora por conversa (uma execução por vez), com prazo de expiração em parametro.agente_execucao_expira_segundos. Só as funções do schema agente chegam aqui. Exceção às colunas padrão (PRD 5.2): tabela de controle do agente.';
+comment on column agente.execucao_conversa.alerta_pendente is 'Ligada por agente.marcar_alerta_pendente antes do aviso de um alerta de saúde ou perda; desligada só quando a execução termina bem (liberar_execucao com ok). Enquanto ligada, a varredura retoma a conversa mesmo com saída depois da entrada (o texto de alerta à família).';
+comment on column agente.execucao_conversa.execucoes is 'Início de cada execução reivindicada nas últimas 24 horas, para parametro.agente_teto_execucoes. No pior caso (uma execução a cada agrupamento, o dia todo) são poucos milhares de valores.';
+comment on column agente.execucao_conversa.teto_avisado_em is 'Quando a transferência única do teto foi pedida ao servidor; volta a nulo quando a conversa sai do teto ou a execução falha.';
 comment on column agente.execucao_conversa.tentativas is 'Vezes seguidas em que a mesma mensagem foi reivindicada sem terminar bem; a varredura para em parametro.agente_varredura.tentativas_max.';
 alter table agente.execucao_conversa enable row level security;
 revoke all on agente.execucao_conversa from public, anon, authenticated, service_role, n8n_agente;
@@ -189,6 +203,8 @@ create function privado.agente_entradas_prontas(conversa_id uuid)
   order by m.enviada_em, m.criado_em, m.id
 $$;
 comment on function privado.agente_entradas_prontas(uuid) is '[R7] Mensagens de entrada prontas e ainda não processadas da conversa, dentro de parametro.agente_varredura.janela_horas, em ordem: texto e mídia na hora; áudio depois de transcrito ou de marcado audio_falhou. Sem grant.';
+-- security definer que lê public.mensagem: ninguém executa direto, só as funções do schema agente.
+revoke execute on function privado.agente_entradas_prontas(uuid) from public, anon, authenticated, service_role;
 
 -- --- 4.2 agente.config_motor ------------------------------------------------------
 create function agente.config_motor() returns jsonb
@@ -241,6 +257,14 @@ declare
   v_estado   jsonb;
   v_c        public.conversa;
   v_tentat   integer;
+  v_agora    timestamptz := pg_catalog.clock_timestamp();
+  v_teto     jsonb := coalesce(privado.agente_parametro('agente_teto_execucoes'), '{}'::jsonb);
+  v_por_hora numeric := case when pg_catalog.jsonb_typeof(v_teto -> 'por_hora') = 'number' then (v_teto ->> 'por_hora')::numeric end;
+  v_por_dia  numeric := case when pg_catalog.jsonb_typeof(v_teto -> 'por_dia') = 'number' then (v_teto ->> 'por_dia')::numeric end;
+  v_execs    timestamptz[];
+  v_acima    boolean;
+  v_avisar   boolean;
+  v_texto_alerta_saiu boolean;
 begin
   perform privado.agente_contexto();
 
@@ -294,14 +318,38 @@ begin
   from privado.agente_entradas_prontas(reivindicar_execucao.conversa_id) p;
 
   v_tentat := case when v_exec.tentativa_mensagem_id = v_msg.id then v_exec.tentativas + 1 else 1 end;
+
+  -- Teto de custo (parametro.agente_teto_execucoes): esta execução conta. Acima do teto a
+  -- execução segue reivindicada (o filtro de termos de alerta precisa rodar), com
+  -- acima_do_teto verdadeiro; avisar_teto só vem verdadeiro na primeira vez da janela.
+  select coalesce(pg_catalog.array_agg(t order by t), '{}'::timestamptz[]) || v_agora into v_execs
+  from pg_catalog.unnest(v_exec.execucoes) as t
+  where t > v_agora - interval '24 hours';
+  v_acima := (v_por_hora > 0 and (select pg_catalog.count(*) from pg_catalog.unnest(v_execs) as t
+                                  where t > v_agora - interval '1 hour') > v_por_hora)
+          or (v_por_dia > 0 and pg_catalog.cardinality(v_execs) > v_por_dia);
+  v_acima := coalesce(v_acima, false);
+  v_avisar := v_acima and v_exec.teto_avisado_em is null;
+
+  -- O texto de alerta já foi à família numa tentativa anterior deste alerta? (marca de
+  -- alerta pendente e mensagem do sistema registrada depois da primeira entrada do lote)
+  v_texto_alerta_saiu := v_exec.alerta_pendente and exists (
+    select 1 from public.mensagem s
+    where s.conversa_id = reivindicar_execucao.conversa_id
+      and s.direcao = 'saida' and s.enviado_por = 'sistema'
+      and s.enviada_em >= (select pg_catalog.min(p.enviada_em)
+                           from privado.agente_entradas_prontas(reivindicar_execucao.conversa_id) p));
+
   update agente.execucao_conversa e
      set mensagem_id = v_msg.id,
          lote = v_ids,
-         iniciada_em = pg_catalog.clock_timestamp(),
-         expira_em = pg_catalog.clock_timestamp() + pg_catalog.make_interval(secs => v_expira::double precision),
+         iniciada_em = v_agora,
+         expira_em = v_agora + pg_catalog.make_interval(secs => v_expira::double precision),
          tentativa_mensagem_id = v_msg.id,
          tentativas = v_tentat,
-         atualizada_em = pg_catalog.clock_timestamp()
+         execucoes = v_execs,
+         teto_avisado_em = case when v_acima then coalesce(e.teto_avisado_em, v_agora) end,
+         atualizada_em = v_agora
    where e.conversa_id = reivindicar_execucao.conversa_id;
 
   v_estado := privado.agente_estado_conversa(reivindicar_execucao.conversa_id);
@@ -311,6 +359,10 @@ begin
     'ok', true,
     'reivindicada', true,
     'tentativa', v_tentat,
+    'acima_do_teto', v_acima,
+    'avisar_teto', v_avisar,
+    'alerta_pendente', v_exec.alerta_pendente,
+    'texto_alerta_saiu', v_texto_alerta_saiu,
     'mensagens', coalesce(v_lote, '[]'::jsonb),
     'conversa', pg_catalog.jsonb_build_object(
       'wa_jid', v_c.wa_jid,
@@ -327,7 +379,7 @@ exception
     return privado.agente_erro(sqlstate, sqlerrm);
 end;
 $$;
-comment on function agente.reivindicar_execucao(uuid, uuid, boolean) is '[R7, 11.15] Depois do agrupamento: só a execução da última entrada pronta e não processada segue e segura a trava da conversa (prazo em parametro.agente_execucao_expira_segundos). Devolve {ok, reivindicada, motivo (nao_ultima, nao_pronta, ja_processada ou em_execucao), mensagens (o lote, em ordem: id, wa_message_id, tipo, texto, transcricao, audio_nao_transcrito, carimbo), conversa (wa_jid, lid, telefone, nomes, classificacao, numero_equipe, numero_plantao), agrupamento_segundos}. audio_falhou grava a marca do áudio mesmo sem reivindicar. Chave: conversa_id.';
+comment on function agente.reivindicar_execucao(uuid, uuid, boolean) is '[R7, 11.15] Depois do agrupamento: só a execução da última entrada pronta e não processada segue e segura a trava da conversa (prazo em parametro.agente_execucao_expira_segundos). Devolve {ok, reivindicada, motivo (nao_ultima, nao_pronta, ja_processada ou em_execucao), mensagens (o lote, em ordem: id, wa_message_id, tipo, texto, transcricao, audio_nao_transcrito, carimbo), conversa (wa_jid, lid, telefone, nomes, classificacao, numero_equipe, numero_plantao), agrupamento_segundos, acima_do_teto, avisar_teto, alerta_pendente, texto_alerta_saiu}. alerta_pendente: uma execução anterior decidiu por alerta de saúde ou perda e o aviso à equipe não foi confirmado (o servidor refaz o aviso antes de qualquer outra coisa). acima_do_teto: a conversa passou de parametro.agente_teto_execucoes (por hora ou por dia), o servidor não chama modelo nenhum e só roda o filtro de termos de alerta; avisar_teto vem verdadeiro uma vez por janela (a transferência única). texto_alerta_saiu: há alerta pendente e o texto de alerta já foi registrado depois da primeira entrada do lote (a nova tentativa não reenvia). audio_falhou grava a marca do áudio mesmo sem reivindicar. Chave: conversa_id.';
 grant execute on function agente.reivindicar_execucao(uuid, uuid, boolean) to n8n_agente;
 
 -- --- 4.4 agente.liberar_execucao ---------------------------------------------------
@@ -362,6 +414,10 @@ begin
   update agente.execucao_conversa e
      set mensagem_id = null, lote = '{}', expira_em = null, iniciada_em = null,
          tentativas = case when liberar_execucao.ok then 0 else e.tentativas end,
+         -- terminou bem: o alerta (se havia) foi avisado; falhou: a marca fica para a varredura
+         alerta_pendente = case when liberar_execucao.ok then false else e.alerta_pendente end,
+         -- falhou: a transferência do teto pode não ter saído; a próxima execução pede de novo
+         teto_avisado_em = case when liberar_execucao.ok then e.teto_avisado_em end,
          atualizada_em = pg_catalog.clock_timestamp()
    where e.conversa_id = liberar_execucao.conversa_id;
 
@@ -379,7 +435,7 @@ exception
     return privado.agente_erro(sqlstate, sqlerrm);
 end;
 $$;
-comment on function agente.liberar_execucao(uuid, uuid, boolean) is '[R7, 11.15] Solta a trava da conversa. ok verdadeiro marca o lote como processado; falso solta sem marcar (a varredura tenta de novo, até parametro.agente_varredura.tentativas_max). Devolve {ok, liberada, pendente, mensagem_id}: pendente quando chegou entrada pronta durante a execução (o servidor roda de novo com mensagem_id). Se a trava já expirou e é de outra execução, não mexe em nada.';
+comment on function agente.liberar_execucao(uuid, uuid, boolean) is '[R7, 11.15] Solta a trava da conversa. ok verdadeiro marca o lote como processado; falso solta sem marcar (a varredura tenta de novo, até parametro.agente_varredura.tentativas_max). Devolve {ok, liberada, pendente, mensagem_id}: pendente quando chegou entrada pronta durante a execução (o servidor roda de novo com mensagem_id). ok verdadeiro também desliga o alerta pendente; falso mantém (a varredura retoma) e zera o aviso do teto. Se a trava já expirou e é de outra execução, não mexe em nada.';
 grant execute on function agente.liberar_execucao(uuid, uuid, boolean) to n8n_agente;
 
 -- --- 4.5 agente.conversas_sem_resposta -------------------------------------------
@@ -424,8 +480,12 @@ begin
   from (
     select c.*
     from candidatas c
-    where not exists (select 1 from public.mensagem s
-                      where s.conversa_id = c.conversa_id and s.direcao = 'saida' and s.enviada_em > c.enviada_em)
+    where (not exists (select 1 from public.mensagem s
+                       where s.conversa_id = c.conversa_id and s.direcao = 'saida' and s.enviada_em > c.enviada_em)
+           -- alerta de saúde sem aviso confirmado: a saída depois da entrada é o texto de
+           -- alerta à família, e a equipe ainda precisa ser avisada
+           or exists (select 1 from agente.execucao_conversa e
+                      where e.conversa_id = c.conversa_id and e.alerta_pendente))
       and not exists (select 1 from agente.execucao_conversa e
                       where e.conversa_id = c.conversa_id and e.expira_em is not null and e.expira_em > pg_catalog.clock_timestamp())
       and not exists (select 1 from agente.execucao_conversa e
@@ -440,7 +500,7 @@ exception
     return privado.agente_erro(sqlstate, sqlerrm);
 end;
 $$;
-comment on function agente.conversas_sem_resposta() is '[R7, 11.15] Para a varredura: conversas cuja última entrada (texto, mídia ou áudio) tem mais de parametro.agente_varredura.minutos_sem_resposta, dentro de janela_horas, sem saída depois dela, sem trava viva e com tentativas sobrando. Devolve {ok, itens: [{conversa_id, mensagem_id, tipo, wa_message_id, audio_falhou}]}. Nunca devolve texto de mensagem.';
+comment on function agente.conversas_sem_resposta() is '[R7, 11.15] Para a varredura: conversas cuja última entrada (texto, mídia ou áudio) tem mais de parametro.agente_varredura.minutos_sem_resposta, dentro de janela_horas, sem saída depois dela (salvo alerta pendente em execucao_conversa: o alerta cujo aviso à equipe não saiu volta mesmo com o texto de alerta já enviado), sem trava viva e com tentativas sobrando. Devolve {ok, itens: [{conversa_id, mensagem_id, tipo, wa_message_id, audio_falhou}]}. Nunca devolve texto de mensagem.';
 grant execute on function agente.conversas_sem_resposta() to n8n_agente;
 
 -- --- 4.6 agente.base_conhecimento_completa ----------------------------------------
@@ -476,3 +536,36 @@ end;
 $$;
 comment on function agente.base_conhecimento_completa() is '[R7, D-31] A base de conhecimento aprovada inteira, sem embedding, para o prompt do motor nativo: os mesmos documentos do fluxo de ingestão (itens aprovados, um por plano vigente sem valor, um por praça ativa), em ordem estável. Devolve {ok, versao, itens: [{tipo, titulo, texto, pagina_pdf}]}; versao é o md5 do conteúdo (muda só quando a base muda).';
 grant execute on function agente.base_conhecimento_completa() to n8n_agente;
+
+
+-- --- 4.7 agente.marcar_alerta_pendente ---------------------------------------------
+-- [revisão de segurança] Chamada pelo servidor assim que o filtro de saúde (ou a
+-- ferramenta acionar_equipe_saude) decide por alerta, ANTES do texto à família e do
+-- registro da transferência. Se o aviso à equipe não sair (registro falhou e grupo de
+-- reserva sem resposta), a execução termina com ok falso, a marca fica e a varredura
+-- retoma a conversa mesmo com o texto de alerta já enviado. A marca precisa ser gravada
+-- antes: quando o registro falha porque o banco caiu, não há como gravar depois.
+create function agente.marcar_alerta_pendente(conversa_id uuid) returns jsonb
+  language plpgsql
+  volatile
+  security definer
+  set search_path = ''
+  as $$
+#variable_conflict use_column
+declare
+  v_n integer;
+begin
+  perform privado.agente_contexto();
+  update agente.execucao_conversa e
+     set alerta_pendente = true, atualizada_em = pg_catalog.clock_timestamp()
+   where e.conversa_id = marcar_alerta_pendente.conversa_id;
+  get diagnostics v_n = row_count;
+  return pg_catalog.jsonb_build_object('ok', v_n > 0);
+exception
+  when others then
+    return privado.agente_erro(sqlstate, sqlerrm);
+end;
+$$;
+comment on function agente.marcar_alerta_pendente(uuid) is '[R7, revisão de segurança] Liga execucao_conversa.alerta_pendente da conversa: há um alerta de saúde ou de perda cujo aviso à equipe ainda não foi confirmado. Só liberar_execucao com ok verdadeiro desliga. Devolve {ok}. Chave: conversa_id.';
+revoke execute on function agente.marcar_alerta_pendente(uuid) from public, anon, authenticated, service_role;
+grant execute on function agente.marcar_alerta_pendente(uuid) to n8n_agente;

@@ -87,6 +87,7 @@ export {
   montarRetorno,
 } from "../../../n8n/src/code/estado-handoff.js";
 export { DESCRICOES } from "../../../n8n/src/lib/descricoes-ferramentas.mjs";
+export { conferirEmails } from "../../../n8n/src/code/agenda.js";
 export { extrairPrompt } from "../../../n8n/src/lib/prompts.mjs";
 
 // O JavaScript do n8n declara os padrões como `null`, e o TypeScript os infere assim.

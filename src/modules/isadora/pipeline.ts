@@ -48,7 +48,7 @@ import {
   validarRespostaDoAgente,
 } from "./regras";
 import type { ResultadoEnvio } from "./contratos";
-import type { DepMotor, TurnoDoHistorico } from "./tipos";
+import type { DepMotor, ResultadoEstruturado, TurnoDoHistorico } from "./tipos";
 
 /**
  * [v4.9] Uma execução da Isadora para uma conversa (PRD 11.15, 19.4), na MESMA
@@ -70,6 +70,29 @@ import type { DepMotor, TurnoDoHistorico } from "./tipos";
  * toda chamada ao banco é o `conversa_id` que o banco devolveu; o jid só serve para
  * enviar. Nada aqui lança para o chamador: falha vira "IA fora do ar" (transferência
  * para a equipe), nunca silêncio.
+ *
+ * [revisão de segurança] Alerta de saúde nunca termina "bem" sem aviso à equipe:
+ * - antes do texto à família e do registro, `agente.marcar_alerta_pendente` liga a
+ *   marca da conversa (precisa ser antes: se o banco cair no registro, não há como
+ *   gravar depois);
+ * - se o registro da transferência falhar e o grupo de reserva não receber o aviso,
+ *   a execução lança `AlertaSemAviso`: a trava solta com `ok=false`, a marca fica e a
+ *   varredura retoma a conversa mesmo com o texto de alerta já enviado;
+ * - a nova tentativa sabe pelo banco (`reivindicar_execucao`): `alerta_pendente`
+ *   refaz o aviso antes de qualquer outra coisa, mesmo que o filtro não acuse de novo
+ *   (o alerta pode ter vindo da ferramenta `acionar_equipe_saude`), e
+ *   `texto_alerta_saiu` (mensagem do sistema já registrada depois da entrada) impede
+ *   reenviar o texto de alerta. Se o texto saiu e o registro da mensagem também
+ *   falhou, ele pode sair de novo: texto de alerta repetido é preferível a nenhum;
+ * - a marca só desliga quando a execução termina bem (`liberar_execucao` com ok).
+ *
+ * [revisão de segurança] Teto de custo (`parametro.agente_teto_execucoes`): acima do
+ * teto (`acima_do_teto` na reivindicação) nenhum modelo é chamado. O filtro de termos
+ * de alerta (banco) continua rodando e o caminho de alerta segue inteiro (texto fixo
+ * e aviso à equipe não dependem de modelo); o classificador de mensagem não roda,
+ * então alerta sem termo da lista não é pego ali, e é por isso que a equipe recebe
+ * uma transferência única (`avisar_teto`) para ler a conversa. Depois, silêncio até a
+ * janela passar.
  */
 
 type Estado = Record<string, any>;
@@ -100,6 +123,14 @@ export interface ReivindicacaoDoBanco {
   agrupamento_segundos?: number | null;
   /** Vezes seguidas em que esta mensagem foi reivindicada (1 na primeira). */
   tentativa?: number;
+  /** A conversa passou de `parametro.agente_teto_execucoes`: nenhum modelo é chamado. */
+  acima_do_teto?: boolean;
+  /** Primeira execução acima do teto nesta janela: a transferência única à equipe. */
+  avisar_teto?: boolean;
+  /** Execução anterior decidiu por alerta e o aviso à equipe não foi confirmado. */
+  alerta_pendente?: boolean;
+  /** O texto de alerta já foi registrado depois da entrada: não reenviar. */
+  texto_alerta_saiu?: boolean;
 }
 
 export interface EntradaDoProcessamento {
@@ -133,6 +164,26 @@ class EnvioNaoSaiu extends Error {
   }
 }
 
+/**
+ * Alerta de saúde ou de perda cujo aviso à equipe não saiu (registro falhou e o grupo
+ * de reserva não recebeu). A execução termina com `ok=false`; a marca de alerta
+ * pendente fica no banco e a varredura repete.
+ */
+class AlertaSemAviso extends Error {
+  constructor() {
+    super("alerta_sem_aviso");
+    this.name = "AlertaSemAviso";
+  }
+}
+
+/** A transferência única do teto de execuções não foi registrada: a próxima execução pede de novo. */
+class TetoSemAviso extends Error {
+  constructor() {
+    super("teto_sem_aviso");
+    this.name = "TetoSemAviso";
+  }
+}
+
 function entradaDoHandoff(estado: Estado, conversaId: string) {
   return {
     ...estado.fluxo2,
@@ -160,9 +211,40 @@ async function transferir(
       motivo: null,
       acao: null,
       usar_grupo_reserva: false,
+      reserva_avisada: false,
       rodou: false,
     };
   }
+}
+
+/**
+ * Caminho de alerta (nó 20), com a garantia de aviso: registro da transferência ou,
+ * na falta dele, o grupo de reserva. Sem nenhum dos dois, lança `AlertaSemAviso`.
+ * `enviarTexto` falso: o texto de alerta já foi à família numa tentativa anterior.
+ */
+async function avisarAlerta(
+  dep: DepMotor,
+  estado: Estado,
+  conversaId: string,
+  enviarTexto: boolean,
+): Promise<void> {
+  // Antes de tudo: se o aviso não sair, a varredura precisa saber que há alerta aqui.
+  await chamarNo(dep.banco, "marcar_alerta_pendente", [conversaId]);
+  let preparado = prepararAlerta(estado) as Estado;
+  if (!enviarTexto) {
+    preparado = { ...preparado, fluxo2: { ...preparado.fluxo2, enviar_texto: false } };
+  }
+  const retorno = await transferir(dep, preparado, conversaId);
+  let avisada = retorno.rodou || retorno.reserva_avisada;
+  // O handoff lançou antes de chegar à reserva: o aviso de reserva sai daqui.
+  if (!avisada && !retorno.usar_grupo_reserva) avisada = await avisarGrupoDeReserva(dep, preparado);
+  dep.log("alerta", {
+    conversa_id: conversaId,
+    origem: estado.origem_alerta ?? "alerta_pendente",
+    ok: retorno.ok,
+    avisada,
+  });
+  if (!avisada) throw new AlertaSemAviso();
 }
 
 /** Texto aprovado do sistema (mídia sem legenda, não lead, áudio): `pode_enviar` e envio. */
@@ -214,15 +296,17 @@ async function iaForaDoAr(
   estado: Estado,
   conversaId: string,
   falha: string,
-): Promise<void> {
+  resumo: string = dep.config.textos.resumoIaForaDoAr,
+): Promise<boolean> {
   dep.log("ia_fora_do_ar", { conversa_id: conversaId, falha });
   const preparado = prepararIaForaDoAr(
     { ...estado, falha_agente: falha },
-    { resumo: dep.config.textos.resumoIaForaDoAr },
+    { resumo },
   );
   const retorno = await transferir(dep, preparado, conversaId);
   const lido = lerRetornoFluxo2(preparado, retorno, { reserva: "se_nao_registrou" });
   if (lido.usar_grupo_reserva === true) await avisarGrupoDeReserva(dep, lido);
+  return retorno.ok;
 }
 
 function turnosDoHistorico(
@@ -333,12 +417,17 @@ async function executarReivindicada(
     mensagem: estado.mensagem_texto,
     modo: estado.modo_classificador,
   });
-  const classificado = await dep.ia.estruturado({
-    prompt: promptMensagem,
-    esquema: ESQUEMA_CLASSIFICAR_MENSAGEM,
-    esforco: config.modelo.esforcoClassificador,
-    maxTokens: config.modelo.maxTokensClassificador,
-  });
+  // Acima do teto de execuções nenhum modelo é chamado: vale só o filtro de termos
+  // (a leitura trata o classificador ausente como falha e nunca rebaixa os termos).
+  const acimaDoTeto = reivindicacao.acima_do_teto === true;
+  const classificado: ResultadoEstruturado = acimaDoTeto
+    ? { ok: false, motivo: "falha", erro: "teto_execucoes" }
+    : await dep.ia.estruturado({
+        prompt: promptMensagem,
+        esquema: ESQUEMA_CLASSIFICAR_MENSAGEM,
+        esforco: config.modelo.esforcoClassificador,
+        maxTokens: config.modelo.maxTokensClassificador,
+      });
   // Falha ou recusa nunca rebaixa o que o filtro de termos já decidiu: a leitura
   // trata a saída ausente como `classificador_falhou`.
   estado = aplicarClassificacaoMensagem(
@@ -348,11 +437,31 @@ async function executarReivindicada(
       : respostaDeModelo(null, classificado.erro ?? classificado.motivo),
   );
 
-  if (estado.tem_alerta === true) {
-    // Caminho de Alerta: depois dele a execução termina, em todos os modos.
-    estado = prepararAlerta(estado);
-    const retorno = await transferir(dep, estado, conversaId);
-    dep.log("alerta", { conversa_id: conversaId, origem: estado.origem_alerta, ok: retorno.ok });
+  if (estado.tem_alerta === true || reivindicacao.alerta_pendente === true) {
+    // Caminho de Alerta: depois dele a execução termina, em todos os modos. Alerta
+    // pendente de uma tentativa anterior entra aqui mesmo sem o filtro acusar de novo
+    // (veio da ferramenta de saúde): só o aviso à equipe, sem texto novo à família.
+    await avisarAlerta(
+      dep,
+      estado,
+      conversaId,
+      estado.tem_alerta === true && reivindicacao.texto_alerta_saiu !== true,
+    );
+    return;
+  }
+  if (acimaDoTeto) {
+    // Teto de custo: uma única transferência por janela e silêncio.
+    dep.log("teto_execucoes", { nivel: "erro", conversa_id: conversaId, avisar: reivindicacao.avisar_teto === true });
+    if (reivindicacao.avisar_teto === true) {
+      const registrou = await iaForaDoAr(
+        dep,
+        estado,
+        conversaId,
+        "teto_execucoes",
+        config.textos.resumoTetoExecucoes,
+      );
+      if (!registrou) throw new TetoSemAviso();
+    }
     return;
   }
   if (!classificado.ok && classificado.motivo === "recusa") {
@@ -473,6 +582,7 @@ async function executarReivindicada(
     nome: estado.nome_whatsapp ?? "",
     textoFamilia: estado.texto_agrupado,
     modo: estado.modo_banco ?? estado.modo ?? "",
+    textoAlertaJaSaiu: reivindicacao.texto_alerta_saiu === true,
     ativacao: {
       alerta_internacao_ativo: estado.ativacao?.alerta_internacao_ativo === true,
       alerta_emocional_ativo: estado.ativacao?.alerta_emocional_ativo === true,
@@ -490,6 +600,9 @@ async function executarReivindicada(
     maxTokens: config.modelo.maxTokens,
     esforco: config.modelo.esforco,
   });
+
+  // A ferramenta de saúde foi chamada e a equipe não foi avisada: mesma regra do filtro.
+  if (registro.saudeSemAviso) throw new AlertaSemAviso();
 
   // --- Nó 27: IA decidiu responder? (a leitura é a do n8n, com os passos das ferramentas) ---
   estado = lerSaidaAgente(
@@ -661,8 +774,11 @@ export async function processarConversa(
     } catch (erro) {
       ok = false;
       dep.log("execucao_falhou", {
+        // alerta de saúde sem aviso à equipe é o que o monitoramento precisa ver
+        ...(erro instanceof AlertaSemAviso ? { nivel: "erro" } : {}),
         conversa_id: conversaId,
         erro: erro instanceof Error ? erro.name : "erro",
+        tentativa: reivindicacao.tentativa ?? 1,
       });
       // Envio que não saiu: tenta de novo (varredura) e só avisa a equipe na última
       // tentativa, porque a transferência pausa a Isadora e travaria a nova tentativa.

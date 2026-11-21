@@ -18,13 +18,17 @@
 --   4. privado.chamar_rota_agente e os jobs do pg_cron: nada sai com
 --      agente_motor = n8n; com nativo, URL e segredo, uma chamada com o
 --      segredo no cabeçalho; nenhum papel além do dono executa a função.
+--   5. Revisão de segurança: o parâmetro dos depoimentos tem o prefixo
+--      restrito agente_; agente.marcar_envio_proativo grava o marco de envio e
+--      a reserva que expira com ele não volta a ser devida (vira falha e
+--      tarefa do comercial), na execução e na consulta à equipe.
 --
 -- Só dado sintético, criado aqui e desfeito no rollback.
 -- =============================================================================
 
 begin;
 
-select plan(114);
+select plan(136);
 
 -- -----------------------------------------------------------------------------
 -- 0. Preparação
@@ -40,7 +44,7 @@ insert into parametro (chave, valor) values
   ('agente_cadencia_dias', '[1,3,7,14]'),
   ('agente_cadencia_max_toques', '4'),
   ('agente_retorno_longo_prazo_semanas', '26'),
-  ('depoimentos_aprovados', '[]')
+  ('agente_depoimentos_aprovados', '[]')
 on conflict (chave) do update set valor = excluded.valor;
 
 update automacao set ativa = true where id in ('followup_d1', 'followup_d3_d14');
@@ -141,7 +145,11 @@ update parametro set valor = '[1,3,7,14]' where chave = 'agente_cadencia_dias';
 update parametro set valor = '[0.2,3,7,14]' where chave = 'agente_cadencia_dias';
 select is((privado.agente_cadencia())[1], 1::numeric, 'o primeiro retorno nunca é menor que um dia');
 update parametro set valor = '[1,3,7,14]' where chave = 'agente_cadencia_dias';
-select is(jsonb_array_length(valor), 0, 'depoimentos_aprovados: lista vazia no repositório') from parametro where chave = 'depoimentos_aprovados';
+select is(jsonb_array_length(valor), 0, 'agente_depoimentos_aprovados: lista vazia no repositório') from parametro where chave = 'agente_depoimentos_aprovados';
+select ok((select restrito from parametro where chave = 'agente_depoimentos_aprovados'),
+  'agente_depoimentos_aprovados é restrito (prefixo agente_: só a diretoria edita)');
+select is((select count(*)::integer from parametro where chave = 'depoimentos_aprovados'), 0,
+  'não existe mais o parâmetro sem prefixo (depoimentos_aprovados), que o app podia editar');
 select ok((select valor -> 'palavras_evitadas' ? 'aguardo seu contato' from parametro where chave = 'validador_listas'),
   'validador_listas: "aguardo seu contato" é palavra evitada');
 select ok((select valor -> 'termos_quantidade_vagas' ? 'poucas' from parametro where chave = 'validador_listas'),
@@ -203,7 +211,7 @@ select is((select count(*)::integer from automacao_execucao where familia_id = t
 -- -----------------------------------------------------------------------------
 
 -- família 2: o depoimento está aprovado, mas o texto do v4 da prova social ainda é rascunho: vale o de antes
-update parametro set valor = '["Texto de teste de uma cliente fictícia."]' where chave = 'depoimentos_aprovados';
+update parametro set valor = '["Texto de teste de uma cliente fictícia."]' where chave = 'agente_depoimentos_aprovados';
 insert into t_r select 'b1', testes.p94_item(2);
 select is(testes.p94_enviar((select r from t_r where chave = 'b1'), 'Oi! Conseguiu dar uma olhada nos planos?') ->> 'status', 'executada', 'família 2: etapa 1 enviada');
 insert into t_r select 'b2', testes.p94_item(2);
@@ -224,7 +232,7 @@ select ok((select r ->> 'texto_base' from t_r where chave = 'c2') like '%"Texto 
 select is((select r ->> 'motivo' from t_r where chave = 'c2'), 'prova_social', 'motivo: prova social');
 
 -- sem nenhum depoimento: volta ao outro motivo (família 6, sem DPP, etapa 2)
-update parametro set valor = '[]' where chave = 'depoimentos_aprovados';
+update parametro set valor = '[]' where chave = 'agente_depoimentos_aprovados';
 insert into t_r select 'd1', testes.p94_item(6);
 select is(testes.p94_enviar((select r from t_r where chave = 'd1'), 'Oi! Conseguiu dar uma olhada nos planos?') ->> 'status', 'executada', 'família 6: etapa 1 enviada');
 insert into t_r select 'd2', testes.p94_item(6);
@@ -340,6 +348,71 @@ select ok((select exists (select 1 from jsonb_array_elements(r -> 'itens') i whe
            from t_r where chave = 'l4'), 'reserva presa há 30 minutos volta a ser devida');
 select ok((select not exists (select 1 from jsonb_array_elements(r -> 'itens') i where i ->> 'conversa_id' = testes.p94_conv(10)::text)
            from t_r where chave = 'l4'), 'reserva de 5 minutos continua reservada (a rodada pode estar rodando)');
+
+-- [revisão de segurança] marco de envio: a reserva que expira depois de o envio começar não volta
+select ok(has_function_privilege('n8n_agente', 'agente.marcar_envio_proativo(uuid, uuid, boolean)', 'execute')
+          and not has_function_privilege('authenticated', 'agente.marcar_envio_proativo(uuid, uuid, boolean)', 'execute')
+          and not has_function_privilege('anon', 'agente.marcar_envio_proativo(uuid, uuid, boolean)', 'execute'),
+  'marcar_envio_proativo: só o papel do agente executa');
+select is(agente.marcar_envio_proativo(gen_random_uuid(), null) ->> 'ok', 'false', 'marco de envio: execução que não existe devolve ok falso (o app não envia)');
+select is(agente.marcar_envio_proativo((select e.id from automacao_execucao e where e.familia_id = testes.p94_fam(9) and e.automacao_id = 'followup_d1'), null) ->> 'ok',
+  'true', 'marco de envio: execução reservada aceita o marco');
+select ok((select (e.payload ->> 'enviando_em')::timestamptz >= (e.payload ->> 'reservada_em')::timestamptz
+             from automacao_execucao e where e.familia_id = testes.p94_fam(9) and e.automacao_id = 'followup_d1'),
+  'marco de envio: enviando_em fica no payload, depois da reserva');
+-- família 9: a função do app morreu entre o envio e o registro (reserva e marco de 30 minutos atrás)
+update automacao_execucao set payload = payload || jsonb_build_object('reservada_em', now() - interval '30 minutes', 'enviando_em', now() - interval '29 minutes')
+ where familia_id = testes.p94_fam(9) and automacao_id = 'followup_d1';
+-- família 10: reserva presa de 30 minutos, com um marco velho de uma tentativa anterior (o envio daquela vez falhou e foi registrado)
+update automacao_execucao set payload = payload || jsonb_build_object('reservada_em', now() - interval '30 minutes', 'enviando_em', now() - interval '2 hours')
+ where familia_id = testes.p94_fam(10) and automacao_id = 'followup_d1';
+insert into t_r select 'l5', agente.followups_devidos();
+select is((select e.status::text from automacao_execucao e where e.familia_id = testes.p94_fam(9) and e.automacao_id = 'followup_d1'), 'falhou',
+  'reserva expirada com marco de envio: a execução vira falhou, não volta a agendada');
+select is((select e.erro from automacao_execucao e where e.familia_id = testes.p94_fam(9) and e.automacao_id = 'followup_d1'), 'envio_sem_registro',
+  'reserva expirada com marco de envio: erro envio_sem_registro');
+select ok((select not exists (select 1 from jsonb_array_elements(r -> 'itens') i where i ->> 'conversa_id' = testes.p94_conv(9)::text)
+           from t_r where chave = 'l5'), 'reserva expirada com marco de envio: nunca é reenviada');
+select is((select count(*)::integer from tarefa t where t.familia_id = testes.p94_fam(9) and t.titulo = 'followup_d1_envio_sem_registro'
+             and t.tipo = 'followup_comercial' and t.papel_responsavel = 'comercial' and t.prioridade = 'alta'
+             and t.payload ->> 'conversa_id' = testes.p94_conv(9)::text), 1,
+  'reserva expirada com marco de envio: nasce uma tarefa de prioridade alta para o comercial conferir a conversa');
+select ok((select exists (select 1 from jsonb_array_elements(r -> 'itens') i where i ->> 'conversa_id' = testes.p94_conv(10)::text)
+           from t_r where chave = 'l5'), 'marco de uma tentativa anterior (antes da reserva atual) não segura: a reserva presa volta a ser devida');
+insert into t_r select 'l6', agente.followups_devidos();
+select is((select count(*)::integer from tarefa t where t.familia_id = testes.p94_fam(9) and t.titulo = 'followup_d1_envio_sem_registro'), 1,
+  'a tarefa do envio sem registro nasce uma vez só');
+select is(agente.marcar_envio_proativo((select e.id from automacao_execucao e where e.familia_id = testes.p94_fam(9) and e.automacao_id = 'followup_d1'), null) ->> 'ok',
+  'false', 'marco de envio: execução que já não está reservada devolve ok falso');
+
+-- o mesmo na consulta à equipe (devolutiva): o marco é reservada_em = infinity
+insert into consulta_equipe (id, conversa_id, familia_id, tipo, pergunta, resposta, status, respondida_em, reservada_em)
+values ('e9400000-0000-4000-8000-000000000001', testes.p94_conv(9), testes.p94_fam(9), 'area', 'Pergunta de teste do marco de envio',
+        'Resposta de teste da equipe.', 'respondida', now(), now());
+select is(agente.marcar_envio_proativo(null, 'e9400000-0000-4000-8000-000000000001') ->> 'ok', 'true', 'marco de envio: consulta reservada aceita o marco');
+select is((select q.reservada_em from consulta_equipe q where q.id = 'e9400000-0000-4000-8000-000000000001'), 'infinity'::timestamptz,
+  'marco de envio na consulta: reservada_em = infinity (a 0028 nunca serve de novo)');
+select is(agente.marcar_envio_proativo(null, 'e9400000-0000-4000-8000-000000000001', false) ->> 'ok', 'true', 'marco de envio: desfazer (o envio não saiu)');
+select ok((select q.reservada_em < 'infinity'::timestamptz from consulta_equipe q where q.id = 'e9400000-0000-4000-8000-000000000001'),
+  'marco desfeito: a consulta volta à reserva comum e o banco a serve de novo depois da espera');
+select agente.marcar_envio_proativo(null, 'e9400000-0000-4000-8000-000000000001');
+select privado.liberar_reservas_proativos();
+select is((select count(*)::integer from tarefa t where t.titulo = 'devolutiva_envio_sem_registro'), 0,
+  'consulta com marco recente: ainda pode estar em envio, nenhuma tarefa');
+-- o marco envelhece sem registro (a função morreu): atualizado_em é o instante do marco
+set local session_replication_role = replica;
+update consulta_equipe set atualizado_em = now() - interval '30 minutes' where id = 'e9400000-0000-4000-8000-000000000001';
+set local session_replication_role = origin;
+select privado.liberar_reservas_proativos();
+select privado.liberar_reservas_proativos();
+select is((select count(*)::integer from tarefa t where t.titulo = 'devolutiva_envio_sem_registro' and t.prioridade = 'alta'
+             and t.papel_responsavel = 'comercial' and t.payload ->> 'consulta_id' = 'e9400000-0000-4000-8000-000000000001'), 1,
+  'consulta com marco de envio e sem registro: uma tarefa só, de prioridade alta, para o comercial');
+select is((select q.reservada_em from consulta_equipe q where q.id = 'e9400000-0000-4000-8000-000000000001'), 'infinity'::timestamptz,
+  'consulta com marco de envio e sem registro: continua fora da fila (nunca reenvia sozinha)');
+select is(agente.fechar_consulta('e9400000-0000-4000-8000-000000000001', 'devolvida', null) ->> 'ok', 'true',
+  'a equipe (ou um registro tardio) ainda consegue fechar a consulta');
+select is(agente.marcar_envio_proativo(null, 'e9400000-0000-4000-8000-000000000001') ->> 'ok', 'false', 'marco de envio: consulta já devolvida devolve ok falso');
 
 
 -- -----------------------------------------------------------------------------

@@ -28,6 +28,7 @@ const DO_BANCO = {
     contexto_remissao: '({variavel}, no bloco "Contexto desta conversa")',
     historico_anterior_titulo: "Mensagens da Kraamzorg que vêm antes do histórico abaixo (a família está respondendo a elas):",
     instrucao_apos_saude: "A coordenação já foi acionada. Não faça mais nada nesta conversa e responda apenas [SILENCIO].",
+    resumo_teto_execucoes: "Volume de mensagens fora do comum nesta conversa. A Isadora parou de responder por enquanto. Ler a conversa e assumir o atendimento",
   },
   varredura: { lote: 20, janela_horas: 24, tentativas_max: 3, minutos_sem_resposta: 5 },
   agrupamento_segundos: 20,

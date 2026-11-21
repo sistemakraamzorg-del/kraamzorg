@@ -10,6 +10,7 @@ import { lerPodeEnviar } from "../../../../n8n/src/code/envio-sistema.js";
 import { conferirTextoProativo } from "./conferencias";
 import { comoRespostaDoModelo, preencherPrompt } from "./gerar";
 import {
+  marcarEnvio,
   novoResumo,
   semTempo,
   texto,
@@ -60,6 +61,16 @@ async function percorrer(deps: DepsProativos, item: Estado): Promise<Estado> {
   estado = lerPodeEnviar(estado, { resultado: pode }) as Estado;
   if (estado.pode_enviar !== true) return estado;
 
+  // Marco de envio antes de a mensagem sair (lembrete e falta: a execução; devolutiva e
+  // horário: a consulta). Reserva que expirar com o marco não é reenviada.
+  const alvo =
+    estado.registrar === "consulta"
+      ? { consultaId: texto(estado.consulta_id) }
+      : { execucaoId: texto(estado.execucao_id) };
+  if (!(await marcarEnvio(deps, alvo))) {
+    return { ...estado, envio_saiu: false, motivo_sem_envio: "marco_de_envio_falhou" };
+  }
+
   const jid = texto(estado.wa_jid);
   const enviados = await deps.enviar({
     conversaId,
@@ -70,7 +81,11 @@ async function percorrer(deps: DepsProativos, item: Estado): Promise<Estado> {
     // registrar_lembrete, registrar_followup e fechar_consulta gravam a linha em `mensagem`.
     registrarMensagem: false,
   });
-  return { ...estado, envio_saiu: enviados.some((e) => e.ok) };
+  const saiu = enviados.some((e) => e.ok);
+  // Consulta cujo envio comprovadamente não saiu: desfaz o marco, e o banco a serve de
+  // novo depois da espera. (Se o envio lançou, não se sabe: o marco fica e vira tarefa.)
+  if (!saiu && alvo.consultaId) await marcarEnvio(deps, alvo, false);
+  return { ...estado, envio_saiu: saiu };
 }
 
 async function registrar(deps: DepsProativos, fechado: Estado): Promise<void> {

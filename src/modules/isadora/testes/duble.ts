@@ -58,6 +58,7 @@ export const CONFIG: ConfigMotor = {
     contextoRemissao: '({variavel}, no bloco "Contexto desta conversa")',
     historicoAnteriorTitulo: "Mensagens da Kraamzorg que vêm antes do histórico abaixo (a família está respondendo a elas):",
     instrucaoAposSaude: "A coordenação já foi acionada. Não faça mais nada nesta conversa e responda apenas [SILENCIO].",
+    resumoTetoExecucoes: "Volume de mensagens fora do comum nesta conversa. A Isadora parou de responder por enquanto. Ler a conversa e assumir o atendimento",
   },
 };
 
@@ -133,6 +134,8 @@ export function mensagem(texto: string, extra: Partial<MensagemDoLote> = {}): Me
 
 export interface OpcoesDoBanco {
   reivindicacao?: any;
+  /** Campos a mais na reivindicação padrão (acima_do_teto, alerta_pendente...). */
+  reivindicacaoExtra?: Record<string, unknown>;
   tentativa?: number;
   lote?: MensagemDoLote[];
   classificacao?: string | null;
@@ -179,6 +182,7 @@ export function criarBancoFalso(
           numero_plantao: false,
         },
         agrupamento_segundos: 20,
+        ...opcoes.reivindicacaoExtra,
       },
     liberar_execucao: () => opcoes.liberacao ?? { ok: true, liberada: true, pendente: false, mensagem_id: null },
     pode_responder: () =>

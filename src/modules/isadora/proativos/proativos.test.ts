@@ -628,6 +628,95 @@ describe("envios da agenda", () => {
   });
 });
 
+describe("revisão de segurança: marco de envio antes de cada mensagem proativa", () => {
+  const devolutiva = { tipo: "devolutiva", consulta_id: "k1", conversa_id: "c1", wa_jid: JID, nome: "Carla", resposta: "Atendemos o bairro da família." };
+  const falta = { tipo: "falta", execucao_id: "x2", conversa_id: "c1", wa_jid: JID, nome: "Carla", texto_base: "Imagino que tenha surgido algum imprevisto, acontece. Quer que eu veja um novo horário com a Edilaine?" };
+  const textoFalta = "Imagino que tenha surgido um imprevisto, acontece. Quer que eu veja um novo horário com a Edilaine?";
+
+  it("cadência: o marco é gravado antes do envio", async () => {
+    let marcadoAntes = false;
+    const t = criarDeps({
+      banco: { followups_devidos: () => devidos([itemFollowup()]) },
+      enviar: async () => {
+        marcadoAntes = t.chamadasDe("marcar_envio_proativo").length === 1;
+        return [{ ok: true, messageId: "m1" }];
+      },
+    });
+    await processarFollowups(t.deps);
+    expect(marcadoAntes).toBe(true);
+    expect(t.chamadasDe("marcar_envio_proativo")[0]!.args).toEqual(["e1", null, true]);
+  });
+
+  it.each([
+    ["o banco recusou o marco", () => ({ ok: false })],
+    ["o banco caiu", () => { throw new Error("banco"); }],
+  ])("cadência: %s, então nada é enviado e o item fecha como não saiu", async (_nome, marcar) => {
+    const t = criarDeps({ banco: { followups_devidos: () => devidos([itemFollowup()]), marcar_envio_proativo: marcar } });
+    const resumo = await processarFollowups(t.deps);
+    expect(t.enviar).not.toHaveBeenCalled();
+    expect(t.enviarModelo).not.toHaveBeenCalled();
+    expect(resumo).toMatchObject({ enviados: 0, naoEnviados: 1 });
+    expect(t.chamadasDe("registrar_followup")[0]!.args).toEqual(["e1", null, false, null]);
+    expect(t.motivos()).toEqual(["marco_de_envio_falhou"]);
+  });
+
+  it("fora da janela (modelo da Meta): o marco também vem antes", async () => {
+    const t = criarDeps({
+      banco: {
+        followups_devidos: () => devidos([itemFollowup()]),
+        janela_followup: () => ({
+          ok: true,
+          dentro_janela: false,
+          telefone: "5511900000001",
+          modelo: { nome: "kz_retorno_apresentacao", idioma: "pt_BR", texto: "Oi, Carla 😊 Conseguiu ver a apresentação com calma?", parametros: ["Carla"] },
+        }),
+        marcar_envio_proativo: () => ({ ok: false }),
+      },
+    });
+    await processarFollowups(t.deps);
+    expect(t.chamadasDe("marcar_envio_proativo")).toHaveLength(1);
+    expect(t.enviarModelo).not.toHaveBeenCalled();
+  });
+
+  it("agenda: falta marca a execução e devolutiva marca a consulta, antes do envio", async () => {
+    const vistos: unknown[][] = [];
+    const t = criarDeps({
+      banco: { proativos_agenda_devidos: () => devidos([falta, devolutiva]) },
+      gerar: async (prompt) => ({ texto: prompt.includes("Fato confirmado") ? "Carla, a equipe confirmou que atendemos o seu bairro." : textoFalta }),
+      enviar: async () => {
+        vistos.push(t.chamadasDe("marcar_envio_proativo").at(-1)!.args);
+        return [{ ok: true, messageId: "m1" }];
+      },
+    });
+    const resumo = await processarEnviosAgenda(t.deps);
+    expect(resumo.enviados).toBe(2);
+    expect(vistos).toEqual([["x2", null, true], [null, "k1", true]]);
+  });
+
+  it("agenda: sem o marco gravado nada é enviado", async () => {
+    const t = criarDeps({
+      banco: { proativos_agenda_devidos: () => devidos([falta]), marcar_envio_proativo: () => ({ ok: false }) },
+      gerar: async () => ({ texto: textoFalta }),
+    });
+    const resumo = await processarEnviosAgenda(t.deps);
+    expect(t.enviar).not.toHaveBeenCalled();
+    expect(resumo.enviados).toBe(0);
+    expect(t.chamadasDe("registrar_followup")[0]!.args).toEqual(["x2", null, false, null]);
+  });
+
+  it("agenda: devolutiva cujo envio não saiu desfaz o marco, para o banco servir de novo", async () => {
+    const t = criarDeps({
+      banco: { proativos_agenda_devidos: () => devidos([devolutiva]) },
+      gerar: async () => ({ texto: "Carla, a equipe confirmou que atendemos o seu bairro." }),
+      enviar: async () => [{ ok: false, erro: "uazapi_http_503" }],
+    });
+    const resumo = await processarEnviosAgenda(t.deps);
+    expect(resumo.enviados).toBe(0);
+    expect(t.chamadasDe("marcar_envio_proativo").map((c) => c.args)).toEqual([[null, "k1", true], [null, "k1", false]]);
+    expect(t.chamadasDe("fechar_consulta")).toHaveLength(0);
+  });
+});
+
 describe("tarefas do pg_cron", () => {
   it("followup roda só a cadência", async () => {
     const t = criarDeps({ banco: { followups_devidos: () => devidos([]) } });

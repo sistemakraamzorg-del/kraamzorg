@@ -10,6 +10,7 @@ import { lerPodeEnviar } from "../../../../n8n/src/code/envio-sistema.js";
 import { conferirTextoProativo } from "./conferencias";
 import { comoRespostaDoModelo, preencherPrompt } from "./gerar";
 import {
+  marcarEnvio,
   novoResumo,
   numero,
   semTempo,
@@ -28,6 +29,9 @@ import {
  * cadência, depoimento aprovado) e reserva cada execução. Daqui em diante todo
  * item reservado é fechado com `registrar_followup`, saia ou não a mensagem:
  * uma execução esquecida ficaria com `reservada_em` e nunca mais seria servida.
+ * Antes de enviar, `marcarEnvio` grava o marco de envio: se o registro não
+ * acontecer, a reserva expirada vira tarefa do comercial e a mensagem nunca sai
+ * duas vezes.
  *
  * Fora da janela de 24 horas só sai o modelo aprovado pela Meta (Cloud API),
  * sem modelo de linguagem; sem modelo aprovado nada sai (nunca texto livre).
@@ -107,6 +111,11 @@ async function percorrerItem(
   const pode = await deps.banco.chamar("pode_enviar", [conversaId, "conteudo", null]);
   estado = lerPodeEnviar(estado, { resultado: pode }) as Estado;
   if (estado.pode_enviar !== true) return estado;
+
+  // Marco de envio antes de a mensagem sair: reserva que expirar com ele não é reenviada.
+  if (!(await marcarEnvio(deps, { execucaoId: texto(item.execucao_id) }))) {
+    return { ...estado, envio_saiu: false, followup_motivo: "marco_de_envio_falhou" };
+  }
 
   if (estado.via_modelo === true) {
     const corpo = (estado.corpo_cloud_api ?? {}) as { to?: string; template?: { language?: { code?: string }; components?: { parameters?: { text?: string }[] }[] } };

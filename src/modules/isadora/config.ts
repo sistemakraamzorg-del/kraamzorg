@@ -51,6 +51,7 @@ const esquema = z.object({
     contexto_remissao: z.string().min(1),
     historico_anterior_titulo: z.string().min(1),
     instrucao_apos_saude: z.string().min(1),
+    resumo_teto_execucoes: z.string().min(1),
   }),
 });
 
@@ -92,6 +93,8 @@ export interface ConfigMotor {
     contextoRemissao: string;
     historicoAnteriorTitulo: string;
     instrucaoAposSaude: string;
+    /** Resumo da transferência única quando a conversa passa de `agente_teto_execucoes`. */
+    resumoTetoExecucoes: string;
   };
 }
 
@@ -147,6 +150,7 @@ export function lerConfigDoResultado(bruto: unknown): ConfigMotor {
       contextoRemissao: c.textos.contexto_remissao,
       historicoAnteriorTitulo: c.textos.historico_anterior_titulo,
       instrucaoAposSaude: c.textos.instrucao_apos_saude,
+      resumoTetoExecucoes: c.textos.resumo_teto_execucoes,
     },
   };
 }

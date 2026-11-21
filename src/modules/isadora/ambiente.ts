@@ -15,9 +15,14 @@ import { envioWhatsApp } from "./uazapi";
  * cada peça por um dublê.
  */
 
-/** Uma linha de JSON por evento, sem texto de mensagem nem nome de família. */
+/**
+ * Uma linha de JSON por evento, sem texto de mensagem nem nome de família.
+ * `nivel: "erro"` nos dados sai por `console.error` (o que o monitoramento alerta).
+ */
 export const logDoMotor: EventoDeLog = (evento, dados) => {
-  console.info(JSON.stringify({ modulo: "isadora", evento, ...dados }));
+  const linha = JSON.stringify({ modulo: "isadora", evento, ...dados });
+  if (dados?.nivel === "erro") console.error(linha);
+  else console.info(linha);
 };
 
 export async function criarDepMotor(

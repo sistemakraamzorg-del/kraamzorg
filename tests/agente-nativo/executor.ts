@@ -119,6 +119,7 @@ const CONFIG_DO_ROTEIRO: ConfigMotor = {
     contextoRemissao: '({variavel}, no bloco "Contexto desta conversa")',
     historicoAnteriorTitulo: "Mensagens da Kraamzorg que vêm antes do histórico abaixo (a família está respondendo a elas):",
     instrucaoAposSaude: "A coordenação já foi acionada. Não faça mais nada nesta conversa e responda apenas [SILENCIO].",
+    resumoTetoExecucoes: "Volume de mensagens fora do comum nesta conversa. A Isadora parou de responder por enquanto. Ler a conversa e assumir o atendimento",
   },
 };
 

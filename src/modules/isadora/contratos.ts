@@ -61,7 +61,10 @@ export type FuncaoAgente =
   | "conversas_sem_resposta"
   | "base_conhecimento_completa"
   // [núcleo, 0092] parâmetros do motor que o papel n8n_agente não lê da tabela
-  | "config_motor";
+  | "config_motor"
+  // [revisão de segurança] alerta de saúde pendente (0092) e marco de envio dos proativos (0094)
+  | "marcar_alerta_pendente"
+  | "marcar_envio_proativo";
 
 export interface BancoAgente {
   /** select agente.<funcao>($1..$n): devolve o jsonb da função. */

@@ -61,6 +61,8 @@ const FUNCOES = [
   "conversas_sem_resposta",
   "base_conhecimento_completa",
   "config_motor",
+  "marcar_alerta_pendente",
+  "marcar_envio_proativo",
 ] as const satisfies readonly FuncaoAgente[];
 
 // Se alguém acrescentar uma função em `FuncaoAgente` e esquecer a lista acima,

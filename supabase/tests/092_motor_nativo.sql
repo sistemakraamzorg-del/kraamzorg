@@ -14,13 +14,18 @@
 --      transcrito ou marcado como falho; a marca de áudio falho vale mesmo
 --      sem reivindicar.
 --   5. conversas_sem_resposta (varredura) e base_conhecimento_completa.
---   6. O papel n8n_agente chama as cinco funções e continua sem ler tabela.
+--   6. O papel n8n_agente chama as seis funções e continua sem ler tabela.
+--   7. Revisão de segurança: alerta de saúde pendente (a varredura retoma a
+--      conversa mesmo com o texto de alerta já enviado, e a nova tentativa
+--      sabe que o texto saiu), teto de execuções por conversa (uma
+--      transferência por janela) e privado.agente_entradas_prontas sem
+--      execute para nenhum papel do app.
 -- Só dado sintético, criado aqui e desfeito no rollback.
 -- =============================================================================
 
 begin;
 
-select plan(69);
+select plan(99);
 
 create temp table t_msg (chave text primary key, conversa uuid, mensagem uuid) on commit drop;
 grant all on t_msg to public;
@@ -47,7 +52,7 @@ end $$;
 
 select is((select valor from parametro where chave = 'agente_motor'), '"n8n"'::jsonb, 'agente_motor nasce "n8n"');
 select ok((select bool_and(restrito) from parametro
-            where chave in ('agente_motor', 'agente_execucao_expira_segundos', 'agente_varredura', 'agente_envio', 'agente_modelo', 'agente_textos_motor')),
+            where chave in ('agente_motor', 'agente_execucao_expira_segundos', 'agente_varredura', 'agente_envio', 'agente_modelo', 'agente_textos_motor', 'agente_teto_execucoes')),
           'os parâmetros do motor são restritos (prefixo agente_)');
 select is(agente.config_motor() ->> 'motor', 'n8n', 'config_motor: motor n8n por padrão');
 update parametro set valor = '"nativo"' where chave = 'agente_motor';
@@ -267,10 +272,103 @@ select is(length(agente.base_conhecimento_completa() ->> 'versao'), 32, 'base co
 select is(agente.base_conhecimento_completa(), agente.base_conhecimento_completa(), 'base completa: ordem estável (parte do prefixo do cache de prompt)');
 
 -- -----------------------------------------------------------------------------
+-- 7. Revisão de segurança
+-- -----------------------------------------------------------------------------
+
+-- 7.1 privado.agente_entradas_prontas (security definer que lê public.mensagem): ninguém executa direto
+select ok(not has_function_privilege('anon', 'privado.agente_entradas_prontas(uuid)', 'execute')
+          and not has_function_privilege('authenticated', 'privado.agente_entradas_prontas(uuid)', 'execute')
+          and not has_function_privilege('service_role', 'privado.agente_entradas_prontas(uuid)', 'execute')
+          and not has_function_privilege('n8n_agente', 'privado.agente_entradas_prontas(uuid)', 'execute'),
+          'agente_entradas_prontas: nem anon, nem authenticated, nem service_role, nem n8n_agente executam');
+select ok(not exists (select 1 from pg_proc p, aclexplode(p.proacl) a
+                       where p.oid = 'privado.agente_entradas_prontas(uuid)'::regprocedure and a.grantee = 0),
+          'agente_entradas_prontas: sem execute para PUBLIC na própria função');
+
+-- 7.2 alerta pendente: a varredura retoma a conversa mesmo com o texto de alerta já enviado
+select pg_temp.entrada_antiga('s_alerta', '5511900009401@s.whatsapp.net', 10, 'texto', 'Mensagem com alerta');
+insert into t_r select 's_alerta', agente.reivindicar_execucao((select conversa from t_msg where chave = 's_alerta'), (select mensagem from t_msg where chave = 's_alerta'));
+select is((select r ->> 'alerta_pendente' from t_r where chave = 's_alerta'), 'false', 'primeira execução: sem alerta pendente');
+select is((select r ->> 'texto_alerta_saiu' from t_r where chave = 's_alerta'), 'false', 'primeira execução: nenhum texto de alerta saiu');
+select is(agente.marcar_alerta_pendente((select conversa from t_msg where chave = 's_alerta')) ->> 'ok', 'true', 'marcar_alerta_pendente liga a marca da conversa');
+select is(agente.marcar_alerta_pendente(gen_random_uuid()) ->> 'ok', 'false', 'marcar_alerta_pendente: conversa sem execução devolve ok falso');
+-- o texto de alerta foi à família e ficou registrado; o registro da transferência falhou
+insert into public.mensagem (conversa_id, direcao, enviado_por, tipo, conteudo, enviada_em)
+values ((select conversa from t_msg where chave = 's_alerta'), 'saida', 'sistema', 'texto', 'Texto fixo de alerta do teste.', clock_timestamp());
+select agente.liberar_execucao((select conversa from t_msg where chave = 's_alerta'), (select mensagem from t_msg where chave = 's_alerta'), false);
+select ok((select e.alerta_pendente from agente.execucao_conversa e where e.conversa_id = (select conversa from t_msg where chave = 's_alerta')),
+          'liberar com ok falso mantém o alerta pendente');
+select ok((agente.conversas_sem_resposta() -> 'itens') @> jsonb_build_array(jsonb_build_object('conversa_id', (select conversa from t_msg where chave = 's_alerta'))),
+          'varredura: alerta pendente volta mesmo com saída (o texto de alerta) depois da entrada');
+insert into t_r select 's_alerta_2', agente.reivindicar_execucao((select conversa from t_msg where chave = 's_alerta'), (select mensagem from t_msg where chave = 's_alerta'));
+select is((select r ->> 'tentativa' from t_r where chave = 's_alerta_2'), '2', 'nova tentativa do alerta: tentativa 2');
+select is((select r ->> 'alerta_pendente' from t_r where chave = 's_alerta_2'), 'true', 'nova tentativa: o servidor sabe que há alerta pendente');
+select is((select r ->> 'texto_alerta_saiu' from t_r where chave = 's_alerta_2'), 'true', 'nova tentativa: o texto de alerta já registrado não é reenviado');
+select agente.liberar_execucao((select conversa from t_msg where chave = 's_alerta'), (select mensagem from t_msg where chave = 's_alerta'), true);
+select ok(not (select e.alerta_pendente from agente.execucao_conversa e where e.conversa_id = (select conversa from t_msg where chave = 's_alerta')),
+          'liberar com ok verdadeiro desliga o alerta pendente');
+select ok(not (agente.conversas_sem_resposta() -> 'itens') @> jsonb_build_array(jsonb_build_object('conversa_id', (select conversa from t_msg where chave = 's_alerta'))),
+          'varredura: alerta avisado não volta');
+-- alerta pendente sem texto registrado (a ferramenta de saúde falhou antes do texto)
+select pg_temp.entrada_antiga('s_sem_texto', '5511900009402@s.whatsapp.net', 10);
+select agente.reivindicar_execucao((select conversa from t_msg where chave = 's_sem_texto'), (select mensagem from t_msg where chave = 's_sem_texto'));
+select agente.marcar_alerta_pendente((select conversa from t_msg where chave = 's_sem_texto'));
+select agente.liberar_execucao((select conversa from t_msg where chave = 's_sem_texto'), (select mensagem from t_msg where chave = 's_sem_texto'), false);
+insert into t_r select 's_sem_texto', agente.reivindicar_execucao((select conversa from t_msg where chave = 's_sem_texto'), (select mensagem from t_msg where chave = 's_sem_texto'));
+select is((select r ->> 'alerta_pendente' from t_r where chave = 's_sem_texto'), 'true', 'alerta pendente sem texto: pendente');
+select is((select r ->> 'texto_alerta_saiu' from t_r where chave = 's_sem_texto'), 'false', 'alerta pendente sem texto: nenhum texto registrado');
+select agente.liberar_execucao((select conversa from t_msg where chave = 's_sem_texto'), (select mensagem from t_msg where chave = 's_sem_texto'), true);
+
+-- 7.3 teto de execuções por conversa
+select is((select valor from parametro where chave = 'agente_teto_execucoes'), '{"por_hora": 20, "por_dia": 60}'::jsonb,
+          'agente_teto_execucoes nasce com 20 por hora e 60 por dia [confirmar: Leonardo]');
+select ok(agente.config_motor() -> 'textos' ? 'resumo_teto_execucoes', 'config_motor: o resumo da transferência do teto vem do banco');
+update parametro set valor = '{"por_hora": 2, "por_dia": 60}' where chave = 'agente_teto_execucoes';
+create function pg_temp.rodada_teto(chave text, ok boolean default true) returns jsonb
+  language plpgsql as $$
+declare v_r jsonb;
+begin
+  perform pg_temp.entrada(chave, '5511900009403@s.whatsapp.net', 'Mensagem ' || chave, 'texto', 'R7-092-' || chave);
+  select agente.reivindicar_execucao(m.conversa, m.mensagem) into v_r from t_msg m where m.chave = rodada_teto.chave;
+  perform agente.liberar_execucao(m.conversa, m.mensagem, rodada_teto.ok) from t_msg m where m.chave = rodada_teto.chave;
+  return v_r;
+end $$;
+insert into t_r select 't1', pg_temp.rodada_teto('t1');
+insert into t_r select 't2', pg_temp.rodada_teto('t2');
+select is((select r ->> 'acima_do_teto' from t_r where chave = 't1'), 'false', 'teto: primeira execução da hora, dentro');
+select is((select r ->> 'acima_do_teto' from t_r where chave = 't2'), 'false', 'teto: segunda execução da hora, ainda dentro (o teto é 2)');
+insert into t_r select 't3', pg_temp.rodada_teto('t3');
+select is((select r ->> 'reivindicada' from t_r where chave = 't3'), 'true', 'teto: acima do teto a execução ainda é reivindicada (o filtro de termos precisa rodar)');
+select is((select r ->> 'acima_do_teto' from t_r where chave = 't3'), 'true', 'teto: terceira execução da hora, acima');
+select is((select r ->> 'avisar_teto' from t_r where chave = 't3'), 'true', 'teto: a primeira acima pede a transferência única');
+insert into t_r select 't4', pg_temp.rodada_teto('t4', false);
+select is((select r ->> 'acima_do_teto' from t_r where chave = 't4'), 'true', 'teto: quarta execução, acima');
+select is((select r ->> 'avisar_teto' from t_r where chave = 't4'), 'false', 'teto: a transferência não é pedida de novo na mesma janela');
+-- a quarta falhou (ok falso): a transferência pode não ter saído, a próxima pede de novo
+insert into t_r select 't4_de_novo', agente.reivindicar_execucao(m.conversa, m.mensagem) from t_msg m where m.chave = 't4';
+select is((select r ->> 'avisar_teto' from t_r where chave = 't4_de_novo'), 'true', 'teto: depois de uma execução que falhou, a transferência é pedida de novo');
+select agente.liberar_execucao(m.conversa, m.mensagem, true) from t_msg m where m.chave = 't4';
+-- a janela passou: as execuções antigas saem da conta e o aviso zera
+update agente.execucao_conversa e set execucoes = array[now() - interval '3 hours', now() - interval '2 hours']
+ where e.conversa_id = (select conversa from t_msg where chave = 't1');
+insert into t_r select 't5', pg_temp.rodada_teto('t5');
+select is((select r ->> 'acima_do_teto' from t_r where chave = 't5'), 'false', 'teto: passada a hora, a conversa volta a ser atendida');
+select is((select e.teto_avisado_em from agente.execucao_conversa e where e.conversa_id = (select conversa from t_msg where chave = 't1')), null,
+          'teto: fora do teto, o aviso da janela zera');
+update parametro set valor = '{"por_hora": 20, "por_dia": 3}' where chave = 'agente_teto_execucoes';
+insert into t_r select 't6', pg_temp.rodada_teto('t6');
+select is((select r ->> 'acima_do_teto' from t_r where chave = 't6'), 'true', 'teto: o limite por dia também vale (quatro execuções em 24 horas, teto de 3)');
+update parametro set valor = '{"por_hora": 0, "por_dia": "x"}' where chave = 'agente_teto_execucoes';
+insert into t_r select 't7', pg_temp.rodada_teto('t7');
+select is((select r ->> 'acima_do_teto' from t_r where chave = 't7'), 'false', 'teto: zero ou valor inválido é sem teto (nunca quebra a reivindicação)');
+update parametro set valor = '{"por_hora": 20, "por_dia": 60}' where chave = 'agente_teto_execucoes';
+
+-- -----------------------------------------------------------------------------
 -- 6. O papel n8n_agente
 -- -----------------------------------------------------------------------------
 
 set local role n8n_agente;
+select lives_ok(format($$ select agente.marcar_alerta_pendente(%L) $$, (select conversa from t_msg where chave = 'v_audio')), 'n8n_agente chama marcar_alerta_pendente');
 select lives_ok($$ select agente.config_motor() $$, 'n8n_agente chama config_motor');
 select lives_ok($$ select agente.conversas_sem_resposta() $$, 'n8n_agente chama conversas_sem_resposta');
 select lives_ok($$ select agente.base_conhecimento_completa() $$, 'n8n_agente chama base_conhecimento_completa');
