@@ -23,6 +23,8 @@ function textoDoErro(e: Extract<EstadoWhatsapp, { ok: false }>): string {
       return "A UAZAPI ainda não está configurada neste ambiente. Peça à equipe técnica para preencher o endereço e o token da instância no servidor.";
     case "endereco_local":
       return "Este endereço só existe no seu computador, e a UAZAPI não consegue chegar nele. Faça este passo pela homologação ou pela produção.";
+    case "motor_desligado":
+      return "O motor da Isadora ainda não está ligado neste sistema. Se as mensagens viessem para cá agora, ninguém responderia as famílias. Peça à equipe técnica para ligar o motor e toque de novo.";
     case "recusada":
       return `A UAZAPI recusou o pedido${"http" in e && e.http ? ` (código ${e.http})` : ""}. Confira se o token da instância está certo e tente de novo.`;
     default:

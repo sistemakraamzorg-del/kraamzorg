@@ -2,6 +2,8 @@
 
 import { headers } from "next/headers";
 import { exigirSessao } from "@/lib/auth/sessao";
+import { bancoAgente, bancoAgenteConfigurado } from "@/modules/isadora/banco";
+import { motorDoBanco } from "@/modules/isadora/config";
 import {
   conectarInstancia,
   desconectarInstancia,
@@ -12,7 +14,7 @@ import {
 
 export type EstadoWhatsapp =
   | ResultadoConexao
-  | { ok: false; erro: "sem_permissao" | "endereco_local" };
+  | { ok: false; erro: "sem_permissao" | "endereco_local" | "motor_desligado" };
 
 /**
  * A tela fala com a UAZAPI usando o token do servidor, sem passar pelo banco:
@@ -46,5 +48,11 @@ export async function ligarWebhookAction(): Promise<EstadoWhatsapp> {
   if (!host || /^(localhost|127\.|\[::1\]|0\.0\.0\.0)/.test(host) || host.endsWith(".localhost")) {
     return { ok: false, erro: "endereco_local" };
   }
+  // Com o motor em "n8n" a rota do app ignora as mensagens: trazer o webhook antes
+  // da virada deixaria a família sem resposta. Sem banco do agente, também recusa.
+  const motor = bancoAgenteConfigurado()
+    ? await motorDoBanco(bancoAgente()).catch(() => null)
+    : null;
+  if (motor !== "nativo") return { ok: false, erro: "motor_desligado" };
   return ligarWebhookIsadora(`https://${host}`);
 }
