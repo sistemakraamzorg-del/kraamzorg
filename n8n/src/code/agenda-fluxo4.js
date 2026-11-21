@@ -380,6 +380,10 @@ export function prepararEvento(estado) {
   const opcao = estado.opcao;
   const eventoId = idEventoDaOpcao(opcao?.id_opcao);
   if (!eventoId) return comMarca(falhaSemConsulta(estado, 'opcao_invalida', 'invalida'));
+  // Segunda conferência do formato, colada na criação do evento: e-mail inválido nunca
+  // chega ao Google, venha o estado de onde vier.
+  const emails = conferirEmails({ email: estado.email, email_parceiro: estado.email_parceiro });
+  if (!emails.ok) return comMarca(falhaSemConsulta(estado, emails.erro, 'email_invalido'));
   const convidados = montarConvidados({ email: estado.email, email_parceiro: estado.email_parceiro }, estado.parametros);
   return comMarca({
     ...estado,

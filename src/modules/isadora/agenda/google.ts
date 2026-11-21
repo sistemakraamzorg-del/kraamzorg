@@ -1,6 +1,7 @@
 import "server-only";
 import { ehHomologacao } from "@/app/api/teste/uazapi/_lib/guarda";
 import { obterCalendarioTeste } from "@/app/api/teste/uazapi/_lib/agenda";
+import { emailValido } from "../../../../n8n/src/code/agenda.js";
 
 /**
  * [v4.9] Cliente do Google Calendar e do Drive por `fetch`, só no servidor
@@ -70,14 +71,22 @@ interface OpcoesCliente {
 // Cliente real
 // ---------------------------------------------------------------------------
 
-function mensagemDoGoogle(corpo: unknown, padrao: string): string {
+/**
+ * [revisão de segurança] Do erro do Google só sai o código: o HTTP e, quando vem, o
+ * código de máquina (`invalid_grant` no token, `error.status` na API, como
+ * `PERMISSION_DENIED`). A mensagem em texto (`error.message`, `error_description`)
+ * nunca é guardada: pode citar e-mail de convidado, id de agenda ou trecho do pedido, e
+ * este erro vai para `erro_google`, para o log e para a resposta da ferramenta.
+ */
+function codigoDoGoogle(corpo: unknown, status: number): string {
   const erro = (corpo as { error?: unknown } | null)?.error;
-  if (typeof erro === "string") {
-    const detalhe = (corpo as { error_description?: unknown }).error_description;
-    return typeof detalhe === "string" ? `${erro}: ${detalhe}` : erro;
-  }
-  const mensagem = (erro as { message?: unknown } | null)?.message;
-  return typeof mensagem === "string" && mensagem ? mensagem : padrao;
+  const codigo = typeof erro === "string" ? erro : (erro as { status?: unknown } | null)?.status;
+  return typeof codigo === "string" && /^[A-Za-z_]{1,40}$/.test(codigo) ? `HTTP ${status} ${codigo}` : `HTTP ${status}`;
+}
+
+/** Falha de rede: só o nome do erro (a mensagem do `fetch` pode trazer a URL, com o id da agenda). */
+function falhaDeRede(erro: unknown): string {
+  return `falha_de_rede${erro instanceof Error && erro.name ? ` ${erro.name}` : ""}`;
 }
 
 export function criarClienteGoogle(
@@ -107,7 +116,7 @@ export function criarClienteGoogle(
         expires_in?: unknown;
       } | null;
       if (!resposta.ok || typeof json?.access_token !== "string") {
-        return { error: `token_google: ${mensagemDoGoogle(json, `HTTP ${resposta.status}`)}`, httpCode: String(resposta.status) };
+        return { error: `token_google: ${codigoDoGoogle(json, resposta.status)}`, httpCode: String(resposta.status) };
       }
       const segundos = Number(json.expires_in);
       token = {
@@ -116,7 +125,7 @@ export function criarClienteGoogle(
       };
       return token.valor;
     } catch (erro) {
-      return { error: `token_google: ${erro instanceof Error ? erro.message : "falha de rede"}` };
+      return { error: `token_google: ${falhaDeRede(erro)}` };
     }
   }
 
@@ -153,13 +162,13 @@ export function criarClienteGoogle(
         }
         if (!resposta.ok) {
           const json = await resposta.json().catch(() => null);
-          return { error: mensagemDoGoogle(json, `HTTP ${resposta.status}`), httpCode: String(resposta.status) };
+          return { error: codigoDoGoogle(json, resposta.status), httpCode: String(resposta.status) };
         }
         // DELETE devolve 204 sem corpo.
         if (resposta.status === 204) return { ok: true, dados: { success: true } };
         return { ok: true, dados: tipoDaResposta === "texto" ? await resposta.text() : await resposta.json() };
       } catch (erro) {
-        return { error: erro instanceof Error ? erro.message : "falha de rede" };
+        return { error: falhaDeRede(erro) };
       }
     }
     return { error: "nao_autorizado", httpCode: "401" };
@@ -195,6 +204,8 @@ export function criarClienteGoogle(
     },
 
     async criarEvento(calendarId, ev) {
+      // Última barreira: convidado que não tem formato de e-mail não vai ao Google.
+      if (!ev.convidados.every((email) => emailValido(email))) return { error: "email_invalido", httpCode: "400" };
       // conferenceDataVersion=1 é o que faz o Google criar o Meet; sem ele o
       // conferenceData é ignorado em silêncio. O requestId é o próprio id do
       // evento: repetir o pedido não cria outro Meet.

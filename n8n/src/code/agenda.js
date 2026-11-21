@@ -429,9 +429,10 @@ export function conferirEmails({ email, email_parceiro: emailParceiro }) {
   return { ok: true, email: principal, email_parceiro: parceiroTexto && parceiroTexto !== principal ? parceiroTexto : '' };
 }
 
+// Só entra na lista de convidados o que tem formato de e-mail: esta função nunca repassa
+// texto livre ao Google, mesmo que quem chama tenha esquecido de conferir.
 export function montarConvidados({ email, email_parceiro: emailParceiro }, parametros) {
-  const lista = [email];
-  if (emailParceiro) lista.push(emailParceiro);
+  const lista = [email, emailParceiro].filter((e) => e && emailValido(e));
   const leonardo = String(parametros?.leonardo_email ?? '').trim().toLowerCase();
   if (parametros?.convidar_leonardo === true && emailValido(leonardo) && !lista.includes(leonardo)) lista.push(leonardo);
   return lista;

@@ -80,7 +80,7 @@ describe("token do Google", () => {
   it("401 que se repete não gira em laço", async () => {
     const f = criarFetchFalso((url) => (url.host === "oauth2.googleapis.com" ? token() : json({ error: { message: "Invalid Credentials" } }, 401)));
     const cliente = criarClienteGoogle(CREDENCIAL, { fetchImpl: f.impl });
-    expect(await cliente.obterEvento("cal", "ev1")).toEqual({ error: "Invalid Credentials", httpCode: "401" });
+    expect(await cliente.obterEvento("cal", "ev1")).toEqual({ error: "HTTP 401", httpCode: "401" });
     expect(f.impl).toHaveBeenCalledTimes(4); // token, calendário, token, calendário
   });
 
@@ -88,7 +88,8 @@ describe("token do Google", () => {
     const f = criarFetchFalso(() => json({ error: "invalid_grant", error_description: "Token has been expired or revoked." }, 400));
     const cliente = criarClienteGoogle(CREDENCIAL, { fetchImpl: f.impl });
     const r = await cliente.obterEvento("cal", "ev1");
-    expect(r.error).toContain("token_google: invalid_grant");
+    // só o código: a descrição em texto do Google não é guardada
+    expect(r.error).toBe("token_google: HTTP 400 invalid_grant");
     expect(f.chamadas).toHaveLength(1);
     expect((await cliente.ocupado(["cal"], "2026-11-24T00:00:00-03:00", "2026-12-01T00:00:00-03:00"))[0]).toMatchObject({ error: expect.stringContaining("token_google") });
   });
@@ -98,7 +99,31 @@ describe("token do Google", () => {
       throw new Error("ECONNRESET");
     });
     const cliente = criarClienteGoogle(CREDENCIAL, { fetchImpl: f.impl });
-    expect((await cliente.apagarEvento("cal", "ev1")).error).toContain("token_google");
+    const r = await cliente.apagarEvento("cal", "ev1");
+    expect(r.error).toContain("token_google");
+    expect(r.error).not.toContain("ECONNRESET");
+  });
+
+  it("[revisão de segurança] a mensagem crua do Google nunca é guardada: só HTTP e código de máquina", async () => {
+    const texto = "Invalid attendee email carla@example.com for calendar agenda@exemplo.invalid";
+    const f = criarFetchFalso((url) =>
+      url.host === "oauth2.googleapis.com" ? token() : json({ error: { code: 400, status: "INVALID_ARGUMENT", message: texto } }, 400),
+    );
+    const cliente = criarClienteGoogle(CREDENCIAL, { fetchImpl: f.impl });
+    const r = await cliente.obterEvento("cal", "ev1");
+    expect(r).toEqual({ error: "HTTP 400 INVALID_ARGUMENT", httpCode: "400" });
+    expect(JSON.stringify(r)).not.toContain("carla@example.com");
+    // código que não é de máquina (frase, e-mail) também não passa
+    const g = criarFetchFalso((url) => (url.host === "oauth2.googleapis.com" ? token() : json({ error: { status: texto } }, 400)));
+    expect(await criarClienteGoogle(CREDENCIAL, { fetchImpl: g.impl }).obterEvento("cal", "ev1")).toEqual({ error: "HTTP 400", httpCode: "400" });
+  });
+
+  it("[revisão de segurança] convidado sem formato de e-mail não chega ao Google", async () => {
+    const f = criarFetchFalso((url) => (url.host === "oauth2.googleapis.com" ? token() : json({ id: "ev1" })));
+    const cliente = criarClienteGoogle(CREDENCIAL, { fetchImpl: f.impl });
+    const ev = { evento_id: "kraam1", titulo: "t", descricao: "d", inicio_local: "x", fim_local: "y" };
+    expect(await cliente.criarEvento("c", { ...ev, convidados: ["carla@example.com", "x@y.co, z@w.co"] })).toEqual({ error: "email_invalido", httpCode: "400" });
+    expect(f.impl).not.toHaveBeenCalled();
   });
 });
 
@@ -187,7 +212,7 @@ describe("Calendar", () => {
     const { cliente } = clienteComCalendario(() => json({ error: { code: 409, message: "The requested identifier already exists." } }, 409));
     expect(
       await cliente.criarEvento("c", { evento_id: "kraam1", titulo: "t", descricao: "d", inicio_local: "x", fim_local: "y", convidados: [] }),
-    ).toEqual({ error: "The requested identifier already exists.", httpCode: "409" });
+    ).toEqual({ error: "HTTP 409", httpCode: "409" });
   });
 
   it("mover usa PATCH com start e end e avisa os convidados", async () => {
@@ -207,7 +232,7 @@ describe("Calendar", () => {
     expect(await ok.cliente.apagarEvento("cal", "ev1")).toEqual({ success: true });
     expect(ok.chamadas[0]!.metodo).toBe("DELETE");
     const gone = clienteComCalendario(() => json({ error: { code: 410, message: "Resource has been deleted" } }, 410));
-    expect(await gone.cliente.apagarEvento("cal", "ev1")).toEqual({ error: "Resource has been deleted", httpCode: "410" });
+    expect(await gone.cliente.apagarEvento("cal", "ev1")).toEqual({ error: "HTTP 410", httpCode: "410" });
   });
 
   it("o id do evento e do calendário vão codificados na URL", async () => {
@@ -230,7 +255,7 @@ describe("Drive", () => {
   it("403 do Drive (transcrição ainda não liberada) chega como erro com o código", async () => {
     const f = criarFetchFalso((url) => (url.host === "oauth2.googleapis.com" ? token() : json({ error: { message: "forbidden" } }, 403)));
     const cliente = criarClienteGoogle(CREDENCIAL, { fetchImpl: f.impl });
-    expect(await cliente.exportarDoc("doc123")).toEqual({ error: "forbidden", httpCode: "403" });
+    expect(await cliente.exportarDoc("doc123")).toEqual({ error: "HTTP 403", httpCode: "403" });
   });
 });
 

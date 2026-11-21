@@ -1050,3 +1050,34 @@ describe('consultar_equipe com mesmo_dia no motor legado', async () => {
     assert.equal(decidirRota({ ...base, tipo: 'horario_edilaine' }, null).abrir_consulta ?? null, null);
   });
 });
+
+// [revisão de segurança] O e-mail do convite é texto livre que o modelo repassa: o formato é conferido
+// também na montagem do evento e da lista de convidados, não só na entrada do fluxo.
+describe('e-mail do convite conferido antes de criar o evento', async () => {
+  const { prepararEvento } = await import('./src/code/agenda-fluxo4.js');
+  const { montarConvidados } = await import('./src/code/agenda.js');
+  const opcao = { id_opcao: 'aaaaaaaa-aaaa-4aaa-8aaa-000000000001', inicio: '2026-11-24T12:00:00.000Z', fim: '2026-11-24T12:30:00.000Z' };
+  const parametros = { ok: true, configurada: true, titulo_evento: 'Reunião', descricao_evento: 'Sem compromisso.' };
+
+  test('prepararEvento recusa e-mail inválido com o estado email_invalido e não monta evento', () => {
+    for (const email of ['carla arroba example', 'a@b.co, outra@b.co', 'a@b.co\nbcc: x@y.co', '']) {
+      const r = prepararEvento({ opcao, parametros, email, email_parceiro: '' });
+      assert.equal(r.rota, 'concluir');
+      assert.equal(r.resultado.estado, 'email_invalido');
+      assert.equal(r.evento, undefined);
+    }
+    const parceiro = prepararEvento({ opcao, parametros, email: 'carla@example.com', email_parceiro: 'ruim' });
+    assert.equal(parceiro.resultado.estado, 'email_invalido');
+    assert.equal(parceiro.resultado.erro, 'email_parceiro_invalido');
+  });
+
+  test('prepararEvento com e-mails válidos segue como antes', () => {
+    const r = prepararEvento({ opcao, parametros, email: 'carla@example.com', email_parceiro: 'parceiro@example.com' });
+    assert.deepEqual(r.evento.convidados, ['carla@example.com', 'parceiro@example.com']);
+  });
+
+  test('montarConvidados nunca repassa texto que não é e-mail', () => {
+    assert.deepEqual(montarConvidados({ email: 'carla@example.com', email_parceiro: 'ruim' }, {}), ['carla@example.com']);
+    assert.deepEqual(montarConvidados({ email: 'x, y@z.co', email_parceiro: '' }, {}), []);
+  });
+});
