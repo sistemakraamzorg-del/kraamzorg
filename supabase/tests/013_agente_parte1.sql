@@ -135,7 +135,10 @@ select set_eq(
             -- 0075 (Revisão 2, D-22): aviso à coordenadora da reunião confirmada
             ('aviso_coordenacao_reuniao'),
             -- 0091 (R6d): transcrição do Google Meet, só ids na ida e só escrita na volta
-            ('reunioes_sem_transcricao'), ('gravar_transcricao_google') $$,
+            ('reunioes_sem_transcricao'), ('gravar_transcricao_google'),
+            -- 0092 (R7, motor nativo da Isadora)
+            ('config_motor'), ('reivindicar_execucao'), ('liberar_execucao'),
+            ('conversas_sem_resposta'), ('base_conhecimento_completa') $$,
   'n8n_agente executa exatamente as funções do Apêndice A');
 select is_empty(
   $$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace

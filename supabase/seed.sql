@@ -397,8 +397,8 @@ on conflict (chave) do update set valor = excluded.valor, descricao = excluded.d
 -- Faixas de horário vazias no seed de desenvolvimento: sem faixa cadastrada a Isadora não
 -- oferece horário (PRD 6.8). As faixas de teste ficam no preparo do roteiro de homologação (tests/agente/lib/preparo.ts), nunca aqui.
 insert into parametro (chave, valor, descricao) values
-  ('agente_cadencia_dias', '[1,3,14]',
-   '[v4.3] PRD 6.8, 10.1, 11.3, D-21: dias sem resposta da família até cada retorno da Isadora antes da reunião, contados da última mensagem dela (da abertura, se nunca respondeu). O primeiro valor nunca é menor que 1 dia; no máximo 3 valores, cada um com motivo novo [confirmar: Leonardo, ponto de contagem, C-28].'),
+  ('agente_cadencia_dias', '[1,3,7,14]',
+   '[v4.9] PRD 6.8, 10.1, 11.3, D-21 e D-34: dias sem resposta da família até cada retorno da Isadora antes da reunião (D+1, D+3, D+7 e D+14), contados da última mensagem dela (da abertura, se nunca respondeu). O primeiro valor nunca é menor que 1 dia; no máximo 4 valores, nunca dois no mesmo dia [confirmar: Leonardo, ponto de contagem, C-28].'),
   ('agenda_bloco_minutos', '30',
    '[v4.3] PRD 6.8: duração da reunião inicial e de cada opção de horário [confirmar: Edilaine, C-20].'),
   ('agenda_faixas', '{}',

@@ -331,6 +331,9 @@ insert into matriz values
   ('public.fila_sincronizacao',      '{comercial,enfermeira,financeiro,marketing,coordenacao,diretoria}', 'aal2'),
   -- schemas internos
   ('agente.base_conhecimento',       '{}', 'nega'),
+  -- R7 (0092): controle do motor nativo da Isadora, só as funções do schema agente chegam
+  ('agente.execucao_conversa',       '{}', 'nega'),
+  ('agente.entrada_processada',      '{}', 'nega'),
   ('agente.ingestao_execucao',       '{}', 'nega'),
   ('agente_n8n.documentos',          '{}', 'nega'),
   ('agente_n8n.chat_memoria',        '{}', 'nega'),

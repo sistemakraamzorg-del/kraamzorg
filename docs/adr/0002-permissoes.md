@@ -127,6 +127,7 @@ Legenda: **L** leitura, **I** inclusão, **A** alteração, **X** exclusão. "Pr
 | Tabela | Acesso de `authenticated` | Observação |
 | :-- | :-- | :-- |
 | `agente.base_conhecimento` | nenhum (`agente` sem `usage`) | Regra para o P27, pelas funções `api` da tela do agente: leitura do comercial e da coordenação, edição de rascunho pelos dois, aprovação só da diretoria (13) |
+| `agente.execucao_conversa` e `agente.entrada_processada` (0092, R7) | nenhum (RLS ligada, sem grant, nem para `n8n_agente`) | Controle do motor nativo da Isadora (trava por conversa e marca por mensagem de entrada); só as funções do schema `agente` (`reivindicar_execucao`, `liberar_execucao`, `conversas_sem_resposta`) chegam nelas |
 | `agente.ingestao_execucao` | nenhum | Diretoria vê pela tela do agente (P27) |
 | `agente_n8n.documentos`, `agente_n8n.chat_memoria` | nenhum | Só `n8n_agente`, com a política `for all to n8n_agente using (true)` do PRD 11.10, criada junto com o papel no P21 |
 | `privado.auditoria_coluna_sensivel`, `privado.transicao_permitida` | nenhum | Tabelas internas, RLS ligada e sem política |
