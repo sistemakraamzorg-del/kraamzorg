@@ -208,7 +208,7 @@ describe("segredo do webhook", () => {
     expect(segredoConfere("abc", undefined)).toBe(false);
   });
 
-  it("sem segredo configurado: 503; segredo errado: 401; certo no cabeçalho ou no caminho: processa", async () => {
+  it("sem segredo configurado: 503; segredo errado: 401; certo no cabeçalho: processa; caminho com segredo próprio", async () => {
     const c = montar();
     const chamar = (cabecalho: string | null, caminho: string | null) =>
       receberWebhookUazapi(
@@ -227,19 +227,33 @@ describe("segredo do webhook", () => {
     expect((await chamar("outro", null)).status).toBe(401);
     expect(chamadasDe(c.chamadas, "registrar_mensagem")).toHaveLength(0);
     expect((await chamar("segredo-de-teste", null)).status).toBe(200);
-    expect((await chamar(null, "segredo-de-teste")).status).toBe(200);
-    expect((await chamar(null, "errado")).status).toBe(401);
+
+    // Rota de caminho: desligada (404) sem UAZAPI_WEBHOOK_SEGREDO_CAMINHO, mesmo com o segredo do cabeçalho certo.
+    const antes = chamadasDe(c.chamadas, "registrar_mensagem").length;
+    expect((await chamar(null, "segredo-de-teste")).status).toBe(404);
+    expect((await chamar("segredo-de-teste", "segredo-de-teste")).status).toBe(404);
+    expect(chamadasDe(c.chamadas, "registrar_mensagem")).toHaveLength(antes);
+
+    // Ligada: só o segredo do caminho vale nela, e ele não vale no cabeçalho.
+    vi.stubEnv("UAZAPI_WEBHOOK_SEGREDO_CAMINHO", "segredo-do-caminho");
+    expect((await chamar(null, "segredo-do-caminho")).status).toBe(200);
+    expect((await chamar(null, "segredo-de-teste")).status).toBe(401);
+    expect((await chamar("segredo-de-teste", "errado")).status).toBe(401);
+    expect((await chamar("segredo-do-caminho", null)).status).toBe(401);
   });
 
-  it("as rotas do Next exportam maxDuration e respondem 503/401 sem segredo", async () => {
+  it("as rotas do Next exportam maxDuration e respondem 503/404/401 sem segredo", async () => {
     const modulo = await import("@/app/api/webhooks/uazapi/route");
     expect(modulo.maxDuration).toBeGreaterThanOrEqual(60);
     const semSegredo = await postDoCabecalho(new Request("https://app.exemplo.invalid/api/webhooks/uazapi", { method: "POST", body: "{}" }));
     expect(semSegredo.status).toBe(503);
     vi.stubEnv("UAZAPI_WEBHOOK_SEGREDO", "segredo-de-teste");
-    const errado = await postDoCaminho(new Request("https://app.exemplo.invalid/api/webhooks/uazapi/x", { method: "POST", body: "{}" }), {
-      params: Promise.resolve({ segredo: "x" }),
-    });
-    expect(errado.status).toBe(401);
+    const noCaminho = () =>
+      postDoCaminho(new Request("https://app.exemplo.invalid/api/webhooks/uazapi/x", { method: "POST", body: "{}" }), {
+        params: Promise.resolve({ segredo: "x" }),
+      });
+    expect((await noCaminho()).status).toBe(404);
+    vi.stubEnv("UAZAPI_WEBHOOK_SEGREDO_CAMINHO", "segredo-do-caminho");
+    expect((await noCaminho()).status).toBe(401);
   });
 });

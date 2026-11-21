@@ -16,8 +16,12 @@ import { limitarTexto, mascararDocumentos } from "../../../n8n/src/code/mascarar
 /**
  * [v4.9] Entrada do motor nativo: o webhook da UAZAPI (PRD 11.15, D-31).
  *
- * Segredo próprio (`UAZAPI_WEBHOOK_SEGREDO`), no caminho ou no cabeçalho
- * `x-kz-uazapi-segredo`, comparado em tempo constante. A rota confere a instância
+ * Segredo próprio no cabeçalho `x-kz-uazapi-segredo` (`UAZAPI_WEBHOOK_SEGREDO`),
+ * comparado em tempo constante. A rota de caminho (`/api/webhooks/uazapi/<segredo>`)
+ * usa OUTRO segredo (`UAZAPI_WEBHOOK_SEGREDO_CAMINHO`) e não existe (404) enquanto
+ * ele estiver vazio: o caminho de uma URL fica em log de acesso e de proxy, então
+ * esse segredo é tratado como exposto, trocado com frequência, e nunca é o mesmo do
+ * cabeçalho. A rota confere a instância
  * (`UAZAPI_INSTANCIA`), usa o mesmo `extrair-dados.js` do n8n, ignora grupo e o eco
  * do próprio envio, registra a fala da equipe (e pausa a Isadora, como o fluxo 3) e
  * grava a mensagem da família por `agente.registrar_mensagem`. Responde na hora; o
@@ -208,12 +212,19 @@ export async function receberWebhookUazapi(
   segredoDoCaminho: string | null,
   dep: DepWebhook = depDoWebhook,
 ): Promise<Response> {
-  const esperado = process.env.UAZAPI_WEBHOOK_SEGREDO;
+  // Cada entrada tem o próprio segredo: o do caminho nunca abre a rota de cabeçalho
+  // e o do cabeçalho nunca vale no caminho.
+  const peloCaminho = segredoDoCaminho !== null;
+  const esperado = peloCaminho
+    ? process.env.UAZAPI_WEBHOOK_SEGREDO_CAMINHO
+    : process.env.UAZAPI_WEBHOOK_SEGREDO;
   if (!esperado) {
+    // Rota de caminho desligada: responde como rota que não existe.
+    if (peloCaminho) return Response.json({ ok: false }, { status: 404 });
     dep.log("webhook_sem_segredo");
     return Response.json({ ok: false, erro: "segredo_nao_configurado" }, { status: 503 });
   }
-  const recebido = segredoDoCaminho ?? requisicao.headers.get("x-kz-uazapi-segredo");
+  const recebido = peloCaminho ? segredoDoCaminho : requisicao.headers.get("x-kz-uazapi-segredo");
   if (!segredoConfere(recebido, esperado)) {
     return Response.json({ ok: false }, { status: 401 });
   }

@@ -9,7 +9,8 @@ export const maxDuration = 300;
 /**
  * Webhook da UAZAPI do motor nativo da Isadora (PRD 11.15, D-31). Segredo no
  * cabeçalho `x-kz-uazapi-segredo` (`UAZAPI_WEBHOOK_SEGREDO`); se o provedor não
- * manda cabeçalho, use o caminho `/api/webhooks/uazapi/[segredo]`. Só age com
+ * manda cabeçalho, ligue o caminho `/api/webhooks/uazapi/[segredo]`, que tem segredo
+ * próprio (`UAZAPI_WEBHOOK_SEGREDO_CAMINHO`). Só age com
  * `parametro.agente_motor = 'nativo'`.
  */
 export async function POST(requisicao: Request): Promise<Response> {
