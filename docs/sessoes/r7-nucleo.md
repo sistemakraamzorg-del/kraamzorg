@@ -39,6 +39,15 @@ Arquivos novos, todos em `src/modules/isadora/` (salvo onde dito):
 
 O teste de ordem (`pipeline.test.ts`) lê a lista de chamadas dos dublês, como `n8n/fluxo-3.test.mjs` lê as conexões do JSON.
 
+### O treinamento v4 (material fora do repositório)
+
+Lido inteiro. O que cabe na frente núcleo (capítulos 4, 7, 8, 9, 12 e 14) e o que mudou ou não por causa dele:
+
+- **Mensagens curtas, nunca áudio, nunca o mesmo texto em lote.** Já era D-33. A Isadora do núcleo nunca envia áudio; uma execução por conversa, redação do modelo a cada resposta. As simulações do capítulo 8 mostram de duas a cinco mensagens seguidas e balões de cerca de 100 a 330 caracteres. O teto de quatro (D-33) fica: o que passar de quatro é juntado ao último balão, que pode sair mais longo. `agente_envio` (4 mensagens, alvo de 220 caracteres) segue como está, e os tempos de "digitando" e de pausa (1,5 a 4,5 s e 0,8 a 2,2 s) não vêm do documento: continuam parâmetros marcados `[confirmar: Leonardo]`.
+- **"Imediato, 24 horas por dia, sem espera artificial" (capítulo 14).** O agrupamento (`agente_debounce_segundos`, 20 s) e o "digitando" somam cerca de 20 a 35 s até a primeira mensagem sair. É parâmetro, não código; vale o Leonardo confirmar se isso é "espera artificial" no sentido do documento.
+- **PDF antes do valor, valor só da apresentação, "4× sem juros", janela de 20, 26 e 34 semanas, mesmo dia vai à coordenadora, parceiro não sugerido, bloco de 30 minutos, régua D+1, D+3, D+7 e D+14:** do prompt, da agenda e dos proativos (outras frentes). No núcleo ficaram a regra "PDF antes da mensagem que cita valor" (já no `prepararEnvio`) e a cadência de quatro valores na migration.
+- Nada do documento (nomes, telefone, depoimentos, links) foi copiado para o repositório; o link de acessos não foi aberto. Os fixtures dos testes usam dados fictícios.
+
 ### Decisões
 
 - **Trava e marcas em tabelas novas, não em `mensagem`.** `mensagem` é append-only. `agente.execucao_conversa` (trava por conversa, com prazo em `parametro`) e `agente.entrada_processada` (marca por mensagem) têm RLS ligada e nenhum grant, nem para `n8n_agente`; só as funções `security definer` chegam nelas. Não são advisory locks: a conexão é de pool e uma execução atravessa muitas transações.
@@ -105,5 +114,14 @@ Cruzando com as outras frentes do R7 (agenda, proativos, prompt):
 - **Parcial.** Depois de `acionar_equipe_saude` as ferramentas seguintes viram no-op e a resposta é descartada, mas o laço do Tool Runner não é interrompido (o modelo recebe a ordem de responder só `[SILENCIO]` e gasta mais uma chamada). Texto do sistema (mídia sem legenda, não lead, áudio) sai em uma mensagem só, sem blocos e sem "digitando".
 - **Critério de pronto do PRD (38 testes do capítulo 13 do treinamento v4, com agenda de teste):** não rodado. Precisa de agenda de teste, chave da Anthropic e o texto novo do prompt.
 - **Decisões e credenciais da Kraamzorg:** L-07 (Anthropic como processadora das conversas comerciais), `agente_textos_motor.grupo_reserva_jid` (vazio até informarem o grupo), `AGENTE_URL_PUBLICA_MARKETING`, senha do papel `n8n_agente` e `AGENTE_DATABASE_URL`, `ANTHROPIC_API_KEY`, `UAZAPI_WEBHOOK_SEGREDO` e `UAZAPI_INSTANCIA`.
+- **Virada do motor (cutover).** Ao mudar `agente_motor` para `nativo`, a varredura responde toda entrada dos últimos `janela_horas` que ficou sem saída, inclusive as da era n8n. Antes de virar, um passo no banco, como dono (`postgres`), marca o que já existe como processado:
+  ```sql
+  insert into agente.entrada_processada (mensagem_id, conversa_id, estado)
+  select m.id, m.conversa_id, 'processada' from public.mensagem m where m.direcao = 'entrada'
+  on conflict (mensagem_id) do nothing;
+  ```
+  (ou, no mínimo, baixar `agente_varredura.janela_horas` para 1 na hora da virada.)
+- **Só testado com dublê, não contra a API real:** dois esquemas. O `z.record(...)` das ferramentas `atualizar_ficha` e `transferir_para_equipe` (o zod v4 gera `propertyNames` no JSON Schema) e o `anyOf` com ramo `null` do `ESQUEMA_REESCRITA`. O fetch roteirizado dos testes não pega um 400 da API nesses dois pontos; conferir na primeira chamada real em homologação (se `propertyNames` for recusado, trocar por `z.object({}).passthrough()`).
+- **`gitleaks detect --no-banner`**: nenhum vazamento em 416 commits. O aviso de um hook sobre um roteiro de segurança antes de publicar não se aplica: nada foi publicado nem enviado (`git push`) nesta frente.
 - **Varredura.** A rota existe (`/api/agente/varredura`, `CRON_SECRET`, GET ou POST); agendá-la (`pg_cron` com `pg_net`, ou cron da Vercel) é da frente de proativos.
 - **PRD.** Nada editado. Quando a migration for aplicada, o Apêndice A ganha as cinco funções e a 6.8 ganha os parâmetros do motor.

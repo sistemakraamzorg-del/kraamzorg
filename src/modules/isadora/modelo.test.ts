@@ -180,6 +180,11 @@ describe("conversar (Tool Runner do SDK)", () => {
     );
     expect(m.map((x) => x.role)).toEqual(["user", "assistant", "user"]);
     expect(m[0]!.content).toBe("Oi\n\ntem alguém aí?");
+    // a fala solta da Kraamzorg que abria a conversa não some: vai no contexto da mensagem nova
+    const ultima = m.at(-1)!.content as { text: string }[];
+    expect(ultima[0]!.text).toContain("Mensagem solta da Isadora");
+    expect(ultima[0]!.text).toContain("data_hora: terça");
+    expect(ultima[1]!.text).toBe("Estou com 30 semanas");
   });
 });
 

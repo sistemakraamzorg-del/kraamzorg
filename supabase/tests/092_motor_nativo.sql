@@ -20,7 +20,7 @@
 
 begin;
 
-select plan(63);
+select plan(66);
 
 create temp table t_msg (chave text primary key, conversa uuid, mensagem uuid) on commit drop;
 grant all on t_msg to public;
@@ -174,6 +174,19 @@ select is(agente.reivindicar_execucao((select conversa from t_msg where chave = 
           'true', 'figurinha depois do texto não rouba a vez do texto');
 select agente.liberar_execucao((select conversa from t_msg where chave = 'd_texto'), (select mensagem from t_msg where chave = 'd_texto'), true);
 
+-- reação com emoji no texto, logo depois de um texto: também não rouba a vez
+select pg_temp.entrada('f_texto', '5511900009208@s.whatsapp.net', 'Quero saber mais', 'texto', 'R7-092-F1');
+select pg_temp.entrada('f_reacao', '5511900009208@s.whatsapp.net', '👍', 'reacao', 'R7-092-F2');
+select is(agente.reivindicar_execucao((select conversa from t_msg where chave = 'f_texto'), (select mensagem from t_msg where chave = 'f_texto')) ->> 'reivindicada',
+          'true', 'reação com emoji no texto depois do texto não rouba a vez do texto');
+select agente.liberar_execucao((select conversa from t_msg where chave = 'f_texto'), (select mensagem from t_msg where chave = 'f_texto'), true);
+-- `outro` com texto entra como texto; sem texto, não
+select pg_temp.entrada('g_texto', '5511900009209@s.whatsapp.net', 'Oi', 'texto', 'R7-092-G1');
+select pg_temp.entrada('g_outro', '5511900009209@s.whatsapp.net', 'Mensagem de um tipo novo', 'outro', 'R7-092-G2');
+select is(agente.reivindicar_execucao((select conversa from t_msg where chave = 'g_outro'), (select mensagem from t_msg where chave = 'g_outro')) ->> 'reivindicada',
+          'true', '`outro` com texto entra como texto');
+select agente.liberar_execucao((select conversa from t_msg where chave = 'g_outro'), (select mensagem from t_msg where chave = 'g_outro'), true);
+
 -- -----------------------------------------------------------------------------
 -- 5. Varredura e base de conhecimento
 -- -----------------------------------------------------------------------------
@@ -197,6 +210,7 @@ select pg_temp.entrada_antiga('v_travada',  '5511900009304@s.whatsapp.net', 10);
 select pg_temp.entrada_antiga('v_esgotada', '5511900009305@s.whatsapp.net', 10);
 select pg_temp.entrada_antiga('v_respondida', '5511900009306@s.whatsapp.net', 10);
 select pg_temp.entrada_antiga('v_audio',    '5511900009307@s.whatsapp.net', 10, 'audio', '');
+select pg_temp.entrada_antiga('v_reacao',   '5511900009310@s.whatsapp.net', 10, 'reacao', '👍');
 
 insert into public.mensagem (conversa_id, direcao, enviado_por, tipo, conteudo, enviada_em)
 values ((select conversa from t_msg where chave = 'v_respondida'), 'saida', 'ia', 'texto', 'Oi! Já te respondi.', now() - interval '5 minutes');
@@ -223,6 +237,8 @@ select ok(not (select r -> 'itens' from t_v) @> jsonb_build_array(jsonb_build_ob
 select ok((select r -> 'itens' from t_v) @> jsonb_build_array(jsonb_build_object('conversa_id', (select conversa from t_msg where chave = 'v_audio'), 'audio_falhou', true)),
           'varredura: áudio sem transcrição há mais de cinco minutos entra como áudio com falha');
 select ok(not (select r::text from t_v) ~ 'Ninguém me respondeu', 'varredura: nunca devolve o texto da mensagem');
+select ok(not (select r -> 'itens' from t_v) @> jsonb_build_array(jsonb_build_object('conversa_id', (select conversa from t_msg where chave = 'v_reacao'))),
+          'varredura: reação com emoji no texto não entra');
 select agente.reivindicar_execucao((select conversa from t_msg where chave = 'v_velha'), (select mensagem from t_msg where chave = 'v_velha'));
 select agente.liberar_execucao((select conversa from t_msg where chave = 'v_velha'), (select mensagem from t_msg where chave = 'v_velha'), true);
 select ok(not (agente.conversas_sem_resposta() -> 'itens') @> jsonb_build_array(jsonb_build_object('conversa_id', (select conversa from t_msg where chave = 'v_velha'))),

@@ -147,7 +147,8 @@ revoke all on agente.entrada_processada from public, anon, authenticated, servic
 -- --- 4.1 Entradas prontas e ainda não processadas ---------------------------------
 -- Pronta = texto, mídia e áudio já transcrito (ou cuja transcrição falhou).
 -- Figurinha, reação e o que não tem texto nem é mídia nunca entram (o fluxo 3 já
--- os ignorava depois de registrar). Ordem: a da conversa.
+-- os ignorava depois de registrar; `outro` só conta com texto, como em rotaDoTipo).
+-- Ordem: a da conversa.
 create function privado.agente_entradas_prontas(conversa_id uuid)
   returns table (id uuid, wa_message_id text, tipo text, texto text, transcricao text, audio_falhou boolean, enviada_em timestamptz)
   language sql
@@ -165,8 +166,10 @@ create function privado.agente_entradas_prontas(conversa_id uuid)
   from public.mensagem m
   where m.conversa_id = agente_entradas_prontas.conversa_id
     and m.direcao = 'entrada'
+    -- a mesma rota do n8n (rotaDoTipo): texto, mídia e áudio, e `outro` só com texto;
+    -- figurinha e reação nunca entram, mesmo que o payload traga um emoji em `conteudo`
     and (m.tipo in ('texto', 'imagem', 'video', 'documento', 'audio')
-         or nullif(pg_catalog.btrim(m.conteudo), '') is not null)
+         or (m.tipo = 'outro' and nullif(pg_catalog.btrim(m.conteudo), '') is not null))
     and not exists (select 1 from agente.entrada_processada p where p.mensagem_id = m.id and p.estado = 'processada')
     and (m.tipo <> 'audio'
          or nullif(pg_catalog.btrim(m.transcricao), '') is not null
@@ -398,7 +401,7 @@ begin
       and m.enviada_em <= pg_catalog.clock_timestamp() - pg_catalog.make_interval(mins => v_min::integer)
       and m.enviada_em >= pg_catalog.clock_timestamp() - pg_catalog.make_interval(hours => v_janela::integer)
       and (m.tipo in ('texto', 'imagem', 'video', 'documento', 'audio')
-           or nullif(pg_catalog.btrim(m.conteudo), '') is not null)
+           or (m.tipo = 'outro' and nullif(pg_catalog.btrim(m.conteudo), '') is not null))
       and not exists (select 1 from agente.entrada_processada p where p.mensagem_id = m.id and p.estado = 'processada')
     order by m.conversa_id, m.enviada_em desc, m.id desc
   )

@@ -58,8 +58,11 @@ export function montarMensagens(pedido: PedidoConversa): Anthropic.Beta.Messages
     if (anterior && anterior.papel === turno.papel) anterior.texto += `\n\n${texto}`;
     else turnos.push({ papel: turno.papel, texto });
   }
-  // A conversa precisa começar por uma fala da família.
-  while (turnos.length > 0 && turnos[0]?.papel !== "user") turnos.shift();
+  // A conversa precisa começar por uma fala da família. As falas da Kraamzorg que
+  // vêm antes dela (a conversa que a equipe abriu, por exemplo) não se perdem: vão
+  // para o bloco de contexto, que o n8n resolvia com a memória do chat.
+  const antes: string[] = [];
+  while (turnos.length > 0 && turnos[0]?.papel !== "user") antes.push(turnos.shift()!.texto);
   // E a última fala do histórico é da Isadora: a da família é a mensagem nova.
   while (turnos.length > 0 && turnos[turnos.length - 1]?.papel === "user") turnos.pop();
 
@@ -70,7 +73,13 @@ export function montarMensagens(pedido: PedidoConversa): Anthropic.Beta.Messages
   mensagens.push({
     role: "user",
     content: [
-      { type: "text", text: pedido.contexto },
+      {
+        type: "text",
+        text:
+          antes.length > 0
+            ? `${pedido.contexto}\n\nMensagens da Kraamzorg que vêm antes do histórico abaixo (a família está respondendo a elas):\n${antes.join("\n\n")}`
+            : pedido.contexto,
+      },
       { type: "text", text: pedido.entrada },
     ],
   });
