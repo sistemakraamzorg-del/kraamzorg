@@ -70,7 +70,7 @@ update parametro set valor = '[1,3,7,14]' where chave = 'agente_cadencia_dias';
 select is(privado.agente_cadencia(), array[1, 3, 7, 14]::numeric[], 'privado.agente_cadencia aceita quatro valores');
 update parametro set valor = '[1,3,14]' where chave = 'agente_cadencia_dias';
 update parametro set valor = '[1,3,7,14,30]' where chave = 'agente_cadencia_dias';
-select is(privado.agente_cadencia(), array[2]::numeric[], 'cinco valores caem na reserva agente_followup_horas (48 h = 2 dias)');
+select is(privado.agente_cadencia(), array[1, 3, 7, 14]::numeric[], 'cinco valores: a 0094 corta em quatro retornos (agente_cadencia_max_toques)');
 update parametro set valor = '[1,3,7,14]' where chave = 'agente_cadencia_dias';
 
 -- -----------------------------------------------------------------------------
