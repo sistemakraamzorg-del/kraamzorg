@@ -11,6 +11,7 @@
  * `DepsDoPipeline` e em `docs/sessoes/r7-prompt-roteiro.md`; se o núcleo
  * escolher outros nomes, só este arquivo muda.
  */
+import type { ConfigMotor } from "@/modules/isadora/config";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { extrairDadosMensagem } from "../../n8n/src/code/extrair-dados.js";
@@ -100,13 +101,13 @@ export async function importarSeExistir(arquivo: string): Promise<Record<string,
  * Configuração do motor no roteiro (o que `agente.config_motor` devolve em produção):
  * sem espera nem digitação de verdade, o resto como o padrão do núcleo.
  */
-const CONFIG_DO_ROTEIRO = {
+const CONFIG_DO_ROTEIRO: ConfigMotor = {
   motor: "nativo",
   agrupamentoSegundos: 0,
   execucaoExpiraSegundos: 420,
   varredura: { minutosSemResposta: 5, janelaHoras: 24, tentativasMax: 3, lote: 20 },
   envio: { maxBlocos: 4, tamanhoAlvo: 220, digitacaoMinMs: 0, digitacaoMaxMs: 0, pausaMinMs: 0, pausaMaxMs: 0 },
-  modelo: { maxIteracoes: 10, maxTokens: 4096, historicoMensagens: 30, historicoClassificador: 12, esforco: "medium", esforcoClassificador: "low" },
+  modelo: { maxIteracoes: 10, maxTokens: 4096, maxTokensClassificador: 1024, historicoMensagens: 30, historicoClassificador: 12, esforco: "medium", esforcoClassificador: "low" },
   textos: {
     resumoIaForaDoAr: "IA fora do ar, responder a família",
     linhaMidia: "[a família enviou {midia} com a legenda: {legenda}; a equipe já foi avisada]",
@@ -114,6 +115,10 @@ const CONFIG_DO_ROTEIRO = {
     prefixoEquipe: "[Mensagem enviada pela equipe humana da Kraamzorg] ",
     grupoReservaJid: "000000000-roteiro-reserva@g.us",
     grupoReservaTexto: '[NÃO REGISTRADO NO SISTEMA] Possível alerta de saúde · {telefone} · "{texto_familia}"',
+    contextoTitulo: "Contexto desta conversa agora (informação do sistema, não é fala da família):",
+    contextoRemissao: '({variavel}, no bloco "Contexto desta conversa")',
+    historicoAnteriorTitulo: "Mensagens da Kraamzorg que vêm antes do histórico abaixo (a família está respondendo a elas):",
+    instrucaoAposSaude: "A coordenação já foi acionada. Não faça mais nada nesta conversa e responda apenas [SILENCIO].",
   },
 };
 

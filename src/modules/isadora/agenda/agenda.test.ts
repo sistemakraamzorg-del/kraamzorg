@@ -2,12 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { criarCalendarioSimulado } from "../../../../n8n/src/lib/calendario-simulado.mjs";
 import { descreverHorario, idEventoDaOpcao, isoLocal } from "../../../../n8n/src/code/agenda.js";
 import type { BancoAgente, EntradaAgenda, EnvioWhatsApp, FuncaoAgente } from "../contratos";
-import {
-  buscarTranscricoesGoogle,
-  executarAgenda,
-  executarAgendaEquipe,
-  sincronizarSessoes,
-} from "./index";
+import { executarAgenda, executarAgendaEquipe } from "./index";
+import { buscarTranscricoesGoogle, sincronizarSessoes } from "./proativos";
 import { criarClienteGoogle, criarClienteIndisponivel, criarClienteSimulado, type ClienteGoogle } from "./google";
 
 /**
