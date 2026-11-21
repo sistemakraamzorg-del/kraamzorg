@@ -44,7 +44,7 @@ import {
 
 export type { DepsAgenda } from "./contexto";
 export { executarAgendaEquipe } from "./equipe";
-export { buscarTranscricoesGoogle, sincronizarSessoes } from "./proativos";
+import { buscarTranscricoesGoogle as buscarTranscricoesReal, sincronizarSessoes as sincronizarReal } from "./proativos";
 
 /**
  * [v4.9] Agenda da Isadora no servidor do app (PRD D-32, 11.14, 11.15): a
@@ -373,15 +373,9 @@ async function avisarCoordenadoraDoMesmoDia(e: Estado, resposta: unknown, c: Con
 }
 
 // -----------------------------------------------------------------------------
-// [R7 proativos] Pontos de encaixe que os proativos chamam. A frente de agenda
-// do R7 substitui os dois pelas implementações com o Google (PRD 11.15):
-//   sincronizarSessoes: uma rodada da sincronização das reuniões dos próximos
-//     dias com o calendário (fluxo 4, entrada C); evento movido atualiza a
-//     sessão, evento apagado cancela a sessão e abre a consulta à equipe.
-//   buscarTranscricoesGoogle: uma rodada da busca da transcrição do Meet das
-//     reuniões já passadas (fluxo 4, entrada D, agente.reunioes_sem_transcricao
-//     e agente.gravar_transcricao_google).
-// Nenhuma das duas levanta erro para o chamador; falha vem em `ok: false`.
+// Rodadas que os proativos chamam pelo pg_cron (fluxo 4, entradas B e D). As
+// implementações com o Google moram em ./proativos; aqui só viram o resumo que a
+// rota registra. Nenhuma das duas levanta erro para o chamador.
 // -----------------------------------------------------------------------------
 
 export interface ResumoRodadaAgenda {
@@ -391,10 +385,24 @@ export interface ResumoRodadaAgenda {
   erro?: string;
 }
 
-export async function sincronizarSessoes(): Promise<ResumoRodadaAgenda> {
-  return { ok: false, erro: "nao_implementado:sincronizarSessoes" };
+function codigoDoErro(e: unknown): string {
+  return e instanceof Error ? e.name : "erro";
 }
 
-export async function buscarTranscricoesGoogle(): Promise<ResumoRodadaAgenda> {
-  return { ok: false, erro: "nao_implementado:buscarTranscricoesGoogle" };
+export async function sincronizarSessoes(deps: DepsAgenda = {}): Promise<ResumoRodadaAgenda> {
+  try {
+    const r = await sincronizarReal(deps);
+    return { ok: true, processadas: r.atualizadas + r.canceladas };
+  } catch (e) {
+    return { ok: false, erro: codigoDoErro(e) };
+  }
+}
+
+export async function buscarTranscricoesGoogle(deps: DepsAgenda = {}): Promise<ResumoRodadaAgenda> {
+  try {
+    const r = await buscarTranscricoesReal(deps);
+    return { ok: true, processadas: r.gravadas };
+  } catch (e) {
+    return { ok: false, erro: codigoDoErro(e) };
+  }
 }
