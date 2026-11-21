@@ -20,11 +20,15 @@
 
 begin;
 
-select plan(93);
+select plan(99);
 
 -- -----------------------------------------------------------------------------
 -- 0. Preparação
 -- -----------------------------------------------------------------------------
+
+-- o que o seed deixa em agente_cadencia_dias (o D+7 só liga depois de o Leonardo aprovar os textos)
+create temp table t_padrao on commit drop as select valor from parametro where chave = 'agente_cadencia_dias';
+grant all on t_padrao to public;
 
 insert into parametro (chave, valor) values
   ('agente_modo', '"producao"'),
@@ -46,7 +50,8 @@ grant all on t_r to public;
 
 -- Famílias 1 a 7, cada uma com uma pessoa, uma conversa de lead e a oportunidade
 --   1 e 2: com PDF e DPP no futuro (cadência A); 3: sem PDF (E); 4: DPP que já passou (I);
---   5: fora da área (J); 6: com PDF e sem DPP; 7: com PDF, para o depoimento aprovado
+--   5: fora da área (J); 6: com PDF e sem DPP; 7: com PDF, para o depoimento aprovado;
+--   8: com PDF, para o D+7 sem texto aprovado
 insert into familia (id, nome_exibicao, dpp, cidade_informada, estado_sensivel) values
   ('c9400000-0000-4000-8000-000000000001', 'Família Teste Proativos 1', '2033-12-10', 'São Paulo', 'normal'),
   ('c9400000-0000-4000-8000-000000000002', 'Família Teste Proativos 2', '2033-03-10', 'São Paulo', 'normal'),
@@ -54,29 +59,30 @@ insert into familia (id, nome_exibicao, dpp, cidade_informada, estado_sensivel) 
   ('c9400000-0000-4000-8000-000000000004', 'Família Teste Proativos 4', current_date - 10, 'São Paulo', 'normal'),
   ('c9400000-0000-4000-8000-000000000005', 'Família Teste Proativos 5', '2033-06-10', 'Cidade Distante', 'normal'),
   ('c9400000-0000-4000-8000-000000000006', 'Família Teste Proativos 6', null, 'São Paulo', 'normal'),
-  ('c9400000-0000-4000-8000-000000000007', 'Família Teste Proativos 7', '2033-09-10', 'São Paulo', 'normal');
+  ('c9400000-0000-4000-8000-000000000007', 'Família Teste Proativos 7', '2033-09-10', 'São Paulo', 'normal'),
+  ('c9400000-0000-4000-8000-000000000008', 'Família Teste Proativos 8', '2033-10-10', 'São Paulo', 'normal');
 insert into pessoa (id, familia_id, papel, nome, telefone_e164, contato_principal)
 select ('d9400000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid,
        ('c9400000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid,
        'mae', 'Mãe Teste Proativos ' || n, '+55119000094' || lpad(n::text, 2, '0'), true
-from generate_series(1, 7) n;
+from generate_series(1, 8) n;
 insert into conversa (id, wa_jid, telefone_e164, familia_id, pessoa_id, classificacao, iniciada_por, ultima_entrada_em, ultima_saida_em)
 select ('f9400000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid,
        '55119000094' || lpad(n::text, 2, '0') || '-teste@s.whatsapp.net', '+55119000094' || lpad(n::text, 2, '0'),
        ('c9400000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid,
        ('d9400000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid,
        'lead', 'cliente', now() - interval '20 days', now() - interval '19 days'
-from generate_series(1, 7) n;
+from generate_series(1, 8) n;
 -- followups_devidos reserva tudo o que está devido de uma vez: cada família só entra no ciclo quando o teste a libera
 update conversa set agente_encerrado_em = now() where id::text like 'f9400000-%';
 insert into oportunidade (familia_id, pipeline, estagio_p1, pdf_enviado_em, responsavel_id)
 select ('c9400000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, 1,
        case when n = 5 then 'fora_de_cobertura' else 'qualificado' end::estagio_p1,
        case when n = 3 then null else now() - interval '30 days' end, null
-from generate_series(1, 7) n;
+from generate_series(1, 8) n;
 insert into mensagem (conversa_id, direcao, enviado_por, conteudo)
 select ('f9400000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, 'entrada', 'cliente', t
-from generate_series(1, 7) n, unnest(array['Oi', 'Tenho 30 semanas']) t;
+from generate_series(1, 8) n, unnest(array['Oi', 'Tenho 30 semanas']) t;
 
 create function testes.p94_conv(n integer) returns uuid language sql immutable as $$
   select ('f9400000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid $$;
@@ -114,6 +120,8 @@ $$;
 -- 1. Parâmetros e cadência de até quatro dias
 -- -----------------------------------------------------------------------------
 
+select is((select valor from t_padrao), '[1, 3, 14]'::jsonb,
+  'o seed mantém [1,3,14]: o D+7 só liga com os textos aprovados (a D-34 fica pendente dessa aprovação)');
 select is((select valor from parametro where chave = 'agente_motor'), '"n8n"'::jsonb,
   'o padrão é o motor n8n: nada muda até alguém ligar o nativo');
 select is(privado.agente_cadencia(), array[1, 3, 7, 14]::numeric[], 'cadência de quatro dias (D+1, D+3, D+7, D+14)');
@@ -250,6 +258,20 @@ select is((select motivo_aborto from automacao_execucao where familia_id = teste
 insert into t_r select 'j1', testes.p94_item(5);
 select is((select r ->> 'chave_texto' from t_r where chave = 'j1'), 'cadencia_j_fora_area', 'J: fora da área recebe a mensagem única');
 select ok((select r ->> 'texto_base' from t_r where chave = 'j1') like '%ainda não chegamos em Cidade Distante%', 'J: a cidade da família entra no texto');
+
+
+-- D+7 sem texto aprovado (família 8): a cadência daquele silêncio para na etapa 3, sem chegar ao D+14.
+-- É a precondição de ligar [1,3,7,14]: aprovar cadencia_a_d7 e cadencia_a_d7_sem_dpp antes.
+update mensagem_modelo set status = 'rascunho' where chave in ('cadencia_a_d7', 'cadencia_a_d7_sem_dpp');
+insert into t_r select 'g1', testes.p94_item(8);
+select is(testes.p94_enviar((select r from t_r where chave = 'g1'), 'Oi! Conseguiu dar uma olhada nos planos?') ->> 'status', 'executada', 'família 8: etapa 1 enviada');
+insert into t_r select 'g2', testes.p94_item(8);
+select is(testes.p94_enviar((select r from t_r where chave = 'g2'), 'Oi! A Edilaine faz uma reunião online.') ->> 'status', 'executada', 'família 8: etapa 2 enviada');
+select is(testes.p94_item(8), null, 'D+7 sem texto aprovado: nada sai na etapa 3');
+select is((select motivo_aborto from automacao_execucao where familia_id = testes.p94_fam(8) and status = 'cancelada'), 'texto_nao_aprovado',
+  'D+7 sem texto aprovado: a execução é cancelada com o motivo');
+select is(testes.p94_item(8), null, 'D+7 sem texto aprovado: o encerramento não sai (por isso o parâmetro não muda antes da aprovação)');
+update mensagem_modelo set status = 'aprovado' where chave in ('cadencia_a_d7', 'cadencia_a_d7_sem_dpp');
 
 
 -- -----------------------------------------------------------------------------

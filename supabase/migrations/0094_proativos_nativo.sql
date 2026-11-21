@@ -13,12 +13,18 @@
 --      aprovados (lista vazia: a prova social só sai com depoimento aprovado),
 --      o teto de toques da cadência e as semanas do retorno de longo prazo.
 --   2. Cadência A em quatro etapas (D+1, D+3, D+7 e D+14, D-34):
---      privado.agente_cadencia() aceita até quatro dias (e respeita o teto) e
---      agente_cadencia_dias passa de [1,3,14] para [1,3,7,14]. A etapa é a
---      posição na cadência: a última é sempre o encerramento (D+14), a
---      penúltima de uma cadência de quatro é a disponibilidade (D+7) e a
+--      privado.agente_cadencia() aceita até quatro dias (e respeita o teto). A
+--      etapa é a posição na cadência: a última é sempre o encerramento (D+14),
+--      a penúltima de uma cadência de quatro é a disponibilidade (D+7) e a
 --      segunda é a prova social (com depoimento aprovado) ou a reunião de 30
 --      minutos. Cadência de três dias continua como era.
+--      agente_cadencia_dias CONTINUA [1,3,14] nesta migration, de propósito:
+--      o D+7 não tem texto de reserva, e uma etapa sem texto aprovado cancela a
+--      execução e a cadência daquele silêncio para aí (ninguém chega ao D+14 nem
+--      à nutrição de longo prazo). Ligar o D+7 é uma edição de dado, depois de o
+--      Leonardo aprovar cadencia_a_d7 e cadencia_a_d7_sem_dpp:
+--        update parametro set valor = '[1,3,7,14]' where chave = 'agente_cadencia_dias';
+--      Quem já recebeu os três retornos neste silêncio recebe então o quarto.
 --   3. agente.followups_devidos(): corpo da 0028 (9.2) com a escolha do texto
 --      por etapa, o texto do v4 quando aprovado (senão o de antes), a cadência
 --      E (respondeu, mas nunca recebeu o preço), as mensagens únicas I (DPP que
@@ -59,13 +65,6 @@ insert into public.parametro (chave, valor, descricao) values
   ('agente_retorno_longo_prazo_semanas', '26',
    '[v4.9] Treinamento v4, 9.3 e 9.6: depois do D+14 a conversa vai para a nutrição de longo prazo, com retorno marcado para a semana gestacional deste parâmetro (a janela ideal de reserva começa em 26 semanas). Sem DPP, não há data de retorno [confirmar: Leonardo].')
 on conflict (chave) do nothing;
-
--- D-34: a cadência da pré-reunião passa a quatro retornos. Só mexe em quem ainda tem o valor do seed
--- ([1,3,14]); quem a diretoria já mudou fica como está.
-update public.parametro p
-   set valor = '[1,3,7,14]'::jsonb,
-       descricao = '[v4.9] PRD 6.8, 10.1, 11.3, D-21 e D-34: dias sem resposta da família até cada retorno da Isadora antes da reunião, contados da última mensagem dela (da abertura, se nunca respondeu). D+1, D+3, D+7 e D+14. O primeiro valor nunca é menor que 1 dia; no máximo quatro valores (agente_cadencia_max_toques), cada um com motivo novo [confirmar: Leonardo, ponto de contagem, C-28].'
- where p.chave = 'agente_cadencia_dias' and p.valor = '[1,3,14]'::jsonb;
 
 -- Treinamento v4, 9.1 regra 1: nunca fechar sem um próximo passo ("aguardo seu contato"). Entra na
 -- lista de palavras evitadas que o validador já lê; sem a lista no parametro, não há o que atualizar.
@@ -123,6 +122,7 @@ begin
 end;
 $$;
 comment on function privado.agente_cadencia() is '[0094, D-34] Dias sem resposta da família até cada retorno da Isadora antes da reunião (parametro.agente_cadencia_dias, até quatro valores, e nunca mais que parametro.agente_cadencia_max_toques; reserva: agente_followup_horas como único retorno). O primeiro nunca é menor que 1 dia. Vazio se nenhum dos dois existe. Sem grant.';
+comment on column public.oportunidade.cadencia_etapa is '[0094, D-34] 0 nada; 1 a 4 a posição do último retorno da Isadora na cadência antes da reunião (agente_cadencia_dias). Com a cadência de três dias, 3 é o D+14; com quatro, 3 é o D+7 e 4 é o D+14.';
 
 
 -- =============================================================================

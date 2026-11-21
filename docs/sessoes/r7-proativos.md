@@ -6,7 +6,7 @@ Frente "proativos" do R7 (pedido do dono do repositório em 21/11/2026; PRD v4.9
 
 **Rota e módulo** (`src/app/api/agente/proativos/route.ts`, `src/modules/isadora/proativos/`)
 
-- `POST /api/agente/proativos` com `Authorization: Bearer <CRON_SECRET>`, comparado em tempo constante (hash de cada lado, como as outras rotas internas). O corpo só diz a tarefa: `followup`, `agenda` ou `transcricao`. Quem recebe mensagem, o texto-base e o horário vêm do banco, nunca do corpo. A resposta traz só contagens.
+- `POST /api/agente/proativos` com `Authorization: Bearer <CRON_SECRET>`, comparado em tempo constante (hash de cada lado, como as outras rotas internas). O corpo só diz a tarefa: `followup`, `agenda` ou `transcricao`. Quem recebe mensagem, o texto-base e o horário vêm do banco, nunca do corpo. Responde 202 na hora e roda a tarefa depois da resposta (`after()` do Next, como o webhook do 11.15): o `pg_net` desiste da chamada em cerca de 5 segundos e uma rodada chama o Claude uma família de cada vez. O log leva só contagens e nomes de etapa.
 - `followup`: porta a entrada B do fluxo 3 (nós 36 a 41). `agente.followups_devidos` (o banco decide e reserva), `janela_followup`, texto do Claude com `n8n/prompts/isadora-followup.md`, validador do n8n, `pode_enviar` reconsultado, envio, `registrar_followup`, `sincronizar_memoria`.
   - Dentro da janela de 24 horas: o Claude reescreve o texto-base aprovado (saída estruturada `{texto}` ou `[SILENCIO]`), o `validarFollowup` do n8n confere (travessão, valores, horário, similaridade com os envios do dia) e `enviarComoIsadora` (núcleo) envia em mensagens curtas.
   - Fora da janela: só o modelo aprovado pela Meta, pelo adaptador `cloud_api` que já existia (`criarMensageiroCloudApi` com um catálogo de um modelo só, o que `janela_followup` devolveu, e `verificar` chamando `agente.pode_enviar`). O wamid vai para o `registrar_followup` de quatro argumentos. Sem modelo aprovado nada sai, nunca texto livre.
@@ -20,8 +20,8 @@ Frente "proativos" do R7 (pedido do dono do repositório em 21/11/2026; PRD v4.9
 
 **Banco** (`supabase/migrations/0094_proativos_nativo.sql`, não aplicada)
 
-1. Parâmetros novos: `agente_motor` (`"n8n"`, padrão), `agente_rota_proativos`, `agente_rota_varredura`, `depoimentos_aprovados` (`[]`), `agente_cadencia_max_toques` (4), `agente_retorno_longo_prazo_semanas` (26). `agente_cadencia_dias` passa de `[1,3,14]` para `[1,3,7,14]` só onde ainda está no valor do seed; o seed foi atualizado.
-2. `privado.agente_cadencia()` aceitava só 1 a 3 valores e, com quatro, caía em silêncio na chave antiga e mandava um retorno só. Agora aceita quatro e respeita o teto.
+1. Parâmetros novos: `agente_motor` (`"n8n"`, padrão), `agente_rota_proativos`, `agente_rota_varredura`, `depoimentos_aprovados` (`[]`), `agente_cadencia_max_toques` (4), `agente_retorno_longo_prazo_semanas` (26).
+2. `privado.agente_cadencia()` aceitava só 1 a 3 valores e, com quatro, caía em silêncio na chave antiga e mandava um retorno só. Agora aceita quatro e respeita o teto. **`agente_cadencia_dias` continua `[1,3,14]`** (migration e seed): a D-34 pede `[1,3,7,14]`, mas o D+7 não tem texto de reserva, e uma etapa sem texto aprovado cancela a execução e a cadência daquele silêncio para ali (nem o D+14 nem a nutrição de longo prazo chegam). O caminho de quatro etapas está pronto e testado; liga com uma edição de dado depois de o Leonardo aprovar `cadencia_a_d7` e `cadencia_a_d7_sem_dpp`: `update parametro set valor = '[1,3,7,14]' where chave = 'agente_cadencia_dias';`. O pgTAP 094 fixa essa precondição (família 8). Divergência registrada contra o PRD D-34 (a decisão vale, a ativação espera a aprovação). Ao ligar, quem já recebeu os três retornos neste silêncio recebe o quarto.
 3. `agente.followups_devidos()` (corpo da 0028, 9.2) escolhe o texto pela posição na cadência: a última etapa é sempre o encerramento (D+14), a penúltima de uma cadência de quatro é a disponibilidade (D+7), a segunda é a prova social (só com depoimento aprovado; um por família, escolhido pelo id da conversa) ou a reunião de 30 minutos. Cadência de três dias continua como era (028 e 075 passam sem mudança). O texto do v4 vale quando aprovado; senão vale o de antes, enquanto o Leonardo aprova.
    - Cadência E (respondeu, nunca recebeu o preço): toque 1 e D+3 do capítulo 9.5.
    - Mensagem única I (DPP que já passou) e J (fora da área): sem o texto aprovado, nada sai (nunca o texto de pré-reunião para quem já teve o bebê); a etapa seguinte é cancelada.
@@ -33,7 +33,7 @@ Frente "proativos" do R7 (pedido do dono do repositório em 21/11/2026; PRD v4.9
 ## Decisões
 
 - **Gatilho continua sendo o silêncio da família.** CLAUDE.md (v4.8) proíbe mensagem à família disparada pela DPP. A cadência nasce de `ultima_entrada_em`, como já era. A DPP só escolhe qual texto sai (I: DPP que passou; D+7: o mês) e a data de retorno da nutrição de longo prazo, que é planejamento comercial do pipeline 1 (PRD 6.10, item 3, exceção expressa).
-- **Texto do v4 só depois de aprovado.** Nenhum texto novo nasce aprovado. Cada chave nova tem a chave antiga como reserva (A: D+1, D+3 reunião, D+14; E: abertura), então a cadência de hoje não muda até o Leonardo aprovar. I e J não têm reserva de propósito.
+- **Texto do v4 só depois de aprovado.** Nenhum texto novo nasce aprovado. Cada chave nova tem a chave antiga como reserva (A: D+1, D+3 reunião, D+14; E: abertura), então a cadência de hoje (três dias, motor n8n incluído) não muda até o Leonardo aprovar. I e J não têm reserva de propósito. O banco também grava `comment on column oportunidade.cadencia_etapa`: com quatro etapas, 3 é o D+7 e 4 é o D+14 (nada em `src` lê a coluna).
 - **O depoimento do treinamento não entrou no repositório**, nem em texto, seed ou teste (os testes usam uma frase fictícia). A prova social lê `parametro.depoimentos_aprovados`.
 - **Gravação da mensagem.** `registrar_followup`, `registrar_lembrete` e `fechar_consulta` já inserem a linha em `mensagem`; por isso os proativos pedem `registrarMensagem: false` a `enviarComoIsadora`, que só envia. Sem isso a mensagem seria gravada duas vezes. A memória do agente é sincronizada aqui, com o papel `followup`, como o n8n fazia.
 - **O proativo nunca transfere.** Falha ou recusa do modelo: o item fecha como "não saiu", volta uma vez e depois vira tarefa do comercial com o texto aprovado (regra do banco). O caminho "IA fora do ar" que transfere é só do atendimento (núcleo).
@@ -44,6 +44,7 @@ Frente "proativos" do R7 (pedido do dono do repositório em 21/11/2026; PRD v4.9
 - **Cadências B, G e H só têm os textos.** Faltam os gatilhos: B depende de um marco "decisão do casal" que não existe em `registrar_marco` e `atualizar_lead` (corpos grandes e compartilhados, não mexi); G tem o primeiro toque como texto e o retorno às 26 semanas já é a tarefa de retorno combinado (`retorno_combinado`, humana); H depende de a Isadora perceber que quem escreve não é a gestante. Os textos entram como `mensagem_modelo` para o núcleo e o prompt usarem na conversa.
 - **Texto I ("Parabéns!") é sensível:** pode chegar a quem perdeu o bebê. Fica em rascunho; revisão da Edilaine antes de aprovar [confirmar: Edilaine e Leonardo].
 - Confirmar com o Leonardo: o D+1 diz "já reservo um horário com a Edilaine" e o B/D+1 promete "resumo" do que a enfermeira faz; o texto "quantos dias" (sem preço, para não cair na regra do PDF antes do valor).
+- **Risco de produção: item reservado e função morta.** `followups_devidos` e `proativos_agenda_devidos` marcam `reservada_em` e não servem o item de novo. Se a função do app for encerrada no meio de uma rodada (`maxDuration` de 300 s, queda), os itens ainda não fechados ficam presos. O orquestrador fecha cada item mesmo com falha, mas não há expiração de reserva no banco: uma migration futura pode devolver a `agendada` o que está reservado há mais de X minutos. Uma rodada tem poucos itens por vez na prática (a cadência é lenta e o banco só devolve o que passou de 1, 3, 7 ou 14 dias).
 - `depoimentos_aprovados` não está na lista de chaves restritas (`privado.chave_parametro_restrita`); não mexi na função compartilhada. Incluir na próxima migration de parâmetros.
 - **Ligar na prática** (nada disso foi feito aqui): `parametro.agente_rota_proativos` e `agente_rota_varredura` com as URLs; `select vault.create_secret('<mesmo valor de CRON_SECRET>', 'agente_rotas_segredo')`; `CRON_SECRET` no servidor; `agente_motor = 'nativo'` e os agendamentos do n8n desligados.
 - Modelo da Meta para os textos novos (D+3 prova social, D+7, D+14 do v4, E, I, J): só existem modelos aprovados para as chaves antigas (`infra_seed.sql`). Com `whatsapp_canal_agente = cloud_api`, uma etapa cujo texto-base é uma chave nova sem modelo aprovado não sai fora da janela (por segurança). Com `uazapi` (padrão atual, O-18) a janela não se aplica.
@@ -60,7 +61,7 @@ Frente "proativos" do R7 (pedido do dono do repositório em 21/11/2026; PRD v4.9
 ## Como testar
 
 ```bash
-pnpm vitest run src/modules/isadora/proativos src/app/api/agente/proativos   # 58 testes, com dublês
+pnpm vitest run src/modules/isadora/proativos src/app/api/agente/proativos   # 58 testes, com dublês (vitest 5 de 5.0.1)
 pnpm typecheck && pnpm lint
 node --test n8n/*.test.mjs
 export PG_BIN=/opt/homebrew/opt/postgresql@17/bin PG_USER_OS=$(whoami) PGDATA=/tmp/kz-pg-54403 PGPORT=54403 LC_ALL=C
@@ -71,5 +72,7 @@ PERL5LIB=$P/blib/lib $P/blib/script/pg_prove --host 127.0.0.1 --port 54403 --dbn
   supabase/tests/014_agente_parte2.sql supabase/tests/028_agenda_isadora.sql supabase/tests/075_agenda_dia_seguinte_nutricao.sql
 supabase/sem-docker/scripts/parar.sh
 ```
+
+Contagens da última rodada: 094 com 99 testes, 013, 014, 028, 075, 079 e 007 verdes. O `014` falhou uma vez (teste 93) logo depois de o `pg_cron` real do banco local criar uma execução `followup_d1` sobre o seed; nas 56 repetições seguintes passou, e não tem relação com a 0094.
 
 Rodando a suíte pgTAP inteira (76 arquivos) o `007_permissoes.sql` falhou uma vez no teste 1575 ("comercial vê só a própria tarefa", 8 no lugar de 1): eram sete tarefas `agendar_sessao` que o `pg_cron` real do banco local (`processar_automacoes`, a cada 5 minutos) criou sobre o seed às 08:55. Apagadas essas sete linhas, o 007 passou inteiro (1689 testes). Não tem relação com a 0094. Rode a suíte logo depois do `resetar.sh` ou com o `pg_cron` parado.
