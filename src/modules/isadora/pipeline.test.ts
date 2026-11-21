@@ -325,6 +325,26 @@ describe("modelo", () => {
     expect(chamadasDe(c.chamadas, "sincronizar_memoria").at(-1)?.args[1]).toBe("descartado");
   });
 
+  it("transferir_para_equipe: o handoff desta execução libera a resposta no pode_enviar (a pausa criada por ele não a trava)", async () => {
+    const c = criarCenario({
+      ia: {
+        conversa: async (pedido) => {
+          await chamarFerramenta(pedido, "transferir_para_equipe", {
+            motivo: "pediu_humano",
+            resumo: "quer falar com uma pessoa",
+            solicitacao: "quero falar com alguém",
+            dados: {},
+          });
+          return { falhou: false, motivo: null, texto: "Claro, já avisei a equipe. Ela fala com você por aqui." };
+        },
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("pediu_humano");
+    expect(chamadasDe(c.chamadas, "pode_enviar")[0]?.args).toEqual([CONVERSA, "resposta", "55555555-5555-4555-8555-555555555555"]);
+    expect(paraFamilia(c.enviados)).toHaveLength(1);
+  });
+
   it("[SILENCIO] encerra sem enviar nada", async () => {
     const c = criarCenario({ ia: { conversa: () => ({ falhou: false, motivo: null, texto: "[SILENCIO]" }) } });
     await processarConversa(c.dep, ENTRADA);

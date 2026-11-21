@@ -56,7 +56,8 @@ update parametro set valor = '"qualquer coisa"' where chave = 'agente_motor';
 select is(agente.config_motor() ->> 'motor', 'n8n', 'config_motor: valor desconhecido vale n8n');
 update parametro set valor = '"nativo"' where chave = 'agente_motor';
 select is((agente.config_motor() -> 'envio' ->> 'max_blocos')::int, 4, 'config_motor: no máximo quatro mensagens por vez (D-33)');
-select ok(agente.config_motor() -> 'textos' ? 'resumo_ia_fora_do_ar' and agente.config_motor() -> 'textos' ? 'linha_midia',
+select ok(agente.config_motor() -> 'textos' ? 'resumo_ia_fora_do_ar' and agente.config_motor() -> 'textos' ? 'linha_midia'
+            and agente.config_motor() -> 'textos' ? 'prefixo_equipe' and agente.config_motor() -> 'textos' ? 'grupo_reserva_jid',
           'config_motor: textos internos do motor vêm do banco');
 select is((agente.config_motor() ->> 'agrupamento_segundos')::int, 20, 'config_motor: agrupamento vem de agente_debounce_segundos');
 

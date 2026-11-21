@@ -16,6 +16,11 @@ const nextConfig: NextConfig = {
     "/familias/**": PDF_ARQUIVOS,
     "/notas/**": PDF_ARQUIVOS,
     "/api/webhooks/autentique/**": PDF_ARQUIVOS,
+    // [R7, núcleo] O motor nativo da Isadora lê os prompts de n8n/prompts no
+    // servidor; sem isto eles ficam fora do pacote da função na Vercel.
+    "/api/webhooks/uazapi": ["./n8n/prompts/**/*.md"],
+    "/api/webhooks/uazapi/**": ["./n8n/prompts/**/*.md"],
+    "/api/agente/varredura": ["./n8n/prompts/**/*.md"],
   },
   async headers() {
     return [

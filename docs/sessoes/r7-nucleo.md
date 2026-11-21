@@ -1,0 +1,109 @@
+# R7 (frente núcleo): motor nativo da Isadora
+
+Pedido do dono do repositório em 21/11/2026. PRD v4.9: D-31 a D-34 e 11.15. Branch `r7-nucleo`, a partir de `r7-isadora-nativa`.
+
+## O que foi feito
+
+A Isadora passa a poder rodar dentro do app: o webhook da UAZAPI é uma rota do Next, a conversa é com o Claude (`claude-opus-5-5`, SDK oficial) e o envio é pela UAZAPI do servidor. O n8n continua no repositório como motor legado (os testes dele seguem verdes) e só um motor é dono do webhook, escolhido por `parametro.agente_motor` (`n8n`, padrão, ou `nativo`).
+
+Arquivos novos, todos em `src/modules/isadora/` (salvo onde dito):
+
+| Arquivo | O que faz |
+| :-- | :-- |
+| `banco.ts` | Pool `pg` com `AGENTE_DATABASE_URL` (papel `n8n_agente`), só servidor. Lista fechada de funções conferida em tempo de execução, argumentos sempre posicionais, objeto e lista viram texto JSON, `statement_timeout` respeitado, pool no `globalThis`, mensagem do driver nunca vaza (só o código). |
+| `uazapi.ts` | `/send/text` com `delay` (digitando) e `track_source` `kraamzorg-isadora`, `/send/media` para o PDF, `/message/download` com `transcribe`. Envio simulado em homologação pela rota de captura `/api/teste/uazapi`, como o `envioSimulado` do n8n. |
+| `config.ts` | Lê `agente.config_motor()` (o papel não lê `parametro`) e valida com zod. Faltou valor: falha, nunca valor padrão do código. |
+| `regras.ts` | Único ponto de contato com `n8n/src/code/*.js`: reaproveita as funções puras testadas (extração de dados, agrupamento, modo, alerta, validação, reescrita, handoff). |
+| `no.ts` | Adaptadores de formato (`{resultado}`, `{error}`, `{choices}`, `{messageid}`) entre o motor e aquelas funções. |
+| `handoff.ts` | Porta do fluxo 2 (Pausar IA e Notificar Equipe): um caminho só para todo aviso à equipe (alerta, áudio, estado sensível, acréscimo, parceiro, mídia, IA fora do ar, reescrita, validação e as duas ferramentas). Inclui o classificador de pedido (nó 8a, que sobe transferência para saúde ou perda). |
+| `pipeline.ts` | `processarConversa`: a ordem do fluxo 3 (ver abaixo). |
+| `modelo.ts` | Claude pelo Tool Runner do SDK; saída estruturada nos classificadores. |
+| `ferramentas.ts` | As 14 ferramentas do PRD 11.9 (menos `base_conhecimento`), com `conversa_id` fixo por execução. |
+| `envio.ts` | `enviarComoIsadora` e o plano de envio em blocos curtos. |
+| `webhook.ts`, `varredura.ts` | Entrada (rota e `after()`) e a varredura das entradas sem processamento. |
+| `prompts.ts`, `esquemas.ts`, `tipos.ts`, `ambiente.ts` | Leitura dos prompts de `n8n/prompts/`, esquemas JSON, tipos, e a montagem das dependências reais. |
+| `src/app/api/webhooks/uazapi/route.ts` e `[segredo]/route.ts` | Webhook (segredo no cabeçalho ou no caminho). |
+| `src/app/api/agente/varredura/route.ts` | Varredura, com `CRON_SECRET`. |
+| `supabase/migrations/0092_motor_nativo_isadora.sql` | Ver "Migration". |
+
+### A ordem do pipeline (a do fluxo 3)
+
+1. `reivindicar_execucao`: depois do agrupamento (espera `agente_debounce_segundos`), só a execução da última entrada pronta segue e segura a trava da conversa.
+2. `pode_responder`: só `desligado` e número da equipe ou do plantão param aqui.
+3. Filtro de saúde: `checar_termos_alerta`, depois o classificador de mensagem (Claude, saída estruturada, `n8n/prompts/classificar-mensagem.md`). Vem antes de modo, mídia e agenda, em todos os modos menos `desligado`.
+4. Alerta: `mensagem_alerta`, envio, `registrar_handoff`, aviso ao grupo e ao plantão, `registrar_notificacao_handoff`, grupo de reserva. Depois dele a execução termina: nenhum ramo do alerta chega ao modelo.
+5. Áudio não transcrito, decidir modo (`humano_nominal`, `humano_comercial`, parar), não lead no início (parceiro médico ou encaminhamento), mídia (sem legenda: texto do sistema e fim; com legenda: segue).
+6. `ficha_para_agente`, base de conhecimento completa, modelo com ferramentas, `lerSaidaAgente`, validação (`validar-resposta.js`), reescrita (Claude, `reescrever-resposta.md`), fallback.
+7. Envio em até quatro mensagens curtas, `pode_enviar` reconsultado antes de CADA mensagem, PDF antes da que cita valor, `registrar_mensagem` e `sincronizar_memoria` do que saiu.
+8. `liberar_execucao`: marca o lote como processado e diz se chegou entrada pronta durante a execução (o pipeline roda de novo, depois do agrupamento).
+
+O teste de ordem (`pipeline.test.ts`) lê a lista de chamadas dos dublês, como `n8n/fluxo-3.test.mjs` lê as conexões do JSON.
+
+### Decisões
+
+- **Trava e marcas em tabelas novas, não em `mensagem`.** `mensagem` é append-only. `agente.execucao_conversa` (trava por conversa, com prazo em `parametro`) e `agente.entrada_processada` (marca por mensagem) têm RLS ligada e nenhum grant, nem para `n8n_agente`; só as funções `security definer` chegam nelas. Não são advisory locks: a conexão é de pool e uma execução atravessa muitas transações.
+- **"Última entrada" espelha o buffer do Redis.** Entrada pronta é texto, mídia e áudio já transcrito (ou marcado como falho). O áudio só entra no lote depois de transcrito, para um texto logo depois dele não reivindicar o áudio antes da transcrição (o que gerava um `audio_nao_transcrito` falso). A falha da transcrição é gravada mesmo quando a chamada perde a reivindicação. Marca por mensagem, não marca d'água da conversa.
+- **O agrupamento é o `agrupamento()` do n8n**, alimentado pelo lote que o banco devolve.
+- **A varredura e o webhook rodam o mesmo pipeline**, a partir de `(conversa_id, mensagem_id)`. `reivindicar_execucao` devolve tudo o que o webhook entregaria (jid, telefone, lid, classificação, equipe e plantão, lote).
+- **`thread: false` no Tool Runner.** O padrão do runner é uma conversa guardada pelo servidor da Anthropic entre as chamadas; o histórico vai inteiro a cada chamada para o texto das famílias não ficar lá (L-07).
+- **Cache de prompt.** Prefixo: ferramentas, prompt de sistema, base de conhecimento (ponto de cache). Depois: contexto da conversa (ficha, data e hora, planos, valores, PDF, agenda), histórico e a mensagem nova. Os `{{variáveis}}` do `isadora-system.md` não entram no bloco em cache (quebrariam o cache a cada mensagem): cada uma vira uma remissão ao bloco "Contexto desta conversa", com os mesmos nomes, funcione ou não o texto novo da frente de prompt.
+- **Saúde acionada por ferramenta**: as ferramentas seguintes viram no-op e a fala do modelo é descartada (como no fluxo 3). Em vez de interromper o laço, o modelo recebe a instrução de responder só `[SILENCIO]`.
+- **Falha do modelo** (`refusal`, `max_tokens`, ainda pedindo ferramenta no limite de iterações, erro da API, sem chave) vira o caminho "IA fora do ar": transferência de prioridade alta, nada vai à família. Recusa do classificador sem alerta de termos faz o mesmo (não cai em "nenhum"); timeout e JSON inválido mantêm o fallback do n8n. Recusa nunca rebaixa um alerta de termos.
+- **Sem `ANTHROPIC_API_KEY`** o filtro de termos e o caminho de alerta seguem funcionando (só precisam do banco e da UAZAPI); o resto vai para a equipe.
+- **Sem `AGENTE_DATABASE_URL`**: o webhook e a varredura respondem 503 ou 200 com o motivo (`banco_nao_configurado`), sem quebrar.
+- **O pausar no Redis (nó 14 do fluxo 2) não existe no nativo.** A pausa já mora em `conversa.agente_pausado_ate`, gravada por `agente.registrar_handoff`, e `pode_responder` e `pode_enviar` a leem.
+- **Texto de alerta à família e aviso ao grupo e ao plantão não passam por `pode_enviar`** (CLAUDE.md). O texto do sistema de áudio sem transcrição, não lead e mídia sem legenda passa (no n8n o de áudio não passava; aqui passa, pela regra "pode_enviar antes de cada resposta").
+- **`prepararEnvio` ganhou `tamanhoAlvo` e `maxBlocos` opcionais** (mesmos valores de antes por padrão): o n8n não muda; o nativo lê os dois de `parametro.agente_envio`.
+- **`DESCRICOES` das ferramentas** saiu de `fluxo-3-agente-isadora.mjs` para `n8n/src/lib/descricoes-ferramentas.mjs`, fonte única para o n8n e para o motor nativo.
+- **`TRACK_SOURCES_PROPRIOS`** em `extrair-dados.js` ganhou `kraamzorg-isadora`.
+
+## Migration 0092 (não aplicada em ambiente nenhum)
+
+`supabase/migrations/0092_motor_nativo_isadora.sql`, escrita e testada no banco local (`supabase/sem-docker`), parada para revisão humana do SQL.
+
+- Parâmetros (todos restritos pelo prefixo `agente_`): `agente_motor` (`"n8n"`), `agente_execucao_expira_segundos` (420), `agente_varredura`, `agente_envio`, `agente_modelo`, `agente_textos_motor` (resumo "IA fora do ar", linha da mídia, nomes de mídia, prefixo da fala da equipe no histórico, grupo de reserva). `agente_cadencia_dias` passa a `[1,3,7,14]` (D-34); só troca o valor se ainda for o padrão antigo `[1,3,14]`.
+- `privado.agente_cadencia()` aceita até quatro valores (antes, três: `[1,3,7,14]` caía na reserva `agente_followup_horas` e a cadência virava um retorno só). `seed.sql` também mudou (o seed roda depois das migrations).
+- Tabelas `agente.execucao_conversa` e `agente.entrada_processada` (RLS, sem grant).
+- Funções, só para `n8n_agente`: `config_motor`, `reivindicar_execucao`, `liberar_execucao`, `conversas_sem_resposta`, `base_conhecimento_completa`.
+
+Antes de aplicar: revisar o SQL; definir `agente_textos_motor.grupo_reserva_jid` (vem vazio de propósito); só virar `agente_motor` para `nativo` com o webhook da UAZAPI apontado para a rota do app e o fluxo 3 do n8n desligado.
+
+## Como testar
+
+```bash
+pnpm typecheck && pnpm lint
+pnpm vitest run src/modules/isadora        # 87 testes do núcleo
+pnpm vitest run --maxWorkers=3
+node --test n8n/*.test.mjs                 # n8n continua verde
+
+# pgTAP (banco local sem Docker)
+export PG_BIN=/opt/homebrew/opt/postgresql@17/bin PG_USER_OS=$(whoami) PGDATA=/tmp/kz-pg-54401 PGPORT=54401 LC_ALL=C
+supabase/sem-docker/scripts/iniciar.sh && supabase/sem-docker/scripts/resetar.sh
+P=~/.cpan/build/TAP-Parser-SourceHandler-pgTAP-3.37-0
+PERL5LIB=$P/blib/lib $P/blib/script/pg_prove --host 127.0.0.1 --port 54401 --dbname kraamzorg --username postgres \
+  supabase/tests/000_harness.sql supabase/tests/092_motor_nativo.sql supabase/tests/013_agente_parte1.sql
+supabase/sem-docker/scripts/parar.sh
+```
+
+Roteiro manual em homologação (depois da revisão da migration e com as variáveis do `.env.example`):
+
+1. `UAZAPI_ENVIO_SIMULADO=true`, `UAZAPI_URL_CAPTURA=https://<homologação>/api/teste/uazapi`, `UAZAPI_INSTANCIA`, `UAZAPI_WEBHOOK_SEGREDO`, `AGENTE_DATABASE_URL`, `ANTHROPIC_API_KEY`.
+2. `update parametro set valor = '"nativo"' where chave = 'agente_motor'` (e desligar o fluxo 3 do n8n).
+3. `POST /api/webhooks/uazapi` com o cabeçalho `x-kz-uazapi-segredo` e um corpo `EventType: messages` fictício; conferir em `GET /api/teste/uazapi` (com `x-kz-interno-secret`) as mensagens curtas e o PDF.
+4. `POST /api/agente/varredura` com `Authorization: Bearer $CRON_SECRET`.
+
+## O que ficou de fora e pendências
+
+Cruzando com as outras frentes do R7 (agenda, proativos, prompt):
+
+- **Cadência de quatro passos (proativos).** `agente.followups_devidos` e `agente.registrar_followup` (0028) escolhem o texto pela etapa: 1 vira `followup_d1`, 2 vira `followup_d3`, o resto vira `followup_d14`, e `reoferecer` vale para etapa menor que 3. Com `[1,3,7,14]`, D+7 e D+14 caem no mesmo texto. A 0092 só destrava o parâmetro e a função `privado.agente_cadencia`; os textos e a regra por etapa são da frente de proativos.
+- **`enviarComoIsadora` e `registrar_followup` (proativos).** O envio grava a mensagem por padrão (`registrar_mensagem`); `agente.registrar_followup` também grava a mensagem da Isadora. Quem fecha o envio por `registrar_followup` passa `registrarMensagem: false`, senão a mensagem entra duas vezes.
+- **Prompt (frente de prompt).** O `isadora-system.md` ainda tem `{{variáveis}}` (inclusive nos exemplos, como `{{valor.essencial}}`): o motor nativo as troca por remissões ao bloco "Contexto desta conversa", que leva os mesmos nomes (`VARIAVEIS_PROMPT_ISADORA`). `prompts.test.ts` quebra se o texto novo usar variável que o pipeline não preenche. A regra de mensagens curtas (D-33) é do prompt e do parâmetro `agente_envio`; o código só quebra o que sobrar.
+- **Agenda (frente de agenda).** `executarAgenda` ainda é o ponto de encaixe (devolve `indisponivel`); as cinco ferramentas de agenda do modelo já chamam `executarAgenda` e o validador já usa o que elas devolvem. Sem a agenda, a Isadora não consegue marcar reunião.
+- **Arquivos compartilhados, com a menor mudança possível, em bloco próprio:** `package.json` e `pnpm-lock.yaml` (`@anthropic-ai/sdk@1.6.0`, a versão estável publicada há pelo menos duas semanas em 21/11/2026), `.env.example` (bloco "R7 · motor nativo" no fim), `src/modules/isadora/contratos.ts` (`config_motor` na união `FuncaoAgente`), `supabase/seed.sql` (`agente_cadencia_dias`), `supabase/tests/013` (cinco nomes de função), `007` (duas linhas de tabela), `003` e `005` (exclusão das duas tabelas de controle), `docs/adr/0002-permissoes.md` (uma linha), `next.config.ts` (`outputFileTracingIncludes` para os prompts). A lista `FUNCOES` de `banco.ts` é conferida na compilação contra `FuncaoAgente`: quem acrescentar uma função em `contratos.ts` acrescenta também lá.
+- **Não verificado aqui (sem `next build`, sem deploy, sem Playwright):** o rastreio de `n8n/prompts/*.md` na função da Vercel; o `after()` num servidor de verdade e o `maxDuration` de 300 s (depende do plano; a trava expira em 420 s); se o `delay` do `/send/text` da UAZAPI bloqueia a chamada até acabar o "digitando" (a pausa entre mensagens vem de `agente_envio.pausa_min_ms` e `pausa_max_ms`).
+- **Parcial.** Depois de `acionar_equipe_saude` as ferramentas seguintes viram no-op e a resposta é descartada, mas o laço do Tool Runner não é interrompido (o modelo recebe a ordem de responder só `[SILENCIO]` e gasta mais uma chamada). Texto do sistema (mídia sem legenda, não lead, áudio) sai em uma mensagem só, sem blocos e sem "digitando".
+- **Critério de pronto do PRD (38 testes do capítulo 13 do treinamento v4, com agenda de teste):** não rodado. Precisa de agenda de teste, chave da Anthropic e o texto novo do prompt.
+- **Decisões e credenciais da Kraamzorg:** L-07 (Anthropic como processadora das conversas comerciais), `agente_textos_motor.grupo_reserva_jid` (vazio até informarem o grupo), `AGENTE_URL_PUBLICA_MARKETING`, senha do papel `n8n_agente` e `AGENTE_DATABASE_URL`, `ANTHROPIC_API_KEY`, `UAZAPI_WEBHOOK_SEGREDO` e `UAZAPI_INSTANCIA`.
+- **Varredura.** A rota existe (`/api/agente/varredura`, `CRON_SECRET`, GET ou POST); agendá-la (`pg_cron` com `pg_net`, ou cron da Vercel) é da frente de proativos.
+- **PRD.** Nada editado. Quando a migration for aplicada, o Apêndice A ganha as cinco funções e a 6.8 ganha os parâmetros do motor.

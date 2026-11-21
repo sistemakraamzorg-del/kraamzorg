@@ -200,6 +200,8 @@ select is_empty(
   from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where c.relkind = 'r' and n.nspname in ('public', 'agente')
     and not (n.nspname = 'public' and c.relname in ('log_auditoria', 'fila_sincronizacao', 'evento_familia'))
+    -- [R7, 0092] trava e marca por mensagem do motor nativo: estado de controle, sem dado da família
+    and not (n.nspname = 'agente' and c.relname in ('execucao_conversa', 'entrada_processada'))
     and not exists (
       select 1 from pg_trigger g
       where g.tgrelid = c.oid and not g.tgisinternal and g.tgname = 'auditar'

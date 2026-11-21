@@ -246,7 +246,8 @@ async function executarReivindicada(
   }));
   const entradaAtual = entradas[entradas.length - 1]!;
   const dados = {
-    jid: conversa.wa_jid ?? "",
+    // O jid só serve para enviar; sem ele a UAZAPI aceita o telefone, só com dígitos.
+    jid: conversa.wa_jid || (conversa.telefone ?? "").replace(/\D/g, ""),
     lid: conversa.lid ?? "",
     telefone: conversa.telefone ?? "",
     nome_whatsapp: conversa.nome_whatsapp ?? "",
