@@ -5054,7 +5054,7 @@ export type Database = {
         "agendada" | "realizada" | "nao_compareceu" | "remarcada" | "cancelada";
       status_sync: "pendente" | "processado" | "conflito" | "erro";
       status_tarefa: "aberta" | "em_andamento" | "concluida" | "cancelada";
-      tipo_consulta_equipe: "area" | "duvida" | "horario_edilaine";
+      tipo_consulta_equipe: "area" | "duvida" | "horario_edilaine" | "mesmo_dia";
       tipo_conteudo:
         | "institucional"
         | "faq"
@@ -5468,7 +5468,7 @@ export const Constants = {
       ],
       status_sync: ["pendente", "processado", "conflito", "erro"],
       status_tarefa: ["aberta", "em_andamento", "concluida", "cancelada"],
-      tipo_consulta_equipe: ["area", "duvida", "horario_edilaine"],
+      tipo_consulta_equipe: ["area", "duvida", "horario_edilaine", "mesmo_dia"],
       tipo_conteudo: [
         "institucional",
         "faq",

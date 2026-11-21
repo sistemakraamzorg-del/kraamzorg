@@ -1,5 +1,8 @@
 import "server-only";
 import { modoDados } from "@/lib/dados/modo";
+import { executarAgendaEquipe } from "@/modules/isadora/agenda";
+import { googleConfigurado } from "@/modules/isadora/agenda/google";
+import { motorDoAgente } from "@/modules/isadora/agenda/motor";
 
 /**
  * Agenda da Edilaine (docs/sessoes/agenda-edilaine.md): o app pergunta ao
@@ -8,6 +11,11 @@ import { modoDados } from "@/lib/dados/modo";
  * (T-11): o app conhece só a URL do webhook e o segredo do cabeçalho, as duas
  * variáveis de servidor (nunca NEXT_PUBLIC_*). Nenhum dado da família vai
  * para o n8n além do e-mail do convite.
+ *
+ * [v4.9, D-31, D-32] Com `parametro.agente_motor = 'nativo'` e as variáveis
+ * GOOGLE_* do servidor, a tela fala direto com o módulo da agenda do agente
+ * (`src/modules/isadora/agenda`, mesmas regras e mesmo formato de resposta),
+ * sem o n8n. Com `n8n` (ou sem o banco do agente configurado), segue o webhook.
  *
  * Sem as variáveis, a tela mostra que a agenda não está conectada e oferece o
  * caminho manual (Nova sessão com o link colado). No modo demonstração, os
@@ -65,9 +73,14 @@ function demonstracao(): boolean {
   }
 }
 
-/** A tela usa a agenda (n8n configurado ou demonstração). */
+/** A tela usa a agenda (n8n configurado, Google do servidor ou demonstração). */
 export function agendaConectada(): boolean {
-  return configuracao() !== null || demonstracao();
+  return configuracao() !== null || googleConfigurado() || demonstracao();
+}
+
+/** Demonstração só quando nenhuma agenda de verdade está configurada. */
+function usaDemonstracao(): boolean {
+  return !configuracao() && !googleConfigurado() && demonstracao();
 }
 
 function erroDe(valor: unknown): ErroAgenda {
@@ -77,6 +90,9 @@ function erroDe(valor: unknown): ErroAgenda {
 }
 
 async function chamar(corpo: Record<string, unknown>): Promise<unknown> {
+  if (googleConfigurado() && (await motorDoAgente()) === "nativo") {
+    return executarAgendaEquipe(corpo);
+  }
   const config = configuracao();
   if (!config) return { ok: false, erro: "nao_conectada" };
   try {
@@ -103,7 +119,7 @@ export async function horariosLivres(
   ate: string,
   agora = new Date(),
 ): Promise<RespostaHorarios> {
-  if (!configuracao() && demonstracao()) {
+  if (usaDemonstracao()) {
     return { ok: true, horarios: horariosDemonstracao(de, ate, agora) };
   }
   const r = (await chamar({ operacao: "horarios", de, ate })) as {
@@ -130,7 +146,7 @@ export async function marcarNoCalendario(pedido: {
   inicio: string;
   email: string;
 }): Promise<RespostaMarcar> {
-  if (!configuracao() && demonstracao()) {
+  if (usaDemonstracao()) {
     return {
       ok: true,
       eventoId: `equipe${pedido.pedidoId.replace(/-/g, "")}`,
@@ -164,7 +180,7 @@ export async function marcarNoCalendario(pedido: {
 
 /** Apaga o evento recém-criado quando o banco recusou gravar a sessão. */
 export async function desfazerNoCalendario(eventoId: string): Promise<boolean> {
-  if (!configuracao() && demonstracao()) return true;
+  if (usaDemonstracao()) return true;
   const r = (await chamar({ operacao: "desfazer", evento_id: eventoId })) as {
     ok?: unknown;
   } | null;
