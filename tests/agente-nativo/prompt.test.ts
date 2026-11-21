@@ -79,7 +79,7 @@ describe("prompt de sistema da Isadora (motor nativo)", () => {
   });
 
   it("sem marcas de texto de IA nos exemplos de resposta: sem travessão, meia-risca ou aguardo", () => {
-    expect(estavel).not.toMatch(/[—–]/);
+    expect(estavel).not.toMatch(/[\u2014\u2013]/);
     for (const linha of estavel.split("\n").filter((l) => l.startsWith("Isadora:"))) {
       expect(linha, linha).not.toMatch(/aguardo seu contato|fico à disposição/i);
       expect(linha, linha).not.toMatch(/\bPix\b/i);
@@ -93,7 +93,7 @@ describe("arquivos de prompt", () => {
     expect(conteudo).not.toMatch(/docs\.google|drive\.google|live\.com|@gmail/i);
     expect(conteudo).not.toMatch(/\+?55\s?\(?\d{2}\)?\s?9\d{4}[\s-]?\d{4}/);
     expect(conteudo).not.toMatch(/Inspirada em/i);
-    expect(conteudo).not.toMatch(/[—–]/);
+    expect(conteudo).not.toMatch(/[\u2014\u2013]/);
   });
 
   it.each(ARQUIVOS)("%s: toda variável usada está documentada na tabela do cabeçalho", (nome) => {

@@ -35,8 +35,8 @@ export interface PromptDeSistema {
 }
 
 export function dividirPromptDeSistema(conteudo: string): PromptDeSistema {
-  const completo = extrairPrompt(conteudo, "isadora-system.md");
-  const linhas = completo.split("\n");
+  const completo: string = extrairPrompt(conteudo, "isadora-system.md");
+  const linhas: string[] = completo.split("\n");
   const indice = linhas.findIndex((linha) => linha.trim() === SEPARADOR_CONTEXTO);
   if (indice === -1) {
     throw new Error(`isadora-system.md sem a linha "${SEPARADOR_CONTEXTO}"`);
