@@ -6,6 +6,10 @@ Enquanto `parametro.agente_motor` for `n8n`, aplicar o SQL e subir o código nã
 
 ## 1. Banco (Gabriel, SQL Editor da homologação)
 
+Pré-requisito: R6 parte 4 (0090 e 0091) aplicada. O código do R7 chama `agente.gravar_transcricao_google` e `agente.reunioes_sem_transcricao`, que nascem na 0091.
+
+Antes da parte 2, um backup: snapshot ou ponto de restauração (PITR) do Supabase da homologação.
+
 Pacote em `~/Downloads/migrations-hml/r7` (fora do repositório), testado sobre um banco em 0091 com o seed da homologação:
 
 1. `R7-parte1-enum.sql` sozinho (valor novo de enum `mesmo_dia`).
@@ -59,17 +63,20 @@ Para testar sem família de verdade: `UAZAPI_ENVIO_SIMULADO=true`, `UAZAPI_URL_C
 
 ## 5. Virada (homologação, depois produção com o aceite)
 
-Na ordem, no mesmo momento:
+Com `agente_motor = 'n8n'` o webhook do app responde sem gravar nada. Por isso a virada do motor e a troca do webhook acontecem juntas, nesta ordem:
 
-1. Desligar no n8n o fluxo 3 e os agendamentos de follow-up e agenda.
-2. Apontar o webhook da instância na UAZAPI para `https://<app>/api/webhooks/uazapi` com o cabeçalho `x-kz-uazapi-segredo`.
-3. Marcar como processado o que o n8n já respondeu (idempotente):
+1. Desligar no n8n os agendamentos de follow-up e de agenda (senão os dois motores mandam proativos). O fluxo 3 continua ligado por enquanto.
+2. Marcar como processado o que o n8n já gravou (idempotente):
    ```sql
    insert into agente.entrada_processada (mensagem_id, conversa_id, estado)
    select m.id, m.conversa_id, 'processada' from public.mensagem m where m.direcao = 'entrada'
    on conflict (mensagem_id) do nothing;
    ```
-4. `update public.parametro set valor = '"nativo"' where chave = 'agente_motor';`
+3. `update public.parametro set valor = '"nativo"' where chave = 'agente_motor';`
+4. Logo em seguida, apontar o webhook da instância na UAZAPI para `https://<app>/api/webhooks/uazapi` com o cabeçalho `x-kz-uazapi-segredo`.
+5. Desligar o fluxo 3 no n8n.
+
+Entre os passos 3 e 4 a mensagem que chegar ainda vai ao n8n, que grava e responde. A varredura do app só pega conversa sem resposta, então não responde de novo o que o n8n já respondeu. Fazer os passos 2 a 5 em poucos minutos, fora do horário de pico.
 
 ## 6. Voltar atrás
 
@@ -87,7 +94,7 @@ Na ordem, no mesmo momento:
 | Item | Quem |
 | :-- | :-- |
 | L-07: Anthropic como processadora das conversas comerciais | Kraamzorg (jurídico) |
-| Textos do D+7 (`cadencia_a_d7`, `cadencia_a_d7_sem_dpp`); depois disso a cadência vira `[1,3,7,14]` | Leonardo |
+| Textos do D+7 (`cadencia_a_d7`, `cadencia_a_d7_sem_dpp`); depois disso, `update public.parametro set valor = '[1,3,7,14]' where chave = 'agente_cadencia_dias';` | Leonardo |
 | Teto de execuções (20 por hora, 60 por dia) e o texto do resumo | Leonardo |
 | Parcelas sem juros em 4 (hoje 3) | Leonardo |
 | C-47: título do evento sem o nome da família | Leonardo e Edilaine |

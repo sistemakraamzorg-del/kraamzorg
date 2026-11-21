@@ -67,7 +67,7 @@ Recusado, com motivo:
 
 ## Bloqueios para a ativação do motor nativo (achados no merge de teste)
 
-- `consultar_equipe` com `mesmo_dia`: a ferramenta do núcleo (`ferramentas.ts`) aceita só `["area", "duvida"]`, a descrição em `lib/descricoes-ferramentas.mjs` não cita o tipo, e o banco (`public.tipo_consulta_equipe` e `agente.registrar_consulta_equipe`, migration 0028) também não tem `mesmo_dia`. A agenda do R7 já trata `mesmo_dia` e avisa a coordenadora. Antes de ativar: incluir `mesmo_dia` no enum do `z.enum` e na descrição, e uma migration nova com o tipo no enum e na validação. Sem isso, o pedido de conversar hoje falha na validação da ferramenta e a família recebe "vou ver com a Edilaine" sem ninguém avisado. O caso 15 só prova isso de verdade com o banco real.
+- **Resolvido no merge (0093a, 0093b, `ferramentas.ts` e a descrição da ferramenta).** ~~`consultar_equipe` com `mesmo_dia`: a ferramenta do núcleo (`ferramentas.ts`) aceita só `["area", "duvida"]`, a descrição em `lib/descricoes-ferramentas.mjs` não cita o tipo, e o banco (`public.tipo_consulta_equipe` e `agente.registrar_consulta_equipe`, migration 0028) também não tem `mesmo_dia`. A agenda do R7 já trata `mesmo_dia` e avisa a coordenadora. Antes de ativar: incluir `mesmo_dia` no enum do `z.enum` e na descrição, e uma migration nova com o tipo no enum e na validação. Sem isso, o pedido de conversar hoje falha na validação da ferramenta e a família recebe "vou ver com a Edilaine" sem ninguém avisado. O caso 15 só prova isso de verdade com o banco real.~~
 
 ## Pendências do capítulo 16 do treinamento v4 que bloqueiam a ativação
 
@@ -94,9 +94,9 @@ Notas de margem do documento e o que foi feito com elas: [a] parceiro não é su
 
 ## Pendências desta frente para as outras
 
-- Núcleo: tool `consultar_equipe` com `mesmo_dia` (ver bloqueios); ler o prompt pelo carregador. Se o núcleo também adicionou `@anthropic-ai/sdk`, o `package.json` e o `pnpm-lock.yaml` vão conflitar: manter uma versão só (aqui 1.6.0, exata).
+- Núcleo: ~~tool `consultar_equipe` com `mesmo_dia` (ver bloqueios)~~ resolvido no merge; ler o prompt pelo carregador. Se o núcleo também adicionou `@anthropic-ai/sdk`, o `package.json` e o `pnpm-lock.yaml` vão conflitar: manter uma versão só (aqui 1.6.0, exata).
 - Núcleo, deploy: o carregador lê `n8n/prompts/*.md` de `process.cwd()` em tempo de execução, e o rastreamento de arquivos do Next não enxerga um `readFileSync` dinâmico. O núcleo precisa incluir `n8n/prompts/**` na saída do servidor (por exemplo com `outputFileTracingIncludes` no `next.config`), senão o prompt não existe em produção.
-- Proativos: `agente_cadencia_dias` no seed está em `[1,3,14]` e precisa virar `[1,3,7,14]`; falta o `mensagem_modelo` do D+7 (disponibilidade real, sem número de vagas); `processarProativos` com as rotinas `followup_d1`, `followup_d3`, `followup_d7`, `followup_d14`, `lembrete_sessao`, `nao_compareceu`, `opcoes_vencidas` e `varredura`.
+- Proativos: a cadência fica em `[1,3,14]` de propósito até o Leonardo aprovar os textos do D+7 (`cadencia_a_d7`, `cadencia_a_d7_sem_dpp`); depois, um update para `[1,3,7,14]` (ver `r7-ativacao.md`). As rotinas de `processarProativos` foram feitas na frente de proativos.
 - Agenda: o aviso à coordenadora precisa passar pelo `EnvioWhatsApp` injetado ou por `agente.aviso_coordenacao_reuniao` para o caso 18 provar; título do evento sem nome de família.
 - Banco e seed (sem migration nesta frente): parcelas sem juros em 4, valores de parcela recalculados, `taxa_visivel_agente` ligado só no ambiente de teste com as taxas do capítulo 6 depois da confirmação do Leonardo, linha "Reunião inicial" com 15 a 20 minutos.
 - `.env.example` não foi tocado: `ANTHROPIC_API_KEY` e `RODAR_ISADORA_REAL` ficam para o núcleo documentar.
