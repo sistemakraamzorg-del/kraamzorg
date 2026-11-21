@@ -1,0 +1,96 @@
+# R7: como ligar a Isadora nativa (homologação primeiro)
+
+Roteiro único para tirar a Isadora do n8n e rodar dentro do app (UAZAPI + API da Anthropic). Junta o que está espalhado em `r7-nucleo.md`, `r7-agenda.md`, `r7-proativos.md` e `r7-prompt-roteiro.md`. Cada passo diz quem faz. Nada disso foi feito ainda em ambiente nenhum.
+
+Enquanto `parametro.agente_motor` for `n8n`, aplicar o SQL e subir o código não muda nada para as famílias: o webhook do app responde sem agir e os jobs novos do `pg_cron` não chamam rota nenhuma.
+
+## 1. Banco (Gabriel, SQL Editor da homologação)
+
+Pacote em `~/Downloads/migrations-hml/r7` (fora do repositório), testado sobre um banco em 0091 com o seed da homologação:
+
+1. `R7-parte1-enum.sql` sozinho (valor novo de enum `mesmo_dia`).
+2. `R7-parte2-0092-0093b-0094.sql` numa execução (já vem com `begin` e `commit`; se der erro, nada fica gravado).
+
+Depois, regenerar `src/lib/db/types.ts` contra a homologação.
+
+## 2. Configuração no banco (Gabriel, como `postgres`, valores do cofre, nunca no repositório)
+
+```sql
+-- grupo de WhatsApp que recebe o aviso de reserva quando o registro de um alerta de saúde falha
+update public.parametro
+   set valor = jsonb_set(valor, '{grupo_reserva_jid}', to_jsonb('<jid do grupo>@g.us'::text))
+ where chave = 'agente_textos_motor';
+
+-- WhatsApp da coordenação (se ainda vazio desde o R6)
+update public.parametro set valor = to_jsonb('<+55...>'::text) where chave = 'coordenacao_clinica_telefone';
+
+-- rotas chamadas pelo pg_cron e o segredo delas (mesmo valor de CRON_SECRET na Vercel)
+update public.parametro set valor = to_jsonb('https://<app-hml>/api/agente/proativos'::text) where chave = 'agente_rota_proativos';
+update public.parametro set valor = to_jsonb('https://<app-hml>/api/agente/varredura'::text) where chave = 'agente_rota_varredura';
+select vault.create_secret('<CRON_SECRET>', 'agente_rotas_segredo');
+
+-- depoimentos autorizados para o D+3 (opcional; vazio, o D+3 usa o outro motivo)
+update public.parametro set valor = '["<texto 1>", "<texto 2>"]' where chave = 'agente_depoimentos_aprovados';
+```
+
+Sem `grupo_reserva_jid`, um alerta de saúde cujo registro falhar só deixa log de erro. Não virar o motor sem ele.
+
+## 3. Variáveis na Vercel (Gabriel, ambiente de homologação)
+
+| Variável | De onde vem |
+| :-- | :-- |
+| `ANTHROPIC_API_KEY` | Console da Anthropic, conta da Kraamzorg (L-07 precisa estar decidida) |
+| `AGENTE_DATABASE_URL` | Pooler do Supabase com o usuário `n8n_agente` e a senha do cofre, `?sslmode=require` |
+| `UAZAPI_WEBHOOK_SEGREDO` | Gerar (32 bytes aleatórios). Vai no cabeçalho `x-kz-uazapi-segredo` |
+| `UAZAPI_WEBHOOK_SEGREDO_CAMINHO` | Só se a UAZAPI não mandar cabeçalho. Outro valor, nunca o mesmo do cabeçalho |
+| `UAZAPI_INSTANCIA` | Nome da instância no painel da UAZAPI |
+| `UAZAPI_BASE_URL`, `UAZAPI_TOKEN` | Já existem |
+| `AGENTE_URL_PUBLICA_MARKETING` | URL pública do bucket de marketing, sem barra final |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, `GOOGLE_CALENDAR_ID` | Passo a passo em `r7-agenda.md`, seção "Como gerar o refresh token" |
+| `CRON_SECRET` | Já existe; o mesmo valor vai no Vault (passo 2) |
+
+Para testar sem família de verdade: `UAZAPI_ENVIO_SIMULADO=true`, `UAZAPI_URL_CAPTURA` e `GOOGLE_AGENDA_SIMULADA=1` (só valem com `NEXT_PUBLIC_APP_ENV=homologacao`).
+
+## 4. Deploy e prova (Gabriel autoriza; custa chamadas reais da Anthropic)
+
+1. Deploy do branch `r7-isadora-nativa` na homologação.
+2. Primeira chamada real: conferir que a API aceita os esquemas de `atualizar_ficha` e `transferir_para_equipe` (`propertyNames` do zod v4). Se recusar, trocar por `z.object({}).passthrough()`.
+3. Rodar os 38 testes do roteiro: `ANTHROPIC_API_KEY=... RODAR_ISADORA_REAL=1 pnpm vitest run tests/agente-nativo`.
+
+## 5. Virada (homologação, depois produção com o aceite)
+
+Na ordem, no mesmo momento:
+
+1. Desligar no n8n o fluxo 3 e os agendamentos de follow-up e agenda.
+2. Apontar o webhook da instância na UAZAPI para `https://<app>/api/webhooks/uazapi` com o cabeçalho `x-kz-uazapi-segredo`.
+3. Marcar como processado o que o n8n já respondeu (idempotente):
+   ```sql
+   insert into agente.entrada_processada (mensagem_id, conversa_id, estado)
+   select m.id, m.conversa_id, 'processada' from public.mensagem m where m.direcao = 'entrada'
+   on conflict (mensagem_id) do nothing;
+   ```
+4. `update public.parametro set valor = '"nativo"' where chave = 'agente_motor';`
+
+## 6. Voltar atrás
+
+`update public.parametro set valor = '"n8n"' where chave = 'agente_motor';`, webhook da UAZAPI de volta para o n8n e fluxo 3 religado. O app para de responder e os jobs do `pg_cron` param de chamar as rotas na hora. Nenhuma migration precisa ser desfeita.
+
+## 7. Monitorar nas primeiras semanas
+
+- Logs de nível erro do motor (`console.error` na Vercel), em especial alerta de saúde sem aviso à equipe: depois de 3 tentativas a repetição para e só o log fica.
+- Tarefas `envio_sem_registro` e `devolutiva_envio_sem_registro` (mensagem proativa que pode ter saído sem registro).
+- Transferências com o resumo do teto de execuções (conversa com volume fora do comum).
+- Gasto na console da Anthropic.
+
+## Decisões que ainda esperam a Kraamzorg
+
+| Item | Quem |
+| :-- | :-- |
+| L-07: Anthropic como processadora das conversas comerciais | Kraamzorg (jurídico) |
+| Textos do D+7 (`cadencia_a_d7`, `cadencia_a_d7_sem_dpp`); depois disso a cadência vira `[1,3,7,14]` | Leonardo |
+| Teto de execuções (20 por hora, 60 por dia) e o texto do resumo | Leonardo |
+| Parcelas sem juros em 4 (hoje 3) | Leonardo |
+| C-47: título do evento sem o nome da família | Leonardo e Edilaine |
+| Nome da família no aviso de pedido para o mesmo dia | Edilaine |
+| Textos novos em rascunho (`mensagem_modelo`) e o prompt v5 | Leonardo, Edilaine no clínico |
+| Se a UAZAPI manda cabeçalho próprio no webhook (se mandar, a rota com segredo no caminho sai) | Gabriel |
