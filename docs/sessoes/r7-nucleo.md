@@ -22,7 +22,7 @@ Arquivos novos, todos em `src/modules/isadora/` (salvo onde dito):
 | `envio.ts` | `enviarComoIsadora` e o plano de envio em blocos curtos. |
 | `webhook.ts`, `varredura.ts` | Entrada (rota e `after()`) e a varredura das entradas sem processamento. |
 | `prompts.ts`, `esquemas.ts`, `tipos.ts`, `ambiente.ts` | Leitura dos prompts de `n8n/prompts/`, esquemas JSON, tipos, e a montagem das dependências reais. |
-| `src/app/api/webhooks/uazapi/route.ts` e `[segredo]/route.ts` | Webhook (segredo no cabeçalho ou no caminho). |
+| `src/app/api/webhooks/uazapi/route.ts` e `[segredo]/route.ts` | Webhook (segredo no cabeçalho; a rota de caminho tem segredo próprio e vem desligada). |
 | `src/app/api/agente/varredura/route.ts` | Varredura, com `CRON_SECRET`. |
 | `supabase/migrations/0092_motor_nativo_isadora.sql` | Ver "Migration". |
 
@@ -77,8 +77,50 @@ Lido inteiro. O que cabe na frente núcleo (capítulos 4, 7, 8, 9, 12 e 14) e o 
 - `privado.agente_cadencia()` aceita até quatro valores (antes, três: `[1,3,7,14]` caía na reserva `agente_followup_horas` e a cadência virava um retorno só). `seed.sql` também mudou (o seed roda depois das migrations).
 - Tabelas `agente.execucao_conversa` e `agente.entrada_processada` (RLS, sem grant). A migration marca como processadas as entradas que já existem (backfill idempotente); `agente_entradas_prontas` respeita `janela_horas`.
 - Funções, só para `n8n_agente`: `config_motor`, `reivindicar_execucao`, `liberar_execucao`, `conversas_sem_resposta`, `base_conhecimento_completa`.
+- [revisão de segurança] `agente_teto_execucoes`, `agente_textos_motor.resumo_teto_execucoes`, três colunas em `agente.execucao_conversa` (`alerta_pendente`, `execucoes`, `teto_avisado_em`) e a função `agente.marcar_alerta_pendente`. Detalhes na seção "Correções da revisão de segurança".
 
-Antes de aplicar: revisar o SQL; definir `agente_textos_motor.grupo_reserva_jid` (vem vazio de propósito); só virar `agente_motor` para `nativo` com o webhook da UAZAPI apontado para a rota do app e o fluxo 3 do n8n desligado.
+Antes de aplicar: revisar o SQL; definir `agente_textos_motor.grupo_reserva_jid` (vem vazio de propósito, e **precisa estar preenchido antes de virar o motor**: sem ele, um alerta de saúde cujo registro falha não tem para onde avisar, o motor registra log de nível erro `grupo_reserva_sem_jid` e só resta a nova tentativa pela varredura); só virar `agente_motor` para `nativo` com o webhook da UAZAPI apontado para a rota do app e o fluxo 3 do n8n desligado.
+
+## Correções da revisão de segurança
+
+Oito achados de uma revisão de segurança do R7, corrigidos em 21/11/2026. As migrations 0092 e 0094 nunca foram aplicadas, então foram editadas no próprio arquivo. Nada foi aplicado em banco remoto, nada foi publicado e nenhuma API externa foi chamada.
+
+**1. Alerta de saúde que podia se perder (alta).** Se `agente.registrar_handoff` falhasse depois do texto de alerta e o aviso de reserva não saísse (`grupo_reserva_jid` vazio), a execução terminava com `ok=true` e a equipe nunca era avisada.
+
+- `handoff.ts`: `avisarGrupoDeReserva` devolve se o aviso saiu e `RetornoHandoff` ganhou `reserva_avisada`. Sem jid ou com falha da UAZAPI, log de nível erro (`grupo_reserva_sem_jid`, `grupo_reserva_falhou`). O aviso de reserva passou a levar o telefone e a fala também quando sai de dentro do handoff (antes a fala ia vazia).
+- `pipeline.ts`: o caminho de alerta (`avisarAlerta`) exige registro da transferência ou aviso de reserva. Sem nenhum, lança `AlertaSemAviso`: `liberar_execucao(ok=false)`, log de nível erro e a varredura repete (até `agente_varredura.tentativas_max`; em cada tentativa o motor ainda tenta a transferência "IA fora do ar").
+- A varredura não retomava conversa com saída depois da entrada, e o texto de alerta é uma saída. Por isso o motor chama `agente.marcar_alerta_pendente` **antes** do texto e do registro (se o banco cair no registro não há como gravar depois). Com a marca, `conversas_sem_resposta` devolve a conversa mesmo com saída depois da entrada. Só `liberar_execucao` com ok desliga a marca.
+- **Como a nova tentativa sabe que o texto já saiu:** `reivindicar_execucao` devolve `alerta_pendente` e `texto_alerta_saiu` (marca ligada e mensagem de `enviado_por = sistema` registrada depois da primeira entrada do lote). Com `texto_alerta_saiu`, o texto não é reenviado; só a equipe é avisada. Limite conhecido: se o texto saiu e o registro da mensagem também falhou, o texto sai de novo (texto de alerta repetido é preferível a nenhum).
+- `alerta_pendente` sem o filtro acusar de novo (o alerta veio da ferramenta `acionar_equipe_saude`): o motor refaz só o aviso à equipe, como `alerta_saude`, sem texto novo à família e sem modelo de conversa.
+- `ferramentas.ts`: `saudeAcionada` só liga quando o handoff registrou ou a reserva recebeu. Senão liga `saudeSemAviso`, as ferramentas seguintes viram no-op, a fala do modelo não sai e o pipeline lança `AlertaSemAviso`.
+- `grupo_reserva_jid` continua aceito vazio (não quebra a config atual). Fica como passo obrigatório da ativação, acima.
+- Testes: `pipeline.test.ts` ("alerta de saúde nunca se perde", 8 casos) e `supabase/tests/092_motor_nativo.sql` (7.2).
+
+**2. Segredo do webhook no caminho (média).** O n8n do repositório recebia o webhook da UAZAPI sem autenticação no nó (`authentication: 'none'`) e validava a origem pelo corpo, então o repositório não prova que a UAZAPI manda cabeçalho próprio. A rota de caminho ficou, com segredo **separado** (`UAZAPI_WEBHOOK_SEGREDO_CAMINHO`) e **desligada por padrão**: responde 404 com a variável vazia. O segredo do cabeçalho não vale no caminho e o do caminho não vale no cabeçalho. **O caminho da URL fica registrado em log de acesso** (hospedagem, proxy, painel da UAZAPI): trate o segredo do caminho como exposto e troque com frequência (mudar a variável e a URL cadastrada na UAZAPI). Documentado no `.env.example`. Teste: `webhook.test.ts` ("segredo do webhook").
+
+**3. Teto de custo (média).** `parametro.agente_teto_execucoes` (`{"por_hora": 20, "por_dia": 60}`, [confirmar: Leonardo]) é conferido em `agente.reivindicar_execucao`, que guarda o início das execuções das últimas 24 horas em `execucao_conversa.execucoes`. Zero, ausente ou inválido: sem teto.
+
+- Acima do teto a execução ainda é reivindicada, com `acima_do_teto`. **Decisão:** nenhum modelo é chamado (nem o classificador de mensagem, que também custa); o filtro de termos de alerta, que é do banco, roda sempre, e o caminho de alerta segue inteiro (texto fixo e aviso à equipe não dependem de modelo). O que se perde acima do teto é o alerta sem termo da lista, que só o classificador pegaria. Para cobrir isso, a equipe recebe **uma** transferência por janela (`avisar_teto`; motivo `outro`, prioridade alta, resumo em `agente_textos_motor.resumo_teto_execucoes`, [confirmar: Leonardo]) para ler a conversa. Depois, silêncio até a conversa sair do teto. Se a transferência não registrar, a execução falha e a seguinte pede de novo.
+- Testes: `pipeline.test.ts` ("teto de execuções por conversa", 4 casos) e `092_motor_nativo.sql` (7.3).
+
+**4. Proativos em dobro (média/baixa).** O envio sai com `registrarMensagem: false` e o registro vem depois. Se o registro falhasse ou a função morresse no meio, a reserva expirava e a mesma mensagem saía de novo.
+
+- `agente.marcar_envio_proativo(execucao_id, consulta_id, enviando)` (0094) grava o marco imediatamente antes do envio: `payload.enviando_em` na execução (cadência, falta, lembrete) e `reservada_em = infinity` na consulta à equipe (devolutiva e retomada de horário; a 0028 nunca serve de novo). Sem o marco gravado o app não envia (`proativos/tipos.ts`, `followup.ts`, `agenda.ts`).
+- `privado.liberar_reservas_proativos`: reserva expirada com marco desta reserva não volta a agendada. A execução vira `falhou` (`envio_sem_registro`) e nasce uma tarefa de prioridade alta para o comercial conferir a conversa (o mesmo mecanismo de tarefa de `registrar_followup`: `followup_comercial`, ou `agendar_sessao` no lembrete). Na consulta, uma tarefa `devolutiva_envio_sem_registro`. Marco de uma tentativa anterior (antes da reserva atual) não segura nada.
+- Consulta cujo envio comprovadamente não saiu tem o marco desfeito e volta à fila. Se o envio lançou, não se sabe: o marco fica e vira tarefa.
+- Testes: `proativos.test.ts` ("marco de envio", 7 casos) e `094_proativos_nativo.sql` (4b).
+
+**5. `privado.agente_entradas_prontas` (baixa).** `revoke execute ... from public, anon, authenticated, service_role`, como a 0013 e a 0094. Os privilégios padrão do schema já negavam o execute, então o teste (`092`, 7.1) fixa o estado e não falhava antes da correção.
+
+**6. `depoimentos_aprovados` editável pelo app (baixa).** Renomeado para `agente_depoimentos_aprovados` na 0094, no teste 094 e nos documentos (não havia uso no seed nem no código do app). O prefixo `agente_` já é restrito. Teste: `094` (o parâmetro é restrito e o nome antigo não existe).
+
+**7. E-mail de convite livre (baixa).** A agenda já recusava e-mail inválido na entrada (`decidirRota`). Agora o formato é conferido também na ferramenta `agendar_reuniao` (antes de chamar a agenda), em `prepararEvento` e `montarConvidados` (`n8n/src/code`, usados pelos dois motores) e em `criarEvento` do cliente do Google. Inválido devolve `email_invalido`. Testes: `pipeline.test.ts` ("e-mail do convite"), `n8n/fluxo-4.test.mjs` e `agenda/google.test.ts`.
+
+**8. Mensagem crua do Google (baixa).** `agenda/google.ts` guarda só o HTTP e o código de máquina (`HTTP 400 INVALID_ARGUMENT`, `token_google: HTTP 400 invalid_grant`). `error.message`, `error_description` e a mensagem do `fetch` não são guardados. A leitura de evento apagado já usava o `httpCode` (404 e 410). Teste: `agenda/google.test.ts`.
+
+Funções novas do schema `agente` (só `n8n_agente`): `marcar_alerta_pendente` (0092) e `marcar_envio_proativo` (0094), incluídas na lista do teste 013, em `contratos.ts` e em `banco.ts`.
+
+Pendências desta revisão: confirmar com o Leonardo os valores do teto e o texto do resumo; preencher `grupo_reserva_jid` antes da virada; confirmar se a UAZAPI manda cabeçalho próprio no webhook (se mandar, a rota de caminho pode ser removida); os itens [confirmar] novos ainda não foram levados ao capítulo 22 do PRD.
 
 ## Como testar
 
