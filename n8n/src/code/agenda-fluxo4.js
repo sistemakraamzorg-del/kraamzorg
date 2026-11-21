@@ -60,6 +60,10 @@ export const OPERACOES_AGENDA = [
   'abrir_consulta_horario',
 ];
 export const TIPOS_CONSULTA_DO_MODELO = ['area', 'duvida'];
+// [v4.9] O prompt manda `mesmo_dia` quando a família pede para conversar hoje. O banco ainda não tem esse tipo
+// (o motor nativo traz a migration); no motor legado ele vira uma consulta `duvida` de prioridade alta, com a
+// pergunta marcada, para a coordenação ver o pedido em vez de a ferramenta recusar.
+export const TIPO_CONSULTA_MESMO_DIA = 'mesmo_dia';
 export const ORIGEM_AGENDA_ISADORA = 'agenda_isadora';
 
 const PADRAO_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -149,11 +153,14 @@ export function decidirRota(estado, respostaReuniao) {
   const op = estado.operacao;
 
   if (op === 'consultar_equipe') {
-    if (!TIPOS_CONSULTA_DO_MODELO.includes(estado.tipo) || !estado.pergunta) return comMarca(falhaSemConsulta(base, 'consulta_invalida'));
+    const mesmoDia = estado.tipo === TIPO_CONSULTA_MESMO_DIA;
+    if (!(mesmoDia || TIPOS_CONSULTA_DO_MODELO.includes(estado.tipo)) || !estado.pergunta) return comMarca(falhaSemConsulta(base, 'consulta_invalida'));
     return comMarca({
       ...base,
       rota: 'concluir',
-      abrir_consulta: { tipo: estado.tipo, pergunta: estado.pergunta, pergunta_chave: null, motivo: null, prioridade: 'normal' },
+      abrir_consulta: mesmoDia
+        ? { tipo: 'duvida', pergunta: curto(`Pedido para conversar hoje: ${estado.pergunta}`), pergunta_chave: null, motivo: null, prioridade: 'alta' }
+        : { tipo: estado.tipo, pergunta: estado.pergunta, pergunta_chave: null, motivo: null, prioridade: 'normal' },
       resultado: { estado: 'aberta' },
     });
   }

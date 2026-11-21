@@ -1077,7 +1077,7 @@ export function montarFluxo(config) {
     FERRAMENTAS.consultarEquipe,
     {
       operacao: 'consultar_equipe',
-      tipo: "={{ $fromAI('tipo', 'area para cidade ou bairro a confirmar, duvida para pergunta sem resposta', 'string') }}",
+      tipo: "={{ $fromAI('tipo', 'area para cidade ou bairro a confirmar, duvida para pergunta sem resposta, mesmo_dia para pedido de conversar hoje', 'string') }}",
       pergunta: "={{ $fromAI('pergunta', 'a dúvida em uma frase, sem dado de saúde', 'string') }}",
     },
     [10400, 1400],

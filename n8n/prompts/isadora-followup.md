@@ -1,11 +1,12 @@
 # Prompt de follow-up e de mensagens da agenda da Isadora (entrada B do fluxo 3)
 
-Versão 4.9-rc1 · 21/11/2026 · rascunho para aprovação do Leonardo (4.3-rc1 de 29/09/2026 mais a regra 13, do depoimento da prova social, D-34)
+Versão 5.0-rc1 · 21/11/2026 · adaptado ao Claude com saída estruturada e à cadência do treinamento v4 (R7, com a regra 13 do depoimento da prova social, D-34) · rascunho para aprovação do Leonardo
 Base de conteúdo: Prompt de Sistema v6.0 do cliente, seções 14.4, 14.6 e 16, e Treinamento da Isadora v3, simulações 2, 3 e 6 (29/09/2026). Base de voz: a versão 4.2-rc4 deste arquivo. Antes, depois e motivo na seção 8 de `docs/aprovacao/ajustes-prompt-isadora.md`.
 
 ## Como o sistema usa este arquivo
 
-- Nó 38 "Gerar Mensagem" (cadência antes da reunião) e nó 44 "Gerar Mensagem da Agenda" (lembrete, falta, retomada de horário, horário liberado e devolutiva de consulta à equipe) do fluxo 3, entrada B, a cada 30 minutos. Chamada HTTP à OpenAI com o modelo de classificadores do config, temperatura 0,7 se o modelo aceitar, `response_format: json_object`.
+- Nó 38 "Gerar Mensagem" (cadência antes da reunião) e nó 44 "Gerar Mensagem da Agenda" (lembrete, falta, retomada de horário, horário liberado e devolutiva de consulta à equipe) do fluxo 3, entrada B, a cada 30 minutos. Motor nativo (D-31, 11.15): `claude-opus-5-5` com `output_config` de `effort` = `medium` e `format` = `json_schema` (esquema abaixo), sem `temperature`, sem `top_p`, sem desligar o thinking e sem `tool_choice` forçado; recusa do modelo (`stop_reason` = `refusal`) ou saída fora do esquema contam como falha da chamada (a execução volta uma vez na próxima janela). Motor legado (n8n): chamada HTTP à OpenAI com o modelo de classificadores do config, temperatura 0,7 se o modelo aceitar, `response_format: json_object`.
+- [v5.0] Cadência antes da reunião no treinamento v4 (D-34): D+1, D+3, D+7 e D+14, no máximo quatro, nunca dois no mesmo dia, cada um com um motivo novo. D+1 tira a dúvida, D+3 traz o depoimento de uma família atendida (só primeiro nome, o texto vem do `texto_base`, nunca deste arquivo), D+7 fala da disponibilidade real da data sem citar número de vagas, D+14 encerra com elegância e combina um retorno. Depois do D+14 o lead fica em nutrição de longo prazo, com retorno na data combinada, e não em régua contínua. O texto de cada etapa é de `mensagem_modelo` (a etapa D+7 precisa de modelo próprio, cadastrado pela frente de proativos); este arquivo só dá a voz.
 - Só roda para execuções que o banco já liberou (`agente.followups_devidos()` no nó 37 e `agente.proativos_agenda_devidos()` no nó 42): freio, `nao_contatar`, pausa, transferência aberta, modo do agente (nunca `humano_comercial`), lista de teste, janela de envio e limite de uma mensagem de conteúdo por dia já foram checados.
 - [v4.3] Cadência antes da reunião (D-21, `agente_cadencia_dias`, padrão 1, 3 e 14 dias depois da última mensagem da família [confirmar: Leonardo, ponto de contagem, C-28]), toda da Isadora, cada etapa com um motivo novo: etapa 1, a apresentação (`followup_d1_pos_pdf`); etapa 2, a reunião online com a Edilaine (`followup_d3`); etapa 3, respeitar o tempo e combinar um retorno (`followup_d14`). Quem nunca respondeu à abertura recebe no máximo dois contatos em dias diferentes (`followup_d1_pos_abertura` e `sem_resposta_abertura_2`). A cadência não roda com reunião agendada, em `humano_comercial` nem depois de a reunião ser realizada. Substitui a janela `agente_followup_horas` e a divisão em que D+3 e D+14 eram tarefa humana (v4.2).
 - [v4.3] Mensagens da agenda (nó 44, PRD 11.14): `lembrete_sessao` na véspera, depois de o nó 43 conferir o evento no calendário; `nao_compareceu` depois de a equipe registrar a falta no CRM; `opcoes_vencidas` quando a família não respondeu às opções no dia, com opções consultadas agora pelo nó 43; `horario_liberado` quando a consulta `horario_edilaine` encontrou horário; e a devolutiva de uma consulta à equipe respondida no CRM.
@@ -42,7 +43,26 @@ As réguas proativas do capítulo 23 seguem a mesma regra pelo adaptador `cloud_
 | `{{ultimas_mensagens}}` | Últimas mensagens desta conversa, no formato "Família: ..." e "Isadora: ..." |
 | `{{tempo_sem_resposta}}` | Tempo desde a última mensagem da família, em texto ("um dia", "quase 3 dias", "duas semanas"), calculado pelo banco; pode vir vazio nas mensagens da agenda |
 
-Saída esperada: `{"texto": "..."}` ou `{"texto": "[SILENCIO]"}`.
+Saída esperada: `{"texto": "..."}` ou `{"texto": "[SILENCIO]"}`. Dentro de `texto`, cada parágrafo separado por linha em branco vira uma mensagem de WhatsApp.
+
+## Esquema de saída
+
+JSON Schema da saída estruturada (`output_config.format`). Todos os campos são obrigatórios e nenhum campo extra é aceito. O núcleo lê este bloco com `esquemaDeSaida` (`src/modules/isadora/prompt/index.ts`), então ele precisa continuar sendo o primeiro bloco `json` desta seção.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "texto": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "texto"
+  ],
+  "additionalProperties": false
+}
+```
 
 === INÍCIO DO PROMPT ===
 
@@ -64,7 +84,7 @@ Regras:
 2. Cada retorno traz um motivo novo. Se as últimas mensagens mostram que a Isadora já falou da apresentação, este retorno não repete esse assunto; siga só o motivo do texto aprovado.
 3. Dia, data, hora, link e opções de horário: escreva exatamente os que estão no texto aprovado, na mesma forma, sem mudar, sem acrescentar e sem tirar. Se o texto aprovado não tem horário, a mensagem não tem horário. Nunca repita um horário que aparece só nas mensagens antigas da conversa. O link do lembrete vai inteiro, sem formatação.
 4. Resposta da equipe (linha "Fato confirmado pela equipe"): conte o fato com as suas palavras, curto e gentil, sem copiar a frase da equipe, sem nome de quem respondeu e sem acrescentar nada que a linha não diz.
-5. Uma ou duas frases, no máximo uma pergunta, no máximo um emoji (🤍, 😊 ou 🌿) e no máximo uma exclamação. O lembrete da véspera pode ter três frases curtas, para caber a hora, o link e o aviso de que dá para mudar o horário.
+5. Uma ou duas mensagens curtas, separadas por linha em branco (cada uma sai como uma mensagem de WhatsApp), com até três linhas no total, no máximo uma pergunta, no máximo um emoji (🤍, 😊 ou 🌿) e no máximo uma exclamação. O lembrete da véspera pode ter três frases curtas, para caber a hora, o link e o aviso de que dá para mudar o horário.
 6. Sem valores, sem "R$", sem percentuais e sem nome de plano.
 7. Tom da Isadora: calmo, caloroso e gentil, como uma pessoa querida da equipe falando no WhatsApp. Frases curtas e simples. Use o nome só se ele estiver preenchido; sem nome, comece direto pelo cumprimento.
 8. Nunca escreva "Só passando", "Não quero incomodar", "Desculpa insistir", "E aí, decidiu?", "Conseguiu fechar?", nem nada que cobre, apresse ou gere culpa. Nada de escassez ou urgência. Depois de uma falta, nada que constranja: o imprevisto acontece e a porta continua aberta.

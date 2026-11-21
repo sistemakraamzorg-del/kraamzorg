@@ -1,11 +1,11 @@
 # Classificador de mensagem recebida (fluxo 3, nó 18)
 
-Versão 4.2-rc3 · 25/09/2026
+Versão 5.0-rc1 · 21/11/2026 · adaptado ao Claude com saída estruturada (R7). O texto do prompt e as categorias são os da 4.2-rc3, as que `ler-classificacao-mensagem.js` lê.
 
 ## Como o sistema usa este arquivo
 
 - Roda em toda mensagem agrupada da família (texto, legenda de mídia e transcrição de áudio), junto com o filtro determinístico de termos de alerta (nó 17) e antes de qualquer decisão de modo e do modelo de conversa.
-- Modelo de classificadores do config, temperatura 0, `response_format: json_object`.
+- Motor nativo (D-31, 11.15): `claude-opus-5-5` com `output_config` de `effort` = `low` e `format` = `json_schema` (esquema abaixo), sem `temperature`, sem `top_p`, sem desligar o thinking e sem `tool_choice` forçado. Recusa do modelo (`stop_reason` = `refusal`) e saída fora do esquema contam como falha do classificador, tratada pelo código do nó que lê a saída. Motor legado (n8n): modelo de classificadores do config, temperatura 0, `response_format: json_object`.
 - O código do nó 19 "Ler Classificação" aplica as regras de segurança: JSON inválido ou valor fora da lista vira `tipo_contato = lead`, `saude = nenhum`, `perda = false`, e nunca rebaixa um alerta que o filtro de termos já levantou. `relato_sintoma`, `urgencia` ou `perda = true` vão para o caminho de alerta.
 - `internacao = true` troca a mensagem padrão de saúde por `alerta_internacao`, e `saude_mental = true` por `alerta_emocional`, cada uma só quando o parâmetro de ativação estiver ligado (PRD 11.11, itens 2a e 2b).
 - `perda_temporalidade` não muda o que a família recebe nem o freio. Só entra no aviso ao grupo, para a coordenação conferir e reverter o freio se a perda for de outra gestação (PRD 11.11, item 1).
@@ -19,6 +19,71 @@ Versão 4.2-rc3 · 25/09/2026
 | `{{modo}}` | `vendas`, `cliente`, `pausado`, `nao_lead`, `humano_nominal` ou [v4.2] `humano_comercial` |
 
 Saída: `{"tipo_contato": "...", "saude": "...", "perda": false, "perda_temporalidade": "...", "internacao": false, "saude_mental": false, "porque": "..."}`
+
+## Esquema de saída
+
+JSON Schema da saída estruturada (`output_config.format`). Todos os campos são obrigatórios e nenhum campo extra é aceito. O núcleo lê este bloco com `esquemaDeSaida` (`src/modules/isadora/prompt/index.ts`), então ele precisa continuar sendo o primeiro bloco `json` desta seção.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "tipo_contato": {
+      "type": "string",
+      "enum": [
+        "lead",
+        "cliente",
+        "candidata",
+        "fornecedor",
+        "consultorio",
+        "parceiro_medico",
+        "outro"
+      ]
+    },
+    "saude": {
+      "type": "string",
+      "enum": [
+        "nenhum",
+        "pergunta_geral",
+        "relato_sintoma",
+        "urgencia"
+      ]
+    },
+    "perda": {
+      "type": "boolean"
+    },
+    "perda_temporalidade": {
+      "type": "string",
+      "enum": [
+        "atual",
+        "anterior",
+        "incerta",
+        "nenhuma"
+      ]
+    },
+    "internacao": {
+      "type": "boolean"
+    },
+    "saude_mental": {
+      "type": "boolean"
+    },
+    "porque": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tipo_contato",
+    "saude",
+    "perda",
+    "perda_temporalidade",
+    "internacao",
+    "saude_mental",
+    "porque"
+  ],
+  "additionalProperties": false
+}
+```
+
 
 === INÍCIO DO PROMPT ===
 
