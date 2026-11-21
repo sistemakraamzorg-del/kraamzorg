@@ -1,0 +1,84 @@
+import "server-only";
+import type { BetaRunnableTool } from "@anthropic-ai/sdk/lib/tools/BetaRunnableTool";
+import type { ConfigMotor } from "./config";
+import type {
+  BancoAgente,
+  EnvioWhatsApp,
+  EntradaAgenda,
+  RespostaAgenda,
+} from "./contratos";
+
+/**
+ * [v4.9] Tipos compartilhados do núcleo do motor nativo: o que o pipeline, o
+ * envio, o handoff e as ferramentas precisam uns dos outros, sem importar uns
+ * aos outros (evita ciclo).
+ */
+
+export type Esforco = "low" | "medium" | "high" | "xhigh" | "max";
+
+export interface PedidoEstruturado {
+  prompt: string;
+  /** JSON Schema da saída (`output_config.format`). */
+  esquema: Record<string, unknown>;
+  esforco: Esforco;
+  maxTokens: number;
+}
+
+export type ResultadoEstruturado =
+  | { ok: true; texto: string }
+  | { ok: false; motivo: "recusa" | "falha"; erro?: string };
+
+export interface TurnoDoHistorico {
+  papel: "user" | "assistant";
+  texto: string;
+}
+
+export type FerramentaExecutavel = BetaRunnableTool<any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+export interface PedidoConversa {
+  /** Prompt de sistema da Isadora: igual em toda mensagem (cache). */
+  sistema: string;
+  /** Base de conhecimento aprovada, em ordem estável (cache). */
+  base: string;
+  /** Contexto desta conversa (ficha, data e hora, planos...): depois do ponto de cache. */
+  contexto: string;
+  historico: TurnoDoHistorico[];
+  /** Mensagens novas da família, já agrupadas. */
+  entrada: string;
+  ferramentas: FerramentaExecutavel[];
+  maxIteracoes: number;
+  maxTokens: number;
+  esforco: Esforco;
+}
+
+export interface ResultadoConversa {
+  /** Recusa, corte por tamanho, limite de iterações ou erro da API. */
+  falhou: boolean;
+  motivo: string | null;
+  /** Texto final da última resposta do modelo (vazio se falhou). */
+  texto: string;
+}
+
+export interface ModeloIA {
+  estruturado(pedido: PedidoEstruturado): Promise<ResultadoEstruturado>;
+  conversar(pedido: PedidoConversa): Promise<ResultadoConversa>;
+}
+
+export type EventoDeLog = (
+  evento: string,
+  dados?: Record<string, unknown>,
+) => void;
+
+/** Tudo de que uma execução da Isadora precisa; o teste troca cada peça por um dublê. */
+export interface DepMotor {
+  banco: BancoAgente;
+  whatsapp: EnvioWhatsApp;
+  ia: ModeloIA;
+  agenda: (entrada: EntradaAgenda) => Promise<RespostaAgenda>;
+  config: ConfigMotor;
+  esperar: (ms: number) => Promise<void>;
+  agora: () => Date;
+  log: EventoDeLog;
+  /** Texto de um arquivo de `n8n/prompts/`, entre as marcas. */
+  prompt: (arquivo: string) => string;
+}

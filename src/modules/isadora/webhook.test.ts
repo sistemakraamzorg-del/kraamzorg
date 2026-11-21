@@ -1,0 +1,245 @@
+// @vitest-environment node
+/* eslint-disable @typescript-eslint/no-explicit-any --
+   Corpo do webhook e dublês de teste, de forma livre. */
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { POST as postDoCaminho } from "@/app/api/webhooks/uazapi/[segredo]/route";
+import { POST as postDoCabecalho } from "@/app/api/webhooks/uazapi/route";
+import { tratarMensagemUazapi, receberWebhookUazapi, segredoConfere, type DepWebhook } from "./webhook";
+import { CONVERSA, JID, MENSAGEM, chamadasDe, criarCenario, indice } from "./testes/duble";
+
+/**
+ * A rota do webhook da UAZAPI do motor nativo: segredo próprio, instância,
+ * grupo, eco, mensagem da equipe (pausa), mensagem da família (grava e agenda o
+ * resto para depois da resposta). Só age com `agente_motor = nativo`.
+ */
+
+const INSTANCIA = "kraamzorg-teste";
+
+function corpo({
+  texto = "Olá! Gostaria de receber mais informações",
+  tipo = "Conversation",
+  mediaType,
+  fromMe = false,
+  wasSentByApi = false,
+  trackSource,
+  isGroup = false,
+  chatid = JID,
+  id = "msg-1",
+  instancia = INSTANCIA,
+  eventType = "messages",
+}: Record<string, any> = {}) {
+  return {
+    EventType: eventType,
+    instanceName: instancia,
+    token: "token-do-corpo-nunca-lido",
+    message: {
+      chatid,
+      sender_pn: chatid,
+      text: texto,
+      messageType: tipo,
+      mediaType,
+      fromMe,
+      wasSentByApi,
+      track_source: trackSource,
+      isGroup,
+      messageid: id,
+      senderName: "Ana",
+      messageTimestamp: 1000,
+    },
+    chat: { phone: "000000000001", wa_contactName: "Ana paciente potencial" },
+  };
+}
+
+function montar(opcoes: Parameters<typeof criarCenario>[0] = {}, extra: { motor?: "n8n" | "nativo"; semBanco?: boolean; instancia?: string | null } = {}) {
+  const cenario = criarCenario({
+    ...opcoes,
+    bancoFuncoes: {
+      config_motor: () => ({ ok: true, motor: extra.motor ?? "nativo" }),
+      registrar_mensagem: () => ({ ok: true, conversa_id: CONVERSA, mensagem_id: MENSAGEM, duplicada: false }),
+      ...opcoes.bancoFuncoes,
+    },
+  });
+  const agendadas: (() => Promise<unknown>)[] = [];
+  const dep: DepWebhook = {
+    banco: () => cenario.dep.banco,
+    bancoConfigurado: () => !extra.semBanco,
+    instancia: () => (extra.instancia === undefined ? INSTANCIA : extra.instancia),
+    montarDep: async () => cenario.dep,
+    agendar: (t) => {
+      agendadas.push(t);
+    },
+    log: () => undefined,
+  };
+  return { ...cenario, dep, agendadas, webhook: dep };
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe("tratarMensagemUazapi", () => {
+  it("mensagem da família: grava a entrada na hora e agenda o resto para depois da resposta", async () => {
+    const c = montar();
+    const r = await tratarMensagemUazapi(corpo(), c.webhook);
+    expect(r).toEqual({ status: 200, corpo: { ok: true, registrada: true } });
+    const registro = chamadasDe(c.chamadas, "registrar_mensagem")[0]!;
+    expect(registro.args.slice(0, 6)).toEqual([JID, "entrada", "cliente", "Olá! Gostaria de receber mais informações", "texto", "msg-1"]);
+    // nada de pipeline antes da resposta
+    expect(c.eventos).not.toContain("banco:reivindicar_execucao");
+    expect(c.agendadas).toHaveLength(1);
+
+    await c.agendadas[0]!();
+    expect(chamadasDe(c.chamadas, "reivindicar_execucao")[0]?.args).toEqual([CONVERSA, MENSAGEM, false]);
+    expect(c.esperas[0]).toBe(20_000); // o agrupamento
+    expect(c.enviados.length).toBeGreaterThan(0);
+  });
+
+  it("eco do próprio envio (track_source do motor, ou enviado pela API) é ignorado, sem registrar nada", async () => {
+    for (const extra of [{ trackSource: "kraamzorg-isadora" }, { wasSentByApi: true }, { trackSource: "kraamzorg-agente" }, { trackSource: "kraamzorg-app" }]) {
+      const c = montar();
+      const r = await tratarMensagemUazapi(corpo({ fromMe: true, ...extra }), c.webhook);
+      expect(r.corpo).toMatchObject({ ignorado: "eco" });
+      expect(chamadasDe(c.chamadas, "registrar_mensagem")).toHaveLength(0);
+      expect(c.agendadas).toHaveLength(0);
+    }
+  });
+
+  it("mensagem que a equipe digitou no celular: registra, pausa a Isadora e guarda na memória", async () => {
+    const c = montar();
+    const r = await tratarMensagemUazapi(corpo({ fromMe: true, texto: "Oi, aqui é a Edilaine" }), c.webhook);
+    expect(r).toEqual({ status: 200, corpo: { ok: true, humano: true } });
+    const registro = chamadasDe(c.chamadas, "registrar_mensagem")[0]!;
+    expect(registro.args.slice(1, 4)).toEqual(["saida", "humano", "Oi, aqui é a Edilaine"]);
+    expect(chamadasDe(c.chamadas, "pausar")[0]?.args).toEqual([CONVERSA, null, "humano_digitou"]);
+    expect(chamadasDe(c.chamadas, "sincronizar_memoria")[0]?.args).toEqual([CONVERSA, "equipe", "Oi, aqui é a Edilaine"]);
+    expect(c.agendadas).toHaveLength(0);
+    expect(c.eventos).not.toContain("ia:conversar");
+  });
+
+  it("grupo, outro evento e outra instância são ignorados", async () => {
+    const grupo = montar();
+    expect((await tratarMensagemUazapi(corpo({ isGroup: true, chatid: "120363000000000000@g.us" }), grupo.webhook)).corpo).toMatchObject({ ignorado: "grupo" });
+    expect(chamadasDe(grupo.chamadas, "registrar_mensagem")).toHaveLength(0);
+
+    const evento = montar();
+    expect((await tratarMensagemUazapi(corpo({ eventType: "presence" }), evento.webhook)).corpo).toMatchObject({ ignorado: "evento" });
+
+    const outra = montar();
+    expect((await tratarMensagemUazapi(corpo({ instancia: "outra-instancia" }), outra.webhook)).corpo).toMatchObject({ ignorado: "instancia" });
+    expect(chamadasDe(outra.chamadas, "registrar_mensagem")).toHaveLength(0);
+  });
+
+  it("com o motor n8n, a rota não registra nada (só um motor é dono do webhook)", async () => {
+    const c = montar({}, { motor: "n8n" });
+    const r = await tratarMensagemUazapi(corpo(), c.webhook);
+    expect(r.corpo).toMatchObject({ ignorado: "motor_n8n" });
+    expect(chamadasDe(c.chamadas, "registrar_mensagem")).toHaveLength(0);
+    expect(c.agendadas).toHaveLength(0);
+  });
+
+  it("sem banco ou sem instância configurados: 503 com o motivo, sem quebrar", async () => {
+    const semBanco = montar({}, { semBanco: true });
+    expect(await tratarMensagemUazapi(corpo(), semBanco.webhook)).toEqual({ status: 503, corpo: { ok: false, erro: "banco_nao_configurado" } });
+    const semInstancia = montar({}, { instancia: null });
+    expect(await tratarMensagemUazapi(corpo(), semInstancia.webhook)).toEqual({ status: 503, corpo: { ok: false, erro: "instancia_nao_configurada" } });
+  });
+
+  it("banco que não responde em config_motor: 503; que falha ao registrar: 500 (a UAZAPI pode reenviar)", async () => {
+    const fora = montar({ banco: { falhas: ["config_motor"] } });
+    expect((await tratarMensagemUazapi(corpo(), fora.webhook)).status).toBe(503);
+    const registro = montar({ banco: { falhas: ["registrar_mensagem"] } });
+    expect((await tratarMensagemUazapi(corpo(), registro.webhook)).status).toBe(500);
+    expect(registro.agendadas).toHaveLength(0);
+  });
+
+  it("evento repetido pela UAZAPI (duplicada): responde 200 e não agenda nada", async () => {
+    const c = montar({}, {});
+    const duplicada = montar({ bancoFuncoes: { registrar_mensagem: () => ({ ok: true, conversa_id: CONVERSA, duplicada: true }) } });
+    expect((await tratarMensagemUazapi(corpo(), duplicada.webhook)).corpo).toMatchObject({ ignorado: "duplicada" });
+    expect(duplicada.agendadas).toHaveLength(0);
+    expect(c.agendadas).toHaveLength(0);
+  });
+
+  it("figurinha e reação ficam registradas, sem resposta", async () => {
+    const c = montar();
+    const r = await tratarMensagemUazapi(corpo({ texto: "", tipo: "stickerMessage" }), c.webhook);
+    expect(r.status).toBe(200);
+    expect(chamadasDe(c.chamadas, "registrar_mensagem")).toHaveLength(1);
+    expect(c.agendadas).toHaveLength(0);
+  });
+
+  it("áudio: transcreve, grava a transcrição mascarada e só então reivindica", async () => {
+    const c = montar({ whatsapp: { transcricao: "Meu CPF é 123.456.789-09, posso falar com a Edilaine?" } });
+    await tratarMensagemUazapi(corpo({ texto: "", tipo: "audioMessage", id: "AUD-1" }), c.webhook);
+    await c.agendadas[0]!();
+    const gravada = chamadasDe(c.chamadas, "registrar_transcricao")[0]!;
+    expect(gravada.args[0]).toBe("AUD-1");
+    expect(gravada.args[1]).not.toContain("123.456.789-09");
+    expect(indice(c.eventos, "banco:registrar_transcricao")).toBeLessThan(indice(c.eventos, "banco:reivindicar_execucao"));
+    expect(chamadasDe(c.chamadas, "reivindicar_execucao")[0]?.args[2]).toBe(false);
+  });
+
+  it("áudio que não transcreveu: a falha vai ao banco na reivindicação", async () => {
+    const c = montar({ whatsapp: { transcricao: null } });
+    await tratarMensagemUazapi(corpo({ texto: "", tipo: "audioMessage", id: "AUD-2" }), c.webhook);
+    await c.agendadas[0]!();
+    expect(chamadasDe(c.chamadas, "registrar_transcricao")).toHaveLength(0);
+    expect(chamadasDe(c.chamadas, "reivindicar_execucao")[0]?.args[2]).toBe(true);
+  });
+
+  it("config do motor indisponível depois da resposta: a mensagem já está gravada e nada quebra", async () => {
+    const c = montar();
+    c.webhook.montarDep = async () => {
+      throw new Error("config inválida");
+    };
+    await tratarMensagemUazapi(corpo(), c.webhook);
+    await expect(c.agendadas[0]!()).resolves.toBeUndefined();
+    expect(c.eventos).not.toContain("banco:reivindicar_execucao");
+  });
+});
+
+describe("segredo do webhook", () => {
+  it("compara em tempo constante, e segredo vazio nunca confere", () => {
+    expect(segredoConfere("abc", "abc")).toBe(true);
+    expect(segredoConfere("abc", "abd")).toBe(false);
+    expect(segredoConfere("abc", "abcd")).toBe(false);
+    expect(segredoConfere("", "")).toBe(false);
+    expect(segredoConfere(null, "abc")).toBe(false);
+    expect(segredoConfere("abc", undefined)).toBe(false);
+  });
+
+  it("sem segredo configurado: 503; segredo errado: 401; certo no cabeçalho ou no caminho: processa", async () => {
+    const c = montar();
+    const chamar = (cabecalho: string | null, caminho: string | null) =>
+      receberWebhookUazapi(
+        new Request("https://app.exemplo.invalid/api/webhooks/uazapi", {
+          method: "POST",
+          headers: cabecalho ? { "x-kz-uazapi-segredo": cabecalho } : {},
+          body: JSON.stringify(corpo()),
+        }),
+        caminho,
+        c.webhook,
+      );
+
+    expect((await chamar("segredo-de-teste", null)).status).toBe(503);
+    vi.stubEnv("UAZAPI_WEBHOOK_SEGREDO", "segredo-de-teste");
+    expect((await chamar(null, null)).status).toBe(401);
+    expect((await chamar("outro", null)).status).toBe(401);
+    expect(chamadasDe(c.chamadas, "registrar_mensagem")).toHaveLength(0);
+    expect((await chamar("segredo-de-teste", null)).status).toBe(200);
+    expect((await chamar(null, "segredo-de-teste")).status).toBe(200);
+    expect((await chamar(null, "errado")).status).toBe(401);
+  });
+
+  it("as rotas do Next exportam maxDuration e respondem 503/401 sem segredo", async () => {
+    const modulo = await import("@/app/api/webhooks/uazapi/route");
+    expect(modulo.maxDuration).toBeGreaterThanOrEqual(60);
+    const semSegredo = await postDoCabecalho(new Request("https://app.exemplo.invalid/api/webhooks/uazapi", { method: "POST", body: "{}" }));
+    expect(semSegredo.status).toBe(503);
+    vi.stubEnv("UAZAPI_WEBHOOK_SEGREDO", "segredo-de-teste");
+    const errado = await postDoCaminho(new Request("https://app.exemplo.invalid/api/webhooks/uazapi/x", { method: "POST", body: "{}" }), {
+      params: Promise.resolve({ segredo: "x" }),
+    });
+    expect(errado.status).toBe(401);
+  });
+});

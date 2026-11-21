@@ -87,12 +87,23 @@ export function tempoDeDigitacao(texto, { minimoMs, maximoMs, tamanhoAlvo = TAMA
   return Math.round(minimo + (maximo - minimo) * proporcao);
 }
 
-export function prepararEnvio({ texto, pdf = {}, agora, digitacao = {}, intervaloSegundos = 0 }) {
+// [R7] `tamanhoAlvo` e `maxBlocos` são opcionais: o motor nativo da Isadora os lê
+// de `parametro.agente_envio` (D-33, até quatro mensagens curtas); o n8n não os
+// passa e segue com os valores de sempre.
+export function prepararEnvio({
+  texto,
+  pdf = {},
+  agora,
+  digitacao = {},
+  intervaloSegundos = 0,
+  tamanhoAlvo = TAMANHO_ALVO,
+  maxBlocos = MAX_BLOCOS,
+}) {
   if (temSilencio(texto)) {
     return { silencio: true, envios: [], blocos: [], tem_envio: false, apresentacao: null, faltou_apresentacao: false };
   }
 
-  const { blocos, apresentacaoNoFim } = montarBlocos(texto);
+  const { blocos, apresentacaoNoFim } = montarBlocos(texto, { tamanhoAlvo, maxBlocos });
   const indiceValor = blocos.findIndex((bloco) => /R\$/.test(bloco.texto));
   const indicePedido = blocos.findIndex((bloco) => bloco.apresentacaoAntes);
   const candidatos = [];
@@ -126,7 +137,7 @@ export function prepararEnvio({ texto, pdf = {}, agora, digitacao = {}, interval
     envios.push({
       tipo: 'texto',
       texto: bloco.texto,
-      delay_ms: tempoDeDigitacao(bloco.texto, { minimoMs: digitacao.minimoMs, maximoMs: digitacao.maximoMs }),
+      delay_ms: tempoDeDigitacao(bloco.texto, { minimoMs: digitacao.minimoMs, maximoMs: digitacao.maximoMs, tamanhoAlvo }),
       espera_segundos: intervaloSegundos,
     });
   });

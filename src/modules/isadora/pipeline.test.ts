@@ -1,0 +1,469 @@
+/* eslint-disable @typescript-eslint/no-explicit-any --
+   Os dublês de teste falam em objetos de forma livre. */
+import { describe, expect, it } from "vitest";
+import { criarModeloIA } from "./modelo";
+import { processarConversa } from "./pipeline";
+import {
+  CLASSIFICACAO_NENHUM,
+  CONVERSA,
+  FICHA,
+  GRUPO,
+  JID,
+  MENSAGEM,
+  PLANTAO,
+  chamadasDe,
+  chamarFerramenta,
+  criarCenario,
+  indice,
+  mensagem,
+} from "./testes/duble";
+
+/**
+ * O que o fluxo 3 do n8n garante pela forma do JSON (`n8n/fluxo-3.test.mjs`, "ordem
+ * de segurança") o motor nativo garante pela ordem das chamadas: o filtro de saúde
+ * (termos, depois o classificador) roda antes de qualquer decisão de modo, de
+ * mídia ou de agenda; um alerta encerra a execução; nada responde por cima de um
+ * alerta. Aqui cada dependência é um dublê e a lista `eventos` guarda a ordem real.
+ */
+
+const ENTRADA = { conversaId: CONVERSA, mensagemId: MENSAGEM, esperarAgrupamento: false } as const;
+
+function menor(eventos: string[], a: string, b: string) {
+  const ia = indice(eventos, a);
+  const ib = indice(eventos, b);
+  expect(ia, `${a} aconteceu`).toBeGreaterThanOrEqual(0);
+  expect(ib, `${b} aconteceu`).toBeGreaterThanOrEqual(0);
+  expect(ia, `${a} antes de ${b}`).toBeLessThan(ib);
+}
+
+const paraFamilia = (enviados: { numero: string }[]) => enviados.filter((e) => e.numero === JID);
+
+describe("ordem de segurança do pipeline (a do fluxo 3)", () => {
+  it("o filtro de saúde roda antes do modo, da mídia, da ficha e do modelo", async () => {
+    const c = criarCenario();
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.ok).toBe(true);
+    const e = c.eventos;
+    menor(e, "banco:reivindicar_execucao", "banco:pode_responder");
+    menor(e, "banco:pode_responder", "banco:checar_termos_alerta");
+    menor(e, "banco:checar_termos_alerta", "ia:classificar_mensagem");
+    menor(e, "ia:classificar_mensagem", "banco:ficha_para_agente");
+    menor(e, "banco:ficha_para_agente", "banco:base_conhecimento_completa");
+    menor(e, "banco:base_conhecimento_completa", "ia:conversar");
+    menor(e, "ia:conversar", "banco:pode_enviar");
+    menor(e, "banco:pode_enviar", "whatsapp:texto");
+    menor(e, "whatsapp:texto", "banco:liberar_execucao");
+    expect(chamadasDe(c.chamadas, "liberar_execucao")[0]?.args).toEqual([CONVERSA, MENSAGEM, true]);
+  });
+
+  it("alerta por termo encerra: texto de saúde, grupo e plantão, e nada do modelo", async () => {
+    const c = criarCenario({
+      banco: { termos: [["sangramento", "handoff_saude", null]], lote: [mensagem("Estou com sangramento")] },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    const e = c.eventos;
+    menor(e, "ia:classificar_mensagem", "banco:mensagem_alerta");
+    menor(e, "banco:mensagem_alerta", "banco:registrar_handoff");
+    expect(e).not.toContain("banco:ficha_para_agente");
+    expect(e).not.toContain("ia:conversar");
+    expect(e).not.toContain("banco:pode_enviar"); // o texto de alerta nunca passa por pausa ou janela
+    expect(paraFamilia(c.enviados).map((x) => x.texto)).toEqual(["[alerta alerta_saude]"]);
+    expect(c.enviados.map((x) => x.numero)).toEqual(expect.arrayContaining([JID, GRUPO, PLANTAO]));
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("saude");
+    expect(chamadasDe(c.chamadas, "registrar_notificacao_handoff")[0]?.args[1]).toBe(true);
+  });
+
+  it.each([
+    ["vendas", true],
+    ["humano_comercial", true],
+    ["humano_nominal", false],
+  ])("o alerta vem antes do modo %s (texto à família: %s)", async (modo, textoSai) => {
+    const c = criarCenario({
+      banco: {
+        podeResponder: { ok: true, modo, agente_modo: "producao", na_whitelist: false },
+        termos: [["sangramento", "handoff_saude", null]],
+        lote: [mensagem("Estou com sangramento")],
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(c.eventos).not.toContain("ia:conversar");
+    expect(c.eventos).not.toContain("banco:ficha_para_agente");
+    expect(chamadasDe(c.chamadas, "registrar_handoff")).toHaveLength(1);
+    expect(paraFamilia(c.enviados).length > 0).toBe(textoSai);
+    expect(c.enviados.some((x) => x.numero === GRUPO)).toBe(true);
+  });
+
+  it("alerta pelo classificador, sem nenhum termo, também encerra antes da mídia e do modelo", async () => {
+    const c = criarCenario({
+      banco: { lote: [mensagem("", { tipo: "imagem" })] },
+      ia: { mensagem: { ...CLASSIFICACAO_NENHUM, saude: "relato_sintoma", porque: "sintoma" } },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("saude");
+    expect(c.eventos).not.toContain("ia:conversar");
+    // a mídia (motivo midia_recebida) não chegou a abrir transferência própria
+    expect(chamadasDe(c.chamadas, "mensagem_sistema")).toHaveLength(0);
+  });
+
+  it("perda sobe como perda, com o texto de perda", async () => {
+    const c = criarCenario({
+      banco: { termos: [["perdi o bebê", "bloqueio_total", "perda"]], lote: [mensagem("Perdi o bebê ontem")] },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("perda");
+    expect(paraFamilia(c.enviados).map((x) => x.texto)).toEqual(["[alerta perda]"]);
+  });
+
+  it("só desligado e número da equipe param antes do filtro", async () => {
+    const desligado = criarCenario({ banco: { podeResponder: { ok: true, modo: "desligado", agente_modo: "desligado" } } });
+    await processarConversa(desligado.dep, ENTRADA);
+    expect(desligado.eventos).not.toContain("banco:checar_termos_alerta");
+    expect(desligado.eventos).toContain("banco:liberar_execucao");
+
+    const equipe = criarCenario({ banco: { equipe: true } });
+    await processarConversa(equipe.dep, ENTRADA);
+    expect(equipe.eventos).not.toContain("banco:checar_termos_alerta");
+
+    // pausado passa pelo filtro (e depois não responde)
+    const pausado = criarCenario({ banco: { podeResponder: { ok: true, modo: "pausado", agente_modo: "producao" } } });
+    await processarConversa(pausado.dep, ENTRADA);
+    expect(pausado.eventos).toContain("ia:classificar_mensagem");
+    expect(pausado.eventos).not.toContain("ia:conversar");
+  });
+
+  it("estado sensível (humano_nominal) abre transferência e não responde", async () => {
+    const c = criarCenario({ banco: { podeResponder: { ok: true, modo: "humano_nominal", agente_modo: "producao" } } });
+    await processarConversa(c.dep, ENTRADA);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("estado_sensivel_escreveu");
+    expect(c.eventos).not.toContain("ia:conversar");
+    expect(paraFamilia(c.enviados)).toHaveLength(0);
+  });
+});
+
+describe("mídia", () => {
+  it("sem legenda: avisa a equipe, manda o texto do sistema e não chama o modelo", async () => {
+    const c = criarCenario({ banco: { lote: [mensagem("", { tipo: "imagem" })] } });
+    await processarConversa(c.dep, ENTRADA);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("midia_recebida");
+    expect(paraFamilia(c.enviados).map((x) => x.texto)).toEqual(["[texto midia_recebida]"]);
+    expect(c.eventos).not.toContain("ia:conversar");
+    menor(c.eventos, "ia:classificar_mensagem", "banco:registrar_handoff");
+  });
+
+  it("com legenda: avisa a equipe e segue ao modelo, com a linha da mídia", async () => {
+    const c = criarCenario({ banco: { lote: [mensagem("Segue o exame", { tipo: "imagem" })] } });
+    await processarConversa(c.dep, ENTRADA);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("midia_recebida");
+    expect(c.conversas).toHaveLength(1);
+    expect(c.conversas[0]?.entrada).toContain("uma foto");
+    expect(c.conversas[0]?.entrada).toContain("Segue o exame");
+  });
+});
+
+describe("agrupamento e trava de execução", () => {
+  it("só a última entrada segue: a que perde a vez termina sem fazer nada", async () => {
+    const c = criarCenario({ banco: { reivindicacao: { ok: true, reivindicada: false, motivo: "nao_ultima" } } });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r).toMatchObject({ reivindicada: false, motivo: "nao_ultima", ok: true });
+    expect(c.eventos).toEqual(["banco:reivindicar_execucao"]);
+  });
+
+  it("outra execução viva na conversa: espera, sem tocar na trava dela", async () => {
+    const c = criarCenario({ banco: { reivindicacao: { ok: true, reivindicada: false, motivo: "em_execucao" } } });
+    await processarConversa(c.dep, ENTRADA);
+    expect(c.eventos).toEqual(["banco:reivindicar_execucao"]);
+  });
+
+  it("espera o agrupamento antes de reivindicar e junta as mensagens do lote", async () => {
+    const c = criarCenario({
+      banco: {
+        lote: [
+          mensagem("Oi", { id: "a", carimbo: 1 }),
+          mensagem("Queria saber dos planos", { id: MENSAGEM, carimbo: 2 }),
+        ],
+      },
+    });
+    await processarConversa(c.dep, { ...ENTRADA, esperarAgrupamento: true });
+    expect(c.esperas[0]).toBe(20_000);
+    expect(c.conversas[0]?.entrada).toBe("Oi Queria saber dos planos");
+  });
+
+  it("entrada que chegou durante a execução volta como pendente e roda de novo, depois do agrupamento", async () => {
+    let liberacoes = 0;
+    const c = criarCenario({
+      bancoFuncoes: {
+        liberar_execucao: () => {
+          liberacoes += 1;
+          return liberacoes === 1
+            ? { ok: true, liberada: true, pendente: true, mensagem_id: "66666666-6666-4666-8666-666666666666" }
+            : { ok: true, liberada: true, pendente: false, mensagem_id: null };
+        },
+      },
+    });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.rodadas).toBe(2);
+    const reivindicacoes = chamadasDe(c.chamadas, "reivindicar_execucao");
+    expect(reivindicacoes.map((x) => x.args[1])).toEqual([MENSAGEM, "66666666-6666-4666-8666-666666666666"]);
+    expect(c.esperas).toEqual([20_000]);
+  });
+
+  it("falha no meio: libera sem marcar como processada, avisa a equipe e não fica em silêncio", async () => {
+    const c = criarCenario({
+      ia: {
+        conversa: () => {
+          throw new Error("boom");
+        },
+      },
+    });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.ok).toBe(false);
+    expect(chamadasDe(c.chamadas, "liberar_execucao")[0]?.args).toEqual([CONVERSA, MENSAGEM, false]);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("outro");
+    expect(paraFamilia(c.enviados)).toHaveLength(0);
+  });
+});
+
+describe("modelo", () => {
+  it("recusa do modelo (refusal) vira transferência para a equipe, nunca silêncio nem texto à família", async () => {
+    const c = criarCenario({ ia: { conversa: () => ({ falhou: true, motivo: "recusa", texto: "" }) } });
+    await processarConversa(c.dep, ENTRADA);
+    const handoff = chamadasDe(c.chamadas, "registrar_handoff")[0];
+    expect(handoff?.args[1]).toBe("outro");
+    expect(handoff?.args[2]).toBe("IA fora do ar, responder a família");
+    expect(paraFamilia(c.enviados)).toHaveLength(0);
+    expect(c.enviados.some((x) => x.numero === GRUPO)).toBe(true);
+  });
+
+  it("recusa do classificador, sem alerta de termos, também vira transferência e o modelo não responde", async () => {
+    const c = criarCenario({ ia: { mensagemResultado: { ok: false, motivo: "recusa" } } });
+    await processarConversa(c.dep, ENTRADA);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("outro");
+    expect(c.eventos).not.toContain("ia:conversar");
+    expect(paraFamilia(c.enviados)).toHaveLength(0);
+  });
+
+  it("recusa do classificador não rebaixa um alerta de termos", async () => {
+    const c = criarCenario({
+      banco: { termos: [["sangramento", "handoff_saude", null]], lote: [mensagem("Estou com sangramento")] },
+      ia: { mensagemResultado: { ok: false, motivo: "recusa" } },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("saude");
+    expect(paraFamilia(c.enviados).map((x) => x.texto)).toEqual(["[alerta alerta_saude]"]);
+  });
+
+  it("o conversa_id das ferramentas é fixo por execução: o que o modelo mandar é descartado", async () => {
+    const c = criarCenario({
+      ia: {
+        conversa: async (pedido) => {
+          await chamarFerramenta(pedido, "atualizar_ficha", {
+            dados: { nome: "Ana" },
+            conversa_id: "99999999-9999-4999-8999-999999999999",
+            jid: "outro@s.whatsapp.net",
+          });
+          await chamarFerramenta(pedido, "anotar_para_leonardo", { anotacao: "pediu desconto", conversa_id: "99999999-9999-4999-8999-999999999999" });
+          return { falhou: false, motivo: null, texto: "Anotado, Ana." };
+        },
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(chamadasDe(c.chamadas, "atualizar_lead")[0]?.args).toEqual([CONVERSA, { nome: "Ana" }]);
+    expect(chamadasDe(c.chamadas, "registrar_marco").find((x) => x.args[1] === "anotacao_comercial")?.args[0]).toBe(CONVERSA);
+    const todos = c.chamadas.flatMap((x) => x.args);
+    expect(todos).not.toContain("99999999-9999-4999-8999-999999999999");
+  });
+
+  it("nenhuma ferramenta tem campo de conversa, jid, evento ou calendário no schema", async () => {
+    const c = criarCenario({
+      ia: {
+        conversa: (pedido) => {
+          const campos = pedido.ferramentas.flatMap((f: any) => Object.keys(f.input_schema?.properties ?? {}));
+          expect(campos.filter((x: string) => /conversa|jid|evento|calendar|sessao/i.test(x))).toEqual([]);
+          expect(pedido.ferramentas.map((f: any) => f.name)).toEqual(
+            expect.arrayContaining([
+              "consultar_planos",
+              "verificar_cobertura",
+              "verificar_disponibilidade",
+              "atualizar_ficha",
+              "registrar_retorno",
+              "marcar_nao_contatar",
+              "anotar_para_leonardo",
+              "transferir_para_equipe",
+              "acionar_equipe_saude",
+              "consultar_horarios_edilaine",
+              "agendar_reuniao",
+              "remarcar_reuniao",
+              "cancelar_reuniao",
+              "consultar_equipe",
+            ]),
+          );
+          expect(pedido.ferramentas.map((f: any) => f.name)).not.toContain("base_conhecimento");
+          return { falhou: false, motivo: null, texto: "[SILENCIO]" };
+        },
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(c.conversas).toHaveLength(1);
+  });
+
+  it("acionar_equipe_saude descarta a resposta do modelo e trava as ferramentas seguintes", async () => {
+    const c = criarCenario({
+      ia: {
+        conversa: async (pedido) => {
+          await chamarFerramenta(pedido, "acionar_equipe_saude", { tipo: "saude", resumo: "relatou sangramento" });
+          const depois = await chamarFerramenta(pedido, "atualizar_ficha", { dados: { nome: "Ana" } });
+          expect(depois).toContain("[SILENCIO]");
+          return { falhou: false, motivo: null, texto: "Que bom que você escreveu! Quer ver os planos?" };
+        },
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(chamadasDe(c.chamadas, "atualizar_lead")).toHaveLength(0);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("saude");
+    // só o texto de saúde chega à família; a fala do modelo é descartada
+    expect(paraFamilia(c.enviados).map((x) => x.texto)).toEqual(["[alerta alerta_saude]"]);
+    expect(chamadasDe(c.chamadas, "sincronizar_memoria").at(-1)?.args[1]).toBe("descartado");
+  });
+
+  it("[SILENCIO] encerra sem enviar nada", async () => {
+    const c = criarCenario({ ia: { conversa: () => ({ falhou: false, motivo: null, texto: "[SILENCIO]" }) } });
+    await processarConversa(c.dep, ENTRADA);
+    expect(c.enviados).toHaveLength(0);
+    expect(chamadasDe(c.chamadas, "sincronizar_memoria").at(-1)?.args[1]).toBe("descartado");
+  });
+
+  it("o cache de prompt: sistema e base de conhecimento fora do contexto, que vai depois", async () => {
+    const c = criarCenario();
+    await processarConversa(c.dep, ENTRADA);
+    const pedido = c.conversas[0]!;
+    expect(pedido.contexto).toContain("data_hora: quinta-feira, 24/09/2026, 19:40");
+    expect(pedido.contexto).toContain("valor.essencial: R$ 4.200");
+    expect(pedido.sistema).not.toContain("19:40");
+    expect(pedido.base).toContain("Texto aprovado.");
+    expect(pedido.base).not.toContain("19:40");
+  });
+});
+
+describe("sem a chave da Anthropic", () => {
+  it("o alerta de saúde por termo roda inteiro (só precisa de banco e UAZAPI)", async () => {
+    const c = criarCenario({
+      banco: { termos: [["sangramento", "handoff_saude", null]], lote: [mensagem("Estou com sangramento")] },
+    });
+    c.dep.ia = criarModeloIA({ client: null });
+    await processarConversa(c.dep, ENTRADA);
+    expect(paraFamilia(c.enviados).map((x) => x.texto)).toEqual(["[alerta alerta_saude]"]);
+    expect(c.enviados.some((x) => x.numero === GRUPO)).toBe(true);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("saude");
+  });
+
+  it("sem alerta, a conversa vai para a equipe (IA fora do ar), nunca em silêncio", async () => {
+    const c = criarCenario();
+    c.dep.ia = criarModeloIA({ client: null });
+    await processarConversa(c.dep, ENTRADA);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("outro");
+    expect(paraFamilia(c.enviados)).toHaveLength(0);
+    expect(c.enviados.some((x) => x.numero === GRUPO)).toBe(true);
+  });
+
+  it("registro da transferência falhou na IA fora do ar: avisa o grupo de reserva", async () => {
+    const c = criarCenario({ banco: { handoff: { ok: false, erro: "erro_interno" } }, ia: { conversa: () => ({ falhou: true, motivo: "sem_chave", texto: "" }) } });
+    await processarConversa(c.dep, ENTRADA);
+    expect(c.enviados.map((x) => x.numero)).toContain("000000000-teste-reserva@g.us");
+  });
+});
+
+describe("resposta em mensagens curtas", () => {
+  const TEXTO = [
+    "Oi, Ana! Que bom você ter escrito. Parabéns pela gestação.",
+    "Os planos estão na apresentação. O Essencial é R$ 4.200, com parcelamento em até 3x sem juros no cartão. Ele cobre os primeiros dias em casa.",
+    "Em qual cidade e bairro vocês vão estar depois da alta?",
+  ].join("\n\n");
+
+  it("sai em blocos curtos, com o PDF antes da mensagem que cita valor, e registra o que saiu", async () => {
+    const c = criarCenario({ ia: { conversa: () => ({ falhou: false, motivo: null, texto: TEXTO }) } });
+    await processarConversa(c.dep, ENTRADA);
+    const saidas = c.enviados.filter((x) => x.numero === JID);
+    expect(saidas.length).toBeGreaterThanOrEqual(3);
+    expect(saidas.length).toBeLessThanOrEqual(c.dep.config.envio.maxBlocos + 1); // +1 do PDF
+    const indiceDoPdf = saidas.findIndex((x) => x.tipo === "documento");
+    const indiceDoValor = saidas.findIndex((x) => x.tipo === "texto" && /R\$/.test(x.texto ?? ""));
+    expect(indiceDoPdf).toBeGreaterThanOrEqual(0);
+    expect(indiceDoPdf).toBeLessThan(indiceDoValor);
+    expect(saidas.filter((x) => x.tipo === "documento")).toHaveLength(1);
+    for (const x of saidas.filter((s) => s.tipo === "texto")) {
+      expect((x.texto ?? "").length).toBeLessThanOrEqual(c.dep.config.envio.tamanhoAlvo * 2);
+      expect(x.digitandoMs).toBeGreaterThanOrEqual(c.dep.config.envio.digitacaoMinMs);
+    }
+    // o que saiu foi registrado, o marco do PDF gravado e a memória sincronizada
+    expect(chamadasDe(c.chamadas, "registrar_mensagem").filter((x) => x.args[1] === "saida" && x.args[2] === "ia")).toHaveLength(saidas.length);
+    expect(chamadasDe(c.chamadas, "registrar_marco").some((x) => x.args[1] === "pdf_enviado")).toBe(true);
+    expect(chamadasDe(c.chamadas, "sincronizar_memoria").at(-1)?.args[1]).toBe("ia");
+    // pausa entre as mensagens
+    expect(c.esperas.length).toBe(saidas.length - 1);
+  });
+
+  it("reconsulta pode_enviar antes de CADA mensagem, e para quando a equipe assume no meio", async () => {
+    let n = 0;
+    const c = criarCenario({
+      banco: {
+        podeEnviar: () => {
+          n += 1;
+          return n <= 2 ? { pode: true, motivo: null } : { pode: false, motivo: "pausa" };
+        },
+      },
+      ia: { conversa: () => ({ falhou: false, motivo: null, texto: TEXTO }) },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(chamadasDe(c.chamadas, "pode_enviar").length).toBeGreaterThanOrEqual(3);
+    expect(c.enviados.filter((x) => x.numero === JID)).toHaveLength(2);
+    // entre cada consulta e o envio seguinte não há outra chamada de envio: pode_enviar vem logo antes
+    const e = c.eventos;
+    for (let i = 0; i < e.length; i += 1) {
+      if (e[i] === "whatsapp:texto" || e[i] === "whatsapp:documento") {
+        const anterior = e.slice(0, i).reverse().find((x) => x !== "banco:registrar_mensagem" && x !== "banco:registrar_marco");
+        expect(["banco:pode_enviar", "whatsapp:texto", "whatsapp:documento"]).toContain(anterior);
+      }
+    }
+  });
+
+  it("sem o arquivo da apresentação, valor nenhum sai: a equipe é avisada", async () => {
+    const c = criarCenario({
+      banco: { ficha: { ...FICHA, pdf: { url: "", nome_arquivo: "", reenvio_janela_horas: 0, enviado_em: null } } },
+      ia: { conversa: () => ({ falhou: false, motivo: null, texto: TEXTO }) },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(paraFamilia(c.enviados)).toHaveLength(0);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("outro");
+  });
+});
+
+describe("validação e reescrita", () => {
+  const DESCONTO = "Claro! Temos 10% de desconto no Pix para você. Quer que eu reserve?";
+
+  it("promessa de desconto é barrada, reescrita e o pedido vira anotação para o Leonardo", async () => {
+    const c = criarCenario({
+      ia: {
+        conversa: () => ({ falhou: false, motivo: null, texto: DESCONTO }),
+        reescrita: {
+          texto: "As condições de pagamento o Leonardo apresenta depois da reunião com a Edilaine, tá? Já deixei anotado.",
+          transferir: "condicao_comercial",
+        },
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(c.eventos).toContain("ia:reescrever");
+    expect(chamadasDe(c.chamadas, "registrar_marco").some((x) => x.args[1] === "anotacao_comercial")).toBe(true);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")).toHaveLength(0);
+    expect(paraFamilia(c.enviados).map((x) => x.texto).join(" ")).toContain("Leonardo apresenta");
+    expect(paraFamilia(c.enviados).map((x) => x.texto).join(" ")).not.toContain("10%");
+  });
+
+  it("reescrita que não resolve: sai o fallback e a equipe é avisada (validacao_resposta)", async () => {
+    const c = criarCenario({
+      ia: { conversa: () => ({ falhou: false, motivo: null, texto: DESCONTO }), reescrita: { texto: "[SEGURANCA]", transferir: null } },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(paraFamilia(c.enviados).map((x) => x.texto)).toEqual(["[texto fallback_confirmar]"]);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("validacao_resposta");
+  });
+});

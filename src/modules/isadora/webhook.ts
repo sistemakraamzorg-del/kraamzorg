@@ -1,0 +1,226 @@
+/* eslint-disable @typescript-eslint/no-explicit-any --
+   O corpo do webhook da UAZAPI é de forma livre; `extrairDadosMensagem` (n8n) o lê. */
+import "server-only";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { after } from "next/server";
+import { bancoAgente, bancoAgenteConfigurado } from "./banco";
+import { criarDepMotor, logDoMotor } from "./ambiente";
+import { motorDoBanco } from "./config";
+import type { BancoAgente } from "./contratos";
+import { chamarNo } from "./no";
+import { processarConversa } from "./pipeline";
+import { extrairDadosMensagem } from "./regras";
+import type { DepMotor, EventoDeLog } from "./tipos";
+import { limitarTexto, mascararDocumentos } from "../../../n8n/src/code/mascarar-documentos.js";
+
+/**
+ * [v4.9] Entrada do motor nativo: o webhook da UAZAPI (PRD 11.15, D-31).
+ *
+ * Segredo próprio (`UAZAPI_WEBHOOK_SEGREDO`), no caminho ou no cabeçalho
+ * `x-kz-uazapi-segredo`, comparado em tempo constante. A rota confere a instância
+ * (`UAZAPI_INSTANCIA`), usa o mesmo `extrair-dados.js` do n8n, ignora grupo e o eco
+ * do próprio envio, registra a fala da equipe (e pausa a Isadora, como o fluxo 3) e
+ * grava a mensagem da família por `agente.registrar_mensagem`. Responde na hora; o
+ * resto (transcrição, agrupamento, filtro de saúde, modelo, envio) roda depois da
+ * resposta, em `after()` do Next, dentro do `maxDuration` da rota.
+ *
+ * Só age com `parametro.agente_motor = 'nativo'`: com `'n8n'`, o n8n é o dono do
+ * webhook e esta rota não registra nada. Nenhuma mensagem da família se perde:
+ * gravada a mensagem, quem a processa é este `after()` ou, se ele não terminar, a
+ * varredura (`/api/agente/varredura`).
+ */
+
+export interface RespostaDoWebhook {
+  status: number;
+  corpo: Record<string, unknown>;
+}
+
+export interface DepWebhook {
+  banco: () => BancoAgente;
+  bancoConfigurado: () => boolean;
+  /** Nome da instância da UAZAPI que este app atende. */
+  instancia: () => string | null;
+  montarDep: (banco: BancoAgente) => Promise<DepMotor>;
+  /** `after()` do Next (o teste troca por uma função que guarda a tarefa). */
+  agendar: (tarefa: () => Promise<unknown>) => void;
+  log: EventoDeLog;
+}
+
+export const depDoWebhook: DepWebhook = {
+  banco: bancoAgente,
+  bancoConfigurado: bancoAgenteConfigurado,
+  instancia: () => process.env.UAZAPI_INSTANCIA?.trim() || null,
+  montarDep: (banco) => criarDepMotor(banco),
+  agendar: (tarefa) => after(tarefa),
+  log: logDoMotor,
+};
+
+function ignorado(motivo: string): RespostaDoWebhook {
+  return { status: 200, corpo: { ok: true, ignorado: motivo } };
+}
+
+/** Compara dois segredos em tempo constante (sha256 antes, para o tamanho não vazar). */
+export function segredoConfere(
+  recebido: string | null | undefined,
+  esperado: string | null | undefined,
+): boolean {
+  if (!esperado || !recebido) return false;
+  return timingSafeEqual(
+    createHash("sha256").update(esperado).digest(),
+    createHash("sha256").update(recebido).digest(),
+  );
+}
+
+async function registrar(
+  banco: BancoAgente,
+  dados: any,
+  direcao: "entrada" | "saida",
+  enviadoPor: "cliente" | "humano",
+) {
+  const resposta = await chamarNo(banco, "registrar_mensagem", [
+    dados.jid,
+    direcao,
+    enviadoPor,
+    dados.texto,
+    dados.tipo,
+    dados.message_id || null,
+    direcao === "entrada" ? dados.nome_whatsapp || null : null,
+    dados.telefone || null,
+    dados.lid || null,
+    dados.nome_contato_salvo || null,
+  ]);
+  const resultado = "resultado" in resposta ? (resposta.resultado as any) : null;
+  return resultado && resultado.ok === true && resultado.conversa_id ? resultado : null;
+}
+
+/** O que roda depois da resposta: transcrição, agrupamento e a execução da Isadora. */
+async function processarDepoisDaResposta(
+  dep: DepWebhook,
+  banco: BancoAgente,
+  dados: any,
+  conversaId: string,
+  mensagemId: string,
+): Promise<void> {
+  let depMotor: DepMotor;
+  try {
+    depMotor = await dep.montarDep(banco);
+  } catch {
+    // Config do motor ausente ou inválida: a mensagem já está gravada e a
+    // varredura a retoma quando a config voltar.
+    dep.log("config_motor_indisponivel", { conversa_id: conversaId });
+    return;
+  }
+  let audioFalhou = false;
+  if (dados.tipo_mensagem === "audio") {
+    // A transcrição sai mascarada (CPF e cartão), como qualquer texto da família.
+    const { texto } = await depMotor.whatsapp.transcreverAudio(dados.message_id);
+    const limpo = texto ? mascararDocumentos(limitarTexto(texto)) : "";
+    if (limpo) {
+      await chamarNo(banco, "registrar_transcricao", [dados.message_id, limpo]);
+    } else {
+      audioFalhou = true;
+    }
+  }
+  await processarConversa(depMotor, {
+    conversaId,
+    mensagemId,
+    audioFalhou,
+    esperarAgrupamento: true,
+  });
+}
+
+export async function tratarMensagemUazapi(
+  corpo: unknown,
+  dep: DepWebhook = depDoWebhook,
+): Promise<RespostaDoWebhook> {
+  const c = (corpo ?? {}) as any;
+  if (c.EventType !== "messages") return ignorado("evento");
+
+  const instancia = dep.instancia();
+  if (!instancia) {
+    dep.log("webhook_sem_instancia");
+    return { status: 503, corpo: { ok: false, erro: "instancia_nao_configurada" } };
+  }
+  if (![c.instanceName, c.instance].includes(instancia)) return ignorado("instancia");
+
+  if (!dep.bancoConfigurado()) {
+    dep.log("webhook_sem_banco");
+    return { status: 503, corpo: { ok: false, erro: "banco_nao_configurado" } };
+  }
+  const banco = dep.banco();
+
+  let motor: "n8n" | "nativo";
+  try {
+    motor = await motorDoBanco(banco);
+  } catch {
+    dep.log("webhook_banco_indisponivel");
+    return { status: 503, corpo: { ok: false, erro: "banco_indisponivel" } };
+  }
+  if (motor !== "nativo") return ignorado("motor_n8n");
+
+  const dados = extrairDadosMensagem(c) as any;
+  if (dados.eh_grupo === true) return ignorado("grupo");
+
+  // Mensagem da própria Kraamzorg (`fromMe`).
+  if (dados.from_me === true) {
+    if (dados.eh_eco === true) return ignorado("eco");
+    // Alguém da equipe digitou no celular: registra, pausa a Isadora, guarda na memória.
+    const registro = await registrar(banco, dados, "saida", "humano");
+    if (!registro) {
+      dep.log("registro_humano_falhou");
+      return { status: 500, corpo: { ok: false, erro: "registro_falhou" } };
+    }
+    await chamarNo(banco, "pausar", [registro.conversa_id, null, "humano_digitou"]);
+    if (dados.texto) {
+      await chamarNo(banco, "sincronizar_memoria", [registro.conversa_id, "equipe", dados.texto]);
+    }
+    return { status: 200, corpo: { ok: true, humano: true } };
+  }
+
+  // Mensagem da família: grava primeiro, antes de qualquer coisa que possa falhar.
+  const registro = await registrar(banco, dados, "entrada", "cliente");
+  if (!registro) {
+    dep.log("registro_falhou");
+    return { status: 500, corpo: { ok: false, erro: "registro_falhou" } };
+  }
+  if (registro.duplicada === true) return ignorado("duplicada");
+  if (dados.tipo_mensagem === "ignorar" || !registro.mensagem_id) {
+    // Figurinha, reação: registradas, sem resposta (como no fluxo 3).
+    return { status: 200, corpo: { ok: true, registrada: true } };
+  }
+
+  dep.agendar(async () => {
+    try {
+      await processarDepoisDaResposta(dep, banco, dados, registro.conversa_id, registro.mensagem_id);
+    } catch (erro) {
+      dep.log("processamento_falhou", {
+        conversa_id: registro.conversa_id,
+        erro: erro instanceof Error ? erro.name : "erro",
+      });
+    }
+  });
+  return { status: 200, corpo: { ok: true, registrada: true } };
+}
+
+/** A requisição inteira: segredo, corpo e resposta. */
+export async function receberWebhookUazapi(
+  requisicao: Request,
+  segredoDoCaminho: string | null,
+  dep: DepWebhook = depDoWebhook,
+): Promise<Response> {
+  const esperado = process.env.UAZAPI_WEBHOOK_SEGREDO;
+  if (!esperado) {
+    dep.log("webhook_sem_segredo");
+    return Response.json({ ok: false, erro: "segredo_nao_configurado" }, { status: 503 });
+  }
+  const recebido = segredoDoCaminho ?? requisicao.headers.get("x-kz-uazapi-segredo");
+  if (!segredoConfere(recebido, esperado)) {
+    return Response.json({ ok: false }, { status: 401 });
+  }
+  const corpo: unknown = await requisicao.json().catch(() => null);
+  if (!corpo || typeof corpo !== "object") {
+    return Response.json({ ok: false, erro: "corpo_invalido" }, { status: 400 });
+  }
+  const resposta = await tratarMensagemUazapi(corpo, dep);
+  return Response.json(resposta.corpo, { status: resposta.status });
+}

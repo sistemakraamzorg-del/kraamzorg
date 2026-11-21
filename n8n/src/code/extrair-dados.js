@@ -19,8 +19,10 @@
 import { limitarTexto, mascararDocumentos } from './mascarar-documentos.js';
 
 // `track_source` dos envios da própria Kraamzorg: o do agente (PRD 19.1) e o
-// do adaptador de mensageria do app (P18).
-export const TRACK_SOURCES_PROPRIOS = ['kraamzorg-agente', 'kraamzorg-app'];
+// do adaptador de mensageria do app (P18). [R7] `kraamzorg-isadora` é o do motor
+// nativo da Isadora (src/modules/isadora/uazapi.ts), para o eco do próprio envio
+// ser reconhecido na rota /api/webhooks/uazapi.
+export const TRACK_SOURCES_PROPRIOS = ['kraamzorg-agente', 'kraamzorg-app', 'kraamzorg-isadora'];
 
 const TIPOS_MIDIA = ['imagem', 'video', 'documento'];
 
