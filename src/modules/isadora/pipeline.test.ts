@@ -36,7 +36,7 @@ function menor(eventos: string[], a: string, b: string) {
   expect(ia, `${a} antes de ${b}`).toBeLessThan(ib);
 }
 
-const paraFamilia = (enviados: { numero: string }[]) => enviados.filter((e) => e.numero === JID);
+const paraFamilia = <T extends { numero: string }>(enviados: T[]) => enviados.filter((e) => e.numero === JID);
 
 describe("ordem de segurança do pipeline (a do fluxo 3)", () => {
   it("o filtro de saúde roda antes do modo, da mídia, da ficha e do modelo", async () => {
