@@ -65,8 +65,10 @@ select is((agente.config_motor() ->> 'agrupamento_segundos')::int, 20, 'config_m
 -- 2. Cadência (D-34)
 -- -----------------------------------------------------------------------------
 
-select is((select valor from parametro where chave = 'agente_cadencia_dias'), '[1,3,7,14]'::jsonb, 'agente_cadencia_dias: D+1, D+3, D+7 e D+14');
+select is((select valor from parametro where chave = 'agente_cadencia_dias'), '[1,3,14]'::jsonb, 'agente_cadencia_dias segue [1,3,14] até o texto do D+7 ser aprovado');
+update parametro set valor = '[1,3,7,14]' where chave = 'agente_cadencia_dias';
 select is(privado.agente_cadencia(), array[1, 3, 7, 14]::numeric[], 'privado.agente_cadencia aceita quatro valores');
+update parametro set valor = '[1,3,14]' where chave = 'agente_cadencia_dias';
 update parametro set valor = '[1,3,7,14,30]' where chave = 'agente_cadencia_dias';
 select is(privado.agente_cadencia(), array[2]::numeric[], 'cinco valores caem na reserva agente_followup_horas (48 h = 2 dias)');
 update parametro set valor = '[1,3,7,14]' where chave = 'agente_cadencia_dias';

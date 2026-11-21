@@ -61,14 +61,11 @@ insert into public.parametro (chave, valor, descricao) values
    '[R7] Textos internos do motor nativo (nunca vão à família, exceto onde a mensagem_modelo manda): resumo da transferência quando o modelo cai, linha da mídia com legenda que vai ao modelo ({midia}, {legenda}), o prefixo que marca no histórico do modelo a fala da equipe humana (prefixo_equipe), o aviso ao grupo de reserva quando o registro da transferência falha em saúde ou perda ({telefone}, {texto_familia}), e as frases de instrução que o motor acrescenta ao modelo: contexto_titulo (cabeçalho do bloco de contexto), contexto_remissao (no lugar de cada variável do prompt de sistema, que muda a cada mensagem e por isso vai ao bloco de contexto; {variavel}), historico_anterior_titulo (falas da Kraamzorg que antecedem o histórico) e instrucao_apos_saude (resposta de ferramenta depois que a saúde foi acionada). grupo_reserva_jid fica vazio até a Kraamzorg informar o grupo. Mudança passa pela mesma aprovação dos prompts.')
 on conflict (chave) do nothing;
 
--- D-34: a cadência passa a D+1, D+3, D+7 e D+14. Só troca o valor que ainda é o
--- padrão antigo do seed ([1,3,14]); um valor que alguém ajustou à mão fica.
-insert into public.parametro (chave, valor, descricao) values
-  ('agente_cadencia_dias', '[1,3,7,14]',
-   '[v4.9, D-34] Dias sem resposta da família até cada retorno da Isadora antes da reunião: D+1, D+3, D+7 e D+14, no máximo quatro e nunca dois no mesmo dia (1 a 4 valores).')
-on conflict (chave) do update
-   set valor = excluded.valor, descricao = excluded.descricao
- where public.parametro.valor in ('[1,3,14]'::jsonb, '[1, 3, 14]'::jsonb);
+-- D-34: a cadência de quatro valores ([1,3,7,14]) fica pronta (seção 2), mas o
+-- valor continua [1,3,14] até o Leonardo aprovar os textos do D+7
+-- (cadencia_a_d7 e cadencia_a_d7_sem_dpp, migration 0094): etapa sem texto
+-- aprovado cancela a cadência daquele silêncio. Trocar depois, à mão:
+--   update public.parametro set valor = '[1,3,7,14]' where chave = 'agente_cadencia_dias';
 
 
 -- =============================================================================
