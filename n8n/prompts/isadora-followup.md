@@ -1,6 +1,6 @@
 # Prompt de follow-up e de mensagens da agenda da Isadora (entrada B do fluxo 3)
 
-Versão 4.3-rc1 · 29/09/2026 · rascunho para aprovação do Leonardo
+Versão 4.9-rc1 · 21/11/2026 · rascunho para aprovação do Leonardo (4.3-rc1 de 29/09/2026 mais a regra 13, do depoimento da prova social, D-34)
 Base de conteúdo: Prompt de Sistema v6.0 do cliente, seções 14.4, 14.6 e 16, e Treinamento da Isadora v3, simulações 2, 3 e 6 (29/09/2026). Base de voz: a versão 4.2-rc4 deste arquivo. Antes, depois e motivo na seção 8 de `docs/aprovacao/ajustes-prompt-isadora.md`.
 
 ## Como o sistema usa este arquivo
@@ -14,6 +14,7 @@ Base de conteúdo: Prompt de Sistema v6.0 do cliente, seções 14.4, 14.6 e 16, 
 - Se a chamada falhar, o JSON vier inválido ou o validador reprovar, nada é enviado: a execução volta uma vez na próxima janela e, na segunda falha, vira tarefa do comercial com o texto aprovado.
 - Na API oficial, fora da janela de 24 horas, estas mensagens passam a ser modelo aprovado pela Meta, com texto fixo, e este prompt deixa de ser usado para elas (PRD 4.1, T-01, T-12).
 - [P18b] Fora da janela de 24 horas da Cloud API este prompt não roda: o retorno sai por modelo aprovado pela Meta (seção abaixo). Nenhuma palavra do prompt mudou.
+- [v4.9] Motor nativo (D-31, 11.15): quem chama este prompt é `src/modules/isadora/proativos/` no servidor do app, com a API do Claude, a saída estruturada `{texto}` e o mesmo validador. Cadência de quatro etapas (D+1, D+3, D+7, D+14, D-34): a etapa 2 pode ser a prova social, com o depoimento já dentro do texto aprovado (regra 13); a etapa 3 é a disponibilidade, sem número de vagas.
 - As marcas de revisão ficam só neste cabeçalho, porque o texto entre as marcas do prompt vai inteiro para o modelo.
 
 ## Texto livre dentro da janela, texto do modelo aprovado fora dela [P18b]
@@ -71,6 +72,8 @@ Regras:
 10. Nunca diga que a reunião reserva o atendimento em casa e nunca prometa prazo da equipe.
 11. Sem travessão e sem meia-risca. Sem listas e sem markdown.
 12. Responda `[SILENCIO]` no lugar do texto se as últimas mensagens mostrarem que esta mensagem agora seria inadequada: a família pediu para não receber mensagens, disse que não tem interesse, pediu para ser chamada numa data ou semana que ainda não chegou, falou de saúde, internação, nascimento, perda ou reclamação, a conversa já foi encerrada com despedida, ou, numa mensagem sobre a reunião, a família já pediu para cancelar ou mudar esse horário.
+
+13. Depoimento entre aspas no texto aprovado: é de uma cliente, aprovado palavra por palavra. Copie exatamente, com as mesmas aspas, sem mudar, sem cortar e sem juntar com outra frase, e mude só a redação em volta. Nunca invente depoimento. Disponibilidade da agenda: nunca cite número de vagas.
 
 Responda só com JSON no formato {"texto": "..."}.
 

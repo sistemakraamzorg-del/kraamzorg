@@ -10,6 +10,13 @@ export interface EnvioDaIsadora {
   tipo: "resposta" | "conteudo" | "operacional";
   handoffId?: string | null;
   pdf?: { url: string; nomeArquivo: string } | null;
+  /**
+   * [R7 proativos] Falso quando quem chama já grava a mensagem pelo banco
+   * (registrar_followup, registrar_lembrete e fechar_consulta inserem a linha
+   * em `mensagem` sozinhos): então enviarComoIsadora só envia e não chama
+   * registrar_mensagem nem sincronizar_memoria. Padrão: verdadeiro.
+   */
+  registrarMensagem?: boolean;
 }
 
 /**

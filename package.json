@@ -31,6 +31,7 @@
     "db:types": "supabase gen types typescript --local --schema public --schema api > src/lib/db/types.ts && prettier --write src/lib/db/types.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.6.0",
     "@date-fns/tz": "^1.5.0",
     "@hookform/resolvers": "^5.9.1",
     "@radix-ui/react-dialog": "1.1.23",
