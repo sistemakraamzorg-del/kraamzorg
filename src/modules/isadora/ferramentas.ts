@@ -316,8 +316,10 @@ export function criarFerramentas(ctx: ContextoDasFerramentas): {
       description: DESCRICOES.consultar_equipe,
       inputSchema: z.object({
         tipo: z
-          .enum(["area", "duvida"])
-          .describe("area para cidade ou bairro a confirmar, duvida para pergunta sem resposta"),
+          .enum(["area", "duvida", "mesmo_dia"])
+          .describe(
+            "area para cidade ou bairro a confirmar, duvida para pergunta sem resposta, mesmo_dia quando a família pede para conversar hoje",
+          ),
         pergunta: z.string().describe("a dúvida em uma frase, sem dado de saúde"),
       }),
       run: (entrada) =>
