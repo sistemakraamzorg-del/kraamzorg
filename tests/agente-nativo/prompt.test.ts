@@ -1,0 +1,143 @@
+// @vitest-environment node
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { TIPOS_CLASSIFICADOR_PEDIDO } from "../../n8n/src/code/ler-classificacao-pedido.js";
+import { variaveisDoPrompt } from "../../n8n/src/lib/prompts.mjs";
+import {
+  carregarPromptAuxiliar,
+  carregarPromptDeSistema,
+  esquemaDeSaida,
+  preencherPrompt,
+  renderizarContexto,
+  type PromptAuxiliar,
+} from "@/modules/isadora/prompt";
+
+const AUXILIARES: PromptAuxiliar[] = [
+  "classificar-mensagem",
+  "classificar-pedido",
+  "reescrever-resposta",
+  "isadora-followup",
+];
+const ARQUIVOS = ["isadora-system", ...AUXILIARES];
+
+function arquivo(nome: string): string {
+  return readFileSync(path.join(process.cwd(), "n8n", "prompts", `${nome}.md`), "utf8");
+}
+
+describe("prompt de sistema da Isadora (motor nativo)", () => {
+  const { estavel, modeloContexto } = carregarPromptDeSistema();
+
+  it("a parte estável não tem variável, para o cache valer entre conversas", () => {
+    expect(estavel).not.toContain("{{");
+    expect(estavel.length).toBeGreaterThan(10_000);
+  });
+
+  it("nenhum valor, data ou nome de família entra na parte estável", () => {
+    expect(estavel).not.toMatch(/R\$\s*\d/);
+    expect(estavel).not.toMatch(/\b\d{1,2}\/\d{1,2}\/\d{4}\b/);
+    expect(estavel).not.toMatch(/\d{1,2}x de/i);
+  });
+
+  it("o modelo de contexto traz as variáveis que o n8n já entrega", () => {
+    const usadas = variaveisDoPrompt(modeloContexto);
+    for (const nome of ["data_hora", "modo", "ficha", "planos", "valores_permitidos", "pdf_status"]) {
+      expect(usadas).toContain(nome);
+    }
+  });
+
+  it("renderizarContexto preenche tudo e falta de campo vira 'não informado'", () => {
+    const texto = renderizarContexto(
+      modeloContexto,
+      { ficha: "Nome: Carla", data_hora: "sábado, 21/11/2026, 21:12", valor: { essencial: "R$ 4.200" } },
+      "vendas",
+    );
+    expect(texto).not.toContain("{{");
+    expect(texto).toContain("Nome: Carla");
+    expect(texto).toContain("Modo: vendas");
+    expect(texto).toContain("não informado");
+  });
+
+  it("as regras do treinamento v4 estão escritas", () => {
+    const regras: Array<[string, RegExp]> = [
+      ["janela a partir do dia seguinte", /a partir do dia seguinte|começa no dia seguinte/i],
+      ["nada antes das 9h", /antes das 9h/],
+      ["pedido do mesmo dia vai à coordenadora", /mesmo_dia/],
+      ["agenda aberta a partir de 20 semanas", /20 semanas/],
+      ["janela ideal de 26 a 34 semanas", /26 e 34 semanas/],
+      ["até quatro mensagens", /quatro mensagens/],
+      ["nunca áudio", /nunca envia áudio/i],
+      ["PDF antes do valor", /valor sempre sai com o PDF/i],
+      ["Leonardo trata o que não está no PDF", /Leonardo/],
+      ["parceiro não é sugerido no convite", /não sugere que o parceiro participe/],
+      ["confirma só com evento criado", /criada/],
+      ["SAMU 192 vem do sistema", /SAMU 192/],
+    ];
+    for (const [nome, padrao] of regras) {
+      expect(padrao.test(estavel), nome).toBe(true);
+    }
+  });
+
+  it("sem marcas de texto de IA nos exemplos de resposta: sem travessão, meia-risca ou aguardo", () => {
+    expect(estavel).not.toMatch(/[—–]/);
+    for (const linha of estavel.split("\n").filter((l) => l.startsWith("Isadora:"))) {
+      expect(linha, linha).not.toMatch(/aguardo seu contato|fico à disposição/i);
+      expect(linha, linha).not.toMatch(/\bPix\b/i);
+    }
+  });
+});
+
+describe("arquivos de prompt", () => {
+  it.each(ARQUIVOS)("%s: sem dado real do treinamento (depoimento, telefone, link de acessos)", (nome) => {
+    const conteudo = arquivo(nome);
+    expect(conteudo).not.toMatch(/docs\.google|drive\.google|live\.com|@gmail/i);
+    expect(conteudo).not.toMatch(/\+?55\s?\(?\d{2}\)?\s?9\d{4}[\s-]?\d{4}/);
+    expect(conteudo).not.toMatch(/Inspirada em/i);
+    expect(conteudo).not.toMatch(/[—–]/);
+  });
+
+  it.each(ARQUIVOS)("%s: toda variável usada está documentada na tabela do cabeçalho", (nome) => {
+    const conteudo = arquivo(nome);
+    const dentro = conteudo.slice(
+      conteudo.indexOf("=== INÍCIO DO PROMPT ==="),
+      conteudo.indexOf("=== FIM DO PROMPT ==="),
+    );
+    const cabecalho = conteudo.slice(0, conteudo.indexOf("=== INÍCIO DO PROMPT ==="));
+    for (const variavel of variaveisDoPrompt(dentro)) {
+      expect(cabecalho).toContain(`\`{{${variavel}}}\``);
+    }
+  });
+});
+
+describe("esquemas de saída estruturada", () => {
+  it.each(AUXILIARES)("%s: esquema estrito, todos os campos obrigatórios", (nome) => {
+    const esquema = esquemaDeSaida(nome);
+    expect(esquema.type).toBe("object");
+    expect(esquema.additionalProperties).toBe(false);
+    expect(esquema.required.sort()).toEqual(Object.keys(esquema.properties).sort());
+  });
+
+  it("classificar-pedido usa exatamente os tipos que o código lê", () => {
+    const tipo = esquemaDeSaida("classificar-pedido").properties["tipo"] as { enum: string[] };
+    expect([...tipo.enum].sort()).toEqual([...TIPOS_CLASSIFICADOR_PEDIDO].sort());
+  });
+
+  it("classificar-mensagem usa as categorias de saúde e de temporalidade do código", () => {
+    const p = esquemaDeSaida("classificar-mensagem").properties as Record<string, { enum?: string[] }>;
+    expect(p["saude"]?.enum).toEqual(["nenhum", "pergunta_geral", "relato_sintoma", "urgencia"]);
+    expect(p["perda_temporalidade"]?.enum).toEqual(["atual", "anterior", "incerta", "nenhuma"]);
+    expect(p["tipo_contato"]?.enum).toContain("lead");
+  });
+
+  it("os prompts auxiliares continuam com as variáveis que o n8n e o núcleo preenchem", () => {
+    expect(variaveisDoPrompt(carregarPromptAuxiliar("classificar-mensagem")).sort()).toEqual(["historico", "mensagem", "modo"]);
+    expect(variaveisDoPrompt(carregarPromptAuxiliar("reescrever-resposta")).sort()).toEqual(["resposta", "ultima_mensagem", "violacoes"]);
+    const texto = preencherPrompt(carregarPromptAuxiliar("reescrever-resposta"), {
+      resposta: "R",
+      violacoes: "V",
+      ultima_mensagem: "U",
+    });
+    expect(texto).toContain("Resposta barrada:\nR");
+    expect(() => preencherPrompt("{{x}}", {})).toThrow(/sem valor/);
+  });
+});

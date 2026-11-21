@@ -1,11 +1,11 @@
 # Classificador de pedido de transferência (fluxo 2, nó 7)
 
-Versão 4.2-rc3 · 25/09/2026
+Versão 5.0-rc1 · 21/11/2026 · adaptado ao Claude com saída estruturada (R7). O texto do prompt e as categorias são os da 4.2-rc3, as que `ler-classificacao-pedido.js` lê.
 
 ## Como o sistema usa este arquivo
 
 - Roda no fluxo 2 (Pausar IA e Notificar Equipe) só quando a transferência veio do agente (`origem_chamada = agente`) e o motivo é comercial. Não passam por aqui: alertas de saúde e perda, chamadas do sistema e os motivos `estado_sensivel_escreveu`, `midia_recebida`, `validacao_resposta`, `pediu_humano`, `reclamacao` e `bebe_nasceu` (PRD 19.3, nó 5).
-- Modelo de classificadores do config, temperatura 0, `response_format: json_object`.
+- Motor nativo (D-31, 11.15): `claude-opus-5-5` com `output_config` de `effort` = `low` e `format` = `json_schema` (esquema abaixo), sem `temperature`, sem `top_p`, sem desligar o thinking e sem `tool_choice` forçado. Recusa do modelo (`stop_reason` = `refusal`) e saída fora do esquema contam como falha do classificador, tratada pelo código do nó que lê a saída. Motor legado (n8n): modelo de classificadores do config, temperatura 0, `response_format: json_object`.
 - O nó 8 "Ler Classificação" aplica as regras: falha ou tipo inválido mantém o motivo do agente com a marca `classificador_falhou`; o classificador pode subir para `saude` ou `perda`, nunca descer; `sem_aviso` e `nao_lead` só valem quando o motivo do agente foi `duvida_sem_resposta` ou `outro`, e `sem_aviso` nunca vale em modo `cliente` [v4.2]; nos demais motivos, o classificador só troca o destino entre os motivos comerciais (`contratar`, `reuniao`, `condicao_comercial`, `cobertura_taxa`, `reembolso_fiscal`, `duvida_sem_resposta`, `outro`, `parceiro_medico`), sem nunca baixar a prioridade do motivo original nem descartar `{opcoes}` de horário quando o motivo era `reuniao` [v4.2]; conversa já marcada como não lead continua não lead.
 - [v4.2] Mudanças no texto do prompt: "nao_lead" ganhou a ressalva da gestante que cita o Leonardo como seu médico [confirmar: Leonardo confirma os demais critérios de não lead]; "perda" vale também para perda de gestação anterior (K-21); na ordem de urgência, `pediu_humano` passou para logo depois de `reclamacao` (PRD 19.3). As marcas de revisão ficam só neste cabeçalho, porque o texto entre as marcas do prompt vai inteiro para o modelo.
 
@@ -18,6 +18,48 @@ Versão 4.2-rc3 · 25/09/2026
 | `{{iniciada_por}}` | Quem mandou a primeira mensagem da conversa |
 
 Saída: `{"tipo": "...", "porque": "..."}`
+
+## Esquema de saída
+
+JSON Schema da saída estruturada (`output_config.format`). Todos os campos são obrigatórios e nenhum campo extra é aceito. O núcleo lê este bloco com `esquemaDeSaida` (`src/modules/isadora/prompt/index.ts`), então ele precisa continuar sendo o primeiro bloco `json` desta seção.
+
+```json
+{
+  "type": "object",
+  "properties": {
+    "tipo": {
+      "type": "string",
+      "enum": [
+        "contratar",
+        "reuniao",
+        "condicao_comercial",
+        "cobertura_taxa",
+        "reembolso_fiscal",
+        "duvida_sem_resposta",
+        "pediu_humano",
+        "bebe_nasceu",
+        "pos_venda_operacao",
+        "reclamacao",
+        "parceiro_medico",
+        "outro",
+        "nao_lead",
+        "sem_aviso",
+        "saude",
+        "perda"
+      ]
+    },
+    "porque": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "tipo",
+    "porque"
+  ],
+  "additionalProperties": false
+}
+```
+
 
 === INÍCIO DO PROMPT ===
 
