@@ -12,6 +12,7 @@ import { comoRespostaDoModelo, preencherPrompt } from "./gerar";
 import {
   novoResumo,
   numero,
+  semTempo,
   texto,
   type DepsProativos,
   type Estado,
@@ -49,8 +50,10 @@ async function sincronizarMemoria(deps: DepsProativos, conversaId: string, mensa
 async function registrarRetornoDeLongoPrazo(deps: DepsProativos, conversaId: string, semanas: number): Promise<void> {
   if (semanas <= 0) return;
   try {
-    // Sem DPP ou com a data no passado o banco recusa e a conversa fica sem data de retorno.
-    await deps.banco.chamar("registrar_marco", [conversaId, "proximo_contato", `${semanas} semanas`]);
+    // O banco só escolhe o texto que promete o retorno quando há DPP e a data está no futuro; se mesmo
+    // assim recusar (dpp_necessaria, data_no_passado), o log avisa a equipe de que a promessa ficou sem data.
+    const marco = await deps.banco.chamar<Estado>("registrar_marco", [conversaId, "proximo_contato", `${semanas} semanas`]);
+    if (marco.ok === false) deps.log?.("followup_retorno_sem_data", { conversa_id: conversaId, motivo: texto(marco.erro) || null });
   } catch {
     deps.log?.("followup_retorno_falhou", { conversa_id: conversaId });
   }
@@ -61,6 +64,7 @@ async function percorrerItem(
   item: Item,
   extras: Estado,
   limite: { maxToques: number; jaEnviou: Set<string> },
+  listas: Estado,
 ): Promise<Estado> {
   const conversaId = texto(item.conversa_id);
   const etapa = numero(item.etapa) || 1;
@@ -95,7 +99,7 @@ async function percorrerItem(
       if (gerado.motivo) estado.followup_motivo = gerado.motivo;
       return estado;
     }
-    const reprovou = conferirTextoProativo(texto(estado.texto_followup), extras);
+    const reprovou = conferirTextoProativo(texto(estado.texto_followup), extras, listas);
     if (reprovou) return { ...estado, followup_aprovado: false, followup_motivo: reprovou, texto_followup: null };
   }
 
@@ -149,13 +153,23 @@ export async function processarFollowups(deps: DepsProativos): Promise<ResumoLot
     extrasPorExecucao.set(texto(cru.execucao_id), cru);
   }
   const limite = { maxToques: numero(bruto.max_toques), jaEnviou: new Set<string>() };
+  const validador = (bruto.validador ?? {}) as { listas?: Estado };
+  const listas = validador.listas ?? {};
+  const inicio = deps.agora().getTime();
 
-  for (const item of itens) {
+  for (const [posicao, item] of itens.entries()) {
     resumo.devidos += 1;
+    if (semTempo(deps, inicio)) {
+      // Os que sobraram ficam reservados; o banco os devolve quando a reserva expirar, sem gastar tentativa.
+      resumo.adiados = itens.length - posicao;
+      resumo.devidos = itens.length;
+      deps.log?.("followup_orcamento_esgotado", { adiados: resumo.adiados });
+      break;
+    }
     const extras = extrasPorExecucao.get(texto(item.execucao_id)) ?? {};
     let estado: Estado;
     try {
-      estado = await percorrerItem(deps, item, extras, limite);
+      estado = await percorrerItem(deps, item, extras, limite, listas);
     } catch {
       // Qualquer falha fecha o item como "não saiu"; nunca deixa a execução reservada para sempre.
       resumo.erros += 1;

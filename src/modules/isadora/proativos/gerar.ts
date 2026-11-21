@@ -35,11 +35,15 @@ const ESQUEMA_TEXTO = {
 
 export type ClienteClaude = Pick<Anthropic, "messages">;
 
+/** Uma chamada pendurada não pode comer a rodada inteira: prazo curto e uma nova tentativa só. */
+const PRAZO_CLAUDE_MS = 45_000;
+const TENTATIVAS_CLAUDE = 1;
+
 let clienteUnico: ClienteClaude | null = null;
 
 function cliente(): ClienteClaude {
   // ANTHROPIC_API_KEY só no servidor; o SDK lê da variável de ambiente.
-  clienteUnico ??= new Anthropic();
+  clienteUnico ??= new Anthropic({ timeout: PRAZO_CLAUDE_MS, maxRetries: TENTATIVAS_CLAUDE });
   return clienteUnico;
 }
 

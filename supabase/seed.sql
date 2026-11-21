@@ -252,6 +252,7 @@ insert into parametro (chave, valor, descricao) values
    '[v4.2] PRD 6.8, 22.3 K-20: desligado até a Edilaine aprovar; enquanto isso só o aviso interno de prioridade máxima.'),
   ('validador_listas',
    '{"palavras_evitadas":["mãezinha","mamãe","papai","amiga","princesa","empoderamento","transformação","milagre","vibe","energia","cura","método infalível","garantimos","última vaga","imperdível","aguardo seu contato","aguardo seu retorno"],'
+   '"termos_quantidade_vagas":["um","uma","dois","duas","tres","três","quatro","cinco","seis","sete","oito","nove","dez","poucas","pouca","ultimas","últimas","ultima","última"],'
    '"promessas":["garantimos","resultado garantido","com certeza vai","prometo que"],'
    '"escassez":["última vaga","corre que acaba","só hoje","imperdível","não perca essa chance"],'
    '"pedido_dado":["cpf","rg","documento","documentos","endereço","cep","data de nascimento","e-mail","email"],'

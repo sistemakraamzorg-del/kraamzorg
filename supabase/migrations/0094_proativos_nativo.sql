@@ -11,7 +11,9 @@
 --   1. Parâmetros novos: agente_motor (n8n ou nativo, dono do webhook e dos
 --      agendamentos), as rotas dos proativos e da varredura, depoimentos
 --      aprovados (lista vazia: a prova social só sai com depoimento aprovado),
---      o teto de toques da cadência e as semanas do retorno de longo prazo.
+--      o teto de toques da cadência, as semanas do retorno de longo prazo, o
+--      lote máximo por rodada (agente_proativos_lote_max) e a expiração da
+--      reserva (agente_reserva_expira_minutos).
 --   2. Cadência A em quatro etapas (D+1, D+3, D+7 e D+14, D-34):
 --      privado.agente_cadencia() aceita até quatro dias (e respeita o teto). A
 --      etapa é a posição na cadência: a última é sempre o encerramento (D+14),
@@ -32,6 +34,12 @@
 --      (etapas_total, chave_texto, prova_social, depoimento, retorno_semanas).
 --      A DPP só escolhe o texto de I; o retorno continua nascendo do silêncio
 --      da família, como já era (CLAUDE.md, regra das quatro datas).
+--      Reserva no máximo agente_proativos_lote_max itens por chamada e devolve
+--      como devida a reserva presa há mais de agente_reserva_expira_minutos
+--      (privado.liberar_reservas_proativos). O D+14 só promete o retorno na
+--      semana de agente_retorno_longo_prazo_semanas quando há DPP e a gestante
+--      ainda não chegou a ela (texto com {semanas}); senão vale o texto sem data.
+--      I e J sem o texto aprovado esperam (não são canceladas).
 --   4. Textos-base do treinamento v4 em mensagem_modelo, em rascunho, sem nome
 --      de cliente. Quem aprova é o Leonardo. Nenhum depoimento real mora aqui.
 --   5. validador_listas ganha "aguardo seu contato" e "aguardo seu retorno"
@@ -62,6 +70,10 @@ insert into public.parametro (chave, valor, descricao) values
    '[v4.9] Treinamento v4, 9.3: depoimentos reais e autorizados que o D+3 da cadência A pode citar, só com o primeiro nome se a cliente preferir, uma lista de textos. Lista vazia (o padrão do repositório): sem depoimento aprovado a prova social não sai e o D+3 usa o outro motivo (a reunião de 30 minutos). Entra por configuração, nunca no repositório [confirmar: Kraamzorg, autorização de cada depoimento, C-15].'),
   ('agente_cadencia_max_toques', '4',
    '[v4.9] Treinamento v4, 9.8: no máximo quatro retornos da Isadora na sequência, nunca dois no mesmo dia (o limite de um conteúdo por dia é do privado.pode_enviar_mensagem). A cadência nunca tem mais etapas que isto, mesmo que agente_cadencia_dias tenha mais valores.'),
+  ('agente_proativos_lote_max', '20',
+   '[v4.9] PRD 11.15, 19: quantos retornos da cadência o banco reserva por rodada (a rota roda dentro de uma função de 300 segundos e chama o Claude uma família de cada vez). O que passar do lote fica para a rodada seguinte, 30 minutos depois. Zero ou vazio: sem limite.'),
+  ('agente_reserva_expira_minutos', '20',
+   '[v4.9] PRD 11.15, 19: depois de quantos minutos uma execução reservada e nunca fechada (função do app encerrada no meio da rodada, queda) volta a ser devida. Maior que o tempo máximo de uma rodada (5 minutos). Não gasta tentativa. Zero ou vazio: a reserva nunca expira.'),
   ('agente_retorno_longo_prazo_semanas', '26',
    '[v4.9] Treinamento v4, 9.3 e 9.6: depois do D+14 a conversa vai para a nutrição de longo prazo, com retorno marcado para a semana gestacional deste parâmetro (a janela ideal de reserva começa em 26 semanas). Sem DPP, não há data de retorno [confirmar: Leonardo].')
 on conflict (chave) do nothing;
@@ -79,6 +91,16 @@ update public.parametro p
                   select 'aguardo seu retorno') t))
  where p.chave = 'validador_listas'
    and pg_catalog.jsonb_typeof(p.valor -> 'palavras_evitadas') = 'array';
+
+
+-- Treinamento v4, 9.3 (D+7): a disponibilidade nunca cita número de vagas. A conferência está no
+-- código (proativos/conferencias.ts), a lista de termos mora aqui: número por extenso ou palavra de
+-- escassez colada em "vaga". Só vale para o texto de disponibilidade (cadencia_a_d7 e cadencia_a_d7_sem_dpp).
+update public.parametro p
+   set valor = pg_catalog.jsonb_set(p.valor, '{termos_quantidade_vagas}',
+         '["um","uma","dois","duas","tres","três","quatro","cinco","seis","sete","oito","nove","dez","poucas","pouca","ultimas","últimas","ultima","última"]'::jsonb)
+ where p.chave = 'validador_listas'
+   and pg_catalog.jsonb_typeof(p.valor) = 'object';
 
 
 -- =============================================================================
@@ -125,6 +147,36 @@ comment on function privado.agente_cadencia() is '[0094, D-34] Dias sem resposta
 comment on column public.oportunidade.cadencia_etapa is '[0094, D-34] 0 nada; 1 a 4 a posição do último retorno da Isadora na cadência antes da reunião (agente_cadencia_dias). Com a cadência de três dias, 3 é o D+14; com quatro, 3 é o D+7 e 4 é o D+14.';
 
 
+-- Reserva que ficou presa (função do app encerrada no meio da rodada, queda): volta a ser devida
+-- depois de agente_reserva_expira_minutos, sem gastar tentativa. Cobre as execuções que o app
+-- reserva (cadência, falta e lembrete); consulta_equipe já tem a própria expiração (0028).
+create or replace function privado.liberar_reservas_proativos() returns integer
+  language plpgsql
+  volatile
+  security definer
+  set search_path = ''
+  as $$
+declare
+  v_min integer := coalesce(privado.agente_parametro_numero('agente_reserva_expira_minutos'), 0)::integer;
+  v_n   integer := 0;
+begin
+  if v_min <= 0 then
+    return 0;
+  end if;
+  update public.automacao_execucao e
+     set payload = e.payload - 'reservada_em'
+   where e.status = 'agendada'
+     and e.automacao_id in ('followup_d1', 'followup_d3_d14', 'reuniao_falta_remarcar', 'lembrete_sessao')
+     and (e.payload ? 'reservada_em')
+     and (e.payload ->> 'reservada_em')::timestamptz < pg_catalog.now() - pg_catalog.make_interval(mins => v_min);
+  get diagnostics v_n = row_count;
+  return v_n;
+end;
+$$;
+comment on function privado.liberar_reservas_proativos() is '[0094] Devolve a devida a execução da cadência, da falta e do lembrete reservada há mais de parametro.agente_reserva_expira_minutos e nunca fechada (a rodada do app foi encerrada no meio). Não gasta tentativa. Chamada no início de agente.followups_devidos. Sem grant.';
+revoke execute on function privado.liberar_reservas_proativos() from public, anon, authenticated, service_role;
+
+
 -- =============================================================================
 -- 3. agente.followups_devidos (corpo da 0028, 9.2, com as etapas do v4)
 -- =============================================================================
@@ -166,6 +218,9 @@ declare
   v_total      integer;
   v_max        integer := coalesce(privado.agente_parametro_numero('agente_cadencia_max_toques'), 4)::integer;
   v_retorno    integer := privado.agente_parametro_numero('agente_retorno_longo_prazo_semanas')::integer;
+  v_lote       integer := coalesce(privado.agente_parametro_numero('agente_proativos_lote_max'), 0)::integer;
+  v_sem_ig     integer;
+  v_promete    boolean;
   v_dpp        date;
   v_cidade     text;
   v_depos      text[];
@@ -177,6 +232,7 @@ declare
                                'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 begin
   perform privado.agente_contexto();
+  perform privado.liberar_reservas_proativos();
   if pg_catalog.cardinality(v_cad) = 0 then
     return pg_catalog.jsonb_build_object('ok', true, 'itens', '[]'::jsonb, 'aviso', 'parametro_agente_cadencia_dias_ausente',
                                          'validador', pg_catalog.jsonb_build_object('listas', privado.agente_parametro('validador_listas')),
@@ -193,6 +249,8 @@ begin
     order by e.agendada_para
     for update of e skip locked
   loop
+    -- lote: o resto fica para a próxima rodada (nada reservado, nada preso)
+    exit when v_lote > 0 and v_reservadas >= v_lote;
     v_cancelar := null;
     v_conv := null;
     v_etapa := coalesce((v_rec.payload ->> 'etapa')::integer, 1);
@@ -301,9 +359,18 @@ begin
           end if;
         elsif v_etapa = v_total and v_total >= 3 then
           -- a última etapa é sempre o encerramento (D+14): respeita o tempo e combina o retorno
-          v_chave := 'cadencia_a_d14';
-          v_legado := 'followup_d14';
           v_motivo := 'respeitar_o_tempo';
+          -- a promessa de voltar na semana do retorno só vale com DPP e antes dessa semana; sem
+          -- DPP ou já além dela o banco recusaria a data (registrar_marco), então o texto não promete
+          v_sem_ig := case when v_dpp is null then null else (public.ig(v_dpp, v_hoje)).semanas end;
+          v_promete := coalesce(v_retorno, 0) > 0 and v_sem_ig is not null and v_sem_ig < v_retorno;
+          if v_promete then
+            v_chave := 'cadencia_a_d14';
+            v_vars := pg_catalog.jsonb_build_object('semanas', v_retorno::text);
+          else
+            v_chave := 'cadencia_a_d14_sem_data';
+          end if;
+          v_legado := 'followup_d14';
         elsif v_etapa = v_total - 1 and v_total >= 4 then
           -- D+7: disponibilidade real, sem número de vagas
           v_chave := case when v_dpp is not null then 'cadencia_a_d7' else 'cadencia_a_d7_sem_dpp' end;
@@ -359,6 +426,12 @@ begin
             end if;
           end if;
           if v_texto is null then
+            if v_unica is not null then
+              -- I e J: sem o texto aprovado nada sai, mas a execução espera (não é cancelada): quando
+              -- o Leonardo aprovar, a família ainda sem resposta recebe a mensagem única
+              v_aguardando := v_aguardando + 1;
+              continue;
+            end if;
             v_cancelar := 'texto_nao_aprovado';
           end if;
         end if;
@@ -410,7 +483,7 @@ begin
       'precisa_agenda', v_chave = 'opcoes_vencidas',
       'prova_social', v_chave = 'cadencia_a_d3_prova_social',
       'depoimento', case when v_chave = 'cadencia_a_d3_prova_social' then v_depo end,
-      'retorno_semanas', case when v_etapa = v_total and v_total >= 3 then v_retorno end,
+      'retorno_semanas', case when v_etapa = v_total and v_total >= 3 and v_chave = 'cadencia_a_d14' then v_retorno end,
       'texto_base', privado.aplicar_texto(v_texto, v_nome, v_vars),
       'tempo_sem_resposta', case when v_horas_sem >= 24
                                  then (v_horas_sem / 24)::text || case when v_horas_sem / 24 = 1 then ' dia' else ' dias' end
@@ -444,7 +517,7 @@ exception
     return privado.agente_erro(sqlstate, sqlerrm);
 end;
 $$;
-comment on function agente.followups_devidos() is 'Apêndice A [0094, D-34] e PRD 19.4 nó 37: lista reservada dos retornos devidos da cadência de até quatro etapas (D+1, D+3, D+7 e D+14; followup_d1 e followup_d3_d14 agendados pelo motor), com freio, nao_contatar, pausa, transferência aberta, modo (nunca humano_comercial), reunião agendada ou realizada, lista de teste, conversa iniciada pela família, janela, uma mensagem de conteúdo por dia e os dias da etapa sem resposta. O texto é escolhido pela posição na cadência: a última etapa é o encerramento, a penúltima de uma cadência de quatro é a disponibilidade, a segunda é a prova social (só com depoimento aprovado em parametro.depoimentos_aprovados, um por família) ou a reunião de 30 minutos; quem respondeu mas nunca recebeu o preço segue a cadência E; DPP que já passou (I) e fora da área (J) recebem uma mensagem única. O texto do v4 vale quando aprovado; senão o de antes. Nas etapas 1 e 2, com opções de horário vencidas sem escolha, o motivo é opcoes_vencidas e precisa_agenda vem verdadeiro. Devolve {ok, itens: [{execucao_id, conversa_id, wa_jid, nome, etapa, etapas_total, motivo, chave_texto, precisa_agenda, prova_social, depoimento, retorno_semanas, texto_base, tempo_sem_resposta, data_hora, ultimas_mensagens}], validador, enviados_hoje, limite_similaridade, max_toques}.';
+comment on function agente.followups_devidos() is 'Apêndice A [0094, D-34] e PRD 19.4 nó 37: lista reservada dos retornos devidos da cadência de até quatro etapas (D+1, D+3, D+7 e D+14; followup_d1 e followup_d3_d14 agendados pelo motor), com freio, nao_contatar, pausa, transferência aberta, modo (nunca humano_comercial), reunião agendada ou realizada, lista de teste, conversa iniciada pela família, janela, uma mensagem de conteúdo por dia e os dias da etapa sem resposta. O texto é escolhido pela posição na cadência: a última etapa é o encerramento, a penúltima de uma cadência de quatro é a disponibilidade, a segunda é a prova social (só com depoimento aprovado em parametro.depoimentos_aprovados, um por família) ou a reunião de 30 minutos; quem respondeu mas nunca recebeu o preço segue a cadência E; DPP que já passou (I) e fora da área (J) recebem uma mensagem única (sem o texto aprovado esperam, nada sai). Reserva no máximo parametro.agente_proativos_lote_max itens por chamada e libera antes a reserva presa há mais de parametro.agente_reserva_expira_minutos. O encerramento só promete o retorno às semanas do parâmetro com DPP e antes dessa semana; senão usa o texto sem data. O texto do v4 vale quando aprovado; senão o de antes. Nas etapas 1 e 2, com opções de horário vencidas sem escolha, o motivo é opcoes_vencidas e precisa_agenda vem verdadeiro. Devolve {ok, itens: [{execucao_id, conversa_id, wa_jid, nome, etapa, etapas_total, motivo, chave_texto, precisa_agenda, prova_social, depoimento, retorno_semanas, texto_base, tempo_sem_resposta, data_hora, ultimas_mensagens}], validador, enviados_hoje, limite_similaridade, max_toques}.';
 
 
 -- =============================================================================
@@ -472,7 +545,10 @@ insert into public.mensagem_modelo (chave, canal, destinatario, texto, variaveis
    'Oi, {nome}! A agenda da Edilaine está andando. Quer que eu veja com ela a disponibilidade para a sua data enquanto vocês decidem?',
    array['nome'], 'rascunho'),
   ('cadencia_a_d14', 'whatsapp', 'familia',
-   '{nome}, não quero ficar te enchendo de mensagens 🤍 Posso te chamar de novo quando você estiver com 26 semanas, para ver se faz sentido? Se preferir decidir antes, é só me responder aqui.',
+   '{nome}, não quero ficar te enchendo de mensagens 🤍 Posso te chamar de novo quando você estiver com {semanas} semanas, para ver se faz sentido? Se preferir decidir antes, é só me responder aqui.',
+   array['nome', 'semanas'], 'rascunho'),
+  ('cadencia_a_d14_sem_data', 'whatsapp', 'familia',
+   '{nome}, não quero ficar te enchendo de mensagens 🤍 Se fizer sentido mais para frente, é só me chamar aqui que eu te ajudo.',
    array['nome'], 'rascunho'),
 
   -- B. Decisão do casal (a Isadora escreve na hora, na conversa; o gatilho depende de um marco que ainda não existe)
@@ -525,7 +601,7 @@ on conflict (chave) do nothing;
 -- O catálogo da automação (documentação do que cada ID envia)
 update public.automacao a
    set gatilho = pg_catalog.jsonb_set(a.gatilho, '{etapas}', '[2,3,4]'::jsonb),
-       acoes = '[{"tipo":"mensagem_agente","chaves":["cadencia_a_d3_prova_social","followup_d3","cadencia_e_d3","sem_resposta_abertura_2","cadencia_a_d7","cadencia_a_d7_sem_dpp","cadencia_a_d14","followup_d14"]}]'::jsonb,
+       acoes = '[{"tipo":"mensagem_agente","chaves":["cadencia_a_d3_prova_social","followup_d3","cadencia_e_d3","sem_resposta_abertura_2","cadencia_a_d7","cadencia_a_d7_sem_dpp","cadencia_a_d14","cadencia_a_d14_sem_data","followup_d14"]}]'::jsonb,
        nome = '[v4.9] Segundo ao quarto retorno da Isadora, 3, 7 e 14 dias',
        descricao = 'PRD 10.1, D-21 e D-34: uma mensagem da Isadora por etapa, com motivo novo (prova social ou a reunião de 30 minutos, a disponibilidade, o encerramento com retorno de longo prazo). No máximo quatro retornos, nunca dois no mesmo dia. Depois da reunião realizada a cadência é do Leonardo.'
  where a.id = 'followup_d3_d14';

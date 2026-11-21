@@ -9,6 +9,10 @@
 --   2. Cadência E (respondeu, nunca recebeu o preço), mensagem única de I (DPP
 --      que já passou) e de J (fora da área), no máximo quatro toques e texto do
 --      v4 só depois de aprovado (senão o de antes).
+--      O D+14 só promete o retorno às semanas do parâmetro com DPP e antes
+--      delas (texto com {semanas}); senão vale o texto sem data. I e J sem o
+--      texto aprovado esperam. O lote por rodada e a expiração da reserva presa
+--      são parâmetros.
 --   3. Os textos-base do v4 entram em rascunho, sem depoimento real e sem
 --      palavra que a marca evita.
 --   4. privado.chamar_rota_agente e os jobs do pg_cron: nada sai com
@@ -20,7 +24,7 @@
 
 begin;
 
-select plan(99);
+select plan(114);
 
 -- -----------------------------------------------------------------------------
 -- 0. Preparação
@@ -140,6 +144,12 @@ update parametro set valor = '[1,3,7,14]' where chave = 'agente_cadencia_dias';
 select is(jsonb_array_length(valor), 0, 'depoimentos_aprovados: lista vazia no repositório') from parametro where chave = 'depoimentos_aprovados';
 select ok((select valor -> 'palavras_evitadas' ? 'aguardo seu contato' from parametro where chave = 'validador_listas'),
   'validador_listas: "aguardo seu contato" é palavra evitada');
+select ok((select valor -> 'termos_quantidade_vagas' ? 'poucas' from parametro where chave = 'validador_listas'),
+  'validador_listas: os termos da regra de vagas moram no parametro, não no código');
+select is((select valor from parametro where chave = 'agente_proativos_lote_max'), '20'::jsonb, 'lote máximo por rodada: 20');
+select is((select valor from parametro where chave = 'agente_reserva_expira_minutos'), '20'::jsonb, 'a reserva presa expira em 20 minutos');
+select ok(not has_function_privilege('n8n_agente', 'privado.liberar_reservas_proativos()', 'execute'),
+  'liberar_reservas_proativos não tem grant para o papel do n8n');
 
 
 -- -----------------------------------------------------------------------------
@@ -178,6 +188,7 @@ select is((select r ->> 'chave_texto' from t_r where chave = 'a4'), 'cadencia_a_
 select is((select r ->> 'motivo' from t_r where chave = 'a4'), 'respeitar_o_tempo', 'etapa 4: motivo é respeitar o tempo');
 select is((select r ->> 'retorno_semanas' from t_r where chave = 'a4'), '26', 'o encerramento leva as semanas do retorno de longo prazo');
 select ok((select r ->> 'texto_base' from t_r where chave = 'a4') !~* 'aguardo seu contato', 'o encerramento nunca é "aguardo seu contato"');
+select ok((select r ->> 'texto_base' from t_r where chave = 'a4') like '%quando você estiver com 26 semanas%', 'o encerramento promete o retorno às semanas do parâmetro (variável {semanas})');
 select is(testes.p94_enviar((select r from t_r where chave = 'a4'), 'Posso te chamar de novo com 26 semanas?') ->> 'status', 'executada', 'registrar_followup fecha a etapa 4');
 select is((select cadencia_etapa from oportunidade where familia_id = testes.p94_fam(1)), 4, 'cadencia_etapa = 4 depois do quarto retorno');
 select is(testes.p94_item(1), null, 'depois do D+14 nada mais é devido (nutrição de longo prazo, nunca régua contínua)');
@@ -222,6 +233,13 @@ select is(testes.p94_enviar((select r from t_r where chave = 'd2'), 'Oi! A Edila
 insert into t_r select 'd3', testes.p94_item(6);
 select is((select r ->> 'chave_texto' from t_r where chave = 'd3'), 'cadencia_a_d7_sem_dpp', 'D+7 sem DPP: texto sem o mês');
 select ok((select r ->> 'texto_base' from t_r where chave = 'd3') !~ '\{|\}', 'D+7 sem DPP: nenhuma variável sobra no texto');
+select is(testes.p94_enviar((select r from t_r where chave = 'd3'), 'Oi! A agenda da Edilaine está andando.') ->> 'status', 'executada', 'família 6: etapa 3 enviada');
+-- D+14 sem DPP: o banco recusaria a data de retorno, então o texto não promete e a execução não pede a data
+update mensagem_modelo set status = 'aprovado' where chave = 'cadencia_a_d14_sem_data';
+insert into t_r select 'd4', testes.p94_item(6);
+select is((select r ->> 'chave_texto' from t_r where chave = 'd4'), 'cadencia_a_d14_sem_data', 'D+14 sem DPP: o texto sem data');
+select is((select r ->> 'retorno_semanas' from t_r where chave = 'd4'), null, 'D+14 sem DPP: nenhuma data de retorno é pedida');
+select ok((select r ->> 'texto_base' from t_r where chave = 'd4') !~* 'semanas', 'D+14 sem DPP: o texto não promete o retorno');
 
 
 -- -----------------------------------------------------------------------------
@@ -240,12 +258,9 @@ select is((select r ->> 'motivo' from t_r where chave = 'e2'), 'apresentar_plano
 -- I: DPP que já passou, texto ainda em rascunho: nada sai (nem o texto da cadência A)
 insert into t_r select 'i0', testes.p94_item(4);
 select is((select r from t_r where chave = 'i0'), null, 'I: sem o texto aprovado, nada sai (nunca o texto de pré-reunião para quem já teve o bebê)');
-select is((select motivo_aborto from automacao_execucao where familia_id = testes.p94_fam(4) and automacao_id = 'followup_d1'), 'texto_nao_aprovado',
-  'I: a execução é cancelada com o motivo');
+select is((select status::text from automacao_execucao where familia_id = testes.p94_fam(4) and automacao_id = 'followup_d1'), 'agendada',
+  'I: a execução espera, não é cancelada (quando o texto for aprovado a família ainda recebe)');
 update mensagem_modelo set status = 'aprovado' where chave = 'cadencia_i_dpp_passou';
-update automacao_execucao set status = 'cancelada' where familia_id = testes.p94_fam(4);
--- nova execução (a cancelada fica; o motor agenda de novo porque nenhuma outra existe para esta etapa e silêncio)
-delete from automacao_execucao where familia_id = testes.p94_fam(4);
 insert into t_r select 'i1', testes.p94_item(4);
 select is((select r ->> 'chave_texto' from t_r where chave = 'i1'), 'cadencia_i_dpp_passou', 'I: DPP que já passou recebe a mensagem única');
 select is((select r ->> 'motivo' from t_r where chave = 'i1'), 'dpp_passou', 'I: motivo');
@@ -275,6 +290,59 @@ update mensagem_modelo set status = 'aprovado' where chave in ('cadencia_a_d7', 
 
 
 -- -----------------------------------------------------------------------------
+-- 4b. Lote por rodada e expiração da reserva presa (famílias 9 e 10)
+-- -----------------------------------------------------------------------------
+
+-- esvazia o que as outras famílias ainda têm devido, para contar só as duas novas
+update parametro set valor = '0' where chave = 'agente_proativos_lote_max';
+select agente.followups_devidos();
+
+insert into familia (id, nome_exibicao, dpp, cidade_informada, estado_sensivel) values
+  ('c9400000-0000-4000-8000-000000000009', 'Família Teste Proativos 9', '2033-12-10', 'São Paulo', 'normal'),
+  ('c9400000-0000-4000-8000-000000000010', 'Família Teste Proativos 10', '2033-12-11', 'São Paulo', 'normal');
+insert into pessoa (id, familia_id, papel, nome, telefone_e164, contato_principal)
+select ('d9400000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid,
+       ('c9400000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid,
+       'mae', 'Mãe Teste Proativos ' || n, '+55119000094' || lpad(n::text, 2, '0'), true
+from generate_series(9, 10) n;
+insert into conversa (id, wa_jid, telefone_e164, familia_id, pessoa_id, classificacao, iniciada_por, ultima_entrada_em, ultima_saida_em)
+select ('f9400000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid,
+       '55119000094' || lpad(n::text, 2, '0') || '-teste@s.whatsapp.net', '+55119000094' || lpad(n::text, 2, '0'),
+       ('c9400000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid,
+       ('d9400000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid,
+       'lead', 'cliente', now() - interval '20 days', now() - interval '19 days'
+from generate_series(9, 10) n;
+insert into oportunidade (familia_id, pipeline, estagio_p1, pdf_enviado_em, responsavel_id)
+select ('c9400000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, 1, 'qualificado'::estagio_p1, now() - interval '30 days', null
+from generate_series(9, 10) n;
+insert into mensagem (conversa_id, direcao, enviado_por, conteudo)
+select ('f9400000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, 'entrada', 'cliente', t
+from generate_series(9, 10) n, unnest(array['Oi', 'Tenho 30 semanas']) t;
+select privado.agendar_followup_d1();
+
+update parametro set valor = '1' where chave = 'agente_proativos_lote_max';
+insert into t_r select 'l1', agente.followups_devidos();
+select is((select (r ->> 'reservadas')::integer from t_r where chave = 'l1'), 1, 'lote de 1: só uma execução é reservada');
+select is((select jsonb_array_length(r -> 'itens') from t_r where chave = 'l1'), 1, 'lote de 1: só um item é devolvido');
+insert into t_r select 'l2', agente.followups_devidos();
+select is((select (r ->> 'reservadas')::integer from t_r where chave = 'l2'), 1, 'lote de 1: a rodada seguinte pega o que sobrou');
+insert into t_r select 'l3', agente.followups_devidos();
+select is((select (r ->> 'reservadas')::integer from t_r where chave = 'l3'), 0, 'lote de 1: nada mais é devido');
+
+-- reserva presa: a de 30 minutos volta (sem gastar tentativa), a de 5 minutos não
+update parametro set valor = '0' where chave = 'agente_proativos_lote_max';
+update automacao_execucao set payload = jsonb_set(payload, '{reservada_em}', to_jsonb(now() - interval '30 minutes'))
+ where familia_id = testes.p94_fam(9) and automacao_id = 'followup_d1';
+update automacao_execucao set payload = jsonb_set(payload, '{reservada_em}', to_jsonb(now() - interval '5 minutes'))
+ where familia_id = testes.p94_fam(10) and automacao_id = 'followup_d1';
+insert into t_r select 'l4', agente.followups_devidos();
+select ok((select exists (select 1 from jsonb_array_elements(r -> 'itens') i where i ->> 'conversa_id' = testes.p94_conv(9)::text)
+           from t_r where chave = 'l4'), 'reserva presa há 30 minutos volta a ser devida');
+select ok((select not exists (select 1 from jsonb_array_elements(r -> 'itens') i where i ->> 'conversa_id' = testes.p94_conv(10)::text)
+           from t_r where chave = 'l4'), 'reserva de 5 minutos continua reservada (a rodada pode estar rodando)');
+
+
+-- -----------------------------------------------------------------------------
 -- 5. Textos-base do v4: rascunho, sem depoimento real, sem palavra evitada
 -- -----------------------------------------------------------------------------
 
@@ -282,11 +350,11 @@ select is((select count(*)::integer from mensagem_modelo
             where chave in ('cadencia_a_d1', 'cadencia_a_d3_prova_social', 'cadencia_a_d7', 'cadencia_a_d7_sem_dpp', 'cadencia_a_d14',
                             'cadencia_b_na_hora', 'cadencia_b_d1', 'cadencia_b_d3', 'cadencia_b_d7', 'cadencia_e_toque_1', 'cadencia_e_d3',
                             'cadencia_g_toque_1', 'cadencia_g_26_semanas', 'cadencia_h_abertura', 'cadencia_h_followup',
-                            'cadencia_i_dpp_passou', 'cadencia_j_fora_area')), 17,
-  'os dezessete textos-base do capítulo 9 estão em mensagem_modelo');
+                            'cadencia_i_dpp_passou', 'cadencia_j_fora_area', 'cadencia_a_d14_sem_data')), 18,
+  'os dezoito textos-base do capítulo 9 estão em mensagem_modelo');
 select is((select count(*)::integer from mensagem_modelo where chave like 'cadencia\_%' and status = 'aprovado'
               and chave not in ('cadencia_a_d1', 'cadencia_a_d7', 'cadencia_a_d7_sem_dpp', 'cadencia_a_d14', 'cadencia_e_toque_1', 'cadencia_e_d3',
-                                'cadencia_j_fora_area', 'cadencia_a_d3_prova_social', 'cadencia_i_dpp_passou')), 0,
+                                'cadencia_j_fora_area', 'cadencia_a_d3_prova_social', 'cadencia_i_dpp_passou', 'cadencia_a_d14_sem_data')), 0,
   'nenhum texto novo nasce aprovado: quem aprova é o Leonardo');
 select is((select count(*)::integer from mensagem_modelo where chave like 'cadencia\_%' and (texto like '%—%' or texto like '%–%')), 0, 'nenhum texto com travessão');
 select is((select count(*)::integer from mensagem_modelo where chave like 'cadencia\_%' and texto ~* '\m(amiga|amigas|mamãe|mãezinha|papai|aguardo seu contato)\M'), 0,

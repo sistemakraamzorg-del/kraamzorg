@@ -49,6 +49,12 @@ export interface DepsProativos {
   /** Texto do prompt de `n8n/prompts/isadora-followup.md`, já sem o cabeçalho. */
   prompt: string;
   agora(): Date;
+  /**
+   * Quanto tempo uma rodada pode levar para começar item novo (ms). Passou disso, o resto fica reservado
+   * no banco e volta a ser devido quando a reserva expirar (`agente_reserva_expira_minutos`), sem gastar
+   * tentativa. Ausente: sem limite (testes).
+   */
+  orcamentoMs?: number;
   /** Só ids e contagens: nunca nome, telefone ou texto de família. */
   log?(evento: string, dados?: Record<string, unknown>): void;
 }
@@ -59,10 +65,17 @@ export interface ResumoLote {
   /** Fechados como "não saiu": o banco tenta de novo uma vez e depois abre tarefa para o comercial. */
   naoEnviados: number;
   erros: number;
+  /** Itens que a rodada não chegou a começar por falta de tempo (voltam depois da expiração da reserva). */
+  adiados: number;
 }
 
 export function novoResumo(): ResumoLote {
-  return { devidos: 0, enviados: 0, naoEnviados: 0, erros: 0 };
+  return { devidos: 0, enviados: 0, naoEnviados: 0, erros: 0, adiados: 0 };
+}
+
+/** Verdadeiro quando a rodada que começou em `inicio` já gastou o tempo que podia. */
+export function semTempo(deps: { agora(): Date; orcamentoMs?: number }, inicio: number): boolean {
+  return deps.orcamentoMs !== undefined && deps.agora().getTime() - inicio >= deps.orcamentoMs;
 }
 
 export type Estado = Record<string, unknown>;

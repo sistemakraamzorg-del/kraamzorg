@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { BancoAgente, EntradaAgenda, FuncaoAgente, RespostaAgenda } from "../contratos";
+import { conferirTextoProativo } from "./conferencias";
 import { executarProativos, processarEnviosAgenda, processarFollowups } from "./index";
 import type { DepsProativos, ResultadoGeracao } from "./tipos";
 
@@ -14,6 +15,7 @@ import type { DepsProativos, ResultadoGeracao } from "./tipos";
 const JID = "5511900000001@s.whatsapp.net";
 const LISTAS = {
   palavras_evitadas: ["mãezinha", "mamãe", "papai", "amiga", "aguardo seu contato"],
+  termos_quantidade_vagas: ["um", "uma", "dois", "duas", "tres", "três", "poucas", "últimas"],
   promessas: ["garantimos", "resultado garantido"],
   escassez: ["última vaga", "imperdível", "corre"],
   pedido_dado: ["cpf", "rg", "endereço", "e-mail", "documento"],
@@ -57,7 +59,8 @@ function criarDeps(opcoes: {
   gerar?: (prompt: string) => Promise<ResultadoGeracao>;
   agenda?: (entrada: EntradaAgenda) => RespostaAgenda;
   enviar?: DepsProativos["enviar"];
-  agora?: Date;
+  agora?: Date | (() => Date);
+  orcamentoMs?: number;
 } = {}) {
   const chamadas: { funcao: FuncaoAgente; args: unknown[] }[] = [];
   const logs: { evento: string; dados?: Record<string, unknown> }[] = [];
@@ -87,12 +90,13 @@ function criarDeps(opcoes: {
     enviar,
     enviarModelo,
     prompt: "Texto aprovado:\n{{texto_base}}\nNome: {{nome}}\nÚltimas:\n{{ultimas_mensagens}}",
-    agora: () => opcoes.agora ?? new Date("2026-11-21T13:00:00Z"),
+    agora: () => (typeof opcoes.agora === "function" ? opcoes.agora() : (opcoes.agora ?? new Date("2026-11-21T13:00:00Z"))),
+    orcamentoMs: opcoes.orcamentoMs,
     log: (evento, dados) => logs.push({ evento, dados }),
   };
   const chamadasDe = (funcao: FuncaoAgente) => chamadas.filter((c) => c.funcao === funcao);
   const motivos = () => logs.filter((l) => l.evento === "followup_nao_saiu" || l.evento === "agenda_nao_saiu").map((l) => l.dados?.motivo);
-  return { deps, chamadas, chamadasDe, motivos, gerarTexto, enviar, enviarModelo, executar, sincronizarSessoes, buscarTranscricoesGoogle };
+  return { deps, chamadas, chamadasDe, motivos, logs, gerarTexto, enviar, enviarModelo, executar, sincronizarSessoes, buscarTranscricoesGoogle };
 }
 
 describe("follow-up da cadência", () => {
@@ -364,6 +368,26 @@ describe("follow-up da cadência", () => {
     expect(t.enviar).not.toHaveBeenCalled();
   });
 
+  it("fora do D+7, 'abriu uma vaga na quinta às 19h' não reprova (a regra é só da disponibilidade)", () => {
+    const frase = "Oi, Carla! A Edilaine abriu uma vaga na quinta às 19h para uma conversa com vocês. Fica bom?";
+    expect(conferirTextoProativo(frase, { chave_texto: "opcoes_vencidas" }, LISTAS)).toBeNull();
+    expect(conferirTextoProativo(frase, {}, LISTAS)).toBeNull();
+    expect(conferirTextoProativo(frase, { chave_texto: "cadencia_a_d7" }, LISTAS)).toBe("cita_numero_de_vagas");
+  });
+
+  it("no D+7 a lista de termos vem do banco: 'uma vaga' reprova, sem a lista só o dígito", async () => {
+    const item = itemFollowup({ etapa: 3, chave_texto: "cadencia_a_d7_sem_dpp", motivo: "disponibilidade" });
+    const gerar = async () => ({ texto: "Oi, Carla! A Edilaine ainda tem uma vaga para a sua data. Quer que eu veja com ela?" });
+    const t = criarDeps({ banco: { followups_devidos: () => devidos([item]) }, gerar });
+    expect((await processarFollowups(t.deps)).enviados).toBe(0);
+    expect(t.motivos()).toEqual(["cita_numero_de_vagas"]);
+    const semLista = criarDeps({
+      banco: { followups_devidos: () => devidos([item], { validador: { listas: { ...LISTAS, termos_quantidade_vagas: undefined } } }) },
+      gerar,
+    });
+    expect((await processarFollowups(semLista.deps)).enviados).toBe(1);
+  });
+
   it("a mensagem não pode ser 'aguardo seu contato'", async () => {
     const t = criarDeps({
       banco: { followups_devidos: () => devidos([itemFollowup({ etapa: 4 })]) },
@@ -386,6 +410,42 @@ describe("follow-up da cadência", () => {
     });
     await processarFollowups(t2.deps);
     expect(t2.chamadasDe("registrar_marco")).toHaveLength(0);
+  });
+
+  it("retorno de longo prazo recusado pelo banco (sem DPP ou data no passado) vai para o log, sem quebrar", async () => {
+    const t = criarDeps({
+      banco: {
+        followups_devidos: () => devidos([itemFollowup({ etapa: 4, chave_texto: "cadencia_a_d14", retorno_semanas: 26 })]),
+        registrar_marco: () => ({ ok: false, erro: "data_no_passado" }),
+      },
+    });
+    const resumo = await processarFollowups(t.deps);
+    expect(resumo.enviados).toBe(1);
+    expect(resumo.erros).toBe(0);
+    expect(t.logs.find((l) => l.evento === "followup_retorno_sem_data")?.dados).toEqual({ conversa_id: "c1", motivo: "data_no_passado" });
+  });
+
+  describe("orçamento de tempo da rodada", () => {
+    it("passado o orçamento nenhum item novo começa: o resto fica reservado para a expiração do banco", async () => {
+      let relogio = Date.parse("2026-11-21T13:00:00Z");
+      const itens = ["1", "2", "3", "4"].map((n) => itemFollowup({ execucao_id: `e${n}`, conversa_id: `c${n}` }));
+      const t = criarDeps({
+        banco: { followups_devidos: () => devidos(itens) },
+        // cada chamada ao Claude custa 100 s no relógio do teste
+        gerar: async () => {
+          relogio += 100_000;
+          return { texto: TEXTO_GERADO };
+        },
+        agora: () => new Date(relogio),
+        orcamentoMs: 150_000,
+      });
+      const resumo = await processarFollowups(t.deps);
+      expect(resumo).toMatchObject({ devidos: 4, enviados: 2, adiados: 2 });
+      expect(t.gerarTexto).toHaveBeenCalledTimes(2);
+      // os adiados não são fechados: fechar gastaria uma tentativa que eles não tiveram
+      expect(t.chamadasDe("registrar_followup").map((c) => c.args[0])).toEqual(["e1", "e2"]);
+      expect(t.logs.some((l) => l.evento === "followup_orcamento_esgotado" && l.dados?.adiados === 2)).toBe(true);
+    });
   });
 
   describe("retomada das opções de horário vencidas", () => {

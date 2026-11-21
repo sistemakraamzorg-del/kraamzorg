@@ -12,6 +12,12 @@ import type { DepsProativos } from "./tipos";
  * da Meta para o retorno fora da janela de 24 horas. Nada aqui lê dado de
  * família: só liga as peças.
  */
+/**
+ * A rota roda até 300 s (`maxDuration`). Depois de 200 s nenhum item novo começa: o pior item leva
+ * dois tempos do Claude (45 s, mais uma nova tentativa) e o envio.
+ */
+export const ORCAMENTO_RODADA_MS = 200_000;
+
 export async function depsReais(): Promise<DepsProativos> {
   const banco = bancoAgente();
   return {
@@ -22,6 +28,7 @@ export async function depsReais(): Promise<DepsProativos> {
     enviarModelo: enviadorDeModelo(banco),
     prompt: await carregarPromptFollowup(),
     agora: () => new Date(),
+    orcamentoMs: ORCAMENTO_RODADA_MS,
     log: (evento, dados) => console.warn(`[isadora/proativos] ${evento}`, dados ?? {}),
   };
 }

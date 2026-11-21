@@ -11,6 +11,7 @@ import { conferirTextoProativo } from "./conferencias";
 import { comoRespostaDoModelo, preencherPrompt } from "./gerar";
 import {
   novoResumo,
+  semTempo,
   texto,
   type DepsProativos,
   type Estado,
@@ -102,8 +103,17 @@ export async function processarEnviosAgenda(deps: DepsProativos): Promise<Resumo
     return resumo;
   }
 
-  for (const item of separarEnviosDaAgenda({ resultado: bruto }) as Estado[]) {
+  const itens = separarEnviosDaAgenda({ resultado: bruto }) as Estado[];
+  const inicio = deps.agora().getTime();
+  for (const [posicao, item] of itens.entries()) {
     resumo.devidos += 1;
+    if (semTempo(deps, inicio)) {
+      // Os que sobraram ficam reservados; o banco os devolve quando a reserva expirar, sem gastar tentativa.
+      resumo.adiados = itens.length - posicao;
+      resumo.devidos = itens.length;
+      deps.log?.("agenda_orcamento_esgotado", { adiados: resumo.adiados });
+      break;
+    }
     let estado: Estado;
     try {
       estado = await percorrer(deps, item);
