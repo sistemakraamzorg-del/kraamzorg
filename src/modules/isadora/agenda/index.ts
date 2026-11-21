@@ -126,14 +126,26 @@ function textosDosParametros(e: Estado): Estado {
   };
 }
 
-/** `consultar_equipe` com tipo `mesmo_dia`, ou uma consulta de horário cuja preferência é só "hoje". */
+/**
+ * `consultar_equipe` com tipo `mesmo_dia`, ou uma consulta de horário cuja
+ * preferência é SÓ "hoje" (talvez com período: "hoje à tarde"). Outro critério
+ * junto (dia da semana, "a partir de", outra data) ou negação ("hoje não posso")
+ * não é pedido de mesmo dia: segue a consulta normal e, se for o caso, o modelo
+ * abre `consultar_equipe` com tipo `mesmo_dia` (treinamento v4, 5.1).
+ */
 function pedidoMesmoDia(e: Estado): boolean {
   if (e.operacao === "consultar_equipe") return e.tipo === "mesmo_dia";
   if (e.operacao !== "consultar") return false;
   const agoraMs = Date.parse(e.agora);
   const preferencia = lerPreferencia(e.preferencia, agoraMs);
   const hoje = dataCurta(agoraMs);
-  return preferencia.datas.length > 0 && preferencia.datas.every((d: string) => d === hoje);
+  const soHoje =
+    preferencia.datas.length > 0 &&
+    preferencia.datas.every((d: string) => d === hoje) &&
+    preferencia.dias_semana.length === 0 &&
+    preferencia.a_partir_de === null;
+  // `texto` já vem sem acento e em minúsculas (normalizarTexto).
+  return soHoje && !/\b(nao|nem|sem|jamais|nunca)\b/.test(preferencia.texto);
 }
 
 function abrirMesmoDia(e: Estado, textos: Estado): Estado {
@@ -273,10 +285,24 @@ async function etapaCriarEvento(e: Estado, c: ContextoAgenda): Promise<Estado> {
     ]);
     s = lerReuniaoRegistrada(s, r);
   }
+  if (s.proximo === "compensar" && (await eventoJaRegistrado(c, e.conversa_id, preparado.evento.evento_id))) {
+    // O evento é de outro pedido da mesma opção (409 e recuperação) e esse
+    // pedido já o gravou: apagar derrubaria a reunião que a família recebeu.
+    s = { ...s, proximo: "concluir" };
+  }
   if (s.proximo === "compensar") {
     s = lerCompensacao(s, await c.google.cliente.apagarEvento(calendarioReuniao, preparado.evento.evento_id));
   }
   return { ...s, rota: "concluir" };
+}
+
+async function eventoJaRegistrado(c: ContextoAgenda, conversaId: string, eventoId: string): Promise<boolean> {
+  try {
+    const r = resultadoDoBanco(await chamarBanco(c.banco, "reuniao_da_conversa", [conversaId])) as Estado | null;
+    return r?.ok === true && r.existe === true && r.evento_id === eventoId;
+  } catch {
+    return false;
+  }
 }
 
 // Remarcar: move o evento da própria conversa, confere e grava.
@@ -339,5 +365,9 @@ async function avisarCoordenadoraDoMesmoDia(e: Estado, resposta: unknown, c: Con
   const numero = String(aviso?.telefone ?? "").replace(/\D/g, "");
   const texto = textoLimpo(aviso?.mensagem);
   if (!numero || !texto) return;
-  await enviarAvisoInterno(c.envio, numero, texto);
+  // Uma segunda tentativa: se o WhatsApp falhou, a coordenadora ainda fica
+  // sabendo pela tarefa de prioridade alta e pelo grupo. O banco não reenvia o
+  // aviso quando a família insiste no mesmo dia (uma consulta por dia).
+  const saiu = await enviarAvisoInterno(c.envio, numero, texto);
+  if ("error" in saiu) await enviarAvisoInterno(c.envio, numero, texto);
 }

@@ -32,6 +32,15 @@ Regras do treinamento v4 garantidas em código ou no banco, nunca só no prompt:
 - Aviso à coordenadora no pedido de mesmo dia sem nome da família (o treinamento v4 pede o nome; a regra do sistema sobre nome de paciente e o texto do aviso de reunião marcada, 0075, ficam sem nome; a ficha vai no link). Divergência para a Edilaine decidir.
 - Simulado chama o calendário de teste em memória, não a própria rota HTTP: mesma instância das rotas de controle. Não há Drive simulado (a transcrição nunca chega em homologação).
 
+## Correções da revisão
+
+- Mesmo dia por `consultar`: só vale quando "hoje" é o único critério de data (período junto é aceito: "hoje à tarde"). Dia da semana, "semana que vem", outra data ou palavra de negação ("hoje não posso, sexta à tarde", "hoje ou sexta", "hoje não dá, qualquer outro dia") seguem a consulta normal; se for mesmo um pedido para hoje, o modelo abre `consultar_equipe` com `mesmo_dia`.
+- `registrar_consulta_equipe` (0093b, ainda não aplicada, editada no próprio arquivo): o ramo duplicado também devolve `instrucao_agente`; a família que insiste no mesmo dia recebe a mesma orientação (não oferecer horário). pgTAP 093 passa a ter 32 testes.
+- Compensação: antes de apagar o evento, relê `reuniao_da_conversa`; se a reunião já aponta para esse `evento_id` (outro pedido da mesma opção o gravou depois do 409), o evento fica.
+- Aviso do mesmo dia: uma segunda tentativa se o envio falhar.
+
+Recusado: reenviar o aviso à coordenadora quando a família insiste no mesmo dia. A regra "uma consulta de mesmo dia por conversa por dia" existe para a coordenadora não receber o mesmo aviso a cada mensagem; sem coluna para saber se o primeiro aviso saiu, o reenvio viraria spam. Se o WhatsApp estiver fora do ar nas duas tentativas, a coordenadora ainda tem a tarefa de prioridade alta e o grupo. Marcar o aviso como enviado no banco exigiria função nova do schema agente (trava da 0028, grants), fora do escopo desta frente.
+
 ## O que ficou de fora e não foi verificado
 
 - O OAuth e o Drive nunca rodaram contra o Google de verdade (nenhuma chamada real foi feita, por regra). O cliente foi provado contra um `fetch` falso que imita a API documentada e contra o calendário simulado.

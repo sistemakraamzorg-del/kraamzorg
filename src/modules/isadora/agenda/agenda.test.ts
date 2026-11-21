@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { criarCalendarioSimulado } from "../../../../n8n/src/lib/calendario-simulado.mjs";
-import { descreverHorario, isoLocal } from "../../../../n8n/src/code/agenda.js";
+import { descreverHorario, idEventoDaOpcao, isoLocal } from "../../../../n8n/src/code/agenda.js";
 import type { BancoAgente, EntradaAgenda, EnvioWhatsApp, FuncaoAgente } from "../contratos";
 import {
   buscarTranscricoesGoogle,
@@ -335,6 +335,43 @@ describe("tripla consulta e criação do evento", () => {
     expect(a.envio.texto.mock.calls.map((c) => (c as unknown as string[])[0])).not.toContain("5511900000000");
   });
 
+  it("evento criado por outro pedido da mesma opção e já gravado: a compensação não o apaga", async () => {
+    await a.agenda({ operacao: "consultar", modo: "sugerir" });
+    const opcao = a.banco.estado.opcoes.at(-2)!;
+    await a.agenda({ operacao: "consultar", modo: "conferir", id_opcao: opcao.id });
+    const eventoId = idEventoDaOpcao(opcao.id);
+    // o outro pedido cria o evento logo depois da última conferência deste (o insert deste dá 409)
+    const outroPedidoCria = () =>
+      a.calendario.executarNoGoogle({
+        resource: "event",
+        operation: "create",
+        calendar: AGENDA_DA_EDILAINE,
+        start: isoLocal(Date.parse(opcao.inicio)),
+        end: isoLocal(Date.parse(opcao.fim)),
+        additionalFields: { id: eventoId, conferenceDataUi: { conferenceDataValues: { conferenceSolution: "hangoutsMeet" } } },
+      });
+    a.banco.estado.falharRegistroReuniao = true; // este pedido perde a corrida no banco
+    let leituras = 0;
+    const deps = a.deps();
+    const chamar = deps.banco.chamar.bind(deps.banco);
+    deps.banco = {
+      chamar: async (funcao: FuncaoAgente, args: unknown[]) => {
+        if (funcao === "reuniao_da_conversa") {
+          leituras += 1;
+          // a primeira leitura (rota) ainda não vê a reunião; as seguintes, sim
+          if (leituras > 1) return { ok: true, existe: true, agendada_por: "isadora", evento_id: eventoId };
+        }
+        const resposta = await chamar(funcao, args);
+        if (funcao === "registrar_conferencia_horario") outroPedidoCria();
+        return resposta;
+      },
+    } as unknown as typeof deps.banco;
+    const r = await executarAgenda({ conversa_id: CONVERSA, operacao: "agendar", id_opcao: opcao.id, email: "carla@example.com" }, deps);
+    expect(r.estado).toBe("falhou");
+    expect(a.calendario.chamadasDe("excluir")).toHaveLength(0);
+    expect(a.calendario.eventosAtivos(AGENDA_DA_EDILAINE)).toHaveLength(1);
+  });
+
   it("Google fora do ar: nada é sugerido nem confirmado, e a coordenadora é consultada", async () => {
     a.calendario.ficarForaDoAr();
     const r = await a.agenda({ operacao: "consultar", modo: "sugerir" });
@@ -410,6 +447,25 @@ describe("pedido para o mesmo dia (treinamento v4, 5.1)", () => {
     expect(a.calendario.chamadas).toHaveLength(0);
     expect(a.banco.estado.opcoes).toHaveLength(0);
     expect(a.banco.estado.consultas[0]!.tipo).toBe("mesmo_dia");
+  });
+
+  it.each(["hoje não posso, pode ser sexta à tarde", "hoje ou sexta", "hoje não dá, qualquer outro dia", "hoje não, semana que vem"])(
+    "'%s' não é pedido de mesmo dia: a agenda é consultada e nenhum aviso de prioridade sai",
+    async (preferencia) => {
+      const r = await a.agenda({ operacao: "consultar", modo: "sugerir", preferencia });
+      expect(a.banco.estado.consultas.map((c) => c.tipo)).not.toContain("mesmo_dia");
+      expect(r.estado).not.toBe("aberta");
+      expect(a.calendario.chamadas.length).toBeGreaterThan(0);
+      expect(a.envio.texto.mock.calls.map((c) => (c as unknown as string[])[0])).not.toContain("5511900000000");
+    },
+  );
+
+  it("falha do aviso à coordenadora: tenta de novo e a consulta segue aberta", async () => {
+    a.envio.texto.mockRejectedValueOnce(new Error("UAZAPI fora do ar"));
+    const r = await a.agenda({ operacao: "consultar_equipe", tipo: "mesmo_dia", pergunta: "Hoje dá?" });
+    expect(r.estado).toBe("aberta");
+    const doAviso = a.envio.texto.mock.calls.filter((c) => (c as unknown as string[])[0] === "5511900000000");
+    expect(doAviso).toHaveLength(2);
   });
 
   it("amanhã não é mesmo dia: a Isadora consulta e oferece", async () => {

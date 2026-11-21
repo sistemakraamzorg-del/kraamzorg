@@ -82,6 +82,7 @@ declare
   v_modelo   text;
   v_link     text;
   v_aviso    jsonb;
+  v_instr    text;
 begin
   perform privado.agente_contexto();
   if registrar_consulta_equipe.tipo is null
@@ -104,6 +105,12 @@ begin
     v_prior := 'alta';
   end if;
   v_pref := v_pref - 'prioridade';
+  -- instrução para o modelo (não vai à família): vale o texto aprovado ou, enquanto for rascunho, o rascunho.
+  -- Sai também no ramo duplicado: a família que insiste no mesmo dia recebe a mesma orientação.
+  v_chave := case when v_tipo = 'mesmo_dia' then 'instrucao_mesmo_dia'
+                  when v_pref ->> 'motivo' = 'indisponivel' then 'instrucao_agenda_indisponivel'
+                  else 'instrucao_consulta' end;
+  v_instr := coalesce(privado.agente_texto(v_chave, true), privado.agente_texto(v_chave, false));
 
   select c.* into v_c from public.conversa c where c.id = registrar_consulta_equipe.conversa_id for update;
   if not found then
@@ -137,7 +144,8 @@ begin
        where q.id = v_q.id;
     end if;
     return pg_catalog.jsonb_build_object('ok', true, 'duplicado', true, 'consulta_id', v_q.id, 'destino', v_q.destino,
-                                         'mensagem_grupo', null, 'grupo_jid', null);
+                                         'mensagem_grupo', null, 'grupo_jid', null,
+                                         'instrucao_agente', v_instr);
   end if;
 
   v_dias := privado.agente_parametro_numero('agenda_consulta_horario_dias');
@@ -191,14 +199,7 @@ begin
     'mensagem_grupo_aprovada', v_grupo -> 'aprovada',
     'grupo_jid', v_grupo -> 'grupo_jid',
     'aviso_coordenacao', v_aviso,
-    -- instrução para o modelo (não vai à família): vale o texto aprovado ou, enquanto for rascunho, o rascunho
-    'instrucao_agente', coalesce(
-      privado.agente_texto(case when v_tipo = 'mesmo_dia' then 'instrucao_mesmo_dia'
-                                when v_pref ->> 'motivo' = 'indisponivel' then 'instrucao_agenda_indisponivel'
-                                else 'instrucao_consulta' end, true),
-      privado.agente_texto(case when v_tipo = 'mesmo_dia' then 'instrucao_mesmo_dia'
-                                when v_pref ->> 'motivo' = 'indisponivel' then 'instrucao_agenda_indisponivel'
-                                else 'instrucao_consulta' end, false)));
+    'instrucao_agente', v_instr);
 exception
   when others then
     return privado.agente_erro(sqlstate, sqlerrm);

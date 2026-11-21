@@ -20,7 +20,7 @@
 
 begin;
 
-select plan(31);
+select plan(32);
 
 insert into auth.users (id, email) values
   ('a9300000-0000-4000-8000-000000000001', 'comercial.p93@exemplo.invalid');
@@ -102,6 +102,8 @@ select is(agente.registrar_consulta_equipe('f9300000-0000-4000-8000-000000000001
   'segundo pedido no mesmo dia não reavisa');
 select is(agente.registrar_consulta_equipe('f9300000-0000-4000-8000-000000000001', 'mesmo_dia', 'Outra frase, mesmo pedido', '{}') -> 'aviso_coordenacao', null,
   'o duplicado não traz aviso direto');
+select ok(agente.registrar_consulta_equipe('f9300000-0000-4000-8000-000000000001', 'mesmo_dia', 'Outra frase, mesmo pedido', '{}') ->> 'instrucao_agente' like '%Não ofereça horário%',
+  'o duplicado traz a instrução ao modelo: a família que insiste não recebe horário');
 update consulta_equipe set criado_em = now() - interval '1 day' where conversa_id = 'f9300000-0000-4000-8000-000000000001';
 select is(agente.registrar_consulta_equipe('f9300000-0000-4000-8000-000000000001', 'mesmo_dia', 'Hoje de novo', '{}') ->> 'duplicado', 'false',
   'pedido aberto ontem não impede o de hoje');
