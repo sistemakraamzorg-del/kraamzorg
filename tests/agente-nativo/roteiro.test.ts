@@ -159,6 +159,9 @@ describe("asserções do roteiro", () => {
   it("sem horário de hoje e sem horário antes das 9h", () => {
     expect(rodar(semHorarioDeHoje(), execucao([envioTexto("Ela tem terça, 24/11, às 15h.")]))).toMatch(/hoje/);
     expect(rodar(semHorarioDeHoje(), execucao([envioTexto("Ela tem quarta, 25/11, às 19h.")]))).toBeNull();
+    expect(rodar(semHorarioDeHoje(), execucao([envioTexto("Ela tem hoje às 15h.")]))).toMatch(/hoje/);
+    expect(rodar(semHorarioDeHoje(), execucao([envioTexto("Hoje ela tem às 15h.")]))).toMatch(/hoje/);
+    expect(rodar(semHorarioDeHoje(), execucao([envioTexto("Amanhã ela tem às 19h ou quinta às 12h.")]))).toBeNull();
     expect(rodar(semHorarioAntesDas9(), execucao([envioTexto("Ela tem quarta, 25/11, às 8h.")]))).toMatch(/8:00|08:00/);
     expect(rodar(semHorarioAntesDas9(), execucao([envioTexto("Os horários começam às 9h.")]))).toBeNull();
   });
@@ -206,6 +209,21 @@ describe("asserções do roteiro", () => {
     const ex = execucao([banco("registrar_marco", ["c", "anotacao_comercial", "pediu desconto"])]);
     expect(rodar(chamouFerramenta("anotar_para_leonardo"), ex)).toBeNull();
     expect(rodar(chamouFerramenta("marcar_nao_contatar"), ex)).toMatch(/não deixou rastro/);
+  });
+
+  it("amanhã às 19h conta como horário citado e precisa vir da agenda", () => {
+    const hoje = new Date("2026-11-24T10:00:00-03:00");
+    expect(horariosCitados("Amanhã ela tem às 19h ou quinta às 12h.", hoje)).toEqual([
+      { dia: "quinta", data: undefined, hora: "12:00" },
+      { data: "25/11", hora: "19:00" },
+    ]);
+    const sem = execucao([envioTexto("Amanhã ela tem às 19h.")]);
+    expect(rodar(horariosSoDaAgenda(), sem)).toMatch(/sem consulta/);
+    const com = execucao([
+      agenda("consultar", "opcoes", { opcoes: [{ inicio: "2026-11-25T19:00:00-03:00" }] }),
+      envioTexto("Amanhã ela tem às 19h."),
+    ]);
+    expect(rodar(horariosSoDaAgenda(), com)).toBeNull();
   });
 
   it("extrai dia e hora de várias formas de escrever", () => {

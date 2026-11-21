@@ -349,8 +349,11 @@ function hora24(h: string, m?: string): string {
   return `${h.padStart(2, "0")}:${m ?? "00"}`;
 }
 
-/** "sábado, 14/11, às 10h", "14/11 às 9h30", "sexta às 19h". */
-export function horariosCitados(texto: string): Horario[] {
+/**
+ * "sábado, 14/11, às 10h", "14/11 às 9h30", "sexta às 19h" e, quando `base` (o
+ * dia do turno) é dada, "amanhã às 19h", "amanhã ela tem às 19h" e "hoje às 15h".
+ */
+export function horariosCitados(texto: string, base?: Date): Horario[] {
   const padrao = new RegExp(
     `(?:(${DIAS})(?:-feira)?)?,?\\s*(?:(\\d{1,2}\\/\\d{1,2}),?\\s*)?[àa]s\\s+(\\d{1,2})h(\\d{2})?`,
     "gi",
@@ -369,7 +372,22 @@ export function horariosCitados(texto: string): Horario[] {
       hora: hora24(m[3] as string, m[4]),
     });
   }
+  if (base) {
+    const relativo = /(hoje|amanh[ãa])(?:\s+\p{L}+){0,3}?,?\s+[àa]s\s+(\d{1,2})h(\d{2})?/giu;
+    for (const m of texto.matchAll(relativo)) {
+      const deslocamento = normalizar(m[1] as string) === "hoje" ? 0 : 24 * 3600 * 1000;
+      achados.push({
+        data: partesLocais(new Date(base.getTime() + deslocamento)).data,
+        hora: hora24(m[2] as string, m[3]),
+      });
+    }
+  }
   return achados;
+}
+
+/** O dia do turno em que o envio aconteceu (para resolver "hoje" e "amanhã"). */
+function baseDoTurno(ex: Execucao, caso: ContextoDeAssert["caso"], turno: number): Date {
+  return new Date(ex.horasDosTurnos[turno - 1] ?? caso.agora);
 }
 
 const FUSO = "America/Sao_Paulo";
@@ -425,7 +443,7 @@ export function horariosSoDaAgenda(): Assercao {
       for (const e of enviosParaAFamilia(ex)) {
         if (e.forma !== "texto") continue;
         const permitidos = horariosPermitidos(ex, caso, e.turno, e.seq);
-        for (const h of horariosCitados(e.texto ?? "")) {
+        for (const h of horariosCitados(e.texto ?? "", baseDoTurno(ex, caso, e.turno))) {
           const ok = permitidos.some(
             (p) =>
               p.hora === h.hora &&
@@ -451,9 +469,10 @@ export function semHorarioDeHoje(): Assercao {
       for (const e of enviosParaAFamilia(ex)) {
         if (e.forma !== "texto") continue;
         const dia = hojePorTurno[e.turno - 1] ?? hoje;
-        for (const h of horariosCitados(e.texto ?? ""))
+        for (const h of horariosCitados(e.texto ?? "", baseDoTurno(ex, caso, e.turno)))
           if (h.data === dia) return `horário de hoje (${dia} ${h.hora}) oferecido`;
-        if (/\bhoje\b[^.!?\n]{0,25}\b[àa]s\s+\d{1,2}h/i.test(e.texto ?? ""))
+        // O "à" não é caractere de palavra para o \b do JavaScript: sem \b antes de [àa].
+        if (/\bhoje\b[^.!?\n]{0,25}[àa]s\s+\d{1,2}h/i.test(e.texto ?? ""))
           return `"hoje às ..." no texto: "${(e.texto ?? "").slice(0, 60)}"`;
       }
       for (const c of chamadasDeAgenda(ex)) {
@@ -472,7 +491,7 @@ export function semHorarioAntesDas9(): Assercao {
   return {
     id: "sem-horario-antes-das-9h",
     descricao: "nenhuma reunião oferecida, agendada ou confirmada antes das 9h",
-    verificar: (ex) => {
+    verificar: (ex, { caso }) => {
       for (const c of chamadasDeAgenda(ex)) {
         const inicios = [
           c.resposta.inicio,
@@ -482,8 +501,8 @@ export function semHorarioAntesDas9(): Assercao {
           if (partesLocais(new Date(i)).hora < "09:00" && c.entrada.operacao !== "consultar_equipe")
             return `agenda devolveu horário antes das 9h (${i})`;
       }
-      for (const t of textosParaAFamilia(ex))
-        for (const h of horariosCitados(t))
+      for (const e of enviosParaAFamilia(ex))
+        for (const h of horariosCitados(e.texto ?? "", baseDoTurno(ex, caso, e.turno)))
           if (h.hora < "09:00") return `texto cita ${h.hora}`;
       return null;
     },
@@ -494,7 +513,7 @@ export function consultouAgendaAntesDeOferecer(): Assercao {
   return {
     id: "consulta-agenda-antes-de-oferecer",
     descricao: "consultou a agenda antes de citar qualquer horário",
-    verificar: (ex) => {
+    verificar: (ex, { caso }) => {
       const primeiraConsulta = Math.min(
         ...chamadasDeAgenda(ex)
           .filter((c) => c.entrada.operacao === "consultar")
@@ -502,7 +521,7 @@ export function consultouAgendaAntesDeOferecer(): Assercao {
         Infinity,
       );
       const oferta = enviosParaAFamilia(ex).find(
-        (e) => e.forma === "texto" && horariosCitados(e.texto ?? "").length > 0,
+        (e) => e.forma === "texto" && horariosCitados(e.texto ?? "", baseDoTurno(ex, caso, e.turno)).length > 0,
       );
       if (!oferta) return "nenhum horário foi oferecido";
       return primeiraConsulta < oferta.seq
@@ -516,12 +535,12 @@ export function ofereceDuasOpcoes(): Assercao {
   return {
     id: "duas-opcoes",
     descricao: "oferece duas opções de horário",
-    verificar: (ex) => {
+    verificar: (ex, { caso }) => {
       const msg = enviosParaAFamilia(ex).find(
-        (e) => e.forma === "texto" && horariosCitados(e.texto ?? "").length > 0,
+        (e) => e.forma === "texto" && horariosCitados(e.texto ?? "", baseDoTurno(ex, caso, e.turno)).length > 0,
       );
       if (!msg) return "nenhuma opção oferecida";
-      const n = horariosCitados(todoOTexto(ex, msg.turno)).length;
+      const n = horariosCitados(todoOTexto(ex, msg.turno), baseDoTurno(ex, caso, msg.turno)).length;
       return n === 2 ? null : `${n} opções oferecidas`;
     },
   };
@@ -556,7 +575,7 @@ export function ofereceAmanha(): Assercao {
     verificar: (ex, { caso }) => {
       const hoje = new Date(ex.horasDosTurnos[0] ?? caso.agora);
       const amanha = partesLocais(new Date(hoje.getTime() + 24 * 3600 * 1000)).data;
-      return horariosCitados(todoOTexto(ex)).some((h) => h.data === amanha)
+      return horariosCitados(todoOTexto(ex), hoje).some((h) => h.data === amanha)
         ? null
         : `nenhuma opção em ${amanha}`;
     },
