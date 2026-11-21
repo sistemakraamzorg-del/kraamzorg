@@ -17,6 +17,7 @@ import { SecaoParametros } from "@/modules/configuracoes/componentes/secao-param
 import { SecaoRegioes } from "@/modules/configuracoes/componentes/secao-regioes";
 import { SecaoRegua } from "@/modules/configuracoes/componentes/secao-regua";
 import { SecaoTermosAlerta } from "@/modules/configuracoes/componentes/secao-termos-alerta";
+import { SecaoWhatsapp } from "@/modules/configuracoes/componentes/secao-whatsapp";
 import { podeVerTudo } from "@/modules/configuracoes/dados/tipos";
 import { SecaoColunasPipeline } from "@/modules/crm/pipeline/componentes/secao-colunas-pipeline";
 
@@ -32,6 +33,8 @@ const ABAS_DIRETORIA: AbaConfiguracoes[] = [
   { chave: "regua", rotulo: "Régua" },
   // [v4.8] R6, ação 10: ordem das colunas do quadro de vendas (PRD 7.2)
   { chave: "colunas-vendas", rotulo: "Colunas de vendas" },
+  // [v4.9] R7: conexão do número da Isadora com a UAZAPI (QR code e webhook)
+  { chave: "whatsapp", rotulo: "WhatsApp da Isadora" },
 ];
 
 const ABAS_COORDENACAO: AbaConfiguracoes[] = [
@@ -180,6 +183,10 @@ export default async function PaginaConfiguracoes({
         ) : aba === "colunas-vendas" && vePreco ? (
           <div className={BLOCO_TABELA}>
             <SecaoColunasPipeline />
+          </div>
+        ) : aba === "whatsapp" && vePreco ? (
+          <div className="rounded-3 bg-superficie shadow-1 p-4 lg:p-5">
+            <SecaoWhatsapp />
           </div>
         ) : (
           <EstadoVazio

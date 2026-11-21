@@ -45,21 +45,21 @@ Sem `grupo_reserva_jid`, um alerta de saúde cujo registro falhar só deixa log 
 | :-- | :-- |
 | `ANTHROPIC_API_KEY` | Console da Anthropic, conta da Kraamzorg (L-07 precisa estar decidida) |
 | `AGENTE_DATABASE_URL` | Pooler do Supabase com o usuário `n8n_agente` e a senha do cofre, `?sslmode=require` |
-| `UAZAPI_WEBHOOK_SEGREDO` | Gerar (32 bytes aleatórios). Vai no cabeçalho `x-kz-uazapi-segredo` |
-| `UAZAPI_WEBHOOK_SEGREDO_CAMINHO` | Só se a UAZAPI não mandar cabeçalho. Outro valor, nunca o mesmo do cabeçalho |
+| `UAZAPI_BASE_URL`, `UAZAPI_TOKEN` | Endereço da UAZAPI e token da instância da Isadora. O webhook confere cada entrega por esse token, que a UAZAPI manda no corpo (ela não manda cabeçalho próprio) |
 | `UAZAPI_INSTANCIA` | Nome da instância no painel da UAZAPI |
-| `UAZAPI_BASE_URL`, `UAZAPI_TOKEN` | Já existem |
+| `UAZAPI_WEBHOOK_SEGREDO`, `UAZAPI_WEBHOOK_SEGREDO_CAMINHO` | Não precisa. Só para quem chamar a rota com cabeçalho ou com segredo no caminho |
 | `AGENTE_URL_PUBLICA_MARKETING` | URL pública do bucket de marketing, sem barra final |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, `GOOGLE_CALENDAR_ID` | Passo a passo em `r7-agenda.md`, seção "Como gerar o refresh token" |
 | `CRON_SECRET` | Já existe; o mesmo valor vai no Vault (passo 2) |
 
 Para testar sem família de verdade: `UAZAPI_ENVIO_SIMULADO=true`, `UAZAPI_URL_CAPTURA` e `GOOGLE_AGENDA_SIMULADA=1` (só valem com `NEXT_PUBLIC_APP_ENV=homologacao`).
 
-## 4. Deploy e prova (Gabriel autoriza; custa chamadas reais da Anthropic)
+## 4. Deploy, conexão e prova (Gabriel autoriza; custa chamadas reais da Anthropic)
 
 1. Deploy do branch `r7-isadora-nativa` na homologação.
-2. Primeira chamada real: conferir que a API aceita os esquemas de `atualizar_ficha` e `transferir_para_equipe` (`propertyNames` do zod v4). Se recusar, trocar por `z.object({}).passthrough()`.
-3. Rodar os 38 testes do roteiro: `ANTHROPIC_API_KEY=... RODAR_ISADORA_REAL=1 pnpm vitest run tests/agente-nativo`.
+2. Em Configurações, aba "WhatsApp da Isadora" (diretoria com MFA): "Gerar QR code" e ler com o celular do número da Isadora (WhatsApp, Aparelhos conectados, Conectar um aparelho). A tela vira "Conectado" sozinha. Depois, "Receber as mensagens aqui" aponta o webhook da instância para este app (só o evento `messages`). Pela homologação ou produção: no computador local a UAZAPI não alcança o app.
+3. Primeira chamada real: conferir que a API aceita os esquemas de `atualizar_ficha` e `transferir_para_equipe` (`propertyNames` do zod v4). Se recusar, trocar por `z.object({}).passthrough()`.
+4. Rodar os 38 testes do roteiro: `ANTHROPIC_API_KEY=... RODAR_ISADORA_REAL=1 pnpm vitest run tests/agente-nativo`.
 
 ## 5. Virada (homologação, depois produção com o aceite)
 
@@ -73,7 +73,7 @@ Com `agente_motor = 'n8n'` o webhook do app responde sem gravar nada. Por isso a
    on conflict (mensagem_id) do nothing;
    ```
 3. `update public.parametro set valor = '"nativo"' where chave = 'agente_motor';`
-4. Logo em seguida, apontar o webhook da instância na UAZAPI para `https://<app>/api/webhooks/uazapi` com o cabeçalho `x-kz-uazapi-segredo`.
+4. Logo em seguida, na aba "WhatsApp da Isadora", tocar em "Receber as mensagens aqui" (aponta o webhook da instância para `https://<app>/api/webhooks/uazapi`).
 5. Desligar o fluxo 3 no n8n.
 
 Entre os passos 3 e 4 a mensagem que chegar ainda vai ao n8n, que grava e responde. A varredura do app só pega conversa sem resposta, então não responde de novo o que o n8n já respondeu. Fazer os passos 2 a 5 em poucos minutos, fora do horário de pico.
@@ -100,4 +100,3 @@ Entre os passos 3 e 4 a mensagem que chegar ainda vai ao n8n, que grava e respon
 | C-47: título do evento sem o nome da família | Leonardo e Edilaine |
 | Nome da família no aviso de pedido para o mesmo dia | Edilaine |
 | Textos novos em rascunho (`mensagem_modelo`) e o prompt v5 | Leonardo, Edilaine no clínico |
-| Se a UAZAPI manda cabeçalho próprio no webhook (se mandar, a rota com segredo no caminho sai) | Gabriel |

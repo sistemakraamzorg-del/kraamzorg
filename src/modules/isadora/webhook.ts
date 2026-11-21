@@ -16,8 +16,10 @@ import { limitarTexto, mascararDocumentos } from "../../../n8n/src/code/mascarar
 /**
  * [v4.9] Entrada do motor nativo: o webhook da UAZAPI (PRD 11.15, D-31).
  *
- * Segredo próprio no cabeçalho `x-kz-uazapi-segredo` (`UAZAPI_WEBHOOK_SEGREDO`),
- * comparado em tempo constante. A rota de caminho (`/api/webhooks/uazapi/<segredo>`)
+ * Autenticação, em tempo constante: o `token` da instância que a UAZAPI manda no
+ * corpo de cada entrega (igual a `UAZAPI_TOKEN`; a UAZAPI não manda cabeçalho
+ * próprio), ou o segredo do cabeçalho `x-kz-uazapi-segredo`
+ * (`UAZAPI_WEBHOOK_SEGREDO`) para quem chamar com cabeçalho. A rota de caminho (`/api/webhooks/uazapi/<segredo>`)
  * usa OUTRO segredo (`UAZAPI_WEBHOOK_SEGREDO_CAMINHO`) e não existe (404) enquanto
  * ele estiver vazio: o caminho de uma URL fica em log de acesso e de proxy, então
  * esse segredo é tratado como exposto, trocado com frequência, e nunca é o mesmo do
@@ -212,23 +214,37 @@ export async function receberWebhookUazapi(
   segredoDoCaminho: string | null,
   dep: DepWebhook = depDoWebhook,
 ): Promise<Response> {
-  // Cada entrada tem o próprio segredo: o do caminho nunca abre a rota de cabeçalho
+  // Cada entrada tem o próprio segredo: o do caminho nunca abre a rota sem caminho
   // e o do cabeçalho nunca vale no caminho.
   const peloCaminho = segredoDoCaminho !== null;
-  const esperado = peloCaminho
-    ? process.env.UAZAPI_WEBHOOK_SEGREDO_CAMINHO
-    : process.env.UAZAPI_WEBHOOK_SEGREDO;
-  if (!esperado) {
+  if (peloCaminho) {
+    const esperado = process.env.UAZAPI_WEBHOOK_SEGREDO_CAMINHO;
     // Rota de caminho desligada: responde como rota que não existe.
-    if (peloCaminho) return Response.json({ ok: false }, { status: 404 });
-    dep.log("webhook_sem_segredo");
-    return Response.json({ ok: false, erro: "segredo_nao_configurado" }, { status: 503 });
-  }
-  const recebido = peloCaminho ? segredoDoCaminho : requisicao.headers.get("x-kz-uazapi-segredo");
-  if (!segredoConfere(recebido, esperado)) {
-    return Response.json({ ok: false }, { status: 401 });
+    if (!esperado) return Response.json({ ok: false }, { status: 404 });
+    if (!segredoConfere(segredoDoCaminho, esperado)) {
+      return Response.json({ ok: false }, { status: 401 });
+    }
   }
   const corpo: unknown = await requisicao.json().catch(() => null);
+  if (!peloCaminho) {
+    // A UAZAPI não manda cabeçalho próprio no webhook; cada entrega traz no corpo o
+    // token da instância (o mesmo UAZAPI_TOKEN que o servidor usa para enviar). Vale
+    // o segredo do cabeçalho, quando houver, ou esse token.
+    const segredo = process.env.UAZAPI_WEBHOOK_SEGREDO;
+    const tokenInstancia = process.env.UAZAPI_TOKEN;
+    if (!segredo && !tokenInstancia) {
+      dep.log("webhook_sem_segredo");
+      return Response.json({ ok: false, erro: "segredo_nao_configurado" }, { status: 503 });
+    }
+    const tokenDoCorpo =
+      corpo && typeof corpo === "object" && typeof (corpo as any).token === "string"
+        ? (corpo as any).token
+        : null;
+    const autorizado =
+      segredoConfere(requisicao.headers.get("x-kz-uazapi-segredo"), segredo) ||
+      segredoConfere(tokenDoCorpo, tokenInstancia);
+    if (!autorizado) return Response.json({ ok: false }, { status: 401 });
+  }
   if (!corpo || typeof corpo !== "object") {
     return Response.json({ ok: false, erro: "corpo_invalido" }, { status: 400 });
   }

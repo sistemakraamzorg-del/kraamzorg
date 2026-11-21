@@ -242,6 +242,30 @@ describe("segredo do webhook", () => {
     expect((await chamar("segredo-do-caminho", null)).status).toBe(401);
   });
 
+  it("token da instância no corpo (a UAZAPI não manda cabeçalho): confere com UAZAPI_TOKEN", async () => {
+    const c = montar();
+    const chamar = (token: unknown, caminho: string | null = null) =>
+      receberWebhookUazapi(
+        new Request("https://app.exemplo.invalid/api/webhooks/uazapi", {
+          method: "POST",
+          body: JSON.stringify({ ...corpo(), token }),
+        }),
+        caminho,
+        c.webhook,
+      );
+    vi.stubEnv("UAZAPI_WEBHOOK_SEGREDO", "");
+    vi.stubEnv("UAZAPI_TOKEN", "");
+    expect((await chamar("qualquer")).status).toBe(503);
+    vi.stubEnv("UAZAPI_TOKEN", "token-da-instancia");
+    expect((await chamar("outro")).status).toBe(401);
+    expect((await chamar(undefined)).status).toBe(401);
+    expect((await chamar(123)).status).toBe(401);
+    expect(chamadasDe(c.chamadas, "registrar_mensagem")).toHaveLength(0);
+    expect((await chamar("token-da-instancia")).status).toBe(200);
+    // O token da instância não abre a rota de caminho.
+    expect((await chamar("token-da-instancia", "token-da-instancia")).status).toBe(404);
+  });
+
   it("as rotas do Next exportam maxDuration e respondem 503/404/401 sem segredo", async () => {
     const modulo = await import("@/app/api/webhooks/uazapi/route");
     expect(modulo.maxDuration).toBeGreaterThanOrEqual(60);
