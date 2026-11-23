@@ -100,7 +100,7 @@ describe("conversar (Tool Runner do SDK)", () => {
     expect(chamadas.find((c) => c.funcao === "atualizar_lead")?.args).toEqual([CONVERSA, { semanas: "30" }]);
 
     const primeira = requisicoes[0]!.corpo;
-    expect(primeira.model).toBe("claude-opus-5-5");
+    expect(primeira.model).toBe("claude-sonnet-5-5");
     expect(primeira).not.toHaveProperty("temperature");
     expect(primeira).not.toHaveProperty("top_p");
     expect(primeira).not.toHaveProperty("tool_choice");

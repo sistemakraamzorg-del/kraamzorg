@@ -4,7 +4,7 @@ Pedido do dono do repositório em 21/11/2026. PRD v4.9: D-31 a D-34 e 11.15. Bra
 
 ## O que foi feito
 
-A Isadora passa a poder rodar dentro do app: o webhook da UAZAPI é uma rota do Next, a conversa é com o Claude (`claude-opus-5-5`, SDK oficial) e o envio é pela UAZAPI do servidor. O n8n continua no repositório como motor legado (os testes dele seguem verdes) e só um motor é dono do webhook, escolhido por `parametro.agente_motor` (`n8n`, padrão, ou `nativo`).
+A Isadora passa a poder rodar dentro do app: o webhook da UAZAPI é uma rota do Next, a conversa é com o Claude (`claude-sonnet-5-5`, SDK oficial) e o envio é pela UAZAPI do servidor. O n8n continua no repositório como motor legado (os testes dele seguem verdes) e só um motor é dono do webhook, escolhido por `parametro.agente_motor` (`n8n`, padrão, ou `nativo`).
 
 Arquivos novos, todos em `src/modules/isadora/` (salvo onde dito):
 

@@ -86,7 +86,7 @@ describe("texto pelo Claude", () => {
     return { cliente: { messages: { create } } as unknown as ClienteClaude, create };
   }
 
-  it("pede saída estruturada, esforço baixo e nenhum parâmetro que o Opus 5.5 recusa", async () => {
+  it("pede saída estruturada, esforço baixo e nenhum parâmetro que o Sonnet 5.5 recusa", async () => {
     const { cliente, create } = clienteQueResponde({
       stop_reason: "end_turn",
       content: [{ type: "text", text: JSON.stringify({ texto: "Oi, Carla!" }) }],
@@ -96,7 +96,7 @@ describe("texto pelo Claude", () => {
     expect(r).toEqual({ texto: "Oi, Carla!" });
     const params = create.mock.calls[0] as unknown as [Record<string, unknown>];
     expect(params[0].model).toBe(MODELO_PROATIVOS);
-    expect(MODELO_PROATIVOS).toBe("claude-opus-5-5");
+    expect(MODELO_PROATIVOS).toBe("claude-sonnet-5-5");
     expect(params[0].output_config).toMatchObject({ effort: "low", format: { type: "json_schema" } });
     expect(params[0]).not.toHaveProperty("temperature");
     expect(params[0]).not.toHaveProperty("top_p");

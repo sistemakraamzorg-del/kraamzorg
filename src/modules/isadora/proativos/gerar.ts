@@ -13,7 +13,7 @@ import { texto } from "./tipos";
  * passa pelo mesmo validador do n8n antes de sair.
  *
  * Regras da API que esta peça cumpre: sem temperature nem top_p; sem
- * `thinking` (no Opus 5.5 o raciocínio é sempre ligado e conta no
+ * `thinking` (no Sonnet 5.5 o raciocínio é sempre ligado e conta no
  * max_tokens, por isso a folga); profundidade por `output_config.effort`
  * (baixa: é reescrita curta); saída estruturada por `output_config.format`;
  * sem `tool_choice`. `stop_reason: "refusal"` é falha: nada sai, e o banco
@@ -21,7 +21,7 @@ import { texto } from "./tipos";
  * vira transferência).
  */
 
-export const MODELO_PROATIVOS = "claude-opus-5-5";
+export const MODELO_PROATIVOS = "claude-sonnet-5-5";
 
 /** Folga para o raciocínio do modelo mais o texto (duas ou três frases). */
 const MAX_TOKENS = 8000;

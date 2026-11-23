@@ -12,7 +12,7 @@ import type {
  * [v4.9] A Isadora conversa pela API oficial da Anthropic (PRD D-31, 11.15), SDK
  * `@anthropic-ai/sdk`, chave só no servidor (`ANTHROPIC_API_KEY`).
  *
- * Regras do modelo `claude-opus-5-5`, que este arquivo cumpre:
+ * Regras do modelo `claude-sonnet-5-5`, que este arquivo cumpre:
  * - sem `temperature` nem `top_p`; o pensamento fica ligado (nunca `disabled`) e
  *   a profundidade vai em `output_config.effort` (`low` nos classificadores);
  * - sem `tool_choice` forçado (`any` e `tool` dão 400): a saída garantida dos
@@ -32,7 +32,7 @@ import type {
  * antes do ponto de cache.
  */
 
-export const MODELO_DA_ISADORA = "claude-opus-5-5";
+export const MODELO_DA_ISADORA = "claude-sonnet-5-5";
 
 function textoDe(conteudo: ReadonlyArray<{ type: string; text?: string }>): string {
   return conteudo

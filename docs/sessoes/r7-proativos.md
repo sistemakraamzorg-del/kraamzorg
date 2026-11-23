@@ -17,7 +17,7 @@ Frente "proativos" do R7 (pedido do dono do repositório em 21/11/2026; PRD v4.9
 - `agenda`: `sincronizarSessoes()` e, em seguida, os envios da agenda (nós 42 a 47): lembrete da véspera, falta, devolutiva de consulta, horário liberado. O lembrete só sai com o evento conferido agora (`evento_ok`, ou `evento_movido` para amanhã); Google fora do ar ou evento apagado: nada sai. Fecha por `registrar_lembrete`, `registrar_followup` ou `fechar_consulta`.
 - `transcricao`: `buscarTranscricoesGoogle()`.
 - Conferências do v4 que o validador do n8n não faz (`conferencias.ts`): depoimento da prova social exato; nunca número de vagas, só nos textos de disponibilidade (`cadencia_a_d7` e `cadencia_a_d7_sem_dpp`), com os termos em `parametro.validador_listas.termos_quantidade_vagas`.
-- Claude (`gerar.ts`): SDK oficial `@anthropic-ai/sdk` 1.6.0 (a mais nova com pelo menos duas semanas, fixada sem `^`), modelo `claude-opus-5-5`, `output_config: { effort: "low", format: json_schema }`, sem temperature, top_p, thinking nem tool_choice, `max_tokens` 8000 (o raciocínio conta). `stop_reason: "refusal"` ou qualquer coisa diferente de `end_turn` é falha: nada sai.
+- Claude (`gerar.ts`): SDK oficial `@anthropic-ai/sdk` 1.6.0 (a mais nova com pelo menos duas semanas, fixada sem `^`), modelo `claude-sonnet-5-5`, `output_config: { effort: "low", format: json_schema }`, sem temperature, top_p, thinking nem tool_choice, `max_tokens` 8000 (o raciocínio conta). `stop_reason: "refusal"` ou qualquer coisa diferente de `end_turn` é falha: nada sai.
 
 **Banco** (`supabase/migrations/0094_proativos_nativo.sql`, não aplicada)
 
