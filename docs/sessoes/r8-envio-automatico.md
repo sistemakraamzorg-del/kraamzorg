@@ -27,6 +27,8 @@ O envio também exige a conversa iniciada pela família no número da Kraamzorg 
 
 ## Decisões
 
+- [0096] Com `agente_modo = 'teste'` os envios automáticos só saem para `agente_whitelist`: o seed da homologação tem telefones fictícios que podem ser de alguém. Em `producao` não muda nada.
+
 - O cartão nunca sai sozinho no registro do nascimento: a coordenação confere nome e foto e toca para enviar. Uma intercorrência ou perda logo depois do parto não pode receber comemoração.
 - O envio é disparado pelo app, sem pg_net: `AUTOMACAO_INTERNO_TOKEN` não está na Vercel.
 - Uma tentativa automática por tarefa. Gerar o link do formulário de novo para a mesma tarefa cai no wa.me.

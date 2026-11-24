@@ -30,6 +30,8 @@ const FRASES: Record<string, string> = {
   sem_telefone:
     "A família não tem telefone de WhatsApp no cadastro. Use Compartilhar ou Baixar.",
   sem_nascimento: "O cartão sai depois do nascimento registrado na ficha.",
+  fora_da_lista_de_teste:
+    "Em homologação o envio só vale para os números de teste. Use Compartilhar.",
   conversa_nao_iniciada_pela_familia:
     "A família ainda não escreveu para o número da Kraamzorg. Use Compartilhar ou Baixar.",
 };
