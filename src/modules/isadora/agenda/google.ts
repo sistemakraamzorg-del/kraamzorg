@@ -14,10 +14,14 @@ import { emailValido } from "../../../../n8n/src/code/agenda.js";
  * Escopos mínimos (docs/sessoes/r7-agenda.md): calendar.events (criar, ler,
  * mover e apagar o evento da reunião), calendar.freebusy (só livre e ocupado) e
  * drive.meet.readonly (só a transcrição que o Meet anexa ao evento).
+ * [R8] meetings.space.settings (não sensível): liga a transcrição automática na
+ * sala do Meet que o Calendar acabou de criar, para a ata chegar sem ninguém
+ * lembrar de clicar em "Transcrever".
  */
 
 export const FUSO = "America/Sao_Paulo";
 const API = "https://www.googleapis.com";
+const API_MEET = "https://meet.googleapis.com/v2";
 const URL_TOKEN = "https://oauth2.googleapis.com/token";
 /** Folga antes de o token vencer, para não usá-lo no último segundo. */
 const MARGEM_TOKEN_MS = 60_000;
@@ -146,7 +150,7 @@ export function criarClienteGoogle(
       const t = await tokenValido();
       if (typeof t !== "string") return t;
       try {
-        const resposta = await fetchImpl(`${API}${caminho}`, {
+        const resposta = await fetchImpl(caminho.startsWith("https://") ? caminho : `${API}${caminho}`, {
           method: metodo,
           headers: {
             authorization: `Bearer ${t}`,
@@ -175,6 +179,31 @@ export function criarClienteGoogle(
   }
 
   const calendario = (id: string) => `/calendar/v3/calendars/${encodeURIComponent(id)}`;
+
+  // [R8] Transcrição automática na sala do Meet do evento. O patch só aceita o
+  // id da sala (spaces/{id}); o código da reunião serve só para achá-lo. Falha
+  // aqui nunca derruba o agendamento: sem ela, a Edilaine liga na chamada.
+  async function ligarTranscricao(evento: EventoGoogle): Promise<void> {
+    const conferencia = evento.conferenceData as { conferenceId?: unknown } | undefined;
+    const link = typeof evento.hangoutLink === "string" ? evento.hangoutLink : "";
+    const codigo =
+      typeof conferencia?.conferenceId === "string"
+        ? conferencia.conferenceId
+        : (link.match(/meet\.google\.com\/([a-z]+-[a-z]+-[a-z]+)/)?.[1] ?? "");
+    if (!/^[a-z]+-[a-z]+-[a-z]+$/.test(codigo)) return;
+    const sala = await chamar("GET", `${API_MEET}/spaces/${codigo}`);
+    const nome = "ok" in sala ? (sala.dados as { name?: unknown }).name : null;
+    if (typeof nome !== "string" || !/^spaces\/[\w-]+$/.test(nome)) {
+      console.error("[agenda] transcricao_automatica: sala nao encontrada", "httpCode" in sala ? sala.httpCode : "");
+      return;
+    }
+    const r = await chamar(
+      "PATCH",
+      `${API_MEET}/${nome}?updateMask=config.artifactConfig.transcriptionConfig.autoTranscriptionGeneration`,
+      { config: { artifactConfig: { transcriptionConfig: { autoTranscriptionGeneration: "ON" } } } },
+    );
+    if (!("ok" in r)) console.error("[agenda] transcricao_automatica: recusada", r.httpCode ?? "", r.error);
+  }
   const comoEvento = (r: { ok: true; dados: unknown } | ErroGoogle): EventoGoogle =>
     "ok" in r ? (r.dados as EventoGoogle) : r;
 
@@ -221,7 +250,9 @@ export function criarClienteGoogle(
           createRequest: { requestId: ev.evento_id, conferenceSolutionKey: { type: "hangoutsMeet" } },
         },
       });
-      return comoEvento(r);
+      const evento = comoEvento(r);
+      if ("ok" in r) await ligarTranscricao(evento);
+      return evento;
     },
 
     async obterEvento(calendarId, eventoId) {
