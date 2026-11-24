@@ -32,6 +32,9 @@ vi.mock("@/lib/db/cliente-servico", () => ({
   }),
 }));
 
+vi.mock("@/modules/mensageria/envio-automatico", () => ({
+  enviarLinksPagamentoAutomaticos: vi.fn(async () => []),
+}));
 vi.mock("@/lib/armazenamento/supabase", () => ({
   criarArmazenamentoSupabase: () => ({
     salvar: async (caminho: string, conteudo: Uint8Array) => {

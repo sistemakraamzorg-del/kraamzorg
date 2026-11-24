@@ -77,6 +77,11 @@ import type { Database } from "./types";
  *   public.notificacao_ligada_por_link, a preferência da pessoa avisada, que o
  *   usuário que age (a coordenadora) não pode ler.
  *
+ * [R8] "envio_automatico": o link de pagamento e o do formulário saem pelo
+ *   WhatsApp sozinhos (public.envio_tarefa_*, 0095,
+ *   src/modules/mensageria/envio-automatico.ts). O banco confere tarefa,
+ *   texto aprovado e freio por dentro.
+ *
  * Rotas de webhook e jobs futuros (P18) acrescentam o próprio motivo aqui
  * quando chegarem. O teste src/lib/db/cliente-servico.test.ts falha se um
  * arquivo fora da lista de autorizados importar este módulo.
@@ -94,7 +99,8 @@ export type MotivoClienteServico =
   | "saude_sistema"
   | "push_servidor"
   | "link_evolucao"
-  | "rotas_internas";
+  | "rotas_internas"
+  | "envio_automatico";
 
 export function criarClienteServico(motivo: MotivoClienteServico) {
   const chave = process.env.SUPABASE_SERVICE_ROLE_KEY;

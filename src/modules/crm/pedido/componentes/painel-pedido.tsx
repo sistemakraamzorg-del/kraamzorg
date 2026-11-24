@@ -174,6 +174,11 @@ function BlocoLink({ pedido }: { pedido: PedidoVenda }) {
 
       {gerado ? (
         <div className="rounded-3 bg-areia-clara flex flex-col gap-3 p-4">
+          {gerado.enviadoAutomatico ? (
+            <p className="text-corpo text-texto">
+              Enviado à família pelo WhatsApp da Kraamzorg.
+            </p>
+          ) : null}
           <p className="text-corpo text-texto whitespace-pre-line">
             {gerado.texto}
           </p>

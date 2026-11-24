@@ -329,6 +329,7 @@ export default async function PaginaFicha({
             <PainelDatas ficha={ficha} />
             {textosArte ? (
               <BotaoArteBoasVindas
+                familiaId={id}
                 nomeMae={mae?.nome ?? ""}
                 gemeos={ficha.gemelar}
                 textos={textosArte}

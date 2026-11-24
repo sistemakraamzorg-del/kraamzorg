@@ -44,6 +44,8 @@ const AUTORIZADOS = new Set([
   // de notificação desligada e o envio automático da pesquisa, da 0078.
   "src/modules/mensageria/notificacoes/preferencias.ts",
   "src/modules/operacao/ocorrencias/envio-pesquisa.ts",
+  // [R8] link de pagamento e formulário pelo WhatsApp (0095)
+  "src/modules/mensageria/envio-automatico.ts",
 ]);
 
 function arquivos(pasta: string): string[] {

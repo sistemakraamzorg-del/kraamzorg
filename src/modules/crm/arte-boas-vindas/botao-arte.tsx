@@ -2,7 +2,13 @@
 
 import * as React from "react";
 import localFont from "next/font/local";
-import { ImageDown, ImagePlus, Share2, Sparkles } from "lucide-react";
+import {
+  ImageDown,
+  ImagePlus,
+  MessageCircle,
+  Share2,
+  Sparkles,
+} from "lucide-react";
 import { inter, jost } from "@/app/fonts";
 import { Botao } from "@/components/ui/botao";
 import { CampoTexto } from "@/components/ui/campo-texto";
@@ -19,6 +25,7 @@ import {
   type ModeloArte,
   type TextosArte,
 } from "./desenho";
+import { acaoEnviarArte } from "./acoes";
 
 // Cursiva livre (SIL OFL 1.1) no lugar da letra de assinatura do Canva. Só
 // esta tela (e o card da enfermeira) carrega o arquivo.
@@ -56,14 +63,17 @@ export async function carregarFontes() {
  * Botão "Gerar arte de boas-vindas" (pedido do Leonardo): a equipe escolhe
  * bebê único ou gêmeos, confere o nome da mãe e, se quiser, uma foto do
  * próprio aparelho. A imagem é montada aqui no navegador e sai por
- * compartilhar (WhatsApp no celular) ou baixar. Nada vai para o servidor
- * nem para o storage.
+ * compartilhar (WhatsApp no celular) ou baixar. [R8, D-35] Com a família,
+ * "Enviar pelo WhatsApp" manda a imagem direto pelo número oficial: ela só
+ * passa pela memória do servidor e nunca vai ao storage.
  */
 export function BotaoArteBoasVindas({
+  familiaId,
   nomeMae,
   gemeos,
   textos,
 }: {
+  familiaId?: string;
   nomeMae: string;
   gemeos: boolean;
   textos: TextosArte;
@@ -76,6 +86,8 @@ export function BotaoArteBoasVindas({
   const [foto, definirFoto] = React.useState<Imagem | null>(null);
   const [arquivoGerado, definirArquivo] = React.useState<File | null>(null);
   const [erro, definirErro] = React.useState<string | null>(null);
+  const [enviando, definirEnviando] = React.useState(false);
+  const [enviado, definirEnviado] = React.useState(false);
   const logo = React.useRef<Imagem | null>(null);
 
   // Redesenha a cada mudança enquanto o diálogo está aberto.
@@ -158,6 +170,26 @@ export function BotaoArteBoasVindas({
     a.click();
   }
 
+  async function enviarWhatsapp() {
+    if (!arquivo || !familiaId) return;
+    definirEnviando(true);
+    definirErro(null);
+    try {
+      const bytes = new Uint8Array(await arquivo.arrayBuffer());
+      let binario = "";
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        binario += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+      }
+      const r = await acaoEnviarArte(familiaId, btoa(binario));
+      if (r.ok) definirEnviado(true);
+      else definirErro(r.erro);
+    } catch {
+      definirErro("Não deu para enviar agora. Tente de novo ou use Compartilhar.");
+    } finally {
+      definirEnviando(false);
+    }
+  }
+
   async function compartilhar() {
     if (!arquivo) return;
     if (navigator.canShare?.({ files: [arquivo] })) {
@@ -235,6 +267,12 @@ export function BotaoArteBoasVindas({
             </span>
           </div>
           {erro ? <FaixaAlerta variante="erro" titulo={erro} /> : null}
+          {enviado ? (
+            <FaixaAlerta
+              variante="sucesso"
+              titulo="Cartão enviado à família pelo WhatsApp da Kraamzorg."
+            />
+          ) : null}
           {previa ? (
             // eslint-disable-next-line @next/next/no-img-element -- prévia local (blob:), sem otimização
             <img
@@ -246,7 +284,22 @@ export function BotaoArteBoasVindas({
             <div className="rounded-2 bg-areia-clara aspect-square w-full" />
           )}
           <div className="flex flex-wrap gap-2">
-            <Botao onClick={compartilhar} disabled={!arquivo}>
+            {familiaId ? (
+              <Botao
+                onClick={enviarWhatsapp}
+                disabled={!arquivo || enviado}
+                carregando={enviando}
+                rotuloCarregando="Enviando"
+              >
+                <MessageCircle aria-hidden className="size-4" />
+                Enviar pelo WhatsApp
+              </Botao>
+            ) : null}
+            <Botao
+              variante={familiaId ? "secundario" : "primario"}
+              onClick={compartilhar}
+              disabled={!arquivo}
+            >
               <Share2 aria-hidden className="size-4" />
               Compartilhar
             </Botao>

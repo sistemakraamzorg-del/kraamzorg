@@ -160,9 +160,18 @@ export function PainelFormulario({
               {gerado.texto}
             </p>
           </div>
+          {gerado.enviadoAutomatico ? (
+            <FaixaAlerta
+              variante="sucesso"
+              titulo="Enviado à família pelo WhatsApp da Kraamzorg."
+              anunciar={false}
+            />
+          ) : null}
           <p className="text-apoio text-texto-2">
-            Vale até {formatarDataHora(gerado.expiraEm)}. Nada sai antes de você
-            tocar em enviar no WhatsApp.
+            Vale até {formatarDataHora(gerado.expiraEm)}.
+            {gerado.enviadoAutomatico
+              ? " A mensagem já está na conversa da família."
+              : " Nada sai antes de você tocar em enviar no WhatsApp."}
           </p>
           {gerado.motivoSemWhatsapp ? (
             <FaixaAlerta

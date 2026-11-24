@@ -68,14 +68,30 @@ export function criarMensageiroUazapi(
       const buscar = config.fetchImpl ?? fetch;
       let resposta: Response;
       try {
-        resposta = await buscar(`${config.baseUrl}/send/text`, {
+        // Imagem vai por /send/media com o texto como legenda (D-35).
+        const [caminho, corpo] = pedido.imagemBase64
+          ? [
+              "/send/media",
+              {
+                number: pedido.telefoneOuJid,
+                type: "image",
+                file: pedido.imagemBase64,
+                text: pedido.texto,
+                track_source: "kraamzorg-app",
+              },
+            ]
+          : [
+              "/send/text",
+              {
+                number: pedido.telefoneOuJid,
+                text: pedido.texto,
+                track_source: "kraamzorg-app",
+              },
+            ];
+        resposta = await buscar(`${config.baseUrl}${caminho}`, {
           method: "POST",
           headers: { "content-type": "application/json", token: config.token },
-          body: JSON.stringify({
-            number: pedido.telefoneOuJid,
-            text: pedido.texto,
-            track_source: "kraamzorg-app",
-          }),
+          body: JSON.stringify(corpo),
         });
       } catch {
         return {

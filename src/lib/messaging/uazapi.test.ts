@@ -120,4 +120,25 @@ describe("criarMensageiroUazapi", () => {
     );
     expect(resultado.ok).toBe(false);
   });
+
+  it("[R8] imagem sai por /send/media com o texto como legenda", async () => {
+    const buscar = vi.fn(
+      async () => new Response(JSON.stringify({ id: "m1" }), { status: 200 }),
+    );
+    const resultado = await criarMensageiroUazapi(config(buscar)).enviar(
+      { ...pedidoFamilia, texto: "Legenda", imagemBase64: "iVBORw0KGgo=" },
+      verificar,
+    );
+    expect(resultado.ok).toBe(true);
+    const [url, init] = buscar.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://uazapi.exemplo.com/send/media");
+    expect(JSON.parse(String(init.body))).toEqual({
+      number: "5511999998888",
+      type: "image",
+      file: "iVBORw0KGgo=",
+      text: "Legenda",
+      track_source: "kraamzorg-app",
+    });
+    expect(verificar).toHaveBeenCalledOnce();
+  });
 });

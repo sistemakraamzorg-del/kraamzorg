@@ -25,5 +25,7 @@ export type ResultadoLinkFormulario =
       whatsapp: string | null;
       /** Por que não há wa.me (telefone, freio), para a tela explicar. */
       motivoSemWhatsapp: string | null;
+      /** [R8, D-35] Já saiu pelo WhatsApp da Kraamzorg; a tarefa foi concluída. */
+      enviadoAutomatico: boolean;
     }
   | { ok: false; erro: string };

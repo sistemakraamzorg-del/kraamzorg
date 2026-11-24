@@ -37,6 +37,12 @@ export interface PedidoEnvio {
    * aqui usa o `valores_padrao` do cadastro.
    */
   modelo?: { mensagemChave: string; variaveis?: Record<string, string> };
+  /**
+   * [R8, D-35] Imagem que sai junto, com `texto` como legenda (o cartão de
+   * nascimento). PNG em base64, sem o prefixo `data:`. Só o canal `uazapi`
+   * envia imagem; os outros recusam com `midia_nao_suportada`.
+   */
+  imagemBase64?: string;
 }
 
 export interface VerificacaoFreio {

@@ -503,6 +503,7 @@ export default async function PaginaAlocacao({
             texto="O post com o nome da mãe para mandar à família no WhatsApp."
           >
             <BotaoArteBoasVindas
+              familiaId={familiaId}
               nomeMae={
                 fichaArte?.pessoas.find((p) => p.papel === "mae")?.nome ?? ""
               }

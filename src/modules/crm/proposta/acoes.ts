@@ -8,6 +8,7 @@ import { obterRepositorios } from "@/lib/dados/fabrica";
 import { aplicarTexto, primeiroNome } from "@/lib/messaging/aplicar-texto";
 import { obterTarefaAberta } from "@/modules/mensageria/tarefas/dados";
 import { prepararEnvioTarefa } from "@/modules/mensageria/tarefas/enviar-tarefa";
+import { enviarTarefaAutomatica } from "@/modules/mensageria/envio-automatico";
 import { registrarEnvioTarefa } from "@/modules/mensageria/tarefas/registrar-envio";
 import type {
   EstadoAcaoProposta,
@@ -186,6 +187,23 @@ export async function acaoGerarLinkFormulario(
       ? aplicarTexto(modelo.texto, nome, { link: url })
       : url;
 
+    // [R8, D-35] Primeiro tenta enviar sozinho pelo número oficial; sem envio
+    // (texto em rascunho, freio, conversa não iniciada), fica o wa.me.
+    if (
+      link.tarefaId &&
+      (await enviarTarefaAutomatica(link.tarefaId, { link: url })).enviado
+    ) {
+      return {
+        ok: true,
+        tarefaId: null,
+        expiraEm: link.expiraEm,
+        texto: mensagem,
+        whatsapp: null,
+        motivoSemWhatsapp: null,
+        enviadoAutomatico: true,
+      };
+    }
+
     const telefone = tarefa?.mensagem.telefoneE164 ?? null;
     let whatsapp: string | null = null;
     let motivoSemWhatsapp: string | null = null;
@@ -210,6 +228,7 @@ export async function acaoGerarLinkFormulario(
       texto: mensagem,
       whatsapp,
       motivoSemWhatsapp,
+      enviadoAutomatico: false,
     };
   } catch (erro) {
     return { ok: false, erro: fraseErroProposta(erro, "gerar o link") };

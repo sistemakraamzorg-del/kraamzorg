@@ -14,6 +14,7 @@ import { obterRepositorios } from "@/lib/dados/fabrica";
 import { modoDados } from "@/lib/dados/modo";
 import { obterCobrador } from "@/lib/integracoes/fabrica";
 import { fraseErroContrato } from "@/modules/crm/contrato/mensagens";
+import { enviarLinksPagamentoAutomaticos } from "@/modules/mensageria/envio-automatico";
 import type { EstadoAcaoCobranca } from "./estado-acoes";
 import { reaisParaCentavos } from "./valor";
 
@@ -57,12 +58,17 @@ export async function acaoGerarLinkPagamento(
   await exigirSessao("/cobrancas");
   const id = esquemaId.safeParse(cobrancaId);
   if (!id.success) return { erro: "Atualize a tela e tente de novo." };
+  let enviado = false;
   try {
     const { cobrancas } = await obterRepositorios();
     const dados = await cobrancas.dadosLinkPagamento(id.data);
     const cobrador = obterCobrador(await origemDoApp());
     const link = await cobrador.criarLink(dados);
     await cobrancas.registrarLink(id.data, link.url, link.slug);
+    // [R8, D-35] Contrato já assinado: o link sai sozinho pelo WhatsApp.
+    enviado = (
+      await enviarLinksPagamentoAutomaticos({ cobrancaId: id.data })
+    ).some((r) => r.enviado);
   } catch (erro) {
     if (erro instanceof Error && erro.name === "ErroIntegracaoNaoConfigurada") {
       return {
@@ -74,8 +80,9 @@ export async function acaoGerarLinkPagamento(
   }
   revalidarCobranca(id.data, familiaId);
   return {
-    sucesso:
-      "Link de pagamento gerado. A tarefa com o texto para a família já está com o comercial.",
+    sucesso: enviado
+      ? "Link de pagamento gerado e enviado à família pelo WhatsApp."
+      : "Link de pagamento gerado. A tarefa com o texto para a família já está com o comercial.",
   };
 }
 

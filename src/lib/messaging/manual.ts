@@ -31,6 +31,14 @@ export function criarMensageiroManual(): Mensageiro {
         };
       }
 
+      if (pedido.imagemBase64) {
+        return {
+          ok: false,
+          codigo: "midia_nao_suportada",
+          motivo: "O link do WhatsApp não leva imagem.",
+        };
+      }
+
       const verificacao = await verificar({
         familiaId: pedido.familiaId,
         categoria: pedido.categoria,

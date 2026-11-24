@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 import {
   baixarPdfAssinado,
   buscarDocumento,
@@ -15,6 +16,7 @@ import {
   registrarSaudeWebhook,
   type ClienteRpc,
 } from "@/lib/integracoes/servico-webhooks";
+import { enviarLinksPagamentoAutomaticos } from "@/modules/mensageria/envio-automatico";
 
 /**
  * Webhook "documento finalizado" da Autentique (PRD 14, P31 item 3).
@@ -100,6 +102,26 @@ export async function POST(
         );
       } catch {
         // O link é refeito na tela da cobrança; a assinatura já está gravada.
+      }
+    }
+
+    // [R8, D-35] Contrato assinado: os links de pagamento abertos (os de
+    // agora e os que o pedido gerou antes da assinatura) saem sozinhos pelo
+    // WhatsApp, depois da resposta. Sem envio, a tarefa humana continua.
+    // A reserva no banco (uma tentativa por tarefa) segura a repetição.
+    if (
+      contratoId &&
+      (resultado.motivo === "assinado" || resultado.motivo === "ja_assinado")
+    ) {
+      const id = contratoId;
+      const enviar = async () => {
+        await enviarLinksPagamentoAutomaticos({ contratoId: id });
+      };
+      // Fora de uma requisição (teste), roda na hora; nunca derruba a resposta.
+      try {
+        after(enviar);
+      } catch {
+        await enviar().catch(() => null);
       }
     }
 
