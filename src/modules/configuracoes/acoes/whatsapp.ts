@@ -9,11 +9,17 @@ import {
   desconectarInstancia,
   ligarWebhookIsadora,
   situacaoConexao,
+  type FalhaConexao,
   type ResultadoConexao,
+  type SituacaoConexao,
 } from "@/modules/isadora/conexao-uazapi";
 
 export type EstadoWhatsapp =
-  | ResultadoConexao
+  | (SituacaoConexao & {
+      /** Motor da Isadora em "nativo": a tela pode trazer o webhook sozinha. */
+      motorNativo: boolean;
+    })
+  | FalhaConexao
   | { ok: false; erro: "sem_permissao" | "endereco_local" | "motor_desligado" };
 
 /**
@@ -25,19 +31,30 @@ async function podeMexer(): Promise<boolean> {
   return sessao.papeis.includes("diretoria") && sessao.aal === "aal2";
 }
 
+// Com o motor em "n8n" a rota do app ignora as mensagens. Sem banco do agente,
+// conta como desligado.
+async function motorNativo(): Promise<boolean> {
+  if (!bancoAgenteConfigurado()) return false;
+  return (await motorDoBanco(bancoAgente()).catch(() => null)) === "nativo";
+}
+
+async function comMotor(r: ResultadoConexao): Promise<EstadoWhatsapp> {
+  return r.ok ? { ...r, motorNativo: await motorNativo() } : r;
+}
+
 export async function situacaoWhatsappAction(): Promise<EstadoWhatsapp> {
   if (!(await podeMexer())) return { ok: false, erro: "sem_permissao" };
-  return situacaoConexao();
+  return comMotor(await situacaoConexao());
 }
 
 export async function conectarWhatsappAction(): Promise<EstadoWhatsapp> {
   if (!(await podeMexer())) return { ok: false, erro: "sem_permissao" };
-  return conectarInstancia();
+  return comMotor(await conectarInstancia());
 }
 
 export async function desconectarWhatsappAction(): Promise<EstadoWhatsapp> {
   if (!(await podeMexer())) return { ok: false, erro: "sem_permissao" };
-  return desconectarInstancia();
+  return comMotor(await desconectarInstancia());
 }
 
 export async function ligarWebhookAction(): Promise<EstadoWhatsapp> {
@@ -48,11 +65,7 @@ export async function ligarWebhookAction(): Promise<EstadoWhatsapp> {
   if (!host || /^(localhost|127\.|\[::1\]|0\.0\.0\.0)/.test(host) || host.endsWith(".localhost")) {
     return { ok: false, erro: "endereco_local" };
   }
-  // Com o motor em "n8n" a rota do app ignora as mensagens: trazer o webhook antes
-  // da virada deixaria a família sem resposta. Sem banco do agente, também recusa.
-  const motor = bancoAgenteConfigurado()
-    ? await motorDoBanco(bancoAgente()).catch(() => null)
-    : null;
-  if (motor !== "nativo") return { ok: false, erro: "motor_desligado" };
-  return ligarWebhookIsadora(`https://${host}`);
+  // Trazer o webhook antes da virada do motor deixaria a família sem resposta.
+  if (!(await motorNativo())) return { ok: false, erro: "motor_desligado" };
+  return comMotor(await ligarWebhookIsadora(`https://${host}`));
 }

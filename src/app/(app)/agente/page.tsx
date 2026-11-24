@@ -23,6 +23,8 @@ import {
 } from "@/modules/agente/metricas/dados";
 import { obterRegraRetomadaTela } from "@/modules/agente/regras-retomada/dados";
 import { PainelRegraRetomada } from "@/modules/agente/regras-retomada/componentes/painel-regra-retomada";
+import { Cartao } from "@/components/ui/cartao";
+import { SecaoWhatsapp } from "@/modules/configuracoes/componentes/secao-whatsapp";
 import {
   AbaConversas,
   AbaHandoffs,
@@ -215,6 +217,9 @@ export default async function PaginaAgente({
         }
       />
       <div className="flex flex-col gap-3.5 pt-5">
+        {/* Número desconectado aparece aqui para a diretoria, já com o QR code;
+            conectado e em dia, o cartão some. */}
+        {ehDiretoria ? <CartaoConexao /> : null}
         {faltouAlgo ? (
           <FaixaAlerta variante="erro" titulo="Alguma parte não carregou agora">
             Confira a conexão e recarregue a página. Se continuar, avise a
@@ -257,5 +262,13 @@ export default async function PaginaAgente({
         {painel}
       </div>
     </>
+  );
+}
+
+function CartaoConexao() {
+  return (
+    <Cartao variante="plano" className="empty:hidden">
+      <SecaoWhatsapp compacta />
+    </Cartao>
   );
 }

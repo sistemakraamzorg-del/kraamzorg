@@ -13,9 +13,15 @@ import {
 } from "../acoes/whatsapp";
 
 const INTERVALO_MS = 3_000;
+// A tela gera o código sozinha e troca por outro quando ele vence. Depois de
+// tantas rodadas sem leitura (uns 10 minutos), para e espera um toque.
+const RODADAS_AUTOMATICAS = 5;
 const VALIDADE_QR_MS = 120_000;
 
-function textoDoErro(e: Extract<EstadoWhatsapp, { ok: false }>): string {
+type Falha = Extract<EstadoWhatsapp, { ok: false }>;
+type Situacao = Extract<EstadoWhatsapp, { ok: true }>;
+
+function textoDoErro(e: Falha): string {
   switch (e.erro) {
     case "sem_permissao":
       return "Só a diretoria, com a verificação em duas etapas ativa, conecta o WhatsApp da Isadora.";
@@ -40,12 +46,21 @@ const ROTULO: Record<string, { texto: string; variante: "sucesso" | "aviso" | "n
   desconhecido: { texto: "Situação desconhecida", variante: "neutro" },
 };
 
+const parado = (s: Situacao) => s.estado === "desconectado" || s.estado === "hibernado";
+const webhookNoApp = (s: Situacao) => !!s.webhook?.doApp && s.webhook.ativo;
+const webhookFalhando = (s: Situacao) => s.webhook?.saude === "failing" || s.webhook?.saude === "disabled";
+
 /**
- * Conexão do número da Isadora (PRD 11.15): estado, QR code para parear o
- * aparelho e o webhook que traz as mensagens para o motor nativo. Tudo passa
- * pelas ações do servidor; o token da UAZAPI nunca chega aqui.
+ * Conexão do número da Isadora (PRD 11.15). Quem abre só precisa ler o QR code:
+ * a tela gera o código sozinha, troca por outro quando ele vence e, com o motor
+ * nativo ligado, aponta o webhook para este sistema assim que o número conecta.
+ * Tudo passa pelas ações do servidor; o token da UAZAPI nunca chega aqui.
+ *
+ * `compacta`: o cartão do topo da tela da Isadora. Só aparece quando há algo a
+ * fazer (número desconectado ou entregas falhando) e some em silêncio quando a
+ * UAZAPI não está configurada ou quem vê não é da diretoria.
  */
-export function SecaoWhatsapp() {
+export function SecaoWhatsapp({ compacta = false }: { compacta?: boolean }) {
   const [estado, setEstado] = useState<EstadoWhatsapp | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [falha, setFalha] = useState<string | null>(null);
@@ -55,51 +70,103 @@ export function SecaoWhatsapp() {
   const [rodada, setRodada] = useState(0);
   const [pendente, iniciar] = useTransition();
   const qrDesde = useRef<number | null>(null);
+  const rodadas = useRef(0);
+  // Depois de desconectar de propósito, a tela não gera outro código sozinha.
+  const automatico = useRef(true);
+  const webhookTentado = useRef(false);
 
-  const executar = useCallback((acao: () => Promise<EstadoWhatsapp>, sucesso?: string) => {
-    setAviso(null);
-    setFalha(null);
-    iniciar(async () => {
-      const r = await acao();
-      // Com a situação já na tela, a falha de um botão aparece embaixo dele e o
-      // estado da conexão continua visível.
-      setEstado((antes) => (!r.ok && antes?.ok ? antes : r));
-      if (!r.ok) setFalha(textoDoErro(r));
-      else if (sucesso) setAviso(sucesso);
-    });
+  /** Passos automáticos depois de cada leitura: QR quando parado, webhook quando conectado. */
+  const seguir = useCallback(async (r: EstadoWhatsapp): Promise<EstadoWhatsapp> => {
+    let atual = r;
+    if (atual.ok && parado(atual) && automatico.current) {
+      if (rodadas.current < RODADAS_AUTOMATICAS) {
+        rodadas.current += 1;
+        setQrExpirou(false);
+        setRodada((n) => n + 1);
+        atual = await conectarWhatsappAction();
+      } else {
+        setQrExpirou(true);
+      }
+    }
+    if (atual.ok && atual.estado === "conectado") {
+      rodadas.current = 0;
+      if (atual.motorNativo && !webhookNoApp(atual) && !webhookTentado.current) {
+        webhookTentado.current = true;
+        const w = await ligarWebhookAction();
+        if (w.ok) {
+          atual = w;
+          setAviso("Pronto. As mensagens deste número passam a chegar a este sistema.");
+        } else {
+          setFalha(textoDoErro(w));
+        }
+      }
+    }
+    return atual;
   }, []);
+
+  const executar = useCallback(
+    (acao: () => Promise<EstadoWhatsapp>, sucesso?: string) => {
+      setAviso(null);
+      setFalha(null);
+      iniciar(async () => {
+        const r = await seguir(await acao());
+        // Com a situação já na tela, a falha de um botão aparece embaixo dele e o
+        // estado da conexão continua visível.
+        setEstado((antes) => (!r.ok && antes?.ok ? antes : r));
+        if (!r.ok) setFalha(textoDoErro(r));
+        else if (sucesso) setAviso(sucesso);
+      });
+    },
+    [seguir],
+  );
 
   // Server action dentro de transição: fora dela o Next pode abortar a chamada.
   useEffect(() => {
-    iniciar(async () => setEstado(await situacaoWhatsappAction()));
-  }, []);
+    iniciar(async () => setEstado(await seguir(await situacaoWhatsappAction())));
+  }, [seguir]);
 
   const conectando = estado?.ok === true && estado.estado === "conectando";
 
   // Enquanto o código está na tela, a situação é relida a cada 3 segundos: o QR
   // da UAZAPI muda sozinho e a tela vira "Conectado" assim que o celular lê.
+  // Código vencido volta como "desconectado" e `seguir` pede outro.
   useEffect(() => {
     if (!conectando) {
       qrDesde.current = null;
       return;
     }
     qrDesde.current = Date.now();
-    const id = setInterval(async () => {
+    const id = setInterval(() => {
+      // Trava de segurança: a UAZAPI renova o código sozinha, mas a releitura
+      // não fica rodando para sempre numa aba esquecida.
       if (Date.now() - (qrDesde.current ?? 0) > VALIDADE_QR_MS) {
-        clearInterval(id);
-        setQrExpirou(true);
-        return;
+        rodadas.current += 1;
+        qrDesde.current = Date.now();
+        if (rodadas.current > RODADAS_AUTOMATICAS) {
+          clearInterval(id);
+          setQrExpirou(true);
+          return;
+        }
       }
-      setEstado(await situacaoWhatsappAction());
+      iniciar(async () => setEstado(await seguir(await situacaoWhatsappAction())));
     }, INTERVALO_MS);
     return () => clearInterval(id);
-  }, [conectando, rodada]);
+  }, [conectando, rodada, seguir]);
+
+  const gerarQr = () => {
+    automatico.current = true;
+    rodadas.current = 0;
+    setQrExpirou(false);
+    setRodada((n) => n + 1);
+    executar(conectarWhatsappAction);
+  };
 
   if (!estado) {
-    return <p className="text-apoio text-texto-2">Consultando a UAZAPI…</p>;
+    return compacta ? null : <p className="text-apoio text-texto-2">Consultando a UAZAPI…</p>;
   }
 
   if (!estado.ok) {
+    if (compacta && (estado.erro === "sem_permissao" || estado.erro === "nao_configurada")) return null;
     return (
       <div className="flex flex-col gap-3">
         <FaixaAlerta variante="erro" titulo="Não deu para falar com a UAZAPI">
@@ -116,14 +183,20 @@ export function SecaoWhatsapp() {
     );
   }
 
+  // No topo da Isadora, número conectado e entregas em dia não pedem nada.
+  if (compacta && estado.estado === "conectado" && !webhookFalhando(estado) && !falha && !aviso) return null;
+
   const rotulo = ROTULO[estado.estado] ?? ROTULO.desconhecido!;
   const webhook = estado.webhook;
+  const noApp = webhookNoApp(estado);
 
   return (
     <div className="flex flex-col gap-5">
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 className="font-titulo text-texto text-3">Número da Isadora</h2>
+          <h2 className="font-titulo text-texto text-3">
+            {compacta && estado.estado !== "conectado" ? "Conecte o WhatsApp da Isadora" : "Número da Isadora"}
+          </h2>
           <Selo variante={rotulo.variante}>{rotulo.texto}</Selo>
         </div>
 
@@ -133,7 +206,7 @@ export function SecaoWhatsapp() {
               {estado.numero ? <span className="font-mono">{estado.numero}</span> : "Número conectado"}
               {estado.perfil ? ` · ${estado.perfil}` : null}
             </p>
-            {confirmarSaida ? (
+            {compacta ? null : confirmarSaida ? (
               <div className="flex flex-col gap-2">
                 <p className="text-apoio text-texto-2">
                   Ao desconectar, a Isadora para de receber e de enviar mensagens por este número até alguém ler um novo QR code.
@@ -144,6 +217,7 @@ export function SecaoWhatsapp() {
                     carregando={pendente}
                     onClick={() => {
                       setConfirmarSaida(false);
+                      automatico.current = false;
                       executar(desconectarWhatsappAction, "Número desconectado.");
                     }}
                   >
@@ -186,15 +260,13 @@ export function SecaoWhatsapp() {
           <>
             <p className="text-texto-2">
               {qrExpirou
-                ? "O código expirou antes da leitura. Gere outro quando estiver com o celular na mão."
-                : "Gere o QR code e leia com o celular que tem o número da Isadora."}
+                ? "O código venceu algumas vezes sem leitura. Gere outro quando estiver com o celular na mão."
+                : pendente
+                  ? "Gerando o código…"
+                  : "Gere o QR code e leia com o celular que tem o número da Isadora."}
             </p>
             <div>
-              <Botao carregando={pendente} onClick={() => {
-                  setQrExpirou(false);
-                  setRodada((n) => n + 1);
-                  executar(conectarWhatsappAction);
-                }}>
+              <Botao carregando={pendente} onClick={gerarQr}>
                 Gerar QR code
               </Botao>
             </div>
@@ -202,45 +274,48 @@ export function SecaoWhatsapp() {
         )}
       </section>
 
-      <section className="border-linha flex flex-col gap-3 border-t pt-4">
-        <h2 className="font-titulo text-texto text-3">Mensagens para este sistema</h2>
-        {webhook?.doApp && webhook.ativo ? (
-          <>
-            <p className="text-texto">As mensagens deste número chegam a este sistema.</p>
-            {webhook.saude === "failing" || webhook.saude === "disabled" ? (
-              <FaixaAlerta variante="erro" titulo="A UAZAPI não está conseguindo entregar">
-                As últimas entregas falharam. Toque em ligar de novo; se continuar, avise a equipe técnica.
-              </FaixaAlerta>
-            ) : null}
-          </>
-        ) : (
-          <p className="text-texto-2">
-            As mensagens deste número ainda não chegam a este sistema.
-            {webhook ? (
-              <>
-                {" "}Hoje elas vão para <span className="font-mono break-all">{webhook.url}</span>.
-              </>
-            ) : null}
-          </p>
-        )}
-        <div>
-          <Botao
-            variante={webhook?.doApp && webhook.ativo ? "secundario" : "primario"}
-            carregando={pendente}
-            onClick={() => executar(ligarWebhookAction, "Pronto. As mensagens deste número passam a chegar a este sistema.")}
-          >
-            {webhook?.doApp && webhook.ativo ? "Ligar de novo" : "Receber as mensagens aqui"}
-          </Botao>
-        </div>
-        <p className="text-apoio text-texto-2">
-          A Isadora só responde as famílias depois que a equipe técnica ligar o motor dela neste sistema.
-        </p>
-      </section>
+      {compacta && !webhookFalhando(estado) ? null : (
+        <section className="border-linha flex flex-col gap-3 border-t pt-4">
+          <h2 className="font-titulo text-texto text-3">Mensagens para este sistema</h2>
+          {noApp ? (
+            <>
+              <p className="text-texto">As mensagens deste número chegam a este sistema.</p>
+              {webhookFalhando(estado) ? (
+                <FaixaAlerta variante="erro" titulo="A UAZAPI não está conseguindo entregar">
+                  As últimas entregas falharam. Toque em ligar de novo; se continuar, avise a equipe técnica.
+                </FaixaAlerta>
+              ) : null}
+            </>
+          ) : estado.motorNativo ? (
+            <p className="text-texto-2">
+              As mensagens deste número ainda não chegam a este sistema.
+              {webhook ? (
+                <>
+                  {" "}Hoje elas vão para <span className="font-mono break-all">{webhook.url}</span>.
+                </>
+              ) : null}
+            </p>
+          ) : (
+            <p className="text-texto-2">
+              As mensagens continuam indo para o atendimento atual. Elas passam a chegar aqui sozinhas quando a equipe técnica ligar o motor da Isadora neste sistema.
+            </p>
+          )}
+          {estado.motorNativo && (!noApp || webhookFalhando(estado)) ? (
+            <div>
+              <Botao
+                variante={noApp ? "secundario" : "primario"}
+                carregando={pendente}
+                onClick={() => executar(ligarWebhookAction, "Pronto. As mensagens deste número passam a chegar a este sistema.")}
+              >
+                {noApp ? "Ligar de novo" : "Receber as mensagens aqui"}
+              </Botao>
+            </div>
+          ) : null}
+        </section>
+      )}
 
       {falha ? <FaixaAlerta variante="erro" titulo="Nada foi alterado">{falha}</FaixaAlerta> : null}
-      {aviso ? (
-        <FaixaAlerta variante="sucesso" titulo={aviso} />
-      ) : null}
+      {aviso ? <FaixaAlerta variante="sucesso" titulo={aviso} /> : null}
     </div>
   );
 }
