@@ -268,7 +268,15 @@ begin
       into v_texto from public.mensagem_modelo m where m.chave = v_t.payload ->> 'mensagemChave';
     insert into public.mensagem (conversa_id, direcao, enviado_por, tipo, conteudo)
     values (v_conversa, 'saida', 'sistema', 'texto', privado.mascarar_documentos(coalesce(v_texto, '')));
-    update public.conversa c set ultima_saida_em = pg_catalog.now() where c.id = v_conversa;
+    -- o eco desta mensagem é ignorado pelo webhook (track_source do app), então a
+    -- pausa que a mensagem digitada pela equipe daria vem daqui: a Isadora não
+    -- responde por cima do link que o sistema acabou de mandar
+    update public.conversa c
+       set ultima_saida_em = pg_catalog.now(),
+           agente_pausado_ate = greatest(c.agente_pausado_ate, pg_catalog.now() + pg_catalog.make_interval(
+             secs => (privado.agente_parametro_numero('agente_pausa_humano_horas') * 3600)::double precision)),
+           agente_pausa_motivo = coalesce(c.agente_pausa_motivo, 'envio_do_sistema')
+     where c.id = v_conversa;
   end if;
 
   update public.automacao_execucao e set agendada_para = pg_catalog.clock_timestamp() where e.id = v_e.id;
@@ -362,7 +370,13 @@ begin
   -- a imagem nunca fica no banco: a conversa guarda só a legenda
   insert into public.mensagem (conversa_id, direcao, enviado_por, tipo, conteudo, criado_por)
   values (v_conversa, 'saida', 'humano', 'imagem', privado.mascarar_documentos(coalesce(v_legenda, '')), v_uid);
-  update public.conversa c set ultima_saida_em = pg_catalog.now() where c.id = v_conversa;
+  -- mesma pausa da mensagem digitada pela equipe (o eco do app é ignorado)
+  update public.conversa c
+     set ultima_saida_em = pg_catalog.now(),
+         agente_pausado_ate = greatest(c.agente_pausado_ate, pg_catalog.now() + pg_catalog.make_interval(
+           secs => (privado.agente_parametro_numero('agente_pausa_humano_horas') * 3600)::double precision)),
+         agente_pausa_motivo = coalesce(c.agente_pausa_motivo, 'envio_do_sistema')
+   where c.id = v_conversa;
   perform privado.venda_log('arte_boas_vindas_enviada', 'familia', p_familia_id::text, null, '{}'::jsonb);
   return pg_catalog.jsonb_build_object('ok', true);
 end;

@@ -30,7 +30,8 @@ O envio também exige a conversa iniciada pela família no número da Kraamzorg 
 - O cartão nunca sai sozinho no registro do nascimento: a coordenação confere nome e foto e toca para enviar. Uma intercorrência ou perda logo depois do parto não pode receber comemoração.
 - O envio é disparado pelo app, sem pg_net: `AUTOMACAO_INTERNO_TOKEN` não está na Vercel.
 - Uma tentativa automática por tarefa. Gerar o link do formulário de novo para a mesma tarefa cai no wa.me.
-- O eco da mensagem enviada (`track_source: kraamzorg-app`) é ignorado pelo webhook da Isadora (`eh_eco`), então não pausa a Isadora nem grava duas vezes.
+- O eco da mensagem enviada (`track_source: kraamzorg-app`) é ignorado pelo webhook da Isadora (`eh_eco`): não grava duas vezes. Por isso o registro do envio aplica a mesma pausa da mensagem digitada pela equipe (`agente_pausa_humano_horas`, motivo `envio_do_sistema`), e a Isadora não responde por cima do link.
+- Divergência com o PRD 4.1: a "Condição de produção do agente" ainda restringe a `uazapi` a homologação e avisos internos até a API oficial. A D-31 não tirou essa linha e a D-35 também não tira. Em produção, os envios da D-35 dependem da mesma decisão do Gabriel sobre essa condição.
 
 ## O que ficou de fora
 
@@ -49,7 +50,7 @@ pnpm vitest run src/modules/mensageria/envio-automatico.test.ts src/lib/messagin
 supabase test db
 ```
 
-Sem Docker, no Mac: `PG_BIN=/opt/homebrew/opt/postgresql@17/bin PG_USER_OS=$(whoami) LC_ALL=C supabase/sem-docker/scripts/iniciar.sh` e `resetar.sh`. O `pg_prove` não está instalado nesta máquina; as funções novas foram conferidas à mão numa transação desfeita no fim. A conferência cobriu: texto com `@@LINK@@`, a segunda chamada como `ja_tentado`, o registro como `sistema` com a tarefa concluída, o link sem contrato assinado recusado, o freio puxado antes do envio abortando e `authenticated` sem permissão.
+Sem Docker, no Mac: `PG_BIN=/opt/homebrew/opt/postgresql@17/bin PG_USER_OS=$(whoami) LC_ALL=C supabase/sem-docker/scripts/iniciar.sh` e `resetar.sh`. O `pg_prove` não está instalado nesta máquina, então `supabase test db` (invariantes 1 a 3) e `pnpm e2e:offline` (invariante 4) **não rodaram**; as funções novas foram conferidas à mão numa transação desfeita no fim. A conferência cobriu: texto com `@@LINK@@`, a segunda chamada como `ja_tentado`, o registro como `sistema` com a tarefa concluída, o link sem contrato assinado recusado, o freio puxado antes do envio abortando e `authenticated` sem permissão. As funções do cartão foram conferidas como diretoria com AAL2: com a legenda em rascunho a resposta é `texto_nao_aprovado`; depois de aprovada, grava a mensagem `imagem` com autor e pausa a Isadora.
 
 Roteiro manual na homologação, depois da 0095 e com os textos aprovados:
 

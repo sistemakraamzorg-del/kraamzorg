@@ -4,6 +4,7 @@ import { z } from "zod";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { criarClienteServidor } from "@/lib/db/cliente-servidor";
 import { modoDados } from "@/lib/dados/modo";
+import { ErroRepositorio } from "@/lib/dados/erros";
 import { rpcPendente } from "@/lib/dados/supabase/comum";
 import { criarMensageiro } from "@/lib/messaging";
 
@@ -104,7 +105,13 @@ export async function acaoEnviarArte(
       p_familia_id: familiaId,
     }).catch(() => null);
     return { ok: true };
-  } catch {
+  } catch (erro) {
+    if (erro instanceof ErroRepositorio && erro.codigo === "sem_permissao") {
+      return {
+        ok: false,
+        erro: "O envio pelo WhatsApp é do comercial, da coordenação e da diretoria, com o código do aplicativo de verificação. Use Compartilhar.",
+      };
+    }
     return { ok: false, erro: FRASE_PADRAO };
   }
 }

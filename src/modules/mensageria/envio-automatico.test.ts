@@ -66,7 +66,7 @@ describe("enviarTarefaAutomatica", () => {
       mensageiro: () => m,
     });
     expect(r).toEqual({ enviado: true });
-    expect(m.pedidos[0].texto).toBe("Ana, seus dados aqui: https://app/formulario/abc");
+    expect(m.pedidos[0]?.texto).toBe("Ana, seus dados aqui: https://app/formulario/abc");
     expect(p.registros).toEqual([["exec-1", true, null]]);
   });
 
