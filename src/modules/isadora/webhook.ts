@@ -197,7 +197,11 @@ export async function tratarMensagemUazapi(
   }
 
   const dados = extrairDadosMensagem(c) as any;
-  if (dados.eh_grupo === true) return ignorado("grupo");
+  if (dados.eh_grupo === true) {
+    // Só o ID do grupo (nunca o texto): é como se descobre o JID para grupo_whatsapp_por_destino.
+    dep.log("webhook_grupo_ignorado", { grupo_jid: dados.jid || null });
+    return ignorado("grupo");
+  }
 
   // Mensagem da própria Kraamzorg (`fromMe`).
   if (dados.from_me === true) {
