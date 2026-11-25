@@ -61,7 +61,8 @@ describe("config do motor", () => {
     const n8n = criarBancoFalso(eventos, {}, { config_motor: () => ({ ok: true, motor: "n8n" }) });
     expect(await motorDoBanco(n8n.banco)).toBe("n8n");
     const erro = criarBancoFalso(eventos, {}, { config_motor: () => ({ ok: false, erro: "x" }) });
-    expect(await motorDoBanco(erro.banco)).toBe("n8n");
+    // Erro do banco não vira "n8n" calado: lança, e o webhook responde 503.
+    await expect(motorDoBanco(erro.banco)).rejects.toThrow("config_motor");
     const lido = criarBancoFalso(eventos, {}, { config_motor: () => DO_BANCO });
     expect((await lerConfigMotor(lido.banco)).motor).toBe("nativo");
   });

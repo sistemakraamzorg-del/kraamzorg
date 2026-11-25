@@ -105,6 +105,12 @@ export class ErroConfigMotor extends Error {
   }
 }
 
+/** Motivo de uma falha ao montar a config, para o log: nomes de campos ou o tipo do erro, nunca dados. */
+export function motivoDaConfig(erro: unknown): string {
+  if (erro instanceof ErroConfigMotor) return erro.message;
+  return erro instanceof Error ? erro.name : "erro";
+}
+
 export function lerConfigDoResultado(bruto: unknown): ConfigMotor {
   const lido = esquema.safeParse(bruto);
   if (!lido.success) {
@@ -162,5 +168,8 @@ export async function lerConfigMotor(banco: BancoAgente): Promise<ConfigMotor> {
 /** Só o motor escolhido: o webhook precisa dele antes de registrar qualquer coisa. */
 export async function motorDoBanco(banco: BancoAgente): Promise<"n8n" | "nativo"> {
   const bruto = (await banco.chamar<{ ok?: boolean; motor?: string }>("config_motor", [])) ?? {};
-  return bruto.ok === true && bruto.motor === "nativo" ? "nativo" : "n8n";
+  // Erro do banco (`ok: false`) não é "motor n8n": lança, e o webhook responde 503
+  // (a UAZAPI reenvia) em vez de ignorar a mensagem em silêncio.
+  if (bruto.ok !== true) throw new Error("config_motor");
+  return bruto.motor === "nativo" ? "nativo" : "n8n";
 }

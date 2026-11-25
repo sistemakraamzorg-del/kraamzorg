@@ -5,7 +5,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { after } from "next/server";
 import { bancoAgente, bancoAgenteConfigurado } from "./banco";
 import { criarDepMotor, logDoMotor } from "./ambiente";
-import { motorDoBanco } from "./config";
+import { motivoDaConfig, motorDoBanco } from "./config";
 import type { BancoAgente } from "./contratos";
 import { chamarNo } from "./no";
 import { processarConversa } from "./pipeline";
@@ -110,10 +110,10 @@ async function processarDepoisDaResposta(
   let depMotor: DepMotor;
   try {
     depMotor = await dep.montarDep(banco);
-  } catch {
+  } catch (erro) {
     // Config do motor ausente ou inválida: a mensagem já está gravada e a
     // varredura a retoma quando a config voltar.
-    dep.log("config_motor_indisponivel", { conversa_id: conversaId });
+    dep.log("config_motor_indisponivel", { nivel: "erro", conversa_id: conversaId, erro: motivoDaConfig(erro) });
     return;
   }
   let audioFalhou = false;
@@ -147,7 +147,12 @@ export async function tratarMensagemUazapi(
     dep.log("webhook_sem_instancia");
     return { status: 503, corpo: { ok: false, erro: "instancia_nao_configurada" } };
   }
-  if (![c.instanceName, c.instance].includes(instancia)) return ignorado("instancia");
+  if (![c.instanceName, c.instance].includes(instancia)) {
+    // Nome da instância diferente de UAZAPI_INSTANCIA: sem este log, a mensagem some
+    // em silêncio e parece que nada chegou.
+    dep.log("webhook_outra_instancia", { nivel: "erro" });
+    return ignorado("instancia");
+  }
 
   if (!dep.bancoConfigurado()) {
     dep.log("webhook_sem_banco");
@@ -162,7 +167,10 @@ export async function tratarMensagemUazapi(
     dep.log("webhook_banco_indisponivel");
     return { status: 503, corpo: { ok: false, erro: "banco_indisponivel" } };
   }
-  if (motor !== "nativo") return ignorado("motor_n8n");
+  if (motor !== "nativo") {
+    dep.log("webhook_motor_n8n");
+    return ignorado("motor_n8n");
+  }
 
   const dados = extrairDadosMensagem(c) as any;
   if (dados.eh_grupo === true) return ignorado("grupo");

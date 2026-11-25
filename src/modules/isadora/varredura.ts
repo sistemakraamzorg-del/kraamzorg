@@ -1,4 +1,5 @@
 import "server-only";
+import { motivoDaConfig } from "./config";
 import { bancoAgente, bancoAgenteConfigurado } from "./banco";
 import { criarDepMotor, logDoMotor } from "./ambiente";
 import type { BancoAgente } from "./contratos";
@@ -66,8 +67,9 @@ export async function executarVarredura(
   let depMotor: DepMotor;
   try {
     depMotor = await dep.montarDep(banco);
-  } catch {
-    dep.log("varredura_config_indisponivel");
+  } catch (erro) {
+    // A mensagem de ErroConfigMotor só lista nomes de campos, nunca valores.
+    dep.log("varredura_config_indisponivel", { nivel: "erro", erro: motivoDaConfig(erro) });
     return { motor: "n8n", encontradas: 0, processadas: 0, puladas: 0, motivo: "config_indisponivel" };
   }
   if (depMotor.config.motor !== "nativo") {
