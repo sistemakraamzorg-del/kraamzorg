@@ -8,7 +8,7 @@ import { normalizar } from "./orquestrador";
  * fatos. Existe para o copiloto rodar e ser testado em desenvolvimento sem
  * chave nem custo (KZ_DADOS=demonstracao) e para os testes de aceite provarem
  * o caminho inteiro (catálogo, permissões, fatos, registro). Em produção e
- * homologação quem responde é o modelo da OpenAI (modelo-openai.ts), ou nada,
+ * homologação quem responde é o Claude (modelo-claude.ts), ou nada,
  * se a chave não estiver configurada.
  */
 const MESES = [

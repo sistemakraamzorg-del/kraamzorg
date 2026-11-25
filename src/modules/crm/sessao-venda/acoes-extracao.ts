@@ -15,7 +15,7 @@ import type {
   ResultadoConfirmar,
   ResultadoDecidir,
 } from "./estado-acoes";
-import { configuracaoExtracaoIa, extrairDadosIa } from "./ia";
+import { extracaoIaLigada, extrairDadosIa } from "./ia";
 import { fraseErroSessao } from "./mensagens";
 
 // Só funções assíncronas saem daqui ("use server"); estado e tipos em
@@ -75,7 +75,7 @@ export async function acaoBuscarDadosNaTranscricao(
     if (!quadro.ativa) {
       return { ok: false, erro: fraseErroSessao(erroDesligada(), "buscar") };
     }
-    if (!configuracaoExtracaoIa()) {
+    if (!extracaoIaLigada()) {
       return {
         ok: false,
         erro: "Falta configurar a IA neste ambiente. Avise a equipe técnica. A transcrição continua guardada e você pode preencher os campos à mão.",

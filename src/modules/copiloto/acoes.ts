@@ -7,7 +7,7 @@ import { modoDados } from "@/lib/dados/modo";
 import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import type { EstadoCopiloto } from "./estado-acoes";
 import { criarModeloDemonstracao } from "./modelo-demonstracao";
-import { modeloCopilotoDoAmbiente } from "./modelo-openai";
+import { modeloCopilotoDoAmbiente } from "./modelo-claude";
 import {
   MENSAGENS,
   perguntarAoCopiloto,
@@ -15,7 +15,7 @@ import {
 } from "./orquestrador";
 
 /**
- * Modelo que responde: o da OpenAI quando há chave e modelo no servidor; em
+ * Modelo que responde: o Claude quando há a chave no servidor; em
  * desenvolvimento com dados de demonstração e sem chave, o dublê por regras
  * (sem custo, sem rede); em qualquer outro caso, nenhum (copiloto desligado).
  */

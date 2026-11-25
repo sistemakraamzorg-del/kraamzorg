@@ -11,7 +11,7 @@ import { CATALOGO, ehFerramenta } from "./catalogo";
 /**
  * O caminho de uma pergunta ao copiloto (P48), sem depender de rede nem de
  * modelo de verdade: quem escolhe a função e escreve a frase é um
- * `ModeloCopiloto` injetado (o da OpenAI em produção, um dublê nos testes).
+ * `ModeloCopiloto` injetado (o Claude em produção, um dublê nos testes).
  *
  * Ordem, e cada passo que falha para aqui e deixa a pergunta registrada:
  *   1. pergunta vazia ou longa demais;

@@ -77,8 +77,7 @@ function daquiDias(dias: number): string {
 beforeEach(async () => {
   process.env.KZ_DADOS = "demonstracao";
   process.env.NEXT_PUBLIC_APP_ENV = "desenvolvimento";
-  delete process.env.OPENAI_API_KEY;
-  delete process.env.OPENAI_MODELO_RESUMO;
+  delete process.env.ANTHROPIC_API_KEY;
   reiniciarLoja();
   reiniciarLojaVenda();
   redirecionar.mockReset();

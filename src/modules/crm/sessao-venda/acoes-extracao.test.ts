@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+
+import { respostaClaude } from "@/lib/integracoes/claude-teste";
 vi.mock("next/headers", () => ({
   headers: async () => new Headers(),
   cookies: async () => {
@@ -84,12 +86,7 @@ const consultaMarcada = () =>
 function iaDevolve(sugestoes: unknown[]) {
   const fetchFalso = vi.fn(
     async () =>
-      new Response(
-        JSON.stringify({
-          choices: [{ message: { content: JSON.stringify({ sugestoes }) } }],
-        }),
-        { status: 200 },
-      ),
+      respostaClaude(JSON.stringify({ sugestoes })),
   );
   vi.stubGlobal("fetch", fetchFalso);
   return fetchFalso;
@@ -98,8 +95,7 @@ function iaDevolve(sugestoes: unknown[]) {
 beforeEach(async () => {
   process.env.KZ_DADOS = "demonstracao";
   process.env.NEXT_PUBLIC_APP_ENV = "desenvolvimento";
-  delete process.env.OPENAI_API_KEY;
-  delete process.env.OPENAI_MODELO_EXTRACAO;
+  delete process.env.ANTHROPIC_API_KEY;
   reiniciarLoja();
   reiniciarLojaVenda();
   reiniciarLojaOperacao();
@@ -115,8 +111,7 @@ afterEach(() => {
 describe("acaoBuscarDadosNaTranscricao", () => {
   it("com o parâmetro desligado, nada sai para a IA, nem com a chave presente", async () => {
     ligar(false); // a demonstração nasce com ele ligado (parametros.json)
-    process.env.OPENAI_API_KEY = "chave-falsa-de-teste";
-    process.env.OPENAI_MODELO_EXTRACAO = "modelo-teste";
+    process.env.ANTHROPIC_API_KEY = "chave-falsa-de-teste";
     const fetchFalso = iaDevolve([]);
     const resultado = await acaoBuscarDadosNaTranscricao({
       sessaoVendaId: GRAVACAO_GRUTA.sessaoId,
@@ -143,8 +138,7 @@ describe("acaoBuscarDadosNaTranscricao", () => {
 
   it("quem não conduziu a sessão não dispara a busca", async () => {
     ligar(true);
-    process.env.OPENAI_API_KEY = "chave-falsa-de-teste";
-    process.env.OPENAI_MODELO_EXTRACAO = "modelo-teste";
+    process.env.ANTHROPIC_API_KEY = "chave-falsa-de-teste";
     const fetchFalso = iaDevolve([]);
     await entrar("Perfil Teste Comercial");
     const resultado = await acaoBuscarDadosNaTranscricao({
@@ -156,8 +150,7 @@ describe("acaoBuscarDadosNaTranscricao", () => {
 
   it("ligada e configurada: o que a IA acha vira sugestão pendente, e a ficha não muda", async () => {
     ligar(true);
-    process.env.OPENAI_API_KEY = "chave-falsa-de-teste";
-    process.env.OPENAI_MODELO_EXTRACAO = "modelo-teste";
+    process.env.ANTHROPIC_API_KEY = "chave-falsa-de-teste";
     const consulta = consultaMarcada();
     const fichaAntes = structuredClone(consulta.ficha);
     const fetchFalso = iaDevolve([
@@ -194,8 +187,7 @@ describe("acaoBuscarDadosNaTranscricao", () => {
 
   it("falha da IA não apaga as sugestões que já existiam", async () => {
     ligar(true);
-    process.env.OPENAI_API_KEY = "chave-falsa-de-teste";
-    process.env.OPENAI_MODELO_EXTRACAO = "modelo-teste";
+    process.env.ANTHROPIC_API_KEY = "chave-falsa-de-teste";
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => new Response("erro", { status: 500 })),

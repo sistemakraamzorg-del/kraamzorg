@@ -17,7 +17,7 @@ import type {
   OrigemExtracao,
   QuadroExtracao,
 } from "@/lib/dados/tipos-transcricao";
-import { configuracaoExtracaoIa, resumoIaLigado } from "./ia";
+import { extracaoIaLigada, resumoIaLigado } from "./ia";
 
 /**
  * Dados das telas de sessão de venda (P29). Tudo passa pelo
@@ -174,7 +174,7 @@ export interface ExtracaoTela {
 export async function lerExtracaoTela(
   alvo: OrigemExtracao | { familiaId: string },
 ): Promise<ExtracaoTela> {
-  const iaConfigurada = configuracaoExtracaoIa() !== null;
+  const iaConfigurada = extracaoIaLigada();
   try {
     const { transcricao } = await obterRepositorios();
     return { quadro: await transcricao.sugestoes(alvo), iaConfigurada };
