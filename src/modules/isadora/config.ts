@@ -105,9 +105,12 @@ export class ErroConfigMotor extends Error {
   }
 }
 
-/** Motivo de uma falha ao montar a config, para o log: nomes de campos ou o tipo do erro, nunca dados. */
+/** Motivo de uma falha ao montar a config, para o log: nomes de campos, código do banco ou o tipo do erro, nunca dados. */
 export function motivoDaConfig(erro: unknown): string {
-  if (erro instanceof ErroConfigMotor) return erro.message;
+  // As duas mensagens só têm nomes de campo ou de função e o código do erro.
+  if (erro instanceof ErroConfigMotor || (erro instanceof Error && erro.name === "ErroBancoAgente")) {
+    return erro.message;
+  }
   return erro instanceof Error ? erro.name : "erro";
 }
 
