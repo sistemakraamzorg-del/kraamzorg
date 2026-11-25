@@ -61,6 +61,30 @@ export const depDoWebhook: DepWebhook = {
   log: logDoMotor,
 };
 
+// ponytail: trechos fixos das mensagens automáticas do WhatsApp Business (saudação e
+// ausência configuradas no celular da Kraamzorg). Elas saem do próprio número sem passar
+// pela API, então chegam como `fromMe` sem eco e pausariam a Isadora como se a equipe
+// tivesse digitado. Se a Kraamzorg mudar o texto da saudação, atualizar aqui (ou mover
+// para `parametro` numa migration, se mudar com frequência).
+const TRECHOS_AUTOMATICOS_WHATSAPP = [
+  "programar o pos-parto e tao importante quanto programar o parto",
+  "responderemos assim que possivel",
+];
+
+function normalizar(texto: unknown): string {
+  return String(texto ?? "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+
+/** Saudação ou ausência automática do WhatsApp Business: não é a equipe digitando. */
+export function ehMensagemAutomaticaDoWhatsApp(texto: unknown): boolean {
+  const t = normalizar(texto);
+  return t !== "" && TRECHOS_AUTOMATICOS_WHATSAPP.some((trecho) => t.includes(trecho));
+}
+
 function ignorado(motivo: string): RespostaDoWebhook {
   return { status: 200, corpo: { ok: true, ignorado: motivo } };
 }
@@ -178,6 +202,8 @@ export async function tratarMensagemUazapi(
   // Mensagem da própria Kraamzorg (`fromMe`).
   if (dados.from_me === true) {
     if (dados.eh_eco === true) return ignorado("eco");
+    // A saudação automática do WhatsApp Business não pausa a Isadora.
+    if (ehMensagemAutomaticaDoWhatsApp(dados.texto)) return ignorado("automatica_whatsapp");
     // Alguém da equipe digitou no celular: registra, pausa a Isadora, guarda na memória.
     const registro = await registrar(banco, dados, "saida", "humano");
     if (!registro) {

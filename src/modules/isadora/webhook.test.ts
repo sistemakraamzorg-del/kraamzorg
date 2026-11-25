@@ -104,6 +104,21 @@ describe("tratarMensagemUazapi", () => {
     }
   });
 
+  it("saudação automática do WhatsApp Business (fromMe sem eco) é ignorada e não pausa a Isadora", async () => {
+    const c = montar();
+    const saudacao =
+      "Bem-vindo a Kraamzorg Brasil. Programar o pós-parto é tão importante quanto programar o parto!\n" +
+      "Responderemos assim que possível, enquanto isso te convidamos a explorar nosso site com informações completas.\n" +
+      "kraamzorgbrasil.com.br";
+    const r = await tratarMensagemUazapi(corpo({ fromMe: true, texto: saudacao }), c.webhook);
+    expect(r.corpo).toMatchObject({ ignorado: "automatica_whatsapp" });
+    expect(chamadasDe(c.chamadas, "registrar_mensagem")).toHaveLength(0);
+    expect(chamadasDe(c.chamadas, "pausar")).toHaveLength(0);
+    // Da família, o mesmo texto não é ignorado (o filtro só vale para mensagem nossa).
+    const f = montar();
+    expect((await tratarMensagemUazapi(corpo({ texto: saudacao }), f.webhook)).corpo).toMatchObject({ registrada: true });
+  });
+
   it("mensagem que a equipe digitou no celular: registra, pausa a Isadora e guarda na memória", async () => {
     const c = montar();
     const r = await tratarMensagemUazapi(corpo({ fromMe: true, texto: "Oi, aqui é a Edilaine" }), c.webhook);
