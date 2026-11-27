@@ -46,6 +46,16 @@ describe("[R9] áudio pelo Whisper da Cloudflare", () => {
     expect(await whatsapp.transcreverAudio("msg-1")).toEqual({ texto: null });
   });
 
+  it("transcrição simulada (homologação) não passa pelo Whisper", async () => {
+    const fetchImpl = vi.fn(async () => resposta({ transcription: "simulada" })) as unknown as typeof fetch;
+    const whatsapp = envioWhatsApp({
+      transcricao: { ...UAZAPI, simulado: true, token: null, fetchImpl },
+      whisper: { contaId: "a".repeat(32), token: "cf", fetchImpl },
+    });
+    expect(await whatsapp.transcreverAudio("msg-1")).toEqual({ texto: "simulada" });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   it("sem a Cloudflare configurada, usa a transcrição da UAZAPI como antes", async () => {
     const fetchImpl = vi.fn(async () => resposta({ transcription: "texto da uazapi" })) as unknown as typeof fetch;
     const whatsapp = envioWhatsApp({ transcricao: { ...UAZAPI, fetchImpl }, whisper: null });

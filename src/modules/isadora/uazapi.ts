@@ -174,7 +174,8 @@ export function envioWhatsApp(
     async transcreverAudio(messageId) {
       // [R9, D-36] Com a Cloudflare configurada, o Whisper dela transcreve; sem
       // ela, a transcrição da própria UAZAPI, como antes.
-      const cf = whisper();
+      // A captura de homologação não devolve o arquivo: aí vale a transcrição simulada.
+      const cf = transcricao()?.simulado ? null : whisper();
       if (cf) {
         const midia = await this.baixarMidia(messageId, { mp3: true });
         if (!midia) return { texto: null };
