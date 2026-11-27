@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any --
    Dublês de teste: o banco, a UAZAPI e o modelo falam em objetos de forma livre. */
 import type { ConfigMotor } from "../config";
-import type { BancoAgente, EntradaAgenda, FuncaoAgente, RespostaAgenda } from "../contratos";
+import type { BancoAgente, EntradaAgenda, FuncaoAgente, MidiaBaixada, RespostaAgenda } from "../contratos";
 import { ESQUEMA_CLASSIFICAR_MENSAGEM, ESQUEMA_CLASSIFICAR_PEDIDO, ESQUEMA_REESCRITA } from "../esquemas";
 import type {
   DepMotor,
@@ -46,6 +46,8 @@ export const CONFIG: ConfigMotor = {
     historicoClassificador: 12,
     esforco: "medium",
     esforcoClassificador: "low",
+    imagensMax: 0,
+    imagemMaxBytes: 0,
   },
   textos: {
     resumoIaForaDoAr: "IA fora do ar, responder a família",
@@ -256,7 +258,7 @@ export function criarBancoFalso(
 
 export function criarWhatsappFalso(
   eventos: string[],
-  opcoes: { falhar?: boolean; falharApos?: number; transcricao?: string | null } = {},
+  opcoes: { falhar?: boolean; falharApos?: number; transcricao?: string | null; midia?: MidiaBaixada | null } = {},
 ) {
   // falharApos: quantos envios saem antes de a UAZAPI começar a falhar
   const falha = () => opcoes.falhar === true || (opcoes.falharApos !== undefined && enviados.length > opcoes.falharApos);
@@ -275,6 +277,10 @@ export function criarWhatsappFalso(
     async transcreverAudio() {
       eventos.push("whatsapp:transcrever");
       return { texto: opcoes.transcricao ?? null };
+    },
+    async baixarMidia() {
+      eventos.push("whatsapp:baixar");
+      return opcoes.midia ?? null;
     },
   };
   return { whatsapp, enviados };
@@ -341,7 +347,7 @@ export interface OpcoesDoCenario {
   banco?: OpcoesDoBanco;
   bancoFuncoes?: Partial<Record<FuncaoAgente, Funcao>>;
   ia?: RoteiroDaIa;
-  whatsapp?: { falhar?: boolean; falharApos?: number; transcricao?: string | null };
+  whatsapp?: { falhar?: boolean; falharApos?: number; transcricao?: string | null; midia?: MidiaBaixada | null };
   agenda?: (entrada: EntradaAgenda) => Promise<RespostaAgenda>;
   config?: Partial<ConfigMotor>;
 }

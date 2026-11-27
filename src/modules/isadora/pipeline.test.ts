@@ -167,6 +167,34 @@ describe("mídia", () => {
     expect(c.conversas[0]?.entrada).toContain("uma foto");
     expect(c.conversas[0]?.entrada).toContain("Segue o exame");
   });
+
+  it("[R9] com o parâmetro ligado, a foto vai ao modelo como contexto; acima do limite, fica de fora", async () => {
+    const modelo = { ...CONFIG.modelo, imagensMax: 2, imagemMaxBytes: 1000 };
+    const c = criarCenario({
+      banco: { lote: [mensagem("É esse plano?", { tipo: "imagem" })] },
+      whatsapp: { midia: { base64: "/9j/AA", mimetype: "image/jpeg" } },
+      config: { modelo },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(c.conversas[0]?.imagens).toEqual([{ base64: "/9j/AA", mimetype: "image/jpeg" }]);
+
+    const grande = criarCenario({
+      banco: { lote: [mensagem("É esse plano?", { tipo: "imagem" })] },
+      whatsapp: { midia: { base64: "A".repeat(4000), mimetype: "image/jpeg" } },
+      config: { modelo },
+    });
+    await processarConversa(grande.dep, ENTRADA);
+    expect(grande.conversas[0]?.imagens).toEqual([]);
+  });
+
+  it("[R9] sem o parâmetro, nenhuma foto é baixada", async () => {
+    const c = criarCenario({
+      banco: { lote: [mensagem("É esse plano?", { tipo: "imagem" })] },
+      whatsapp: { midia: { base64: "/9j/AA", mimetype: "image/jpeg" } },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(c.eventos).not.toContain("whatsapp:baixar");
+  });
 });
 
 describe("agrupamento e trava de execução", () => {

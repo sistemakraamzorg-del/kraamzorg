@@ -1,5 +1,6 @@
 import "server-only";
-import type { EnvioWhatsApp, ResultadoEnvio } from "./contratos";
+import type { EnvioWhatsApp, MidiaBaixada, ResultadoEnvio } from "./contratos";
+import { configWhisperDoAmbiente, transcreverComWhisper, type ConfigWhisper } from "./transcricao-cloudflare";
 
 /**
  * [v4.9] Envio e leitura pela UAZAPI, só no servidor (PRD D-31, D-33, 11.15).
@@ -8,7 +9,9 @@ import type { EnvioWhatsApp, ResultadoEnvio } from "./contratos";
  *   `track_source` próprio (`kraamzorg-isadora`), que `extrair-dados.js` reconhece
  *   como eco do próprio envio;
  * - `/send/media` para a apresentação em PDF;
- * - `/message/download` com `transcribe` para o áudio recebido.
+ * - `/message/download` com `transcribe` para o áudio recebido; [R9] com
+ *   `return_base64` para baixar a imagem (contexto da Isadora) e o áudio que o
+ *   Whisper da Cloudflare transcreve.
  *
  * UAZAPI_BASE_URL e UAZAPI_TOKEN só existem no servidor. Em homologação, com
  * UAZAPI_ENVIO_SIMULADO ligado, o envio vai para a rota de captura do app
@@ -71,6 +74,8 @@ interface RespostaUazapi {
   transcription?: string;
   transcricao?: string;
   text?: string;
+  base64Data?: string;
+  mimetype?: string;
 }
 
 async function postar(
@@ -114,8 +119,11 @@ export function envioWhatsApp(
   sobrescrita?: Partial<{
     envio: ConfigUazapiIsadora | null;
     transcricao: ConfigUazapiIsadora | null;
+    whisper: ConfigWhisper | null;
   }>,
 ): EnvioWhatsApp {
+  const whisper = () =>
+    sobrescrita && "whisper" in sobrescrita ? (sobrescrita.whisper ?? null) : configWhisperDoAmbiente();
   const envio = () =>
     sobrescrita && "envio" in sobrescrita
       ? (sobrescrita.envio ?? null)
@@ -150,7 +158,28 @@ export function envioWhatsApp(
       );
     },
 
+    async baixarMidia(messageId, opcoes) {
+      const r = await postar(transcricao(), "/message/download", {
+        id: messageId,
+        return_base64: true,
+        generate_mp3: opcoes?.mp3 === true,
+        transcribe: false,
+      });
+      if (!r.ok) return null;
+      const base64 = typeof r.corpo.base64Data === "string" ? r.corpo.base64Data.replace(/^data:[^,]*,/, "") : "";
+      const tipo = typeof r.corpo.mimetype === "string" ? r.corpo.mimetype.split(";")[0]!.trim().toLowerCase() : "";
+      return base64 && tipo ? ({ base64, mimetype: tipo } satisfies MidiaBaixada) : null;
+    },
+
     async transcreverAudio(messageId) {
+      // [R9, D-36] Com a Cloudflare configurada, o Whisper dela transcreve; sem
+      // ela, a transcrição da própria UAZAPI, como antes.
+      const cf = whisper();
+      if (cf) {
+        const midia = await this.baixarMidia(messageId, { mp3: true });
+        if (!midia) return { texto: null };
+        return { texto: await transcreverComWhisper(midia.base64, cf) };
+      }
       const r = await postar(transcricao(), "/message/download", {
         id: messageId,
         transcribe: true,

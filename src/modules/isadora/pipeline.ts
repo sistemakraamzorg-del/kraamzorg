@@ -48,7 +48,7 @@ import {
   validarRespostaDoAgente,
 } from "./regras";
 import type { ResultadoEnvio } from "./contratos";
-import type { DepMotor, ResultadoEstruturado, TurnoDoHistorico } from "./tipos";
+import type { DepMotor, ImagemAceita, ResultadoEstruturado, TurnoDoHistorico } from "./tipos";
 
 /**
  * [v4.9] Uma execução da Isadora para uma conversa (PRD 11.15, 19.4), na MESMA
@@ -151,6 +151,33 @@ export interface ResultadoDoProcessamento {
 }
 
 const MIDIAS = ["imagem", "video", "documento"];
+const IMAGENS_ACEITAS: readonly ImagemAceita[] = ["image/jpeg", "image/png", "image/gif", "image/webp"];
+
+/**
+ * [R9, D-36] Fotos desta entrada, baixadas da UAZAPI para a Isadora ler como
+ * contexto. Só na memória do servidor: nunca vão ao banco nem ao log. Falha,
+ * tipo fora da lista ou tamanho acima do parâmetro: a foto fica de fora e a
+ * conversa segue como antes (a equipe já foi avisada pelo `midia_recebida`).
+ */
+async function baixarImagens(
+  dep: DepMotor,
+  mensagens: NonNullable<ReivindicacaoDoBanco["mensagens"]>,
+): Promise<{ base64: string; mimetype: ImagemAceita }[]> {
+  const { imagensMax, imagemMaxBytes } = dep.config.modelo;
+  if (imagensMax <= 0 || imagemMaxBytes <= 0) return [];
+  const ids = mensagens
+    .filter((m) => m.tipo === "imagem" && m.wa_message_id)
+    .slice(-imagensMax)
+    .map((m) => m.wa_message_id!);
+  const imagens: { base64: string; mimetype: ImagemAceita }[] = [];
+  for (const id of ids) {
+    const midia = await dep.whatsapp.baixarMidia(id).catch(() => null);
+    if (!midia || !IMAGENS_ACEITAS.includes(midia.mimetype as ImagemAceita)) continue;
+    if (Math.floor((midia.base64.length * 3) / 4) > imagemMaxBytes) continue;
+    imagens.push({ base64: midia.base64, mimetype: midia.mimetype as ImagemAceita });
+  }
+  return imagens;
+}
 
 /**
  * A UAZAPI não entregou e nenhuma mensagem desta resposta saiu. A execução termina
@@ -588,7 +615,9 @@ async function executarReivindicada(
       alerta_emocional_ativo: estado.ativacao?.alerta_emocional_ativo === true,
     },
   });
+  const imagens = await baixarImagens(dep, mensagens);
   const conversado = await dep.ia.conversar({
+    imagens,
     sistema,
     base: baseDeConhecimentoEmTexto(base),
     contexto: contextoDaConversa(estado.prompt, config.textos.contextoTitulo),

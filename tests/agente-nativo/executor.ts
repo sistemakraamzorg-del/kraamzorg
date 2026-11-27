@@ -107,7 +107,7 @@ const CONFIG_DO_ROTEIRO: ConfigMotor = {
   execucaoExpiraSegundos: 420,
   varredura: { minutosSemResposta: 5, janelaHoras: 24, tentativasMax: 3, lote: 20 },
   envio: { maxBlocos: 4, tamanhoAlvo: 220, digitacaoMinMs: 0, digitacaoMaxMs: 0, pausaMinMs: 0, pausaMaxMs: 0 },
-  modelo: { maxIteracoes: 10, maxTokens: 4096, maxTokensClassificador: 1024, historicoMensagens: 30, historicoClassificador: 12, esforco: "medium", esforcoClassificador: "low" },
+  modelo: { maxIteracoes: 10, maxTokens: 4096, maxTokensClassificador: 1024, historicoMensagens: 30, historicoClassificador: 12, esforco: "medium", esforcoClassificador: "low", imagensMax: 0, imagemMaxBytes: 0 },
   textos: {
     resumoIaForaDoAr: "IA fora do ar, responder a família",
     linhaMidia: "[a família enviou {midia} com a legenda: {legenda}; a equipe já foi avisada]",

@@ -82,8 +82,17 @@ export interface EnvioWhatsApp {
   texto(numero: string, texto: string, opcoes?: { digitandoMs?: number }): Promise<ResultadoEnvio>;
   /** Documento (a apresentação em PDF). */
   documento(numero: string, url: string, nomeArquivo: string): Promise<ResultadoEnvio>;
-  /** Transcrição de áudio recebido (UAZAPI /message/download com transcribe). */
+  /** Transcrição de áudio recebido ([R9] Whisper da Cloudflare; sem ela, a da UAZAPI). */
   transcreverAudio(messageId: string): Promise<{ texto: string | null }>;
+  /** [R9] Mídia recebida em base64 (UAZAPI /message/download), ou `null`. Nunca vai ao banco. */
+  baixarMidia(messageId: string, opcoes?: { mp3?: boolean }): Promise<MidiaBaixada | null>;
+}
+
+export interface MidiaBaixada {
+  /** Base64 puro, sem o prefixo `data:`. */
+  base64: string;
+  /** Tipo sem parâmetros, em minúsculas ("image/jpeg", "audio/mpeg"). */
+  mimetype: string;
 }
 
 /** Entrada da Agenda da Isadora: mesma forma do fluxo 4 (n8n/src/fluxo-4-agenda-isadora.mjs). */

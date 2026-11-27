@@ -372,6 +372,9 @@ export function criarAmbiente(caso: Caso): Ambiente {
     async transcreverAudio() {
       return { texto: null };
     },
+    async baixarMidia() {
+      return null;
+    },
   };
 
   // --- agenda ----------------------------------------------------------------

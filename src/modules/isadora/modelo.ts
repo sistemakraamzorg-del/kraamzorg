@@ -80,6 +80,11 @@ export function montarMensagens(pedido: PedidoConversa): Anthropic.Beta.Messages
             ? `${pedido.contexto}\n\n${pedido.tituloMensagensAnteriores}\n${antes.join("\n\n")}`
             : pedido.contexto,
       },
+      // [R9, D-36] As fotos vão antes do texto da família: é a ordem que a API recomenda.
+      ...(pedido.imagens ?? []).map((imagem) => ({
+        type: "image" as const,
+        source: { type: "base64" as const, media_type: imagem.mimetype, data: imagem.base64 },
+      })),
       { type: "text", text: pedido.entrada },
     ],
   });

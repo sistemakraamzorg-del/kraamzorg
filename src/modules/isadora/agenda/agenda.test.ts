@@ -186,6 +186,7 @@ function criarAmbiente(opcoesBanco: Parameters<typeof criarBancoFalso>[0] = {}) 
     texto: vi.fn(async () => ({ ok: true })),
     documento: vi.fn(async () => ({ ok: true })),
     transcreverAudio: vi.fn(async () => ({ texto: null })),
+    baixarMidia: vi.fn(async () => null),
   } satisfies EnvioWhatsApp;
   const deps = () => ({
     banco: banco.banco,

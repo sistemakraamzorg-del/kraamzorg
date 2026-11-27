@@ -45,6 +45,8 @@ export interface PedidoConversa {
   historico: TurnoDoHistorico[];
   /** Mensagens novas da família, já agrupadas. */
   entrada: string;
+  /** [R9, D-36] Fotos desta entrada, só como contexto (nunca vão ao banco). */
+  imagens?: { base64: string; mimetype: ImagemAceita }[];
   /** Cabeçalho das falas da Kraamzorg que antecedem o histórico (parametro.agente_textos_motor). */
   tituloMensagensAnteriores: string;
   ferramentas: FerramentaExecutavel[];
@@ -84,3 +86,6 @@ export interface DepMotor {
   /** Texto de um arquivo de `n8n/prompts/`, entre as marcas. */
   prompt: (arquivo: string) => string;
 }
+
+/** Tipos de imagem que a API da Anthropic aceita. */
+export type ImagemAceita = "image/jpeg" | "image/png" | "image/gif" | "image/webp";

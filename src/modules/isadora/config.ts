@@ -39,6 +39,9 @@ const esquema = z.object({
     historico_classificador: inteiroPositivo,
     esforco,
     esforco_classificador: esforco,
+    // [R9, 0097] Fotos que a Isadora lê como contexto. Sem a chave: nenhuma.
+    imagens_max: z.number().int().nonnegative().default(0),
+    imagem_max_bytes: z.number().int().nonnegative().default(0),
   }),
   textos: z.object({
     resumo_ia_fora_do_ar: z.string().min(1),
@@ -77,6 +80,8 @@ export interface ConfigMotor {
     maxIteracoes: number;
     maxTokens: number;
     maxTokensClassificador: number;
+    imagensMax: number;
+    imagemMaxBytes: number;
     historicoMensagens: number;
     historicoClassificador: number;
     esforco: z.infer<typeof esforco>;
@@ -143,6 +148,8 @@ export function lerConfigDoResultado(bruto: unknown): ConfigMotor {
       maxIteracoes: c.modelo.max_iteracoes,
       maxTokens: c.modelo.max_tokens,
       maxTokensClassificador: c.modelo.max_tokens_classificador,
+      imagensMax: c.modelo.imagens_max,
+      imagemMaxBytes: c.modelo.imagem_max_bytes,
       historicoMensagens: c.modelo.historico_mensagens,
       historicoClassificador: c.modelo.historico_classificador,
       esforco: c.modelo.esforco,
