@@ -613,9 +613,16 @@ async function executarReivindicada(
     { saudeExecutada: registro.saudeAcionada },
   );
   if (estado.responder !== true) {
+    const transferiu = registro.passos.some((p) => p.action?.tool === "transferir_para_equipe");
     if (estado.modelo_falhou === true) {
       await iaForaDoAr(dep, estado, conversaId, estado.falha_agente ?? "modelo_de_conversa");
+    } else if (estado.saida_descartada_saude !== true && !transferiu) {
+      // [SILENCIO] sem saúde nem transferência: a família ficaria sem resposta e
+      // ninguém saberia (caso de 26/11). A equipe assume, como na IA fora do ar.
+      await chamarNo(dep.banco, "sincronizar_memoria", [conversaId, "descartado", null]);
+      await iaForaDoAr(dep, estado, conversaId, "silencio_sem_motivo");
     } else {
+      dep.log("silencio", { conversa_id: conversaId, motivo: transferiu ? "transferencia" : "saude" });
       // [SILENCIO] ou saúde acionada: nada sai e a fala do modelo não fica na memória.
       await chamarNo(dep.banco, "sincronizar_memoria", [conversaId, "descartado", null]);
     }
@@ -697,7 +704,9 @@ async function executarReivindicada(
     if (plano.faltouApresentacao) {
       await iaForaDoAr(dep, estado, conversaId, "apresentacao_indisponivel");
     } else {
+      // Nada a enviar depois da validação: mesma regra do silêncio sem motivo.
       await chamarNo(dep.banco, "sincronizar_memoria", [conversaId, "descartado", null]);
+      await iaForaDoAr(dep, estado, conversaId, "resposta_sem_envio");
     }
     return;
   }

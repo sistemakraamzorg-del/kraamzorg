@@ -354,11 +354,31 @@ describe("modelo", () => {
     expect(paraFamilia(c.enviados)).toHaveLength(1);
   });
 
-  it("[SILENCIO] encerra sem enviar nada", async () => {
+  it("[SILENCIO] sem saúde nem transferência: nada sai à família e a equipe é avisada", async () => {
     const c = criarCenario({ ia: { conversa: () => ({ falhou: false, motivo: null, texto: "[SILENCIO]" }) } });
     await processarConversa(c.dep, ENTRADA);
-    expect(c.enviados).toHaveLength(0);
+    expect(paraFamilia(c.enviados)).toHaveLength(0);
     expect(chamadasDe(c.chamadas, "sincronizar_memoria").at(-1)?.args[1]).toBe("descartado");
+    expect(chamadasDe(c.chamadas, "registrar_handoff")).toHaveLength(1);
+  });
+
+  it("[SILENCIO] depois de transferir_para_equipe: nada sai e não abre segunda transferência", async () => {
+    const c = criarCenario({
+      ia: {
+        conversa: async (pedido) => {
+          await chamarFerramenta(pedido, "transferir_para_equipe", {
+            motivo: "pediu_humano",
+            resumo: "quer falar com uma pessoa",
+            solicitacao: "quero falar com alguém",
+            dados: {},
+          });
+          return { falhou: false, motivo: null, texto: "[SILENCIO]" };
+        },
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(paraFamilia(c.enviados)).toHaveLength(0);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")).toHaveLength(1);
   });
 
   it("o cache de prompt: sistema e base de conhecimento fora do contexto, que vai depois", async () => {
