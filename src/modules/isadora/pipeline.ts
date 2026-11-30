@@ -48,6 +48,7 @@ import {
   validarRespostaDoAgente,
 } from "./regras";
 import type { ResultadoEnvio } from "./contratos";
+import { avisarParada } from "./paradas";
 import type { DepMotor, ImagemAceita, ResultadoEstruturado, TurnoDoHistorico } from "./tipos";
 
 /**
@@ -326,6 +327,8 @@ async function iaForaDoAr(
   resumo: string = dep.config.textos.resumoIaForaDoAr,
 ): Promise<boolean> {
   dep.log("ia_fora_do_ar", { conversa_id: conversaId, falha });
+  // Só para a métrica: a transferência abaixo já avisa o grupo.
+  await avisarParada(dep, conversaId, "ia_fora_do_ar", { falha });
   const preparado = prepararIaForaDoAr(
     { ...estado, falha_agente: falha },
     { resumo },
@@ -423,6 +426,7 @@ async function executarReivindicada(
   );
   if (estado.parar === true) {
     dep.log("parou_antes_do_filtro", { motivo: estado.razao_parada });
+    await avisarParada(dep, conversaId, "antes_do_filtro", { razao: estado.razao_parada ?? null });
     return;
   }
 
@@ -474,6 +478,12 @@ async function executarReivindicada(
       conversaId,
       estado.tem_alerta === true && reivindicacao.texto_alerta_saiu !== true,
     );
+    // Depois do aviso de saúde, nunca antes: só registra e explica ao grupo o que disparou.
+    await avisarParada(dep, conversaId, "alerta", {
+      origem: estado.origem_alerta ?? "alerta_pendente",
+      termo: (estado.termo as { termo?: string } | undefined)?.termo ?? null,
+      alerta: estado.alerta ?? null,
+    });
     return;
   }
   if (acimaDoTeto) {
@@ -517,6 +527,7 @@ async function executarReivindicada(
   // --- Nó 21: Decidir Modo ---
   if (estado.rota_modo === "parar") {
     dep.log("parou_no_modo", { modo: estado.modo });
+    await avisarParada(dep, conversaId, "modo", { modo: estado.modo ?? null });
     return;
   }
   if (estado.rota_modo === "humano_nominal") {
@@ -652,6 +663,9 @@ async function executarReivindicada(
       await iaForaDoAr(dep, estado, conversaId, "silencio_sem_motivo");
     } else {
       dep.log("silencio", { conversa_id: conversaId, motivo: transferiu ? "transferencia" : "saude" });
+      await avisarParada(dep, conversaId, transferiu ? "transferencia" : "silencio", {
+        motivo: transferiu ? "transferencia" : "saude",
+      });
       // [SILENCIO] ou saúde acionada: nada sai e a fala do modelo não fica na memória.
       await chamarNo(dep.banco, "sincronizar_memoria", [conversaId, "descartado", null]);
     }
@@ -754,6 +768,9 @@ async function executarReivindicada(
     interrompido: resumo.interrompido,
     motivo: resumo.motivo,
   });
+  if (resumo.motivo === "negado") {
+    await avisarParada(dep, conversaId, "envio_negado");
+  }
   if (resumo.motivo === "falhou") {
     if (resumo.textosEnviados.length === 0 && !resumo.pdfSaiu) {
       throw new EnvioNaoSaiu(resumo.resultados[resumo.resultados.length - 1]?.erro ?? "envio");

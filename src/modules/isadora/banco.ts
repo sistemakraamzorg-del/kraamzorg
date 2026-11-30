@@ -63,6 +63,7 @@ const FUNCOES = [
   "config_motor",
   "marcar_alerta_pendente",
   "marcar_envio_proativo",
+  "registrar_parada",
 ] as const satisfies readonly FuncaoAgente[];
 
 // Se alguém acrescentar uma função em `FuncaoAgente` e esquecer a lista acima,

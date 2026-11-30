@@ -127,7 +127,10 @@ describe("tratarMensagemUazapi", () => {
     expect(registro.args.slice(1, 4)).toEqual(["saida", "humano", "Oi, aqui é a Edilaine"]);
     expect(chamadasDe(c.chamadas, "pausar")[0]?.args).toEqual([CONVERSA, null, "humano_digitou"]);
     expect(chamadasDe(c.chamadas, "sincronizar_memoria")[0]?.args).toEqual([CONVERSA, "equipe", "Oi, aqui é a Edilaine"]);
-    expect(c.agendadas).toHaveLength(0);
+    // [0099] Depois da resposta, só o registro da parada (aviso ao grupo); a Isadora não roda.
+    expect(c.agendadas).toHaveLength(1);
+    await c.agendadas[0]!();
+    expect(chamadasDe(c.chamadas, "registrar_parada")[0]?.args).toEqual([CONVERSA, "humano_digitou", {}]);
     expect(c.eventos).not.toContain("ia:conversar");
   });
 

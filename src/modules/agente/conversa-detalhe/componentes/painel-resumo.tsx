@@ -146,7 +146,9 @@ export function FaixaEstadoConversa({
         depois={ficha ? <QuatroDatas ficha={ficha} /> : null}
       >
         {textoFreioAtivo(estadoFreio, ficha?.estadoSensivelEm ?? null)} Nenhuma
-        mensagem automática sai para {primeiroNome(nome)}.
+        mensagem automática sai para {primeiroNome(nome)}.{" "}
+        Para religar, a coordenação ou a diretoria toca em &ldquo;Freio
+        ativo&rdquo;, no topo da conversa, e reverte o freio com o motivo.
       </BlocoConducao>
     );
   }
@@ -191,11 +193,9 @@ export function FaixaEstadoConversa({
         motivo={conversa.agenteEncerradoMotivo}
       />
     );
-  } else if (conversa.situacao === "pausada" && comTransferencia) {
-    // A pausa que vem da transferência mora dentro da faixa dela
-    // (`LinhaPausa`), para o topo da conversa não empilhar dois blocos.
-    bloco = null;
   } else if (conversa.situacao === "pausada") {
+    // [0099] Com transferência aberta também: "Devolver à Isadora" religa a
+    // Isadora num toque, e a transferência segue aberta para a equipe.
     bloco = (
       <BlocoPausa
         conversaId={conversa.id}
@@ -450,8 +450,10 @@ function BlocoPausa({
   pausadoAte: string | null;
   comTransferencia: boolean;
 }) {
+  // Com transferência aberta, a pausa só sai por retomar_agente (a pausa
+  // manual não a vence); sem transferência, a pausa manual basta.
   const [estado, acao, enviando] = useActionState(
-    acaoRetomarPausaManual,
+    comTransferencia ? acaoRetomarAgenteComercial : acaoRetomarPausaManual,
     estadoInicialAgente,
   );
   const volta = textoVoltaDaPausa(pausadoAte);
@@ -462,20 +464,18 @@ function BlocoPausa({
       icone={<IconeNeutro icone={<Hourglass />} />}
       titulo="Isadora pausada nesta conversa."
       acao={
-        comTransferencia ? undefined : (
-          <form action={acao}>
-            <input type="hidden" name="conversaId" value={conversaId} />
-            <Botao
-              type="submit"
-              variante="secundario"
-              tamanho="compacto"
-              carregando={enviando}
-              rotuloCarregando="Devolvendo"
-            >
-              Devolver agora
-            </Botao>
-          </form>
-        )
+        <form action={acao}>
+          <input type="hidden" name="conversaId" value={conversaId} />
+          <Botao
+            type="submit"
+            variante="secundario"
+            tamanho="compacto"
+            carregando={enviando}
+            rotuloCarregando="Devolvendo"
+          >
+            Devolver à Isadora
+          </Botao>
+        </form>
       }
     >
       {pausaMotivo ??
@@ -484,7 +484,7 @@ function BlocoPausa({
           : "Pausada por alguém da equipe.")}
       {volta ? ` A Isadora ${volta}.` : null}
       {comTransferencia
-        ? " Resolva a transferência acima quando terminar."
+        ? " Devolver à Isadora religa as respostas; a transferência continua aberta para a equipe."
         : null}
       {estado.erro ? (
         <span className="text-alerta mt-1 block">{estado.erro}</span>

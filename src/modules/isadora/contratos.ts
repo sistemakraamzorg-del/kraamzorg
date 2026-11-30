@@ -64,7 +64,9 @@ export type FuncaoAgente =
   | "config_motor"
   // [revisão de segurança] alerta de saúde pendente (0092) e marco de envio dos proativos (0094)
   | "marcar_alerta_pendente"
-  | "marcar_envio_proativo";
+  | "marcar_envio_proativo"
+  // [0099] parada da Isadora: registro e aviso ao grupo
+  | "registrar_parada";
 
 export interface BancoAgente {
   /** select agente.<funcao>($1..$n): devolve o jsonb da função. */

@@ -9,6 +9,7 @@ import { motivoDaConfig, motorDoBanco } from "./config";
 import type { BancoAgente } from "./contratos";
 import { chamarNo } from "./no";
 import { processarConversa } from "./pipeline";
+import { avisarParada } from "./paradas";
 import { extrairDadosMensagem } from "./regras";
 import type { DepMotor, EventoDeLog } from "./tipos";
 import { limitarTexto, mascararDocumentos } from "../../../n8n/src/code/mascarar-documentos.js";
@@ -215,6 +216,15 @@ export async function tratarMensagemUazapi(
       return { status: 500, corpo: { ok: false, erro: "registro_falhou" } };
     }
     await chamarNo(banco, "pausar", [registro.conversa_id, null, "humano_digitou"]);
+    // [0099] Avisa o grupo de que a Isadora pausou porque alguém respondeu pelo celular.
+    const conversaPausada = registro.conversa_id;
+    dep.agendar(async () => {
+      try {
+        await avisarParada(await dep.montarDep(banco), conversaPausada, "humano_digitou");
+      } catch {
+        dep.log("parada_aviso_falhou", { nivel: "erro", conversa_id: conversaPausada });
+      }
+    });
     if (dados.texto) {
       await chamarNo(banco, "sincronizar_memoria", [registro.conversa_id, "equipe", dados.texto]);
     }
