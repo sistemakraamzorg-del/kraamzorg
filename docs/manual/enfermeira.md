@@ -11,11 +11,11 @@ Para quem faz as visitas. O aplicativo cabe no bolso, abre sem sinal e guarda tu
 
 ## Hoje
 
-O Hoje mostra as visitas do dia na ordem, com endereço, horário e o dia do acompanhamento (por exemplo, D4 de 6). No alto aparecem ofertas de família nova e alertas abertos. Toque no cartão da visita e depois em "Cheguei, iniciar visita".
+O Hoje mostra as visitas do dia na ordem, com endereço, horário e o dia do acompanhamento (por exemplo, D4 de 6). Toque no cartão da visita e depois em "Cheguei, iniciar visita".
 
 ## Fazer a visita
 
-O checklist tem etapas. Você anda por elas com o botão "Próxima etapa" ou toca na trilha do alto para pular.
+A visita tem partes em sequência. Você anda por elas com o botão "Próxima etapa" ou toca na trilha de cima para pular.
 
 - Cada campo salva sozinho. O aviso "Salvo no aparelho" fica visível.
 - Valores de referência do dia anterior aparecem como apoio ("No D3 foi 36,9 °C").
@@ -39,19 +39,21 @@ No último dia, o aplicativo pede os contatos do obstetra e do pediatra. Se não
 
 ## Famílias
 
-Só aparecem as famílias atribuídas a você. Abra uma para ver a régua de dias, os dias anteriores em leitura, os médicos e o plano de cuidado. Família de outra enfermeira não abre.
+Só aparecem as famílias designadas a você. Abra uma para ver a régua de dias, os dias anteriores em leitura, os médicos e o plano de cuidado. Família de outra enfermeira não abre.
 
-## Ofertas
-
-Uma oferta nova mostra a região, as datas e o horário. Toque em Aceitar ou Recusar dentro do prazo. Recusar não tem penalidade, e a coordenação designa outra pessoa.
+Família nova aparece aqui depois que a coordenação combina a designação com você. Você não precisa aceitar nem recusar: a oferta pelo aplicativo ainda não está ligada.
 
 ## Freio
 
-Se a família pedir para parar de receber mensagens automáticas, toque em Freio no cabeçalho. O registro clínico continua liberado.
+Se a família pedir para parar de receber mensagens automáticas, toque em Freio no cabeçalho. O registro clínico continua liberado. Só a coordenação e a diretoria revertem o freio.
+
+## Pedir ajuda ao suporte
+
+No Perfil, use o item "Pedir ajuda ao suporte". Você escreve o que aconteceu e em qual tela, e vê as solicitações que abriu. Não escreva nome de paciente.
 
 ## Treinamentos
 
-Os manuais e as trilhas da sua função aparecem em Treinamentos. Leia e confirme a leitura de cada versão nova.
+Os manuais e as trilhas da sua função ficam no Perfil, em Treinamentos. Leia e confirme a leitura de cada versão nova.
 
 ## Sem sinal
 
@@ -61,4 +63,4 @@ Os manuais e as trilhas da sua função aparecem em Treinamentos. Leia e confirm
 | "Não enviou. Tentamos de novo"         | Toque em "Tentar agora" quando tiver sinal.                                           |
 | A sessão expirou com registro pendente | Entre de novo. A fila sobe antes de o aparelho limpar.                                |
 | Trocou de celular                      | Avise a coordenação antes. O que não subiu no aparelho antigo precisa subir primeiro. |
-| Perdeu o celular                       | Avise a diretoria na hora, para revogar a sessão.                                     |
+| Perdeu o celular                       | Avise a diretoria na hora, para encerrar o acesso.                                    |
