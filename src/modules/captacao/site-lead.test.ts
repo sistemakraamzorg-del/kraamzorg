@@ -1,0 +1,24 @@
+import { describe, expect, it } from "vitest";
+import { booleano, dataIso, normalizarCampos } from "./site-lead";
+
+describe("formulário do site (D-37)", () => {
+  it("checkbox de HTML e variações viram booleano", () => {
+    expect(booleano("on")).toBe(true);
+    expect(booleano("Sim")).toBe(true);
+    expect(booleano(true)).toBe(true);
+    expect(booleano("off")).toBe(false);
+    expect(booleano(undefined)).toBe(false);
+  });
+
+  it("DPP aceita AAAA-MM-DD e DD/MM/AAAA e recusa o resto", () => {
+    expect(dataIso("2027-03-10")).toBe("2027-03-10");
+    expect(dataIso("10/03/2027")).toBe("2027-03-10");
+    expect(dataIso("março")).toBeNull();
+  });
+
+  it("normaliza nomes alternativos e corta texto longo", () => {
+    const d = normalizarCampos({ name: "Ana", phone: "(11) 98888-7766", como_conheceu: "google", conteudos: "on", bairro: "x".repeat(200) });
+    expect(d).toMatchObject({ nome: "Ana", whatsapp: "(11) 98888-7766", origem: "google", aceita_conteudo: true, quer_reuniao: false });
+    expect(d.bairro).toHaveLength(80);
+  });
+});

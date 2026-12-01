@@ -334,6 +334,7 @@ insert into matriz values
   -- R7 (0092): controle do motor nativo da Isadora, só as funções do schema agente chegam
   ('agente.execucao_conversa',       '{}', 'nega'),
   ('agente.entrada_processada',      '{}', 'nega'),
+  ('agente.parada',                  '{}', 'nega'),
   ('agente.ingestao_execucao',       '{}', 'nega'),
   ('agente_n8n.documentos',          '{}', 'nega'),
   ('agente_n8n.chat_memoria',        '{}', 'nega'),
@@ -370,6 +371,7 @@ insert into matriz values
   ('privado.canal_captacao',                '{}', 'nega'),
   ('privado.captacao_visita',               '{}', 'nega'),
   ('privado.conversa_origem',               '{}', 'nega'),
+  ('privado.site_lead',                     '{}', 'nega'),
   ('privado.custo_canal',                   '{}', 'nega'),
   ('privado.copiloto_pergunta',             '{}', 'nega'),
   -- 0076 (R6, ação 12): passagens de conversa entre colegas, só por função
@@ -1098,6 +1100,8 @@ select set_eq(
             ('api.talento_anexo_caminho'),
             ('api.medicos_buscar'), ('api.medico_salvar'), ('api.medico_ligar_familia'), ('api.familia_medicos'),
             ('api.avaliacoes_enfermeira'), ('api.prenatal_marcar_nao_realizada'),
+            -- 0095 (R8, cartão de nascimento) e 0099 (R9, paradas da Isadora)
+            ('api.preparar_envio_arte'), ('api.registrar_envio_arte'), ('api.metricas_paradas_isadora'),
             -- R6, frente assistencial (0074)
             ('api.audios_do_acompanhamento'), ('api.iniciar_transcricao_audio'), ('api.gravar_transcricao_audio'),
             -- 0080 (R6b, ação 34): áudios do atendimento pela ficha do cliente

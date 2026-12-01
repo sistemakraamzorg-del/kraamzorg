@@ -1,6 +1,7 @@
 import "server-only";
 import { processarEnviosAgenda } from "./agenda";
 import { processarFollowups } from "./followup";
+import { processarLeadsSite } from "./lead-site";
 import { novoResumo, type DepsProativos, type ResumoLote } from "./tipos";
 
 export { processarEnviosAgenda } from "./agenda";
@@ -9,7 +10,8 @@ export type { DepsProativos, ResumoLote } from "./tipos";
 
 /**
  * [R7 proativos] O que cada chamada do pg_cron roda (PRD 19, 11.15):
- *   followup:    cadência antes da reunião, a cada 30 minutos;
+ *   followup:    cadência antes da reunião e primeira mensagem ao lead do
+ *                formulário do site (D-37), a cada 30 minutos;
  *   agenda:      sincronização com o calendário e envios da agenda (lembrete,
  *                falta, devolutiva, horário liberado), a cada 30 minutos;
  *   transcricao: busca da transcrição do Meet, a cada 10 minutos.
@@ -30,7 +32,12 @@ export async function executarProativos(deps: DepsProativos, tarefa: TarefaProat
   const resultado: ResultadoProativos = { tarefa, falhas: [] };
 
   if (tarefa === "followup") {
-    resultado.lote = await processarFollowups(deps);
+    const lote = await processarFollowups(deps);
+    // [0100, D-37] primeira mensagem ao lead do site, na mesma rodada
+    const site = await processarLeadsSite(deps).catch(() => null);
+    if (site) for (const chave of Object.keys(lote) as (keyof ResumoLote)[]) lote[chave] += site[chave];
+    else resultado.falhas.push("leads_site");
+    resultado.lote = lote;
     return resultado;
   }
 

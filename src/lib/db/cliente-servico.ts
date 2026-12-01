@@ -77,6 +77,10 @@ import type { Database } from "./types";
  *   public.notificacao_ligada_por_link, a preferência da pessoa avisada, que o
  *   usuário que age (a coordenadora) não pode ler.
  *
+ * [0100, D-37] "webhook_site": o formulário do site (`/api/webhooks/site`)
+ *   chama só public.site_lead_receber, que limita por IP em HMAC e responde
+ *   só a situação, nunca dado.
+ *
  * [R8] "envio_automatico": o link de pagamento e o do formulário saem pelo
  *   WhatsApp sozinhos (public.envio_tarefa_*, 0095,
  *   src/modules/mensageria/envio-automatico.ts). O banco confere tarefa,
@@ -100,7 +104,8 @@ export type MotivoClienteServico =
   | "push_servidor"
   | "link_evolucao"
   | "rotas_internas"
-  | "envio_automatico";
+  | "envio_automatico"
+  | "webhook_site";
 
 export function criarClienteServico(motivo: MotivoClienteServico) {
   const chave = process.env.SUPABASE_SERVICE_ROLE_KEY;

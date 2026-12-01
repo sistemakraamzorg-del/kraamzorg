@@ -140,7 +140,9 @@ select set_eq(
             ('config_motor'), ('reivindicar_execucao'), ('liberar_execucao'),
             ('conversas_sem_resposta'), ('base_conhecimento_completa'),
             -- revisão de segurança do R7: alerta de saúde pendente (0092) e marco de envio dos proativos (0094)
-            ('marcar_alerta_pendente'), ('marcar_envio_proativo') $$,
+            ('marcar_alerta_pendente'), ('marcar_envio_proativo'),
+            -- 0099 (R9) parada da Isadora; 0100 (D-37) primeira mensagem ao lead do site
+            ('registrar_parada'), ('leads_site_devidos'), ('fechar_lead_site') $$,
   'n8n_agente executa exatamente as funções do Apêndice A');
 select is_empty(
   $$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace

@@ -100,7 +100,7 @@ select is_empty(
   join pg_namespace n on n.oid = c.relnamespace
   where c.relkind = 'r' and n.nspname in ('public', 'agente', 'agente_n8n')
     -- [R7, 0092] controle do motor nativo da Isadora (trava e marca por mensagem), fora do PRD 6.1 a 6.8
-    and not (n.nspname = 'agente' and c.relname in ('execucao_conversa', 'entrada_processada'))
+    and not (n.nspname = 'agente' and c.relname in ('execucao_conversa', 'entrada_processada', 'parada'))
     and not exists (
       select 1 from prd_tabelas pt where pt.schema_nome = n.nspname and pt.tabela_nome = c.relname
     )

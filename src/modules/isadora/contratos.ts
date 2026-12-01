@@ -66,7 +66,10 @@ export type FuncaoAgente =
   | "marcar_alerta_pendente"
   | "marcar_envio_proativo"
   // [0099] parada da Isadora: registro e aviso ao grupo
-  | "registrar_parada";
+  | "registrar_parada"
+  // [0100, D-37] primeira mensagem ao lead do formulário do site
+  | "leads_site_devidos"
+  | "fechar_lead_site";
 
 export interface BancoAgente {
   /** select agente.<funcao>($1..$n): devolve o jsonb da função. */

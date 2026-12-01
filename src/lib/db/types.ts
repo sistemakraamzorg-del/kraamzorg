@@ -4858,6 +4858,10 @@ export type Database = {
         Args: never;
         Returns: Json;
       };
+      site_lead_receber: {
+        Args: { dados: Json; origem?: string };
+        Returns: Json;
+      };
     };
     Enums: {
       acao_termo_alerta: "handoff_saude" | "bloqueio_total";
