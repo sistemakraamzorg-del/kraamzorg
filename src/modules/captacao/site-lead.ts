@@ -43,3 +43,11 @@ export function normalizarCampos(campos: Record<string, unknown>) {
     aceita_conteudo: booleano(primeiro(campos, "aceita_conteudo", "conteudos")),
   };
 }
+
+/**
+ * [0101] Nome de formulário público vai para a primeira mensagem da Isadora:
+ * recusa o que tem cara de link, e-mail ou número.
+ */
+export function nomeAceitavel(nome: string): boolean {
+  return !/[/:@\d]|www\.|\.[a-z]{2,}(\b|$)/i.test(nome);
+}

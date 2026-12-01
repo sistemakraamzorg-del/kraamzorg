@@ -3,7 +3,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { criarClienteServico } from "@/lib/db/cliente-servico";
 import { origemDaRequisicao } from "@/modules/crm/formulario/origem";
-import { normalizarCampos, textoOuNulo } from "@/modules/captacao/site-lead";
+import { nomeAceitavel, normalizarCampos, textoOuNulo } from "@/modules/captacao/site-lead";
 
 export const runtime = "nodejs";
 
@@ -97,6 +97,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
   const dados = normalizarCampos(campos);
   if (!dados.nome || !dados.whatsapp) return responder(400, { ok: false, erro: "nome_e_whatsapp_obrigatorios" });
+  if (!nomeAceitavel(dados.nome)) return responder(400, { ok: false, erro: "dados_invalidos" });
 
   try {
     const { data, error } = await criarClienteServico("webhook_site").rpc("site_lead_receber", {

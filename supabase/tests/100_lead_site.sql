@@ -15,7 +15,7 @@
 -- =============================================================================
 
 begin;
-select plan(17);
+select plan(18);
 
 select is(has_function_privilege('anon', 'public.site_lead_receber(jsonb, text)', 'execute'), false, 'anon não chama site_lead_receber');
 select is(has_function_privilege('authenticated', 'public.site_lead_receber(jsonb, text)', 'execute'), false, 'authenticated não chama site_lead_receber');
@@ -56,6 +56,12 @@ update privado.site_lead set estado = 'aguardando', fechada_em = null, reservada
 update public.conversa set ultima_entrada_em = now() where telefone_e164 = '+5511977770001';
 select agente.leads_site_devidos();
 select is((select estado from privado.site_lead), 'respondeu', 'quem já escreveu no WhatsApp não recebe');
+
+-- [0101] nome que não é nome não entra no texto
+update privado.site_lead set estado = 'aguardando', fechada_em = null, reservada_em = null, criado_em = now() - interval '2 hours';
+update public.conversa set ultima_entrada_em = null where telefone_e164 = '+5511977770001';
+update public.pessoa set nome = 'exemplo.com/kz' where telefone_e164 = '+5511977770001';
+select alike(agente.leads_site_devidos() -> 'itens' -> 0 ->> 'texto', 'Oi!%', 'nome com cara de link some da saudação');
 
 select * from finish();
 rollback;

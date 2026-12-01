@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { booleano, dataIso, normalizarCampos } from "./site-lead";
+import { booleano, dataIso, nomeAceitavel, normalizarCampos } from "./site-lead";
 
 describe("formulário do site (D-37)", () => {
   it("checkbox de HTML e variações viram booleano", () => {
@@ -20,5 +20,15 @@ describe("formulário do site (D-37)", () => {
     const d = normalizarCampos({ name: "Ana", phone: "(11) 98888-7766", como_conheceu: "google", conteudos: "on", bairro: "x".repeat(200) });
     expect(d).toMatchObject({ nome: "Ana", whatsapp: "(11) 98888-7766", origem: "google", aceita_conteudo: true, quer_reuniao: false });
     expect(d.bairro).toHaveLength(80);
+  });
+
+  it("recusa nome com link, e-mail ou número e aceita nome comum", () => {
+    expect(nomeAceitavel("Ana Maria d'Ávila")).toBe(true);
+    expect(nomeAceitavel("Maria-José Silva")).toBe(true);
+    expect(nomeAceitavel("https://exemplo.com/kz")).toBe(false);
+    expect(nomeAceitavel("exemplo.com")).toBe(false);
+    expect(nomeAceitavel("www.exemplo")).toBe(false);
+    expect(nomeAceitavel("ana@exemplo")).toBe(false);
+    expect(nomeAceitavel("Ana 119999")).toBe(false);
   });
 });
