@@ -88,6 +88,7 @@ export function LinhaDoTempo({
                 ) : null}
                 {evento.titulo || rotuloTipoEvento(evento.tipo)}
               </div>
+              <RespostasFormulario evento={evento} />
               {evento.restrito ? (
                 <div className="text-tinta-50 text-[11px]">
                   Evento restrito, visível só para a coordenação e a diretoria.
@@ -98,5 +99,35 @@ export function LinhaDoTempo({
         </ol>
       </CardBody>
     </Card>
+  );
+}
+
+/**
+ * [0102, D-37] Respostas do formulário do site, campo a campo, como chegaram.
+ * Texto do formulário é dado de quem preencheu: só texto, nunca HTML.
+ */
+function RespostasFormulario({ evento }: { evento: EventoTela }) {
+  if (evento.tipo !== "formulario_site") return null;
+  const dados = (evento.dados ?? null) as { formulario?: unknown; respostas?: unknown } | null;
+  const respostas =
+    dados?.respostas && typeof dados.respostas === "object" && !Array.isArray(dados.respostas)
+      ? Object.entries(dados.respostas as Record<string, unknown>).filter(([, v]) => typeof v === "string")
+      : [];
+  if (respostas.length === 0) return null;
+  return (
+    <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11.5px]">
+      {typeof dados?.formulario === "string" ? (
+        <>
+          <dt className="text-tinta-50">Formulário</dt>
+          <dd className="text-texto break-words">{dados.formulario}</dd>
+        </>
+      ) : null}
+      {respostas.map(([campo, valor]) => (
+        <div key={campo} className="contents">
+          <dt className="text-tinta-50">{campo}</dt>
+          <dd className="text-texto break-words">{valor as string}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

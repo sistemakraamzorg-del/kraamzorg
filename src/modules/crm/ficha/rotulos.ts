@@ -45,6 +45,7 @@ export const EFEITO_ESTADO_SENSIVEL: Record<EstadoSensivel, string> = {
 export const ROTULO_TIPO_EVENTO: Record<string, string> = {
   entrada: "Entrada",
   lead_entrou: "Entrada",
+  formulario_site: "Formulário do site",
   estagio: "Mudança de estágio",
   marco: "Marco comercial",
   pdf_enviado: "Apresentação enviada",

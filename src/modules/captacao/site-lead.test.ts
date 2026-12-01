@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { booleano, dataIso, nomeAceitavel, normalizarCampos } from "./site-lead";
+import { booleano, dataIso, nomeAceitavel, normalizarCampos, todasAsRespostas } from "./site-lead";
 
 describe("formulário do site (D-37)", () => {
   it("checkbox de HTML e variações viram booleano", () => {
@@ -30,5 +30,13 @@ describe("formulário do site (D-37)", () => {
     expect(nomeAceitavel("www.exemplo")).toBe(false);
     expect(nomeAceitavel("ana@exemplo")).toBe(false);
     expect(nomeAceitavel("Ana 119999")).toBe(false);
+  });
+
+  it("guarda todas as respostas, sem a chave nem a isca, com limite de tamanho", () => {
+    const r = todasAsRespostas(
+      { nome: "Ana", chave: "x", empresa: "", interesses: ["parto", "amamentação"], obs: "a".repeat(900), vazio: " ", objeto: { a: 1 } },
+      ["chave", "empresa"],
+    );
+    expect(r).toEqual({ nome: "Ana", interesses: "parto, amamentação", obs: "a".repeat(500) });
   });
 });

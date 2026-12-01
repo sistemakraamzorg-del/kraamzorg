@@ -51,3 +51,23 @@ export function normalizarCampos(campos: Record<string, unknown>) {
 export function nomeAceitavel(nome: string): boolean {
   return !/[/:@\d]|www\.|\.[a-z]{2,}(\b|$)/i.test(nome);
 }
+
+/**
+ * [0102] Todas as respostas do formulário, para a linha do tempo da família:
+ * até 40 campos, nome do campo até 60 caracteres, valor em texto até 500.
+ * Lista vira texto separado por vírgula; objeto e campo vazio ficam de fora.
+ */
+export function todasAsRespostas(campos: Record<string, unknown>, ignorar: string[]): Record<string, string> {
+  const saida: Record<string, string> = {};
+  for (const [chave, valor] of Object.entries(campos)) {
+    if (Object.keys(saida).length >= 40) break;
+    if (ignorar.includes(chave)) continue;
+    const texto = Array.isArray(valor)
+      ? valor.filter((v) => typeof v !== "object").join(", ")
+      : typeof valor === "object" || valor === null || valor === undefined
+        ? ""
+        : String(valor);
+    if (texto.trim()) saida[chave.slice(0, 60)] = texto.trim().slice(0, 500);
+  }
+  return saida;
+}

@@ -22,30 +22,37 @@
 
 ## Contrato para o webdesigner
 
-`POST https://<domínio do app>/api/webhooks/site`, com corpo em JSON ou `application/x-www-form-urlencoded`.
+`POST https://<domínio do app>/api/webhooks/site`, de qualquer site ou ferramenta, em JSON ou `application/x-www-form-urlencoded`.
+
+Chave de API, em qualquer um destes lugares:
+- cabeçalho `X-Api-Key: <chave>`;
+- `Authorization: Bearer <chave>`;
+- campo `chave` no corpo;
+- `?chave=<chave>` na URL.
+
+A chave fica no HTML do formulário, então funciona como identificador. A proteção é o limite por IP, o teto diário, uma mensagem por telefone, o filtro do nome e nunca sobrescrever quem já existe. Para trocar a chave, mude `SITE_LEAD_CHAVES` na Vercel; ela aceita várias chaves separadas por vírgula, uma por formulário.
 
 | Campo | Obrigatório | Formato |
 | :-- | :-- | :-- |
-| `nome` | sim | texto, até 80 caracteres |
+| `nome` | sim | texto, até 80 caracteres, sem link, e-mail ou número |
 | `whatsapp` | sim | celular com DDD, com ou sem máscara |
-| `cidade` | não | texto |
-| `bairro` | não | texto |
+| `cidade`, `bairro` | não | texto |
 | `dpp` | não | `AAAA-MM-DD` ou `DD/MM/AAAA` |
-| `origem` | não | um destes valores: `instagram_organico`, `meta_ads`, `google`, `indicacao_obstetra`, `indicacao_pediatra`, `indicacao_cliente`, `indicacao_amigo`, `presente`, `evento`, `outro`. Sem valor, a origem fica `site`. |
-| `quer_reuniao` | não | `true` ou `"on"` |
-| `aceita_conteudo` | não | `true` ou `"on"` |
-| `empresa` | nunca | campo isca, escondido no formulário. Se vier preenchido, o envio é descartado. |
+| `origem` | não | `instagram_organico`, `meta_ads`, `google`, `indicacao_obstetra`, `indicacao_pediatra`, `indicacao_cliente`, `indicacao_amigo`, `presente`, `evento` ou `outro`. Sem valor, fica `site`. |
+| `quer_reuniao`, `aceita_conteudo` | não | `true` ou `"on"` |
+| `formulario` | não | nome do formulário (ex.: `contato`, `ebook-amamentacao`). Sem ele, vale o domínio de onde veio. |
+| qualquer outro campo | não | guardado como veio, até 40 campos e 500 caracteres cada |
+| `empresa` | nunca | campo isca, escondido. Se vier preenchido, o envio é descartado. |
 
-Respostas:
+Todas as respostas aparecem na ficha da família, na aba da linha do tempo, como "Formulário do site". Isso vale também quando o telefone já é conhecido: nesse caso nada da ficha é sobrescrito, só a resposta entra na linha do tempo.
 
+Respostas da rota:
 - `202 {ok: true}`: aceito.
-- `400`: falta nome ou WhatsApp, ou o WhatsApp é inválido.
+- `400`: falta nome ou WhatsApp, ou um dos dois é inválido.
+- `403`: chave ausente ou errada.
 - `429`: muitas tentativas do mesmo IP.
-- `403`: origem não permitida.
 
 O WhatsApp deve abrir mesmo que o webhook falhe.
-
-Do navegador, a origem do site precisa estar em `SITE_LEAD_ORIGENS`. De um servidor, o pedido vai sem `Origin` e com o cabeçalho `Authorization: Bearer <SITE_LEAD_SEGREDO>`.
 
 ## Ficou de fora
 
@@ -55,7 +62,7 @@ Do navegador, a origem do site precisa estar em `SITE_LEAD_ORIGENS`. De um servi
 ## Pendências (precisam do Gabriel)
 
 1. Aplicar a 0100 na homologação e, depois, na produção.
-2. Configurar na Vercel `SITE_LEAD_ORIGENS`, com o domínio do site novo. `SITE_LEAD_SEGREDO` só é necessário se a ferramenta postar do servidor.
+2. Configurar na Vercel `SITE_LEAD_CHAVES` (0102 troca a lista de domínios pela chave de API).
 3. O Leonardo aprovar `isadora_lead_site`. Até lá, todo lead do site que não escrever vira tarefa.
 4. A Kraamzorg confirmar o aviso de privacidade do formulário (C-53), porque a DPP é dado de saúde.
 5. Enquanto não houver produção, o site real não deve apontar para a homologação. Lá só entra dado fictício.
@@ -66,8 +73,8 @@ Do navegador, a origem do site precisa estar em `SITE_LEAD_ORIGENS`. De um servi
 supabase test db                      # ou supabase/sem-docker/scripts/testar.sh
 pnpm vitest run src/modules/captacao src/modules/isadora/proativos
 curl -i -X POST http://localhost:3000/api/webhooks/site \
-  -H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' \
+  -H 'X-Api-Key: <chave de teste com 16+ caracteres>' -H 'Content-Type: application/json' \
   -d '{"nome":"Ana Teste","whatsapp":"11900000001","origem":"google"}'
 ```
 
-Para o curl local, defina `SITE_LEAD_ORIGENS=http://localhost:3000`.
+Para o curl local, defina `SITE_LEAD_CHAVES` com a mesma chave de teste.

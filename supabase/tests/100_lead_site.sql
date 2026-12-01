@@ -15,7 +15,7 @@
 -- =============================================================================
 
 begin;
-select plan(18);
+select plan(20);
 
 select is(has_function_privilege('anon', 'public.site_lead_receber(jsonb, text)', 'execute'), false, 'anon não chama site_lead_receber');
 select is(has_function_privilege('authenticated', 'public.site_lead_receber(jsonb, text)', 'execute'), false, 'authenticated não chama site_lead_receber');
@@ -27,7 +27,9 @@ select is((select f.dpp from public.familia f join public.pessoa p on p.familia_
 select ok((select o.qualificacao ? 'quer_reuniao_online' from public.oportunidade o join public.pessoa p on p.familia_id = o.familia_id where p.telefone_e164 = '+5511977770001'), 'reunião desejada na oportunidade');
 select is((select k.codigo from privado.conversa_origem o join privado.canal_captacao k on k.id = o.canal_id join public.conversa c on c.id = o.conversa_id where c.telefone_e164 = '+5511977770001'), 'SITE', 'atribuído ao canal SITE');
 
-select public.site_lead_receber('{"nome":"Nome Trocado","whatsapp":"11977770001"}', '10.0.0.2');
+select public.site_lead_receber('{"nome":"Nome Trocado","whatsapp":"11977770001","formulario":"contato","respostas":{"mensagem":"segunda vez"}}', '10.0.0.2');
+select is((select count(*)::int from public.evento_familia e join public.pessoa p on p.familia_id = e.familia_id where p.telefone_e164 = '+5511977770001' and e.tipo = 'formulario_site'), 2, 'cada envio, inclusive de telefone conhecido, vai para a linha do tempo');
+select ok(exists (select 1 from public.evento_familia e where e.tipo = 'formulario_site' and e.dados -> 'respostas' ->> 'mensagem' = 'segunda vez' and e.dados ->> 'formulario' = 'contato'), 'respostas e nome do formulário guardados');
 select is((select p.nome from public.pessoa p where p.telefone_e164 = '+5511977770001'), 'Ana Sintética', 'telefone já conhecido não tem o nome sobrescrito');
 select is(public.site_lead_receber('{"nome":"Sem Telefone","whatsapp":"123"}', '10.0.0.3') ->> 'situacao', 'invalido', 'telefone inválido recusado');
 

@@ -108,6 +108,7 @@ export async function listarLinhaDoTempoTela(
     titulo: tituloEvento(e),
     criadoEm: e.criadoEm,
     restrito: e.restrito,
+    ...(e.tipo === "formulario_site" ? { dados: e.dados } : {}),
   }));
 }
 

@@ -49,6 +49,8 @@ export interface EventoTela {
   titulo: string;
   criadoEm: string;
   restrito: boolean;
+  /** [0102] Só no evento formulario_site: nome do formulário e respostas. */
+  dados?: unknown;
 }
 
 export interface ConversaResumoTela {
