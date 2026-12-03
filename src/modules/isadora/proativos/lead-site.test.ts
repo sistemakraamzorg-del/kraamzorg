@@ -44,3 +44,34 @@ describe("primeira mensagem ao lead do site (D-37)", () => {
     expect(r.naoEnviados).toBe(1);
   });
 });
+
+describe("revisão 2: lista e orçamento do lead do site", () => {
+  it("[41] a lista não se lê: nenhum envio, um erro contado e log de nível erro", async () => {
+    const chamadas: string[] = [];
+    const banco = {
+      chamar: vi.fn(async (funcao: string) => {
+        chamadas.push(funcao);
+        return { ok: false, erro: "statement_timeout" };
+      }),
+    } as unknown as BancoAgente;
+    const logs: [string, unknown][] = [];
+    const deps = { banco, enviar: vi.fn(), log: (evento: string, dados?: unknown) => logs.push([evento, dados]) } as unknown as DepsProativos;
+    const r = await processarLeadsSite(deps);
+    expect(r.erros).toBe(1);
+    expect(chamadas).toEqual(["leads_site_devidos"]);
+    expect(logs).toContainEqual(["leads_site_lista_falhou", { nivel: "erro" }]);
+  });
+
+  it("[48] rodada sem orçamento de tempo: nem reserva os leads do site", async () => {
+    const inicio = Date.parse("2026-09-24T22:40:00Z");
+    const chamar = vi.fn(async () => ({ ok: true, itens: [] }));
+    const deps = {
+      banco: { chamar } as unknown as BancoAgente,
+      enviar: vi.fn(),
+      agora: () => new Date(inicio + 5_000),
+      orcamentoMs: 1_000,
+    } as unknown as DepsProativos;
+    await processarLeadsSite(deps, inicio);
+    expect(chamar).not.toHaveBeenCalled();
+  });
+});

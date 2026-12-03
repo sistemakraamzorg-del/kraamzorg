@@ -17,6 +17,7 @@ import {
   retomarPausaManual,
 } from "./repositorio";
 import { CLASSIFICACOES_NAO_LEAD } from "./loja-extra";
+import { DESFECHOS_TRANSFERENCIA } from "./tipos";
 
 /**
  * Ações do agente no CRM (P27 item 1 e 2, protótipos `comercial-conversas`,
@@ -211,19 +212,18 @@ export async function acaoMarcarNaoLead(
 
 const esquemaResolver = z.object({
   transferenciaId: campoTransferenciaId,
-  desfecho: z.enum([
-    "formulario_enviado",
-    "sessao_marcada",
-    "condicao_negociada",
-    "sem_retorno",
-  ], { error: "Escolha como terminou. Isso entra no relatório de transferências." }),
+  desfecho: z.enum(DESFECHOS_TRANSFERENCIA, {
+    error: "Escolha como terminou. Isso entra no relatório de transferências.",
+  }),
 });
 
 /**
  * "Marcar como resolvida" (fluxos.md, fluxo E): encerra a transferência
- * com o desfecho. Nunca devolve a conversa à Isadora, mesmo numa conversa
- * em `humano_comercial` (PRD 11.4 [v4.2]): quem faz isso é só
- * `acaoRetomarAgenteComercial`, separado.
+ * com o desfecho. Não devolve a conversa à Isadora por conta própria: a
+ * devolução é `acaoRetomarAgenteComercial`, separado. Mas a regra do banco
+ * (0053) deixa a pausa vencida valer só enquanto há transferência aberta;
+ * ao resolver a última, a pausa já terminada faz a Isadora voltar a
+ * responder. A faixa avisa isso antes de confirmar.
  */
 export async function acaoResolverTransferencia(
   _anterior: EstadoAcaoAgente,

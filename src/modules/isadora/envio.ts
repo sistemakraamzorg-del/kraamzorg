@@ -2,7 +2,7 @@ import "server-only";
 import { bancoAgente } from "./banco";
 import { lerConfigMotor } from "./config";
 import type { ResultadoEnvio } from "./contratos";
-import { chamarNo } from "./no";
+import { chamarNo, registrarConfirmado, type RespostaNo } from "./no";
 import { lerPodeEnviar, prepararEnvio, tempoDeDigitacao } from "./regras";
 import type { ConfigMotor } from "./config";
 import type { DepMotor } from "./tipos";
@@ -16,6 +16,11 @@ export interface EnvioDaIsadora {
   /** "resposta" (conversa) ou "conteudo"/"operacional" (proativos), como agente.pode_enviar. */
   tipo: "resposta" | "conteudo" | "operacional";
   handoffId?: string | null;
+  /**
+   * [revisão 2, achado 36] Prazo absoluto (ms, relógio do motor). Antes de cada mensagem,
+   * se o prazo já passou, o resto não sai: o envio termina como "falhou" e quem chama decide.
+   */
+  prazoMs?: number;
   pdf?: { url: string; nomeArquivo: string } | null;
   /**
    * [núcleo] Padrão verdadeiro. Quem fecha o envio por outra função do banco que já
@@ -98,6 +103,17 @@ export interface ResumoDoEnvio {
   motivo: "negado" | "falhou" | null;
 }
 
+/**
+ * [revisão 2, achado 39] `agente.pode_enviar` não respondeu como uma resposta: erro na
+ * chamada, `ok` falso, ou sem `pode` verdadeiro/falso. Isso é falha técnica, não a
+ * equipe assumindo: a resposta não sai agora e a varredura tenta de novo.
+ */
+export function podeEnviarIndisponivel(resposta: RespostaNo): boolean {
+  if ("error" in resposta) return true;
+  const resultado = resposta.resultado as { ok?: unknown; pode?: unknown } | null;
+  return !resultado || resultado.ok === false || typeof resultado.pode !== "boolean";
+}
+
 export async function executarPlano(
   dep: DepEnvio,
   plano: PlanoDeEnvio,
@@ -115,15 +131,28 @@ export async function executarPlano(
   for (let i = 0; i < plano.envios.length; i += 1) {
     const item = plano.envios[i]!;
 
+    // [revisão 2, achado 36] Sem prazo para mais uma mensagem: o resto não sai agora.
+    if (envio.prazoMs !== undefined && dep.agora().getTime() >= envio.prazoMs) {
+      resumo.resultados.push({ ok: false, erro: "prazo_esgotado" });
+      resumo.interrompido = true;
+      resumo.motivo = "falhou";
+      break;
+    }
+
     // Imediatamente antes de cada mensagem, não só da primeira.
-    const pode = lerPodeEnviar(
-      {},
-      await chamarNo(dep.banco, "pode_enviar", [
-        envio.conversaId,
-        envio.tipo,
-        envio.handoffId ?? null,
-      ]),
-    );
+    const respostaPode = await chamarNo(dep.banco, "pode_enviar", [
+      envio.conversaId,
+      envio.tipo,
+      envio.handoffId ?? null,
+    ]);
+    if (podeEnviarIndisponivel(respostaPode)) {
+      dep.log("pode_enviar_indisponivel", { nivel: "erro", conversa_id: envio.conversaId });
+      resumo.resultados.push({ ok: false, erro: "pode_enviar_indisponivel" });
+      resumo.interrompido = true;
+      resumo.motivo = "falhou";
+      break;
+    }
+    const pode = lerPodeEnviar({}, respostaPode);
     if (pode.pode_enviar !== true) {
       resumo.resultados.push({
         ok: false,
@@ -154,23 +183,38 @@ export async function executarPlano(
       break;
     }
 
+    // [revisão 2, achado 47] A mensagem já saiu: o registro é repetido uma vez se não for
+    // confirmado (registrar_mensagem não duplica pelo id da UAZAPI) e, se faltar, fica no log.
     if (registrar) {
-      await chamarNo(dep.banco, "registrar_mensagem", [
-        envio.jid,
-        "saida",
-        "ia",
-        item.tipo === "documento" ? (item.nome_arquivo ?? "") : (item.texto ?? ""),
-        item.tipo,
-        resultado.messageId ?? null,
-        null,
-        envio.telefone || null,
-        null,
-        null,
-      ]);
+      await registrarConfirmado(
+        dep.banco,
+        "registrar_mensagem",
+        [
+          envio.jid,
+          "saida",
+          "ia",
+          item.tipo === "documento" ? (item.nome_arquivo ?? "") : (item.texto ?? ""),
+          item.tipo,
+          resultado.messageId ?? null,
+          null,
+          envio.telefone || null,
+          null,
+          null,
+        ],
+        dep.log,
+        true,
+      );
     }
     if (item.tipo === "documento") {
       resumo.pdfSaiu = true;
-      await chamarNo(dep.banco, "registrar_marco", [envio.conversaId, "pdf_enviado", null]);
+      // Sem este marco o PDF pode ser reenviado: confere como o registro da mensagem.
+      await registrarConfirmado(
+        dep.banco,
+        "registrar_marco",
+        [envio.conversaId, "pdf_enviado", null],
+        dep.log,
+        true,
+      );
     } else {
       resumo.textosEnviados.push(item.texto ?? "");
     }
@@ -187,11 +231,13 @@ export async function executarPlano(
   }
 
   if (resumo.textosEnviados.length > 0) {
-    await chamarNo(dep.banco, "sincronizar_memoria", [
-      envio.conversaId,
-      envio.tipo === "resposta" ? "ia" : "followup",
-      resumo.textosEnviados.join("\n\n"),
-    ]);
+    await registrarConfirmado(
+      dep.banco,
+      "sincronizar_memoria",
+      [envio.conversaId, envio.tipo === "resposta" ? "ia" : "followup", resumo.textosEnviados.join("\n\n")],
+      dep.log,
+      false,
+    );
   }
   return resumo;
 }

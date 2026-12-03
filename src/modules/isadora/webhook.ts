@@ -90,6 +90,21 @@ function ignorado(motivo: string): RespostaDoWebhook {
   return { status: 200, corpo: { ok: true, ignorado: motivo } };
 }
 
+/**
+ * Pausa a Isadora porque a equipe digitou. Confere a resposta do banco (o `chamarNo`
+ * engole a falha) e tenta mais uma vez. Se não confirmar, loga com nível erro e devolve
+ * `false`: a resposta segue 200, porque a UAZAPI não reenvia e um reenvio cairia em
+ * `duplicada` sem repetir a pausa.
+ */
+async function pausarPelaEquipe(banco: BancoAgente, dep: DepWebhook, conversaId: string): Promise<boolean> {
+  for (let tentativa = 0; tentativa < 2; tentativa += 1) {
+    const resposta = await chamarNo(banco, "pausar", [conversaId, null, "humano_digitou"]);
+    if ("resultado" in resposta && (resposta.resultado as { ok?: unknown } | null)?.ok === true) return true;
+  }
+  dep.log("pausa_humano_falhou", { nivel: "erro", conversa_id: conversaId });
+  return false;
+}
+
 /** Compara dois segredos em tempo constante (sha256 antes, para o tamanho não vazar). */
 export function segredoConfere(
   recebido: string | null | undefined,
@@ -209,18 +224,29 @@ export async function tratarMensagemUazapi(
     if (dados.eh_eco === true) return ignorado("eco");
     // A saudação automática do WhatsApp Business não pausa a Isadora.
     if (ehMensagemAutomaticaDoWhatsApp(dados.texto)) return ignorado("automatica_whatsapp");
+    // Reação dada pela equipe no celular não é fala: não registra, não pausa, não avisa.
+    if (dados.tipo === "reacao") return ignorado("reacao_equipe");
     // Alguém da equipe digitou no celular: registra, pausa a Isadora, guarda na memória.
     const registro = await registrar(banco, dados, "saida", "humano");
     if (!registro) {
       dep.log("registro_humano_falhou");
       return { status: 500, corpo: { ok: false, erro: "registro_falhou" } };
     }
-    await chamarNo(banco, "pausar", [registro.conversa_id, null, "humano_digitou"]);
+    // A UAZAPI reenvia evento já gravado. A pausa roda de novo (agente.pausar é idempotente e
+    // nunca encurta): se a primeira tentativa falhou no banco, a reentrega é a chance de aplicá-la.
+    // Aviso ao grupo e memória não se repetem.
+    const pausou = await pausarPelaEquipe(banco, dep, registro.conversa_id);
+    if (registro.duplicada === true) return ignorado("duplicada");
     // [0099] Avisa o grupo de que a Isadora pausou porque alguém respondeu pelo celular.
     const conversaPausada = registro.conversa_id;
     dep.agendar(async () => {
       try {
-        await avisarParada(await dep.montarDep(banco), conversaPausada, "humano_digitou");
+        await avisarParada(
+          await dep.montarDep(banco),
+          conversaPausada,
+          "humano_digitou",
+          pausou ? {} : { pausa_aplicada: false },
+        );
       } catch {
         dep.log("parada_aviso_falhou", { nivel: "erro", conversa_id: conversaPausada });
       }
@@ -238,6 +264,11 @@ export async function tratarMensagemUazapi(
     return { status: 500, corpo: { ok: false, erro: "registro_falhou" } };
   }
   if (registro.duplicada === true) return ignorado("duplicada");
+  if (!dados.telefone) {
+    // Só LID, sem telefone: a conversa não casa com a equipe nem com a lista de teste. Sem
+    // este rastro, a causa some; o número não entra no log.
+    dep.log("webhook_sem_telefone", { conversa_id: registro.conversa_id, lid_presente: Boolean(dados.lid) });
+  }
   if (dados.tipo_mensagem === "ignorar" || !registro.mensagem_id) {
     // Figurinha, reação: registradas, sem resposta (como no fluxo 3).
     return { status: 200, corpo: { ok: true, registrada: true } };

@@ -58,6 +58,8 @@ export type FuncaoAgente =
   // novas do R7 (migration 0092 em diante)
   | "reivindicar_execucao"
   | "liberar_execucao"
+  // [0103] entrada esgotada encerrada depois do aviso à equipe
+  | "encerrar_esgotada"
   | "conversas_sem_resposta"
   | "base_conhecimento_completa"
   // [núcleo, 0092] parâmetros do motor que o papel n8n_agente não lê da tabela

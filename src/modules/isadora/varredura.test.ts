@@ -91,3 +91,43 @@ describe("rota /api/agente/varredura", () => {
     expect(await r.json()).toMatchObject({ ok: true, processadas: 0, motivo: "banco_nao_configurado" });
   });
 });
+
+describe("revisão 2: a varredura não fica cega nem perde tentativa esgotada", () => {
+  it("[41] lista que não se leu: sem nenhuma conversa, com motivo e log de nível erro", async () => {
+    const cenario = criarCenario({ bancoFuncoes: { conversas_sem_resposta: () => ({ ok: false, erro: "statement_timeout" }) } });
+    cenario.dep.config = { ...cenario.dep.config, motor: "nativo" };
+    const logs: string[] = [];
+    const dep: DepVarredura = {
+      banco: () => cenario.dep.banco,
+      bancoConfigurado: () => true,
+      montarDep: async () => cenario.dep,
+      log: (evento) => {
+        logs.push(evento);
+      },
+      paralelismo: 2,
+      orcamentoMs: 1_000,
+      relogio: () => 0,
+    };
+    const r = await executarVarredura(dep);
+    expect(r).toMatchObject({ encontradas: 0, motivo: "lista_indisponivel" });
+    expect(logs).toContain("varredura_lista_falhou");
+  });
+
+  it("[37] item esgotado: a equipe é avisada sem modelo e a entrada sai da fila", async () => {
+    const cenario = montar([{ ...ITEM, esgotada: true, wa_jid: "000000000001@s.whatsapp.net", telefone: "+5500000000001" }]);
+    const r = await executarVarredura(cenario.varredura);
+    expect(r.processadas).toBe(1);
+    expect(cenario.eventos).not.toContain("ia:conversar");
+    expect(chamadasDe(cenario.chamadas, "registrar_handoff")).toHaveLength(1);
+    expect(chamadasDe(cenario.chamadas, "encerrar_esgotada")[0]?.args).toEqual([CONVERSA, MENSAGEM]);
+    expect(chamadasDe(cenario.chamadas, "liberar_execucao")).toHaveLength(0);
+  });
+
+  it("[37] item esgotado com alerta pendente de perda: o aviso segue o caminho de alerta, sem modelo, e a entrada é encerrada", async () => {
+    const cenario = montar([{ ...ITEM, esgotada: true, alerta_pendente: true, wa_jid: "000000000001@s.whatsapp.net", telefone: "+5500000000001" }]);
+    const r = await executarVarredura(cenario.varredura);
+    expect(r.processadas).toBe(1);
+    expect(cenario.eventos).not.toContain("ia:conversar");
+    expect(chamadasDe(cenario.chamadas, "encerrar_esgotada")).toHaveLength(1);
+  });
+});

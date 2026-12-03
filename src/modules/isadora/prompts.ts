@@ -64,12 +64,47 @@ export const CAMPOS_DO_CONTEXTO: readonly string[] = VARIAVEIS_PROMPT_ISADORA;
 export function contextoDaConversa(
   campos: Record<string, string>,
   titulo: string,
+  extras: readonly string[] = [],
 ): string {
   const linhas = CAMPOS_DO_CONTEXTO.map((nome) => {
     const valor = campos[nome] ?? "";
     return valor.includes("\n") ? `${nome}:\n${valor}` : `${nome}: ${valor}`;
   });
-  return [titulo, "", ...linhas].join("\n");
+  return [titulo, "", ...linhas, ...extras].join("\n");
+}
+
+const FUSO_DA_KRAAMZORG = "America/Sao_Paulo";
+
+/**
+ * Duas linhas de tempo para o bloco de contexto, calculadas do `em` do histórico em
+ * horário de Brasília (o servidor roda em UTC): quando foi a última fala da Isadora e
+ * se esta é a primeira mensagem do dia. Sem `em` legível, nenhuma linha.
+ */
+export function linhasDeTempo(mensagens: readonly unknown[], agora: Date): string[] {
+  const dia = (d: Date) =>
+    new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO_DA_KRAAMZORG, day: "2-digit", month: "2-digit", year: "numeric" }).format(d);
+  const hora = (d: Date) =>
+    new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO_DA_KRAAMZORG, hour: "2-digit", minute: "2-digit", hour12: false }).format(d);
+  const instantes = mensagens.flatMap((m) => {
+    const dados = m as { de?: unknown; em?: unknown } | null;
+    const data = typeof dados?.em === "string" ? new Date(dados.em) : null;
+    return data && !Number.isNaN(data.getTime()) ? [{ de: dados?.de, data }] : [];
+  });
+  if (instantes.length === 0) return [];
+  const hoje = dia(agora);
+  const ontem = dia(new Date(agora.getTime() - 86_400_000));
+  const ultima = [...instantes].reverse().find((i) => i.de === "isadora");
+  let ultimaTexto = "nenhuma";
+  if (ultima) {
+    const dataDaUltima = dia(ultima.data);
+    const quando = dataDaUltima === hoje ? "hoje" : dataDaUltima === ontem ? "ontem" : dataDaUltima;
+    ultimaTexto = `${quando} ${hora(ultima.data)}`;
+  }
+  const primeiraDeHoje = !instantes.some((i) => dia(i.data) === hoje);
+  return [
+    `ultima_fala_da_isadora: ${ultimaTexto}`,
+    `primeira_mensagem_de_hoje: ${primeiraDeHoje ? "sim" : "não"}`,
+  ];
 }
 
 export interface ItemDaBase {

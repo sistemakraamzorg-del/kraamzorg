@@ -1,5 +1,6 @@
 import "server-only";
 import type { BancoAgente, FuncaoAgente, ResultadoEnvio } from "./contratos";
+import type { EventoDeLog } from "./tipos";
 
 /**
  * [v4.9] Adaptadores de formato entre o motor nativo e as funções puras do n8n
@@ -26,6 +27,26 @@ export async function chamarNo(
       error: { message: erro instanceof Error ? erro.message : String(erro) },
     };
   }
+}
+
+/**
+ * [revisão 2, achado 47] Registro de algo que já saiu (mensagem, marco, memória). O banco
+ * confirma com `ok` verdadeiro. Sem confirmação, repete uma vez quando `repetir` (só para
+ * os que o banco deduplica) e loga com nível erro. Nunca lança: a mensagem já foi enviada.
+ */
+export async function registrarConfirmado(
+  banco: BancoAgente,
+  funcao: FuncaoAgente,
+  args: unknown[],
+  log: EventoDeLog,
+  repetir: boolean,
+): Promise<void> {
+  const tentativas = repetir ? 2 : 1;
+  for (let tentativa = 0; tentativa < tentativas; tentativa += 1) {
+    const resposta = await chamarNo(banco, funcao, args);
+    if ("resultado" in resposta && (resposta.resultado as { ok?: unknown } | null)?.ok === true) return;
+  }
+  log("registro_sem_confirmacao", { nivel: "erro", funcao });
 }
 
 /** Resultado de envio da UAZAPI no formato que `conferirEnvio` lê. */

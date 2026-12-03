@@ -94,7 +94,11 @@ describe("conversar (Tool Runner do SDK)", () => {
 
     const r = await criarModeloIA({ client }).conversar(pedidoBase(ferramentas));
 
-    expect(r).toEqual({ falhou: false, motivo: null, texto: "Que bom, Ana! Anotei aqui." });
+    expect(r).toMatchObject({ falhou: false, motivo: null, texto: "Que bom, Ana! Anotei aqui." });
+    // o texto da volta com a ferramenta não é a resposta, mas fica disponível para o pipeline
+    expect(r.textosIntermediarios).toEqual(["Vou anotar."]);
+    expect(r.voltas?.map((v) => v.stop_reason)).toEqual(["tool_use", "end_turn"]);
+    expect(r.voltas?.[0]?.ferramentas).toEqual(["atualizar_ficha"]);
     expect(requisicoes).toHaveLength(2);
     // a ferramenta rodou com o conversa_id do servidor, nunca o do modelo
     expect(chamadas.find((c) => c.funcao === "atualizar_lead")?.args).toEqual([CONVERSA, { semanas: "30" }]);
@@ -118,7 +122,8 @@ describe("conversar (Tool Runner do SDK)", () => {
     expect(primeira.messages.map((m: any) => m.role)).toEqual(["user", "assistant", "user"]);
     const ultima = primeira.messages.at(-1).content;
     expect(ultima[0].text).toContain("data_hora: terça");
-    expect(ultima[1].text).toBe("Estou com 30 semanas");
+    expect(ultima[1].text).toContain("Quero saber dos planos");
+    expect(ultima[1].text.endsWith("Estou com 30 semanas")).toBe(true);
 
     // a segunda chamada leva o histórico inteiro (sem conversa guardada no servidor)
     const segunda = requisicoes[1]!.corpo;
@@ -131,7 +136,7 @@ describe("conversar (Tool Runner do SDK)", () => {
   it("recusa (refusal) é falha, não resposta", async () => {
     const { client } = clienteRoteirizado([{ corpo: resposta([{ type: "text", text: "Não posso ajudar." }], "refusal") }]);
     const r = await criarModeloIA({ client }).conversar(pedidoBase([]));
-    expect(r).toEqual({ falhou: true, motivo: "recusa", texto: "" });
+    expect(r).toMatchObject({ falhou: true, motivo: "recusa", texto: "" });
   });
 
   it("modelo que não para de pedir ferramenta, passado o limite de iterações, é falha", async () => {
@@ -187,7 +192,17 @@ describe("conversar (Tool Runner do SDK)", () => {
     const ultima = m.at(-1)!.content as { text: string }[];
     expect(ultima[0]!.text).toContain("Mensagem solta da Isadora");
     expect(ultima[0]!.text).toContain("data_hora: terça");
-    expect(ultima[1]!.text).toBe("Estou com 30 semanas");
+    // a fala da família sem resposta que estava no fim do histórico vai junto da mensagem nova, no mesmo bloco
+    expect(ultima[1]!.text).toContain("mensagem nova que já é a entrada");
+    expect(ultima[1]!.text.endsWith("Estou com 30 semanas")).toBe(true);
+    expect(m.filter((x) => x.role === "user")).toHaveLength(2);
+  });
+
+  it("o aviso do sistema da segunda chance vai em bloco próprio, fora da fala da família", () => {
+    const m = montarMensagens(pedidoBase([], { avisoDoSistema: "[Aviso do sistema: responda.]" }));
+    const ultima = m.at(-1)!.content as { text: string }[];
+    expect(ultima.at(-1)!.text).toBe("[Aviso do sistema: responda.]");
+    expect(ultima.at(-2)!.text.endsWith("Estou com 30 semanas")).toBe(true);
   });
 });
 
@@ -215,6 +230,14 @@ describe("estruturado (classificadores)", () => {
       ok: false,
       motivo: "falha",
     });
+    // [revisão 2, achado 8] o sinal do prazo corta a chamada: sem folga, nada chega à API
+    const cortado = clienteRoteirizado([{ corpo: resposta([{ type: "text", text: "Oi" }], "end_turn") }]);
+    const sinalCortado = AbortSignal.abort();
+    expect(await criarModeloIA({ client: cortado.client }).estruturado({ prompt: "p", esquema, esforco: "low", maxTokens: 10, sinal: sinalCortado })).toMatchObject({
+      ok: false,
+      motivo: "falha",
+    });
+    expect(cortado.requisicoes).toHaveLength(0);
     const erro = clienteRoteirizado([{ corpo: { type: "error", error: { type: "api_error", message: "x" } }, status: 529 }]);
     expect(await criarModeloIA({ client: erro.client }).estruturado({ prompt: "p", esquema, esforco: "low", maxTokens: 10 })).toMatchObject({
       ok: false,

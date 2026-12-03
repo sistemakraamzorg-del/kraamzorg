@@ -4,6 +4,7 @@ import { criarClienteServidor } from "@/lib/db/cliente-servidor";
 import { ErroRepositorio, traduzirErroBanco } from "@/lib/dados/erros";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import { quemConduzAConversa } from "@/modules/agente/formatacao";
+import { obterSemRespostaDaLista } from "@/modules/agente/modo-agente";
 import { modoDados } from "@/lib/dados/modo";
 import type { CartaoOportunidade, Ficha } from "@/lib/dados/tipos";
 import type { AudiosDoAtendimento } from "@/lib/dados/tipos-evolucao";
@@ -192,13 +193,26 @@ export async function obterDadosContratoTela(
 export async function obterConversaDaFamilia(
   familiaId: string,
 ): Promise<ConversaResumoTela | null> {
-  const { agente } = await obterRepositorios();
+  const { agente, familias } = await obterRepositorios();
   const [conversa] = await agente.listarConversas({ familiaId, limite: 1 });
   if (!conversa) return null;
-  const mensagens = await agente.mensagensDaConversa(conversa.id);
+  // [item 15] O freio e a regra do banco sobre quem responde entram no selo:
+  // sem eles a aba dizia "Isadora conduz" para família em freio.
+  const [mensagens, [familia] = [], semResposta] = await Promise.all([
+    agente.mensagensDaConversa(conversa.id),
+    familias.listarFamilias({ ids: [familiaId] }),
+    obterSemRespostaDaLista([conversa.id]).then(
+      (porConversa) => porConversa?.[conversa.id] ?? null,
+    ),
+  ]);
   return {
     conversaId: conversa.id,
-    quemConduz: quemConduzAConversa(conversa),
+    quemConduz: quemConduzAConversa(
+      conversa,
+      new Date(),
+      familia?.estadoSensivel ?? "normal",
+      semResposta,
+    ),
     nomeContato: conversa.nomeContato,
     telefoneE164: conversa.telefoneE164,
     mensagens: mensagens.slice(-20),

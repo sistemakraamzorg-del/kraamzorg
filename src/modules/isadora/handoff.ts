@@ -1,6 +1,6 @@
 import "server-only";
 import { ESQUEMA_CLASSIFICAR_PEDIDO } from "./esquemas";
-import { chamarNo, respostaDeEnvio, respostaDeModelo } from "./no";
+import { chamarNo, registrarConfirmado, respostaDeEnvio, respostaDeModelo } from "./no";
 import { preencherPrompt } from "./prompts";
 import {
   aplicarClassificacao,
@@ -166,18 +166,25 @@ export async function acionarHandoff(
         const envio = await enviarTexto(dep, estado.wa_jid, estado.texto_alerta as string);
         estado = conferirEnvioAlerta(estado, envio);
         if (estado.registrar_envio_alerta === true) {
-          await chamarNo(dep.banco, "registrar_mensagem", [
-            estado.wa_jid,
-            "saida",
-            "sistema",
-            estado.mensagem_enviada,
-            "texto",
-            estado.wa_message_id_alerta,
-            null,
-            estado.telefone || null,
-            null,
-            null,
-          ]);
+          // [revisão 2, achado 47] O texto de alerta já saiu: o registro confere e repete uma vez.
+          await registrarConfirmado(
+            dep.banco,
+            "registrar_mensagem",
+            [
+              estado.wa_jid,
+              "saida",
+              "sistema",
+              estado.mensagem_enviada,
+              "texto",
+              estado.wa_message_id_alerta,
+              null,
+              estado.telefone || null,
+              null,
+              null,
+            ],
+            dep.log,
+            true,
+          );
         }
       }
     }

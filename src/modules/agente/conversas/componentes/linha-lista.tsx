@@ -36,6 +36,9 @@ const VARIANTE_SITUACAO: Record<
   SituacaoConversa,
   "neutro" | "marinho" | "aviso" | "contorno" | "sensivel"
 > = {
+  silencio: "contorno",
+  desligada: "contorno",
+  fora_da_lista: "contorno",
   isadora: "neutro",
   equipe: "marinho",
   pausada: "aviso",

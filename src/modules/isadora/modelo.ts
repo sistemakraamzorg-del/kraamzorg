@@ -34,6 +34,10 @@ import type {
 
 export const MODELO_DA_ISADORA = "claude-sonnet-5-5";
 
+// Rótulo para o modelo (não é texto para a família). Fica no código só como rótulo
+// de entrada; se virar texto aprovado, vai para parametro.
+const ROTULO_DA_ENTRADA = "Mensagens novas da família, ainda sem resposta (responda a elas):";
+
 function textoDe(conteudo: ReadonlyArray<{ type: string; text?: string }>): string {
   return conteudo
     .filter((bloco) => bloco.type === "text" && typeof bloco.text === "string")
@@ -63,8 +67,12 @@ export function montarMensagens(pedido: PedidoConversa): Anthropic.Beta.Messages
   // para o bloco de contexto, que o n8n resolvia com a memória do chat.
   const antes: string[] = [];
   while (turnos.length > 0 && turnos[0]?.papel !== "user") antes.push(turnos.shift()!.texto);
-  // E a última fala do histórico é da Isadora: a da família é a mensagem nova.
-  while (turnos.length > 0 && turnos[turnos.length - 1]?.papel === "user") turnos.pop();
+  // Falas da família sem resposta, depois da última da Isadora: vão junto da mensagem
+  // nova, no mesmo bloco, para não haver dois turnos `user` seguidos.
+  const pendentes: string[] = [];
+  while (turnos.length > 0 && turnos[turnos.length - 1]?.papel === "user") {
+    pendentes.unshift(turnos.pop()!.texto);
+  }
 
   const mensagens: Anthropic.Beta.Messages.BetaMessageParam[] = turnos.map((turno) => ({
     role: turno.papel,
@@ -85,7 +93,9 @@ export function montarMensagens(pedido: PedidoConversa): Anthropic.Beta.Messages
         type: "image" as const,
         source: { type: "base64" as const, media_type: imagem.mimetype, data: imagem.base64 },
       })),
-      { type: "text", text: pedido.entrada },
+      { type: "text", text: `${ROTULO_DA_ENTRADA}\n${[...pendentes, pedido.entrada].join("\n\n")}` },
+      // Aviso do sistema (segunda chance): bloco próprio, fora da fala da família.
+      ...(pedido.avisoDoSistema ? [{ type: "text" as const, text: pedido.avisoDoSistema }] : []),
     ],
   });
   return mensagens;
@@ -126,7 +136,7 @@ export function criarModeloIA(opcoes?: {
             format: { type: "json_schema", schema: pedido.esquema },
           },
           messages: [{ role: "user", content: pedido.prompt }],
-        });
+        }, { signal: pedido.sinal });
         if (resposta.stop_reason === "refusal") return { ok: false, motivo: "recusa" };
         const texto = textoDe(resposta.content);
         if (resposta.stop_reason === "max_tokens" || !texto) {
@@ -151,15 +161,28 @@ export function criarModeloIA(opcoes?: {
           output_config: { effort: pedido.esforco },
           max_iterations: pedido.maxIteracoes,
           thread: false,
-        });
-        const final = await runner.runUntilDone();
-        if (final.stop_reason === "refusal") return { falhou: true, motivo: "recusa", texto: "" };
-        if (final.stop_reason === "max_tokens") return { falhou: true, motivo: "max_tokens", texto: "" };
+        }, { signal: pedido.sinal });
+        // Cada volta do laço: o texto escrito junto de uma chamada de ferramenta não é a
+        // resposta final, mas pode ser a única coisa que a família deveria ler se a volta
+        // final vier calada (o pipeline decide).
+        const voltas: Anthropic.Beta.Messages.BetaMessage[] = [];
+        for await (const volta of runner) voltas.push(volta);
+        const final = await runner.done();
+        const intermediarios = voltas.slice(0, -1).map((volta) => textoDe(volta.content)).filter(Boolean);
+        const resumo = voltas.map((volta) => ({
+          stop_reason: volta.stop_reason,
+          tipos_de_bloco: volta.content.map((bloco) => bloco.type),
+          ferramentas: volta.content.flatMap((bloco) => (bloco.type === "tool_use" ? [bloco.name] : [])),
+          tamanho_texto: textoDe(volta.content).length,
+        }));
+        const base = { voltas: resumo, textosIntermediarios: intermediarios };
+        if (final.stop_reason === "refusal") return { ...base, falhou: true, motivo: "recusa", texto: "" };
+        if (final.stop_reason === "max_tokens") return { ...base, falhou: true, motivo: "max_tokens", texto: "" };
         // Ainda pedindo ferramenta quando o limite de iterações acabou.
         if (final.stop_reason === "tool_use" || final.stop_reason === "pause_turn") {
-          return { falhou: true, motivo: "limite_de_iteracoes", texto: "" };
+          return { ...base, falhou: true, motivo: "limite_de_iteracoes", texto: "" };
         }
-        return { falhou: false, motivo: null, texto: textoDe(final.content) };
+        return { ...base, falhou: false, motivo: null, texto: textoDe(final.content) };
       } catch (erro) {
         return { falhou: true, motivo: descreverErro(erro), texto: "" };
       }

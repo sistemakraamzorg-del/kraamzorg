@@ -44,6 +44,9 @@ const VARIANTE_SITUACAO: Record<
   pausada: "aviso",
   nao_lead: "contorno",
   freio: "sensivel",
+  silencio: "contorno",
+  desligada: "contorno",
+  fora_da_lista: "contorno",
 };
 
 /**
@@ -56,6 +59,10 @@ function quemConduz(
   atendente: AtendenteConversa | null | undefined,
 ): string {
   if (situacao === "isadora") return "Isadora conduz";
+  // [0103, item 9] A Isadora não responde: o selo diz isso, sem "conduz".
+  if (situacao === "silencio") return "Número da equipe";
+  if (situacao === "desligada") return "Isadora desligada";
+  if (situacao === "fora_da_lista") return "Fora da lista de teste";
   if (situacao === "equipe") {
     // [v4.8, D-29] Com etiqueta, o nome de quem atende no lugar de "Equipe".
     if (etiquetaVisivel(situacao, atendente)) {

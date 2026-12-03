@@ -5,6 +5,7 @@ import {
   CAMPOS_DO_CONTEXTO,
   baseDeConhecimentoEmTexto,
   contextoDaConversa,
+  linhasDeTempo,
   lerPrompt,
   preencherPrompt,
   promptDeSistemaDaIsadora,
@@ -62,5 +63,39 @@ describe("prompts de n8n/prompts", () => {
     expect(base.indexOf("## A")).toBeLessThan(base.indexOf("## B"));
     expect(base).toContain("página 7");
     expect(baseDeConhecimentoEmTexto([])).toBe("");
+  });
+});
+
+describe("linhasDeTempo (horário de Brasília)", () => {
+  // 26/09/2026 21:10 em Brasília = 00:10 UTC do dia 27
+  const agora = new Date("2026-09-27T00:10:00Z");
+
+  it("última fala da Isadora de ontem e primeira mensagem de hoje", () => {
+    const linhas = linhasDeTempo(
+      [
+        { de: "familia", em: "2026-09-25T22:00:00Z" },
+        { de: "isadora", em: "2026-09-25T22:01:00Z" },
+      ],
+      agora,
+    );
+    expect(linhas).toEqual(["ultima_fala_da_isadora: ontem 19:01", "primeira_mensagem_de_hoje: sim"]);
+  });
+
+  it("fala da Isadora de hoje e mensagem não é a primeira do dia", () => {
+    const linhas = linhasDeTempo(
+      [{ de: "isadora", em: "2026-09-27T00:05:00Z" }],
+      agora,
+    );
+    expect(linhas).toEqual(["ultima_fala_da_isadora: hoje 21:05", "primeira_mensagem_de_hoje: não"]);
+  });
+
+  it("sem `em` legível, nenhuma linha; sem fala da Isadora, 'nenhuma'", () => {
+    expect(linhasDeTempo([{ de: "familia", texto: "oi" }], agora)).toEqual([]);
+    expect(linhasDeTempo([{ de: "familia", em: "2026-09-27T00:05:00Z" }], agora)[0]).toBe("ultima_fala_da_isadora: nenhuma");
+  });
+
+  it("entra no bloco de contexto, depois dos campos", () => {
+    const texto = contextoDaConversa({}, "Contexto:", ["ultima_fala_da_isadora: nenhuma"]);
+    expect(texto.endsWith("ultima_fala_da_isadora: nenhuma")).toBe(true);
   });
 });

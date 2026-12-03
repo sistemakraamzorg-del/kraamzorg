@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { enviarComoIsadora, planejarEnvio } from "./envio";
+import { enviarComoIsadora, executarPlano, planejarEnvio } from "./envio";
 import { CONFIG, CONVERSA, JID, chamadasDe, criarCenario } from "./testes/duble";
 
 const PDF = { url: "https://exemplo-nao-real.kraamzorg.invalid/apresentacao.pdf", nome_arquivo: "Kraamzorg.pdf" };
@@ -86,5 +86,32 @@ describe("enviarComoIsadora (usado pelos proativos)", () => {
       { banco: c.dep.banco, whatsapp: c.dep.whatsapp },
     );
     expect(r).toEqual([{ ok: false, erro: "config_motor_indisponivel" }]);
+  });
+});
+
+describe("revisão 2: prazo e falha técnica no envio", () => {
+  const PLANO = planejarEnvio("Oi, Ana! Como posso ajudar?", {}, CONFIG, new Date("2026-09-24T22:40:00Z"));
+
+  it("[36] prazo que já passou: nenhuma mensagem sai e o envio termina como falhou", async () => {
+    const c = criarCenario();
+    const resumo = await executarPlano(
+      { banco: c.dep.banco, whatsapp: c.dep.whatsapp, config: CONFIG, esperar: async () => undefined, agora: () => new Date("2026-09-24T22:40:00Z"), log: () => undefined },
+      PLANO,
+      { conversaId: CONVERSA, jid: JID, numero: JID, telefone: "", tipo: "resposta", prazoMs: Date.parse("2026-09-24T22:39:00Z") },
+    );
+    expect(c.enviados).toHaveLength(0);
+    expect(resumo).toMatchObject({ motivo: "falhou", interrompido: true, textosEnviados: [] });
+  });
+
+  it("[47] registro que não confirma: a mensagem já saiu, o registro é repetido e o log fica", async () => {
+    const c = criarCenario({ bancoFuncoes: { registrar_mensagem: () => ({ ok: false }) } });
+    const resumo = await executarPlano(
+      { banco: c.dep.banco, whatsapp: c.dep.whatsapp, config: CONFIG, esperar: async () => undefined, agora: () => new Date("2026-09-24T22:40:00Z"), log: (e, d) => c.logs.push({ evento: e, dados: d }) },
+      PLANO,
+      { conversaId: CONVERSA, jid: JID, numero: JID, telefone: "", tipo: "resposta" },
+    );
+    expect(resumo.textosEnviados).toHaveLength(1);
+    expect(chamadasDe(c.chamadas, "registrar_mensagem")).toHaveLength(2);
+    expect(c.logs).toContainEqual({ evento: "registro_sem_confirmacao", dados: { nivel: "erro", funcao: "registrar_mensagem" } });
   });
 });

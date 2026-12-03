@@ -7,12 +7,17 @@ import {
   ESQUEMA_REESCRITA,
 } from "./esquemas";
 import { acionarHandoff, avisarGrupoDeReserva, type RetornoHandoff } from "./handoff";
-import { criarFerramentas } from "./ferramentas";
-import { executarPlano, planejarEnvio } from "./envio";
-import { chamarNo, respostaDeModelo } from "./no";
+import {
+  criarFerramentas,
+  type PassoDeFerramenta,
+  type RegistroDeFerramentas,
+} from "./ferramentas";
+import { executarPlano, planejarEnvio, podeEnviarIndisponivel } from "./envio";
+import { chamarNo, registrarConfirmado, respostaDeModelo } from "./no";
 import {
   baseDeConhecimentoEmTexto,
   contextoDaConversa,
+  linhasDeTempo,
   preencherPrompt,
   promptDeSistemaDaIsadora,
   type ItemDaBase,
@@ -50,11 +55,27 @@ import {
 } from "./regras";
 import type { ResultadoEnvio } from "./contratos";
 import { avisarParada } from "./paradas";
-import type { DepMotor, ImagemAceita, ResultadoEstruturado, TurnoDoHistorico } from "./tipos";
+import type {
+  DepMotor,
+  ImagemAceita,
+  ResultadoConversa,
+  ResultadoEstruturado,
+  TurnoDoHistorico,
+} from "./tipos";
 
 // Instrução do sistema na segunda chance (não é texto para a família).
 const AVISO_SILENCIO =
   "[Aviso do sistema: a família está esperando resposta a esta mensagem. Responda a ela. [SILENCIO] só vale depois de acionar_equipe_saude.]";
+
+/**
+ * [revisão 2, achado 36] Prazo de uma execução, contado do início da entrada. A rota
+ * (`after()` do webhook e a varredura) tem `maxDuration` de 300 s; 240 s deixam folga
+ * para o aviso de IA fora do ar (banco e UAZAPI, até 15 s cada). Constante de
+ * infraestrutura da rota, não regra de negócio.
+ */
+export const PRAZO_EXECUCAO_MS = 240_000;
+/** Folga mínima antes de uma chamada ao modelo (o cliente da Anthropic espera até 90 s). */
+const MARGEM_MODELO_MS = 90_000;
 
 /**
  * [v4.9] Uma execução da Isadora para uma conversa (PRD 11.15, 19.4), na MESMA
@@ -137,6 +158,8 @@ export interface ReivindicacaoDoBanco {
   alerta_pendente?: boolean;
   /** O texto de alerta já foi registrado depois da entrada: não reenviar. */
   texto_alerta_saiu?: boolean;
+  /** Erro do banco na reivindicação (`ok` falso), para o log. */
+  erro?: string | null;
 }
 
 export interface EntradaDoProcessamento {
@@ -146,6 +169,11 @@ export interface EntradaDoProcessamento {
   audioFalhou?: boolean;
   /** Espera `agente_debounce_segundos` antes de reivindicar (o agrupamento). */
   esperarAgrupamento: boolean;
+  /**
+   * Tempo que ainda sobra para esta entrada, em ms, medido por quem chama no relógio
+   * dele (a varredura desconta o que já passou na rodada). Padrão: `PRAZO_EXECUCAO_MS`.
+   */
+  orcamentoRestanteMs?: number;
 }
 
 export interface ResultadoDoProcessamento {
@@ -209,12 +237,78 @@ class AlertaSemAviso extends Error {
   }
 }
 
+/**
+ * O histórico de `contexto_conversa` não se leu (erro do banco). Não é "primeiro
+ * contato": a execução repete na varredura, sem aviso à equipe nem modelo.
+ */
+class HistoricoNaoLido extends Error {
+  constructor() {
+    super("historico_nao_lido");
+    this.name = "HistoricoNaoLido";
+  }
+}
+
 /** A transferência única do teto de execuções não foi registrada: a próxima execução pede de novo. */
 class TetoSemAviso extends Error {
   constructor() {
     super("teto_sem_aviso");
     this.name = "TetoSemAviso";
   }
+}
+
+/**
+ * [revisão 2, achado 36] Não há tempo para mais uma chamada ao modelo (ou para o próximo
+ * bloco de envio). Nada foi enviado por esta etapa: a execução repete na varredura.
+ */
+class PrazoEsgotado extends Error {
+  constructor() {
+    super("prazo_esgotado");
+    this.name = "PrazoEsgotado";
+  }
+}
+
+/**
+ * [revisão 2, achado 40] Transferência que precisa estar registrada antes do próximo
+ * passo (áudio, mídia, humano, reescrita, validação) e não foi. Nada vai à família: a
+ * execução repete na varredura.
+ */
+class TransferenciaSemRegistro extends Error {
+  constructor() {
+    super("transferencia_sem_registro");
+    this.name = "TransferenciaSemRegistro";
+  }
+}
+
+/**
+ * [revisão 2, achado 38] `agente.pode_responder` falhou (banco fora ou conversa não lida).
+ * Não é pausa: a entrada não sai como processada e a varredura repete.
+ */
+class PodeResponderFalhou extends Error {
+  constructor() {
+    super("pode_responder_falhou");
+    this.name = "PodeResponderFalhou";
+  }
+}
+
+/** Falhas que a varredura repete antes de a equipe ser avisada (só na última tentativa). */
+function repetivel(erro: unknown): boolean {
+  return (
+    erro instanceof EnvioNaoSaiu ||
+    erro instanceof HistoricoNaoLido ||
+    erro instanceof PrazoEsgotado ||
+    erro instanceof TransferenciaSemRegistro ||
+    erro instanceof PodeResponderFalhou
+  );
+}
+
+/** Sobra tempo para uma chamada ao modelo antes do prazo da entrada. */
+function temFolga(dep: DepMotor, prazoAte: number): boolean {
+  return prazoAte - dep.agora().getTime() >= MARGEM_MODELO_MS;
+}
+
+/** [revisão 2, achado 8] Sinal que corta a chamada ao modelo no prazo da execução. */
+function sinalAte(dep: DepMotor, prazoAte: number): AbortSignal {
+  return AbortSignal.timeout(Math.max(1, prazoAte - dep.agora().getTime()));
 }
 
 function entradaDoHandoff(estado: Estado, conversaId: string) {
@@ -251,6 +345,39 @@ async function transferir(
 }
 
 /**
+ * [revisão 2, achado 40] Transferência do caminho normal: se o registro não foi feito
+ * (e o grupo de reserva não recebeu), lança `TransferenciaSemRegistro` antes de qualquer
+ * texto à família. A execução termina com `ok=false` e a varredura repete.
+ */
+async function transferirOuFalhar(
+  dep: DepMotor,
+  estado: Estado,
+  conversaId: string,
+): Promise<RetornoHandoff> {
+  const retorno = await transferir(dep, estado, conversaId);
+  if (!(retorno.rodou || retorno.reserva_avisada)) {
+    dep.log("transferencia_sem_registro", { nivel: "erro", conversa_id: conversaId });
+    throw new TransferenciaSemRegistro();
+  }
+  return retorno;
+}
+
+/**
+ * [revisão 2, achado 45] Liga a marca de alerta pendente da conversa, antes de qualquer
+ * texto à família. Tenta duas vezes e devolve se gravou (log nível erro quando não grava).
+ * Sem a marca, a varredura não tem como retomar um aviso que falhe depois do texto; o texto
+ * de saúde sai mesmo assim, porque calar ou atrasar alerta de saúde é pior.
+ */
+async function marcarAlertaPendente(dep: DepMotor, conversaId: string): Promise<boolean> {
+  for (let tentativa = 0; tentativa < 2; tentativa += 1) {
+    const marcou = await chamarNo(dep.banco, "marcar_alerta_pendente", [conversaId]);
+    if ("resultado" in marcou && (marcou.resultado as { ok?: unknown } | null)?.ok === true) return true;
+  }
+  dep.log("alerta_marca_falhou", { nivel: "erro", conversa_id: conversaId });
+  return false;
+}
+
+/**
  * Caminho de alerta (nó 20), com a garantia de aviso: registro da transferência ou,
  * na falta dele, o grupo de reserva. Sem nenhum dos dois, lança `AlertaSemAviso`.
  * `enviarTexto` falso: o texto de alerta já foi à família numa tentativa anterior.
@@ -262,7 +389,9 @@ async function avisarAlerta(
   enviarTexto: boolean,
 ): Promise<void> {
   // Antes de tudo: se o aviso não sair, a varredura precisa saber que há alerta aqui.
-  await chamarNo(dep.banco, "marcar_alerta_pendente", [conversaId]);
+  // Sem a marca, o texto à família sai mesmo assim: alerta de saúde não se cala nem se atrasa
+  // por falha do banco. Só a retomada pela varredura fica sem o rastro (decisão do dono).
+  await marcarAlertaPendente(dep, conversaId);
   let preparado = prepararAlerta(estado) as Estado;
   if (!enviarTexto) {
     preparado = { ...preparado, fluxo2: { ...preparado.fluxo2, enviar_texto: false } };
@@ -287,14 +416,17 @@ async function enviarTextoDoSistema(
   conversaId: string,
 ): Promise<void> {
   if (estado.tem_texto_sistema !== true || !estado.texto_sistema) return;
-  const liberado = lerPodeEnviar(
-    estado,
-    await chamarNo(dep.banco, "pode_enviar", [
-      conversaId,
-      "resposta",
-      estado.handoff_id_execucao || null,
-    ]),
-  );
+  const respostaPode = await chamarNo(dep.banco, "pode_enviar", [
+    conversaId,
+    "resposta",
+    estado.handoff_id_execucao || null,
+  ]);
+  // [revisão 2, achado 39] Falha técnica não é negação: o texto não sai agora e a varredura repete.
+  if (podeEnviarIndisponivel(respostaPode)) {
+    dep.log("pode_enviar_indisponivel", { nivel: "erro", conversa_id: conversaId });
+    throw new EnvioNaoSaiu("pode_enviar_indisponivel");
+  }
+  const liberado = lerPodeEnviar(estado, respostaPode);
   if (liberado.pode_enviar !== true) {
     dep.log("texto_do_sistema_bloqueado", { motivo: liberado.pode_enviar_motivo });
     return;
@@ -309,18 +441,13 @@ async function enviarTextoDoSistema(
     dep.log("texto_do_sistema_nao_saiu", { erro: r.erro });
     throw new EnvioNaoSaiu(r.erro ?? "envio");
   }
-  await chamarNo(dep.banco, "registrar_mensagem", [
-    estado.jid,
-    "saida",
-    "sistema",
-    estado.texto_sistema,
-    "texto",
-    r.messageId ?? null,
-    null,
-    estado.telefone || null,
-    null,
-    null,
-  ]);
+  await registrarConfirmado(
+    dep.banco,
+    "registrar_mensagem",
+    [estado.jid, "saida", "sistema", estado.texto_sistema, "texto", r.messageId ?? null, null, estado.telefone || null, null, null],
+    dep.log,
+    true,
+  );
 }
 
 /** "IA fora do ar": transferência de prioridade alta, nada vai à família (PRD 19.4 nó 26). */
@@ -332,8 +459,6 @@ async function iaForaDoAr(
   resumo: string = dep.config.textos.resumoIaForaDoAr,
 ): Promise<boolean> {
   dep.log("ia_fora_do_ar", { conversa_id: conversaId, falha });
-  // Só para a métrica: a transferência abaixo já avisa o grupo.
-  await avisarParada(dep, conversaId, "ia_fora_do_ar", { falha });
   const preparado = prepararIaForaDoAr(
     { ...estado, falha_agente: falha },
     { resumo },
@@ -341,7 +466,30 @@ async function iaForaDoAr(
   const retorno = await transferir(dep, preparado, conversaId);
   const lido = lerRetornoFluxo2(preparado, retorno, { reserva: "se_nao_registrou" });
   if (lido.usar_grupo_reserva === true) await avisarGrupoDeReserva(dep, lido);
+  // Só para a métrica, depois da transferência: nunca atrasa o aviso à equipe.
+  await avisarParada(dep, conversaId, "ia_fora_do_ar", { falha });
   return retorno.ok;
+}
+
+/** Carimbo (segundos) da mensagem mais antiga do lote: o começo da entrada desta execução. */
+function desdeDoLote(mensagens: NonNullable<ReivindicacaoDoBanco["mensagens"]>): number | null {
+  const carimbos = mensagens.map((m) => m.carimbo).filter((c) => Number.isFinite(c));
+  return carimbos.length > 0 ? Math.min(...carimbos) : null;
+}
+
+/**
+ * Tira do histórico as falas da família que já são o lote desta execução (estão na
+ * entrada). Compara pelo tempo, em qualquer posição: uma fala do lote nunca fica no
+ * histórico. Fala sem `em` legível fica (duplicar é melhor que perder).
+ */
+function semFalasDoLote(mensagens: unknown[], desde: number | null): unknown[] {
+  if (desde === null) return mensagens;
+  return mensagens.filter((m) => {
+    const dados = m as { de?: unknown; em?: unknown } | null;
+    if (dados?.de !== "familia" || typeof dados.em !== "string") return true;
+    const segundos = Math.floor(Date.parse(dados.em) / 1000);
+    return !(Number.isFinite(segundos) && segundos >= desde);
+  });
 }
 
 function turnosDoHistorico(
@@ -357,9 +505,31 @@ function turnosDoHistorico(
     else if (m.de === "equipe") turnos.push({ papel: "assistant", texto: `${prefixoEquipe}${texto}` });
     else turnos.push({ papel: "assistant", texto });
   }
-  // As mensagens novas da família são a entrada desta execução, não histórico.
-  while (turnos.length > 0 && turnos[turnos.length - 1]?.papel === "user") turnos.pop();
+  // As falas da família sem resposta no fim ficam: o modelo as lê junto da entrada.
   return turnos;
+}
+
+/** Houve saúde nesta execução (ferramenta de saúde, ou transferência que o classificador subiu para saúde). */
+function saudeNaExecucao(registro: RegistroDeFerramentas): boolean {
+  if (registro.saudeAcionada || registro.saudeSemAviso) return true;
+  return lerSaidaAgente({}, { output: "", intermediateSteps: registro.passos }).saida_descartada_saude === true;
+}
+
+/** Houve transferência de fato: o registro foi feito, ou o grupo de reserva recebeu o aviso. */
+function transferiuDeFato(passos: PassoDeFerramenta[]): boolean {
+  return passos.some((p) => {
+    if (p.action?.tool !== "transferir_para_equipe") return false;
+    const obs = p.observation as
+      | { ok?: unknown; rodou?: unknown; handoff_id?: unknown; reserva_avisada?: unknown }
+      | null;
+    if (obs?.reserva_avisada === true) return true;
+    return (
+      obs?.rodou === true &&
+      obs.ok === true &&
+      typeof obs.handoff_id === "string" &&
+      obs.handoff_id.length > 0
+    );
+  });
 }
 
 async function executarReivindicada(
@@ -367,6 +537,7 @@ async function executarReivindicada(
   conversaId: string,
   mensagemId: string,
   reivindicacao: ReivindicacaoDoBanco,
+  prazoAte: number,
 ): Promise<void> {
   const { config } = dep;
   const conversa = reivindicacao.conversa;
@@ -463,6 +634,7 @@ async function executarReivindicada(
         esquema: ESQUEMA_CLASSIFICAR_MENSAGEM,
         esforco: config.modelo.esforcoClassificador,
         maxTokens: config.modelo.maxTokensClassificador,
+        sinal: sinalAte(dep, prazoAte),
       });
   // Falha ou recusa nunca rebaixa o que o filtro de termos já decidiu: a leitura
   // trata a saída ausente como `classificador_falhou`.
@@ -517,7 +689,7 @@ async function executarReivindicada(
   // --- Nó 21, antes do switch: áudio que não foi transcrito ---
   if (estado.audio_nao_transcrito === true) {
     estado = prepararAudioNaoTranscrito(estado);
-    const retorno = await transferir(dep, estado, conversaId);
+    const retorno = await transferirOuFalhar(dep, estado, conversaId);
     estado = lerRetornoFluxo2(estado, retorno);
     if (estado.enviar_texto_audio === true) {
       estado = lerTextoDoSistema(
@@ -531,18 +703,24 @@ async function executarReivindicada(
 
   // --- Nó 21: Decidir Modo ---
   if (estado.rota_modo === "parar") {
+    // [revisão 2, achado 38] Banco fora ou conversa não lida não é pausa: a entrada não
+    // sai como processada, e a varredura repete. Pausa legítima segue o caminho abaixo.
+    if (estado.banco_fora === true || estado.conversa_nao_encontrada === true) {
+      dep.log("pode_responder_falhou", { nivel: "erro", conversa_id: conversaId });
+      throw new PodeResponderFalhou();
+    }
     dep.log("parou_no_modo", { modo: estado.modo });
     await avisarParada(dep, conversaId, "modo", { modo: estado.modo ?? null });
     return;
   }
   if (estado.rota_modo === "humano_nominal") {
     estado = prepararEstadoSensivel(estado);
-    await transferir(dep, estado, conversaId);
+    await transferirOuFalhar(dep, estado, conversaId);
     return;
   }
   if (estado.rota_modo === "humano_comercial") {
     estado = prepararAcrescimo(estado);
-    await transferir(dep, estado, conversaId);
+    await transferirOuFalhar(dep, estado, conversaId);
     return;
   }
 
@@ -550,7 +728,7 @@ async function executarReivindicada(
   if (estado.nao_lead_no_inicio === true) {
     if (estado.eh_parceiro_medico === true) {
       estado = prepararParceiroMedico(estado);
-      await transferir(dep, estado, conversaId);
+      await transferirOuFalhar(dep, estado, conversaId);
       return;
     }
     const marcado = await chamarNo(dep.banco, "marcar_nao_lead", [conversaId, estado.tipo_contato]);
@@ -562,7 +740,7 @@ async function executarReivindicada(
   // --- Nó 24: mídia (sem legenda, a equipe é avisada e o texto sai; com legenda, segue) ---
   if (estado.midia === true) {
     estado = prepararMidia(estado);
-    const retorno = await transferir(dep, estado, conversaId);
+    const retorno = await transferirOuFalhar(dep, estado, conversaId);
     estado = lerTransferenciaMidia(estado, retorno);
     if (estado.sem_legenda === true) {
       estado = lerTextoDoSistema(
@@ -608,11 +786,21 @@ async function executarReivindicada(
     conversaId,
     config.modelo.historicoMensagens,
   ]);
-  const historico = turnosDoHistorico(
-    "resultado" in historicoBruto && historicoBruto.resultado
-      ? (historicoBruto.resultado as { mensagens?: unknown }).mensagens
-      : [],
-    config.textos.prefixoEquipe,
+  // Histórico que não se lê não vira "primeiro contato": a execução repete na varredura.
+  const resultadoHistorico =
+    "resultado" in historicoBruto
+      ? (historicoBruto.resultado as { ok?: unknown; mensagens?: unknown } | undefined)
+      : undefined;
+  if (resultadoHistorico?.ok !== true) throw new HistoricoNaoLido();
+  const anteriores = semFalasDoLote(
+    Array.isArray(resultadoHistorico.mensagens) ? resultadoHistorico.mensagens : [],
+    desdeDoLote(mensagens),
+  );
+  const historico = turnosDoHistorico(anteriores, config.textos.prefixoEquipe);
+  const contexto = contextoDaConversa(
+    estado.prompt,
+    config.textos.contextoTitulo,
+    linhasDeTempo(anteriores, dep.agora()),
   );
   const { ferramentas, registro } = criarFerramentas({
     conversaId,
@@ -632,32 +820,64 @@ async function executarReivindicada(
     },
   });
   const imagens = await baixarImagens(dep, mensagens);
-  const conversar = (entrada: string) =>
+  const conversar = (entrada: string, aviso?: string) =>
     dep.ia.conversar({
       imagens,
       sistema,
       base: baseDeConhecimentoEmTexto(base),
-      contexto: contextoDaConversa(estado.prompt, config.textos.contextoTitulo),
+      contexto,
       tituloMensagensAnteriores: config.textos.historicoAnteriorTitulo,
       historico,
       entrada,
+      avisoDoSistema: aviso,
       ferramentas,
       maxIteracoes: config.modelo.maxIteracoes,
       maxTokens: config.modelo.maxTokens,
       esforco: config.modelo.esforco,
+      sinal: sinalAte(dep, prazoAte),
     });
+  const registrarVoltas = (tentativa: number, resultado: ResultadoConversa) =>
+    dep.log("conversa_voltas", { conversa_id: conversaId, tentativa, voltas: resultado.voltas ?? [] });
+  // Sem resposta da IA: silêncio ou texto vazio (nunca uma falha da chamada).
+  const semResposta = (resultado: ResultadoConversa) =>
+    !resultado.falhou && (temSilencio(resultado.texto) || resultado.texto.trim() === "");
+
+  // [revisão 2, achado 36] Sem folga para o modelo, nada é chamado: a execução repete.
+  if (!temFolga(dep, prazoAte)) throw new PrazoEsgotado();
   let conversado = await conversar(estado.entrada_agente);
-  // [SILENCIO] sem saúde nem transferência (Edilaine, 01 e 02/12): uma segunda
-  // chance antes de passar à equipe. Se calar de novo, segue a regra abaixo.
-  if (
-    !conversado.falhou &&
-    temSilencio(conversado.texto) &&
-    !registro.saudeAcionada &&
-    !registro.saudeSemAviso &&
-    !registro.passos.some((p) => p.action?.tool === "transferir_para_equipe")
-  ) {
+  registrarVoltas(1, conversado);
+  const intermediarios = [...(conversado.textosIntermediarios ?? [])];
+  // [SILENCIO] ou resposta vazia sem saúde nem transferência (Edilaine, 01 e 02/12): uma
+  // segunda chance, com o aviso em bloco próprio e sem repetir o que já deu certo.
+  if (semResposta(conversado) && !saudeNaExecucao(registro) && !transferiuDeFato(registro.passos)) {
+    // Sem tempo para a segunda chance: a equipe assume (nada responde por cima).
+    if (!temFolga(dep, prazoAte)) {
+      // [revisão 2, achado 36 e 40] Sem transferência registrada, a execução repete em vez de sair como ok.
+      if (!(await iaForaDoAr(dep, estado, conversaId, "prazo_esgotado"))) throw new TransferenciaSemRegistro();
+      return;
+    }
     dep.log("silencio_nova_tentativa", { conversa_id: conversaId });
-    conversado = await conversar(`${estado.entrada_agente}\n\n${AVISO_SILENCIO}`);
+    registro.reaproveitar = true;
+    conversado = await conversar(estado.entrada_agente, AVISO_SILENCIO);
+    registrarVoltas(2, conversado);
+    intermediarios.push(...(conversado.textosIntermediarios ?? []));
+    // Ainda calada: o último texto escrito antes de uma ferramenta (que não seja
+    // silêncio) vai pelo validador dos nós 28 e 29, como qualquer resposta.
+    // Só vale se nenhuma ferramenta falhou: texto escrito antes de "anotei" com erro não sai.
+    const aproveitado = intermediarios.filter((t) => t.trim() && !temSilencio(t)).pop();
+    const ferramentaFalhou = registro.passos.some(
+      (p) => (p.observation as { ok?: unknown } | null)?.ok === false,
+    );
+    if (
+      aproveitado &&
+      !ferramentaFalhou &&
+      semResposta(conversado) &&
+      !saudeNaExecucao(registro) &&
+      !transferiuDeFato(registro.passos)
+    ) {
+      dep.log("silencio_usa_texto_anterior", { conversa_id: conversaId });
+      conversado = { falhou: false, motivo: null, texto: aproveitado };
+    }
   }
 
   // A ferramenta de saúde foi chamada e a equipe não foi avisada: mesma regra do filtro.
@@ -672,7 +892,7 @@ async function executarReivindicada(
     { saudeExecutada: registro.saudeAcionada },
   );
   if (estado.responder !== true) {
-    const transferiu = registro.passos.some((p) => p.action?.tool === "transferir_para_equipe");
+    const transferiu = transferiuDeFato(registro.passos);
     if (estado.modelo_falhou === true) {
       await iaForaDoAr(dep, estado, conversaId, estado.falha_agente ?? "modelo_de_conversa");
     } else if (estado.saida_descartada_saude !== true && !transferiu) {
@@ -694,6 +914,12 @@ async function executarReivindicada(
   // --- Nós 28 e 29: validar e, se preciso, reescrever (uma tentativa) ---
   estado = validarRespostaDoAgente(estado);
   if (estado.resposta_aprovada !== true) {
+    // [revisão 2, achado 36] Sem folga para reescrever, a equipe assume; nada sai à família.
+    if (!temFolga(dep, prazoAte)) {
+      // [revisão 2, achado 36 e 40] Sem transferência registrada, a execução repete em vez de sair como ok.
+      if (!(await iaForaDoAr(dep, estado, conversaId, "prazo_esgotado"))) throw new TransferenciaSemRegistro();
+      return;
+    }
     const promptReescrita = preencherPrompt(dep.prompt("reescrever-resposta.md"), {
       resposta: estado.texto_para_reescrita,
       violacoes: estado.violacoes_texto,
@@ -704,6 +930,7 @@ async function executarReivindicada(
       esquema: ESQUEMA_REESCRITA,
       esforco: config.modelo.esforcoClassificador,
       maxTokens: config.modelo.maxTokens,
+      sinal: sinalAte(dep, prazoAte),
     });
     estado = lerReescrita(
       estado,
@@ -726,7 +953,7 @@ async function executarReivindicada(
       if (estado.tem_transferencia_reescrita === true) {
         // A transferência abre antes do envio, para "o Leonardo fala com você" ser verdade.
         estado = prepararTransferenciaReescrita(estado);
-        const retorno = await transferir(dep, estado, conversaId);
+        const retorno = await transferirOuFalhar(dep, estado, conversaId);
         estado = lerRetornoFluxo2(estado, retorno);
       }
     } else {
@@ -749,7 +976,7 @@ async function executarReivindicada(
         estado = lerConsultaDeHorario(estado, resposta);
       } else {
         estado = prepararTransferenciaValidacao(estado);
-        const retorno = await transferir(dep, estado, conversaId);
+        const retorno = await transferirOuFalhar(dep, estado, conversaId);
         estado = lerRetornoFluxo2(estado, retorno);
       }
     }
@@ -779,6 +1006,7 @@ async function executarReivindicada(
     telefone: estado.telefone ?? "",
     tipo: "resposta",
     handoffId: estado.handoff_id_execucao ?? null,
+    prazoMs: prazoAte,
   });
   dep.log("resposta_enviada", {
     conversa_id: conversaId,
@@ -814,10 +1042,19 @@ export async function processarConversa(
   let rodadas = 0;
   let reivindicou = false;
   let ok = true;
+  // [revisão 2, achado 36] Prazo absoluto da entrada, pelo relógio do motor (só a
+  // diferença vem de quem chama, então o relógio da varredura não se mistura).
+  const prazoAte = dep.agora().getTime() + (entrada.orcamentoRestanteMs ?? PRAZO_EXECUCAO_MS);
 
   for (let volta = 0; volta <= dep.config.varredura.tentativasMax; volta += 1) {
     if (volta > 0 || entrada.esperarAgrupamento) {
       await dep.esperar(dep.config.agrupamentoSegundos * 1000);
+    }
+    // Sem folga para uma execução inteira, a entrada fica sem reivindicar: a varredura
+    // pega na próxima rodada e nenhuma tentativa é gasta.
+    if (!temFolga(dep, prazoAte)) {
+      dep.log("sem_prazo_para_reivindicar", { conversa_id: conversaId });
+      return { reivindicada: reivindicou, rodadas, motivo: "sem_prazo", ok: false };
     }
 
     let reivindicacao: ReivindicacaoDoBanco;
@@ -833,6 +1070,12 @@ export async function processarConversa(
     }
     audioFalhou = false;
     if (reivindicacao?.ok !== true) {
+      // [revisão 2, achado 42] Erro do banco na reivindicação: sem este log a varredura repete em silêncio.
+      dep.log("reivindicar_erro", {
+        nivel: "erro",
+        conversa_id: conversaId,
+        erro: reivindicacao?.erro ?? null,
+      });
       return { reivindicada: reivindicou, rodadas, motivo: "erro_do_banco", ok: false };
     }
     if (reivindicacao.reivindicada !== true) {
@@ -844,12 +1087,13 @@ export async function processarConversa(
 
     ok = true;
     try {
-      await executarReivindicada(dep, conversaId, mensagemId, reivindicacao);
+      await executarReivindicada(dep, conversaId, mensagemId, reivindicacao, prazoAte);
     } catch (erro) {
       ok = false;
+      const ultimaTentativa = (reivindicacao.tentativa ?? 1) >= dep.config.varredura.tentativasMax;
       dep.log("execucao_falhou", {
-        // alerta de saúde sem aviso à equipe é o que o monitoramento precisa ver
-        ...(erro instanceof AlertaSemAviso ? { nivel: "erro" } : {}),
+        // alerta de saúde sem aviso à equipe, e falha na última tentativa, são o que o monitoramento precisa ver
+        ...(erro instanceof AlertaSemAviso || ultimaTentativa ? { nivel: "erro" } : {}),
         conversa_id: conversaId,
         erro: erro instanceof Error ? erro.name : "erro",
         tentativa: reivindicacao.tentativa ?? 1,
@@ -858,14 +1102,17 @@ export async function processarConversa(
       // tentativa, porque a transferência pausa a Isadora e travaria a nova tentativa.
       // Qualquer outra falha inesperada avisa a equipe na hora (nunca silêncio).
       const envioNaoSaiu = erro instanceof EnvioNaoSaiu;
-      if (!envioNaoSaiu || (reivindicacao.tentativa ?? 1) >= dep.config.varredura.tentativasMax) {
+      // Falhas repetíveis (histórico, prazo, transferência, pode_responder): sem aviso à equipe antes da última tentativa.
+      const repetir = repetivel(erro);
+      if (!repetir || ultimaTentativa) {
         try {
-          await iaForaDoAr(
+          const registrou = await iaForaDoAr(
             dep,
             { jid: reivindicacao.conversa?.wa_jid ?? "", telefone: reivindicacao.conversa?.telefone ?? "" },
             conversaId,
             envioNaoSaiu ? "envio_nao_saiu" : "execucao_falhou",
           );
+          if (!registrou) dep.log("transferencia_sem_registro_final", { nivel: "erro", conversa_id: conversaId });
         } catch {
           // sem mais nada a fazer: o log já registrou
         }
@@ -885,4 +1132,48 @@ export async function processarConversa(
     break;
   }
   return { reivindicada: reivindicou, rodadas, ok };
+}
+
+/** Item da varredura que esgotou as tentativas (contrato: `agente.conversas_sem_resposta`, campo `esgotada`). */
+export interface ItemEsgotado {
+  conversa_id: string;
+  mensagem_id: string;
+  wa_jid?: string | null;
+  telefone?: string | null;
+  alerta_pendente?: boolean;
+}
+
+/**
+ * [revisão 2, achado 37] Mensagem que esgotou as tentativas da varredura. Nenhum modelo é
+ * chamado: a equipe recebe uma transferência e a entrada só sai da fila quando essa
+ * transferência foi registrada (ou o alerta pendente foi avisado). Se não foi, a entrada
+ * fica na fila e a varredura tenta de novo, com log de nível erro.
+ */
+export async function avisarEsgotada(dep: DepMotor, item: ItemEsgotado): Promise<boolean> {
+  const conversaId = item.conversa_id;
+  const telefone = item.telefone ?? "";
+  const jid = item.wa_jid || telefone.replace(/\D/g, "");
+  let avisada: boolean;
+  if (item.alerta_pendente === true) {
+    // Alerta de saúde pendente: o aviso segue o caminho de alerta, sem texto novo à família.
+    try {
+      await avisarAlerta(dep, { jid, telefone, origem_alerta: "alerta_pendente" }, conversaId, false);
+      avisada = true;
+    } catch {
+      avisada = false;
+    }
+  } else {
+    avisada = await iaForaDoAr(dep, { jid, telefone }, conversaId, "tentativas_esgotadas");
+  }
+  if (!avisada) {
+    dep.log("esgotada_sem_aviso", { nivel: "erro", conversa_id: conversaId });
+    return false;
+  }
+  // [revisão 2, achado 37] liberar_execucao não serve aqui (a trava não é desta mensagem): a
+  // entrada é encerrada pela função própria, depois do aviso confirmado.
+  const encerrada = await chamarNo(dep.banco, "encerrar_esgotada", [conversaId, item.mensagem_id]);
+  if (!("resultado" in encerrada) || (encerrada.resultado as { ok?: unknown } | null)?.ok !== true) {
+    dep.log("esgotada_nao_encerrou", { nivel: "erro", conversa_id: conversaId });
+  }
+  return true;
 }

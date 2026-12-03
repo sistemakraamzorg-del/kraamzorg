@@ -121,6 +121,21 @@ function BlocoConducao({
  * tela não oferece assumir, pausar nem triagem comercial; as quatro datas
  * continuam, com "sem registro" nas que não aconteceram (DESIGN.md, 11.8).
  */
+const TITULO_SEM_RESPOSTA = {
+  silencio: "Este é o número da equipe.",
+  desligada: "A Isadora está desligada no sistema.",
+  fora_da_lista: "A Isadora não responde a este número.",
+} as const;
+
+const TEXTO_SEM_RESPOSTA = {
+  silencio:
+    "A Isadora não responde nesta conversa. Quem responde é a equipe.",
+  desligada:
+    "Nenhuma conversa recebe resposta automática enquanto ela estiver desligada.",
+  fora_da_lista:
+    "O sistema está em modo de teste e este número não está na lista de teste.",
+} as const;
+
 export function FaixaEstadoConversa({
   conversa,
   comTransferencia,
@@ -203,6 +218,23 @@ export function FaixaEstadoConversa({
         pausadoAte={conversa.agentePausadoAte}
         comTransferencia={comTransferencia}
       />
+    );
+  } else if (
+    conversa.situacao === "silencio" ||
+    conversa.situacao === "desligada" ||
+    conversa.situacao === "fora_da_lista"
+  ) {
+    // [0103, item 9] A regra do banco diz que a Isadora não responde aqui:
+    // a faixa explica por quê, em vez de deixar a conversa sem dono visível.
+    bloco = (
+      <BlocoConducao
+        id="t-conduz"
+        jeito="neutro"
+        icone={<IconeNeutro icone={<Info />} />}
+        titulo={TITULO_SEM_RESPOSTA[conversa.situacao]}
+      >
+        {TEXTO_SEM_RESPOSTA[conversa.situacao]}
+      </BlocoConducao>
     );
   } else if (conversa.situacao === "isadora") {
     bloco = (

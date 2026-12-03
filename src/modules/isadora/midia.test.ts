@@ -86,7 +86,7 @@ describe("[R9] imagem como contexto", () => {
     expect(ultima.content).toEqual([
       { type: "text", text: "ctx" },
       { type: "image", source: { type: "base64", media_type: "image/jpeg", data: "/9j/AA" } },
-      { type: "text", text: "é esse plano?" },
+      { type: "text", text: "Mensagens novas da família, ainda sem resposta (responda a elas):\né esse plano?" },
     ]);
   });
 });

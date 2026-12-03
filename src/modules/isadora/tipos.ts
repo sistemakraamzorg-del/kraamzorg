@@ -22,6 +22,8 @@ export interface PedidoEstruturado {
   esquema: Record<string, unknown>;
   esforco: Esforco;
   maxTokens: number;
+  /** [revisão 2, achado 8] Corta a chamada no prazo da execução (o cliente tem 90 s e 2 novas tentativas). */
+  sinal?: AbortSignal;
 }
 
 export type ResultadoEstruturado =
@@ -45,6 +47,8 @@ export interface PedidoConversa {
   historico: TurnoDoHistorico[];
   /** Mensagens novas da família, já agrupadas. */
   entrada: string;
+  /** Aviso do sistema (segunda chance): bloco de texto próprio, nunca dentro da fala da família. */
+  avisoDoSistema?: string;
   /** [R9, D-36] Fotos desta entrada, só como contexto (nunca vão ao banco). */
   imagens?: { base64: string; mimetype: ImagemAceita }[];
   /** Cabeçalho das falas da Kraamzorg que antecedem o histórico (parametro.agente_textos_motor). */
@@ -53,6 +57,16 @@ export interface PedidoConversa {
   maxIteracoes: number;
   maxTokens: number;
   esforco: Esforco;
+  /** [revisão 2, achado 8] Corta todas as voltas do laço no prazo da execução. */
+  sinal?: AbortSignal;
+}
+
+/** O que cada volta do modelo devolveu, sem o texto (só metadados, para o log). */
+export interface VoltaDoModelo {
+  stop_reason: string | null;
+  tipos_de_bloco: string[];
+  ferramentas: string[];
+  tamanho_texto: number;
 }
 
 export interface ResultadoConversa {
@@ -61,6 +75,10 @@ export interface ResultadoConversa {
   motivo: string | null;
   /** Texto final da última resposta do modelo (vazio se falhou). */
   texto: string;
+  /** Textos escritos nas voltas anteriores à final (junto das chamadas de ferramenta). */
+  textosIntermediarios?: string[];
+  /** Uma entrada por volta, para o log. */
+  voltas?: VoltaDoModelo[];
 }
 
 export interface ModeloIA {

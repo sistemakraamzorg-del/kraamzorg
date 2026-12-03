@@ -32,9 +32,10 @@ export async function executarProativos(deps: DepsProativos, tarefa: TarefaProat
   const resultado: ResultadoProativos = { tarefa, falhas: [] };
 
   if (tarefa === "followup") {
+    const inicio = deps.agora().getTime();
     const lote = await processarFollowups(deps);
-    // [0100, D-37] primeira mensagem ao lead do site, na mesma rodada
-    const site = await processarLeadsSite(deps).catch(() => null);
+    // [0100, D-37] primeira mensagem ao lead do site, na mesma rodada; sem orçamento de tempo sobrando, não começa [revisão 2, achado 48]
+    const site = await processarLeadsSite(deps, inicio).catch(() => null);
     if (site) for (const chave of Object.keys(lote) as (keyof ResumoLote)[]) lote[chave] += site[chave];
     else resultado.falhas.push("leads_site");
     resultado.lote = lote;

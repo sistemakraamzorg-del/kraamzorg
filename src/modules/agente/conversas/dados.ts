@@ -6,6 +6,7 @@ import type { FiltroConversas } from "@/lib/dados/tipos";
 import { obterAtendimentoGeral } from "../atendimento";
 import { montarAtendente } from "../atendimento-regras";
 import { paraConversaComPausa } from "../formatacao";
+import { obterSemRespostaDaLista } from "../modo-agente";
 import { pausaMotivoDemonstracao, resumoConversasReais } from "../repositorio";
 import { ROTULO_MOTIVO_HANDOFF } from "../tipos";
 import type { ConversaComPausa } from "../tipos";
@@ -30,6 +31,10 @@ export async function listarConversasTela(
       obterAtendimentoGeral(),
       obterSessao(),
     ]);
+  // [0103, item 9] Quando a Isadora não responde a uma conversa, pela regra
+  // do banco. Null (sem a função ainda) mantém a tela como estava.
+  const semRespostaPorConversa =
+    (await obterSemRespostaDaLista(conversas.map((c) => c.id))) ?? {};
 
   // Freio da família dona de cada conversa (PRD 8.3): a lista não pode
   // convidar ninguém a assumir ou pausar a Isadora numa família em
@@ -125,6 +130,7 @@ export async function listarConversasTela(
       c.familiaId
         ? (estadoSensivelPorFamilia.get(c.familiaId) ?? "normal")
         : "normal",
+      semRespostaPorConversa[c.id] ?? null,
     ),
     atendente: montarAtendente(
       atendimento.porConversa[c.id],

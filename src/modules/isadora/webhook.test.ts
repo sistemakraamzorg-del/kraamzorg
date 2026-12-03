@@ -60,6 +60,7 @@ function montar(opcoes: Parameters<typeof criarCenario>[0] = {}, extra: { motor?
     },
   });
   const agendadas: (() => Promise<unknown>)[] = [];
+  const logs: { evento: string; dados?: Record<string, unknown> }[] = [];
   const dep: DepWebhook = {
     banco: () => cenario.dep.banco,
     bancoConfigurado: () => !extra.semBanco,
@@ -68,9 +69,11 @@ function montar(opcoes: Parameters<typeof criarCenario>[0] = {}, extra: { motor?
     agendar: (t) => {
       agendadas.push(t);
     },
-    log: () => undefined,
+    log: (evento, dados) => {
+      logs.push({ evento, dados });
+    },
   };
-  return { ...cenario, dep, agendadas, webhook: dep };
+  return { ...cenario, dep, agendadas, logs, webhook: dep };
 }
 
 afterEach(() => {
@@ -176,6 +179,89 @@ describe("tratarMensagemUazapi", () => {
     expect((await tratarMensagemUazapi(corpo(), duplicada.webhook)).corpo).toMatchObject({ ignorado: "duplicada" });
     expect(duplicada.agendadas).toHaveLength(0);
     expect(c.agendadas).toHaveLength(0);
+  });
+
+  it("reação dada pela equipe no celular não registra, não pausa e não avisa; figurinha da equipe ainda pausa", async () => {
+    const reacao = montar();
+    const r = await tratarMensagemUazapi(corpo({ fromMe: true, texto: "", tipo: "reactionMessage" }), reacao.webhook);
+    expect(r.corpo).toMatchObject({ ignorado: "reacao_equipe" });
+    expect(chamadasDe(reacao.chamadas, "registrar_mensagem")).toHaveLength(0);
+    expect(chamadasDe(reacao.chamadas, "pausar")).toHaveLength(0);
+    expect(reacao.agendadas).toHaveLength(0);
+
+    const figurinha = montar();
+    const f = await tratarMensagemUazapi(corpo({ fromMe: true, texto: "", tipo: "stickerMessage" }), figurinha.webhook);
+    expect(f.corpo).toMatchObject({ ok: true, humano: true });
+    expect(chamadasDe(figurinha.chamadas, "pausar")).toHaveLength(1);
+  });
+
+  it("eco que a UAZAPI reenvia (duplicada) pausa de novo, mas não repete a memória nem agenda o aviso", async () => {
+    const c = montar({ bancoFuncoes: { registrar_mensagem: () => ({ ok: true, conversa_id: CONVERSA, mensagem_id: MENSAGEM, duplicada: true }) } });
+    const r = await tratarMensagemUazapi(corpo({ fromMe: true, texto: "Oi, aqui é a Edilaine" }), c.webhook);
+    expect(r.corpo).toMatchObject({ ignorado: "duplicada" });
+    expect(chamadasDe(c.chamadas, "pausar")).toHaveLength(1);
+    expect(chamadasDe(c.chamadas, "sincronizar_memoria")).toHaveLength(0);
+    expect(c.agendadas).toHaveLength(0);
+  });
+
+  it("primeira entrega sem pausa confirmada e reentrega duplicada: a reentrega pausa de novo", async () => {
+    let pausas = 0;
+    const c = montar({
+      bancoFuncoes: {
+        registrar_mensagem: () => ({ ok: true, conversa_id: CONVERSA, mensagem_id: MENSAGEM, duplicada: true }),
+        pausar: () => {
+          pausas += 1;
+          return pausas <= 2 ? { ok: false, erro: "agente_erro" } : { ok: true, horas: 12, pausado_ate: "x" };
+        },
+      },
+    });
+    const texto = "Oi, aqui é a Edilaine";
+    // primeira entrega: as duas tentativas de pausa falham
+    await tratarMensagemUazapi(corpo({ fromMe: true, texto }), c.webhook);
+    expect(chamadasDe(c.chamadas, "pausar")).toHaveLength(2);
+    // reentrega da UAZAPI: a pausa é aplicada agora
+    const reentrega = await tratarMensagemUazapi(corpo({ fromMe: true, texto }), c.webhook);
+    expect(reentrega.corpo).toMatchObject({ ignorado: "duplicada" });
+    expect(chamadasDe(c.chamadas, "pausar")).toHaveLength(3);
+    expect(c.agendadas).toHaveLength(0);
+  });
+
+  it("pausa que o banco não confirma: tenta de novo, loga com nível erro, responde 200 e marca a pausa como não aplicada no aviso", async () => {
+    const c = montar({ bancoFuncoes: { pausar: () => ({ ok: false, erro: "agente_erro" }) } });
+    const r = await tratarMensagemUazapi(corpo({ fromMe: true, texto: "Oi, aqui é a Edilaine" }), c.webhook);
+    expect(r).toEqual({ status: 200, corpo: { ok: true, humano: true } });
+    expect(chamadasDe(c.chamadas, "pausar")).toHaveLength(2);
+    expect(c.logs).toContainEqual({ evento: "pausa_humano_falhou", dados: { nivel: "erro", conversa_id: CONVERSA } });
+    await c.agendadas[0]!();
+    expect(chamadasDe(c.chamadas, "registrar_parada")[0]?.args).toEqual([CONVERSA, "humano_digitou", { pausa_aplicada: false }]);
+  });
+
+  it("pausa que falha uma vez e confirma na segunda: sem log de falha e com o aviso normal", async () => {
+    let tentativas = 0;
+    const c = montar({
+      bancoFuncoes: {
+        pausar: () => {
+          tentativas += 1;
+          return tentativas === 1 ? { ok: false, erro: "timeout" } : { ok: true };
+        },
+      },
+    });
+    await tratarMensagemUazapi(corpo({ fromMe: true, texto: "Oi" }), c.webhook);
+    expect(chamadasDe(c.chamadas, "pausar")).toHaveLength(2);
+    expect(c.logs.some((l) => l.evento === "pausa_humano_falhou")).toBe(false);
+    await c.agendadas[0]!();
+    expect(chamadasDe(c.chamadas, "registrar_parada")[0]?.args).toEqual([CONVERSA, "humano_digitou", {}]);
+  });
+
+  it("mensagem da família só com LID (sem telefone): grava e deixa rastro no log, sem o número", async () => {
+    const c = montar();
+    const sem = corpo({ chatid: "123456789012345@lid" });
+    sem.chat = { wa_contactName: "Ana" } as any;
+    sem.message.sender_pn = undefined as any;
+    (sem.message as any).chatlid = "123456789012345@lid";
+    const r = await tratarMensagemUazapi(sem, c.webhook);
+    expect(r.corpo).toMatchObject({ ok: true, registrada: true });
+    expect(c.logs).toContainEqual({ evento: "webhook_sem_telefone", dados: { conversa_id: CONVERSA, lid_presente: true } });
   });
 
   it("figurinha e reação ficam registradas, sem resposta", async () => {

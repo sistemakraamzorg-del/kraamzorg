@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  efeitoDeResolver,
   primeiroNome,
   quandoRecebida,
   quemConduzAConversa,
@@ -220,7 +221,11 @@ describe("quem conduz a conversa (v4.3, D-20)", () => {
     expect(quemConduzAConversa(base, AGORA)).toBe("isadora");
     expect(
       quemConduzAConversa(
-        { ...base, agenteEncerradoEm: "2026-09-24T14:02:00-03:00" },
+        {
+          ...base,
+          agenteEncerradoEm: "2026-09-24T14:02:00-03:00",
+          agenteEncerradoMotivo: "reuniao_realizada",
+        },
         AGORA,
       ),
     ).toBe("leonardo");
@@ -265,5 +270,61 @@ describe("quandoRecebida (hora do relato com o dia quando não é hoje)", () => 
   it("vazio para data ausente ou inválida", () => {
     expect(quandoRecebida(null, agora)).toBe("");
     expect(quandoRecebida("não é data", agora)).toBe("");
+  });
+});
+
+describe("quem conduz com freio e sem resposta (revisão 2, itens 9 e 15)", () => {
+  const base = {
+    classificacao: "lead" as const,
+    agenteEncerradoEm: null,
+    agentePausadoAte: null,
+  };
+
+  it("família em freio não diz que a Isadora conduz nem que o Leonardo conduz", () => {
+    expect(quemConduzAConversa(base, AGORA, "bloqueio_total")).toBeNull();
+    expect(quemConduzAConversa(base, AGORA, "encerrado_sensivel")).toBeNull();
+  });
+
+  it("encerrada sem reunião realizada (assumida pela equipe) é 'equipe', não 'leonardo'", () => {
+    expect(
+      quemConduzAConversa(
+        {
+          ...base,
+          agenteEncerradoEm: "2026-09-24T14:02:00-03:00",
+          agenteEncerradoMotivo: "assumida_pela_equipe",
+        },
+        AGORA,
+      ),
+    ).toBe("equipe");
+  });
+
+  it("o banco dizendo que a Isadora não responde vence a regra da tela", () => {
+    expect(quemConduzAConversa(base, AGORA, "normal", "fora_da_lista")).toBeNull();
+    expect(situacaoDaConversa(base, AGORA, "normal", "silencio")).toBe("silencio");
+    expect(situacaoDaConversa(base, AGORA, "normal", "desligada")).toBe("desligada");
+  });
+
+  it("sem resposta do banco, a situação segue a regra de sempre", () => {
+    expect(situacaoDaConversa(base, AGORA, "normal", null)).toBe("isadora");
+  });
+});
+
+describe("efeitoDeResolver (revisão 2, item 13: o que resolver faz com a pausa)", () => {
+  it("pausa ainda no prazo: a Isadora segue pausada", () => {
+    expect(efeitoDeResolver("2026-09-25T15:25:00-03:00", AGORA)).toContain(
+      "segue pausada",
+    );
+  });
+
+  it("pausa já vencida: a faixa avisa que a Isadora volta a responder", () => {
+    expect(efeitoDeResolver("2026-09-24T10:00:00-03:00", AGORA)).toContain(
+      "volta a responder",
+    );
+  });
+
+  it("sem pausa: não muda quem responde", () => {
+    expect(efeitoDeResolver(null, AGORA)).toBe(
+      "Encerra a transferência e não muda quem responde a conversa.",
+    );
   });
 });

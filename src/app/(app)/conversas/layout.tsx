@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { listarConversasTela } from "@/modules/agente/conversas/dados";
+import { AtualizacaoAutomatica } from "@/modules/agente/conversas/componentes/atualizacao-automatica";
 import {
   DuasColunasConversas,
   ListaConversasNaTela,
@@ -28,15 +29,18 @@ export default async function LayoutConversas({
 }) {
   await exigirSessao("/conversas");
   return (
-    <DuasColunasConversas
-      lista={
-        <Suspense fallback={<EsqueletoLista />}>
-          <ListaDoServidor />
-        </Suspense>
-      }
-    >
-      {children}
-    </DuasColunasConversas>
+    <>
+      <AtualizacaoAutomatica />
+      <DuasColunasConversas
+        lista={
+          <Suspense fallback={<EsqueletoLista />}>
+            <ListaDoServidor />
+          </Suspense>
+        }
+      >
+        {children}
+      </DuasColunasConversas>
+    </>
   );
 }
 

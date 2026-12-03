@@ -1,6 +1,10 @@
 import type { EstadoSensivel, ResumoConversa } from "@/lib/dados/tipos";
 import { rotulo } from "@/lib/rotulos-a-confirmar";
-import type { ConversaComPausa, SituacaoConversa } from "./tipos";
+import type {
+  ConversaComPausa,
+  SemRespostaIsadora,
+  SituacaoConversa,
+} from "./tipos";
 
 /**
  * Freio que desliga a Isadora para a família inteira (PRD 8.3): bloqueio
@@ -19,7 +23,10 @@ export function freioDesligaIsadora(
  * bloqueio total ou encerrado sensível a Isadora está desligada, e a tela
  * nunca diz que ela conduz nem oferece triagem comercial (DESIGN.md, 11.8).
  * Sem freio, espelha o filtro que `AgenteRepositorio.listarConversas`
- * aplica em `situacao`.
+ * aplica em `situacao`. [0103, item 9] Quando o banco diz que a Isadora não
+ * responde (número da equipe, desligada, fora da lista de teste), essa
+ * regra vence tudo, como em `privado.agente_estado_conversa`: a tela nunca
+ * diz "Isadora conduzindo" para quem ela não atende.
  */
 export function situacaoDaConversa(
   conversa: Pick<
@@ -29,7 +36,9 @@ export function situacaoDaConversa(
     Partial<Pick<ResumoConversa, "transferenciaAbertaId">>,
   agora: Date = new Date(),
   estadoSensivel: EstadoSensivel = "normal",
+  semResposta: SemRespostaIsadora | null = null,
 ): SituacaoConversa {
+  if (semResposta) return semResposta;
   if (freioDesligaIsadora(estadoSensivel)) return "freio";
   const ehLead = ["lead", "cliente", "nao_classificado"].includes(
     conversa.classificacao,
@@ -58,15 +67,38 @@ export function paraConversaComPausa(
   agora: Date = new Date(),
   transferenciaAberta: ConversaComPausa["transferenciaAberta"] = null,
   estadoSensivel: ConversaComPausa["estadoSensivel"] = "normal",
+  semResposta: SemRespostaIsadora | null = null,
 ): ConversaComPausa {
   return {
     ...conversa,
     pausaMotivo,
-    situacao: situacaoDaConversa(conversa, agora, estadoSensivel),
+    situacao: situacaoDaConversa(conversa, agora, estadoSensivel, semResposta),
     ultimaMensagem,
     transferenciaAberta,
     estadoSensivel,
   };
+}
+
+/**
+ * O que "Marcar como resolvida" faz com a Isadora (0053: pausa vencida só
+ * vale com transferência aberta). Pausa ainda no prazo: segue pausada. Pausa
+ * já vencida: a Isadora volta a responder, e a faixa diz isso antes da
+ * confirmação (revisão 2, item 13).
+ */
+export function efeitoDeResolver(
+  pausadoAte: string | null | undefined,
+  agora: Date = new Date(),
+): string {
+  if (!pausadoAte) {
+    return "Encerra a transferência e não muda quem responde a conversa.";
+  }
+  const ate = new Date(pausadoAte).getTime();
+  if (Number.isNaN(ate)) {
+    return "Encerra a transferência e não muda quem responde a conversa.";
+  }
+  return ate > agora.getTime()
+    ? "Encerra a transferência. A Isadora segue pausada até o fim da pausa."
+    : "Encerra a transferência. A pausa já terminou: a Isadora volta a responder esta família.";
 }
 
 export type EstadoPrazo = "vencido" | "perto" | "normal";
@@ -183,6 +215,9 @@ export const ROTULO_SITUACAO: Record<SituacaoConversa, string> = {
   pausada: "Pausada",
   nao_lead: rotulo("naoLead"),
   freio: "Freio: Isadora desligada",
+  silencio: "Número da equipe",
+  desligada: "Isadora desligada",
+  fora_da_lista: "Fora da lista de teste",
 };
 
 /**
@@ -210,13 +245,23 @@ export type QuemConduz = "isadora" | "leonardo" | "equipe";
  * solto).
  */
 export function quemConduzAConversa(
-  conversa: Parameters<typeof situacaoDaConversa>[0],
+  conversa: Parameters<typeof situacaoDaConversa>[0] &
+    Partial<Pick<ResumoConversa, "agenteEncerradoMotivo">>,
   agora: Date = new Date(),
+  estadoSensivel: EstadoSensivel = "normal",
+  semResposta: SemRespostaIsadora | null = null,
 ): QuemConduz | null {
-  const situacao = situacaoDaConversa(conversa, agora);
+  const situacao = situacaoDaConversa(conversa, agora, estadoSensivel, semResposta);
   if (situacao === "isadora") return "isadora";
-  if (situacao === "equipe") return "leonardo";
+  // [item 15] "Leonardo" só depois da reunião realizada; o resto é a equipe.
+  if (situacao === "equipe") {
+    return conversa.agenteEncerradoMotivo === "reuniao_realizada"
+      ? "leonardo"
+      : "equipe";
+  }
   if (situacao === "pausada") return "equipe";
+  // Freio e Isadora sem resposta: o selo não diz quem conduz (não afirma
+  // que a Isadora conduz numa família em freio, item 15).
   return null;
 }
 
@@ -227,6 +272,9 @@ export const TITULO_FILTRO: Record<"todas" | SituacaoConversa, string> = {
   pausada: "Pausadas",
   nao_lead: rotulo("naoLead"),
   freio: "Com freio",
+  silencio: "Número da equipe",
+  desligada: "Isadora desligada",
+  fora_da_lista: "Fora da lista de teste",
 };
 
 /** Primeiro nome, para textos como "Escreva para Bianca". */

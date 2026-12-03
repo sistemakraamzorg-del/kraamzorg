@@ -144,7 +144,7 @@ export interface OpcoesDoBanco {
   equipe?: boolean;
   podeResponder?: any;
   termos?: [string, string, string | null][];
-  historico?: { de: string; texto: string }[];
+  historico?: { de: string; texto: string; em?: string }[];
   ficha?: any;
   podeEnviar?: (tipo: string, handoffId: unknown) => any;
   base?: any;

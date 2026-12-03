@@ -22,6 +22,7 @@ import {
   montarFio,
 } from "../atendimento-regras";
 import { paraConversaComPausa } from "../formatacao";
+import { obterSemRespostaDaConversa } from "../modo-agente";
 import { pausaMotivoDemonstracao, pausaMotivosReais } from "../repositorio";
 import type {
   ClassificacaoNaoLead,
@@ -130,6 +131,7 @@ export async function obterConversaTela(
     atendimento,
     minutosIntencaoResposta,
     sessao,
+    semResposta,
   ] = await Promise.all([
     obterConversaPorId(conversaId),
     agente.mensagensDaConversa(conversaId),
@@ -142,6 +144,8 @@ export async function obterConversaTela(
     obterAtendimentoDaConversa(conversaId),
     obterMinutosIntencaoResposta(),
     obterSessao(),
+    // [0103, item 9] A regra do banco sobre quem responde (null sem a função).
+    obterSemRespostaDaConversa(conversaId),
   ]);
 
   if (!conversaBase) return null;
@@ -200,6 +204,7 @@ export async function obterConversaTela(
             }
           : null,
         fichaFamilia?.estadoSensivel ?? "normal",
+        semResposta,
       ),
       atendente,
     },

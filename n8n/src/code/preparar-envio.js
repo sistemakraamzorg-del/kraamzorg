@@ -8,7 +8,8 @@
 // - No máximo três blocos de cerca de 280 caracteres, sem quebrar frase. Cada
 //   parágrafo do modelo (separado por linha em branco) vira bloco; parágrafo
 //   longo é dividido por frase; o excedente entra no último bloco.
-// - A apresentação sai antes do primeiro bloco com "R$" (item 3), salvo se o
+// - A apresentação sai antes do primeiro bloco com valor em reais, "R$" ou
+//   "4.200 reais" / "4x de 1.050" (item 3; o mesmo detector do validador), salvo se o
 //   mesmo arquivo saiu dentro de `pdf_reenvio_janela_horas` (zero por padrão,
 //   ou seja, sempre sai). Com `[ENVIAR_APRESENTACAO]` sozinho numa linha, sai
 //   sempre, naquele ponto. Uma apresentação por resposta.
@@ -20,6 +21,7 @@
 
 import { dividirEmBlocos } from './dividir-blocos.js';
 import { temSilencio, MARCA_APRESENTACAO_LINHA } from './marcas-sistema.js';
+import { encontrarValores } from './validar-resposta.js';
 
 const TAMANHO_ALVO = 280;
 const MAX_BLOCOS = 3;
@@ -104,7 +106,8 @@ export function prepararEnvio({
   }
 
   const { blocos, apresentacaoNoFim } = montarBlocos(texto, { tamanhoAlvo, maxBlocos });
-  const indiceValor = blocos.findIndex((bloco) => /R\$/.test(bloco.texto));
+  // Mesmo detector de valor do validador: preço sem "R$" também pede a apresentação.
+  const indiceValor = blocos.findIndex((bloco) => /R\$/.test(bloco.texto) || encontrarValores(bloco.texto).length > 0);
   const indicePedido = blocos.findIndex((bloco) => bloco.apresentacaoAntes);
   const candidatos = [];
   if (indicePedido >= 0) candidatos.push({ indice: indicePedido, motivo: 'pedido' });

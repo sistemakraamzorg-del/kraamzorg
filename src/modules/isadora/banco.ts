@@ -58,6 +58,7 @@ const FUNCOES = [
   "gravar_transcricao_google",
   "reivindicar_execucao",
   "liberar_execucao",
+  "encerrar_esgotada",
   "conversas_sem_resposta",
   "base_conhecimento_completa",
   "config_motor",

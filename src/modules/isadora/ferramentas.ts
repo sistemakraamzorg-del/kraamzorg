@@ -37,6 +37,12 @@ export interface RegistroDeFerramentas {
    * repetir; as ferramentas seguintes também viram no-op.
    */
   saudeSemAviso: boolean;
+  /**
+   * Segunda chance: uma chamada igual (mesmo nome e mesma entrada) que já deu certo
+   * na tentativa anterior devolve o resultado guardado, sem refazer o efeito externo
+   * (aviso à equipe, anotação, agenda).
+   */
+  reaproveitar: boolean;
 }
 
 export interface ContextoDasFerramentas {
@@ -71,7 +77,12 @@ export function criarFerramentas(ctx: ContextoDasFerramentas): {
   ferramentas: FerramentaExecutavel[];
   registro: RegistroDeFerramentas;
 } {
-  const registro: RegistroDeFerramentas = { passos: [], saudeAcionada: false, saudeSemAviso: false };
+  const registro: RegistroDeFerramentas = {
+    passos: [],
+    saudeAcionada: false,
+    saudeSemAviso: false,
+    reaproveitar: false,
+  };
 
   // Toda ferramenta passa por aqui: registra o passo, trava depois da saúde e
   // devolve o resultado como texto JSON (nunca uma exceção para o modelo).
@@ -81,8 +92,19 @@ export function criarFerramentas(ctx: ContextoDasFerramentas): {
     corpo: () => Promise<unknown>,
   ): Promise<string> => {
     let observacao: unknown;
+    // Segunda chance: a mesma chamada que já deu certo não roda de novo (sem `ok: false`).
+    const jaFeita = registro.reaproveitar
+      ? registro.passos.find(
+          (p) =>
+            p.action.tool === nome &&
+            JSON.stringify(p.action.toolInput) === JSON.stringify(entrada) &&
+            (p.observation as { ok?: unknown } | null)?.ok !== false,
+        )
+      : undefined;
     if (registro.saudeAcionada || registro.saudeSemAviso) {
       observacao = { ok: true, instrucao: ctx.instrucaoAposSaude };
+    } else if (jaFeita) {
+      observacao = jaFeita.observation;
     } else {
       try {
         observacao = await corpo();

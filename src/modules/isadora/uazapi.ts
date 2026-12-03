@@ -24,6 +24,9 @@ import { configWhisperDoAmbiente, transcreverComWhisper, type ConfigWhisper } fr
 export const TRACK_SOURCE_ISADORA = "kraamzorg-isadora";
 
 const PRAZO_MS = 15_000;
+// ponytail: o PDF é baixado pela própria UAZAPI (`file: url`), então leva mais tempo que
+// uma mensagem de texto. Subir isso a 45 s é o ajuste até o PDF ficar no storage do app.
+const PRAZO_DOCUMENTO_MS = 45_000;
 
 export interface ConfigUazapiIsadora {
   baseUrl: string;
@@ -82,6 +85,7 @@ async function postar(
   config: ConfigUazapiIsadora | null,
   caminho: string,
   corpo: Record<string, unknown>,
+  prazoMs: number = PRAZO_MS,
 ): Promise<{ ok: true; corpo: RespostaUazapi } | { ok: false; erro: string }> {
   if (!config) return { ok: false, erro: "uazapi_nao_configurada" };
   const buscar = config.fetchImpl ?? fetch;
@@ -95,7 +99,7 @@ async function postar(
       method: "POST",
       headers: cabecalhos,
       body: JSON.stringify(corpo),
-      signal: AbortSignal.timeout(PRAZO_MS),
+      signal: AbortSignal.timeout(prazoMs),
     });
   } catch {
     return { ok: false, erro: "uazapi_sem_resposta" };
@@ -147,14 +151,21 @@ export function envioWhatsApp(
     },
 
     async documento(numero, url, nomeArquivo) {
+      // Sem link http(s) a UAZAPI não tem o que baixar: falha aqui, sem chamar a API.
+      if (!/^https?:\/\//.test(url)) return { ok: false, erro: "documento_url_invalida" };
       return resultado(
-        await postar(envio(), "/send/media", {
-          number: numero,
-          type: "document",
-          file: url,
-          docName: nomeArquivo,
-          track_source: TRACK_SOURCE_ISADORA,
-        }),
+        await postar(
+          envio(),
+          "/send/media",
+          {
+            number: numero,
+            type: "document",
+            file: url,
+            docName: nomeArquivo,
+            track_source: TRACK_SOURCE_ISADORA,
+          },
+          PRAZO_DOCUMENTO_MS,
+        ),
       );
     },
 

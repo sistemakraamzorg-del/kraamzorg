@@ -719,6 +719,17 @@ describe('fluxo 3 · prepararEnvio (função pura)', () => {
     assert.equal(envios[1].arquivo, pdf.url);
   });
 
+  test('preço escrito sem "R$" também manda a apresentação antes do valor', () => {
+    const { envios, apresentacao } = prepararEnvio({
+      texto: 'O Continuado sai por 4.200 reais, ou 4x de 1.050.',
+      pdf,
+      agora,
+      digitacao,
+    });
+    assert.equal(apresentacao, 'valor');
+    assert.equal(envios[0].tipo, 'documento');
+  });
+
   test('janela de reenvio: zero (padrão) manda sempre; dentro da janela não repete', () => {
     assert.equal(apresentacaoPorValorSai({ reenvio_janela_horas: 0, enviado_em: agora }, agora), true);
     assert.equal(apresentacaoPorValorSai({ reenvio_janela_horas: 24, enviado_em: '2026-09-24T20:00:00.000Z' }, agora), false);

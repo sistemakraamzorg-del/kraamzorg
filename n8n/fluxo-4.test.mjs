@@ -920,8 +920,25 @@ describe('validador da resposta · agenda (itens 9 e 10)', () => {
     agenda_depois: ['depois da reunião'],
     agenda_anotacao_termos: ['condição', 'pagamento', 'contrato', 'desconto', 'parcelamento'],
     palavras_condicao: ['desconto', 'pix', 'parcela'],
+    agenda_horas_fixas: ['começam às 9h', 'a partir das 9h'],
+    agenda_anotado_frases: ['deixei anotado', 'anotei para ele'],
   };
   const regras = (texto, contexto) => conferirAgenda(texto, { listas, ...contexto }).map((v) => v.regra);
+
+  test('data de DPP sem termo de agenda não é horário; o horário fixo do prompt também não', () => {
+    assert.deepEqual(regras('Anotei aqui: sua DPP é 15/03, certo?', { agenda_horarios: [] }), []);
+    assert.deepEqual(regras('Sua DPP é 15/03/2027, certo?', { agenda_horarios: [] }), []);
+    assert.deepEqual(regras('Os horários da Edilaine começam às 9h, de segunda a sexta.', { agenda_horarios: [] }), []);
+    assert.deepEqual(regras('Quinta, 01/10, a partir das 9h, fica bom?', { agenda_horarios: [] }), ['horario_nao_consultado'], 'dia da semana continua sendo horário');
+    assert.deepEqual(regras('A reunião com a Edilaine é em 15/03.', { agenda_horarios: [] }), ['horario_nao_consultado'], 'data de agenda continua sendo horário');
+  });
+
+  test('"deixei anotado" com o Leonardo citado exige anotar_para_leonardo, olhando a resposta inteira', () => {
+    const frase = 'Condições diferentes quem cuida é o Leonardo, aqui pelo WhatsApp mesmo. Já deixei anotado para ele.';
+    assert.deepEqual(regras(frase, { anotacao_registrada: false }), ['anotacao_ausente']);
+    assert.deepEqual(regras(frase, { anotacao_registrada: true }), []);
+    assert.deepEqual(regras('O Leonardo vê isso depois. Já anotei seu e-mail.', { anotacao_registrada: false }), [], 'anotar outra coisa não é anotação do pedido');
+  });
 
   test('horário só o que uma ferramenta de agenda devolveu nesta execução ou está na ficha', () => {
     const contexto = { agenda_horarios: ['sexta, 02/10, às 14h', 'sábado, 03/10, às 9h'] };

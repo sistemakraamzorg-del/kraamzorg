@@ -18,6 +18,10 @@
 //   devolveu;
 // - `agenda_estados`: estados que as ferramentas de agenda devolveram nesta
 //   execução (`criada`, `remarcada`, `livre`...);
+// - `agenda_horas_fixas` (lista): horário fixo que o prompt manda dizer ("começam
+//   às 9h"); não é horário de reunião e não é conferido;
+// - `agenda_anotado_frases` (lista): "deixei anotado" e variantes; com o
+//   Leonardo citado na resposta, exigem `anotacao_registrada`;
 // - `agenda_reuniao_marcada`: a ficha diz que existe reunião marcada;
 // - `anotacao_registrada`: `anotar_para_leonardo` foi chamada nesta execução
 //   (ou o sistema a grava, no caminho da reescrita).
@@ -143,13 +147,20 @@ export function conferirAgenda(texto, contexto = {}) {
   const frases = divididoEmFrases(texto);
 
   // Item 9, horário citado: precisa constar no retorno das ferramentas desta
-  // execução (ou na ficha). Um grupo com hora ou data é horário de reunião
-  // quando traz dia da semana ou data, ou quando a frase é de agenda.
+  // execução (ou na ficha). Um grupo é horário de reunião quando traz dia da
+  // semana, ou data com hora ou com termo de agenda na frase (uma DPP com
+  // data sozinha, como "sua DPP é 15/03", não é), ou hora de relógio de agenda.
+  const fixas = listaDe(listas, 'agenda_horas_fixas').map(normalizarTexto);
   for (const frase of frases) {
     const contextoDaFrase = termosContexto.length === 0 ? true : algumTermo(frase, termosContexto);
-    for (const grupo of gruposDeHorario(frase)) {
+    // O horário fixo que o prompt manda dizer sai da frase antes da conferência.
+    const semFixas = fixas.reduce((texto, fixa) => texto.split(fixa).join(' '), normalizarTexto(frase));
+    for (const grupo of gruposDeHorario(semFixas)) {
       if (grupo.horas.length === 0 && grupo.datas.length === 0) continue;
-      const claro = grupo.semanas.length > 0 || grupo.datas.length > 0 || (grupo.relogio && contextoDaFrase);
+      const claro =
+        grupo.semanas.length > 0 ||
+        (grupo.datas.length > 0 && (grupo.horas.length > 0 || contextoDaFrase)) ||
+        (grupo.relogio && contextoDaFrase);
       if (!claro) continue;
       if (!grupoBateComAlgum(grupo, permitidos)) {
         violacoes.push({
@@ -200,6 +211,20 @@ export function conferirAgenda(texto, contexto = {}) {
       violacoes.push({
         regra: 'anotacao_ausente',
         detalhe: `diz que o Leonardo trata do assunto depois da reunião sem anotar para ele: "${frase}"`,
+      });
+    }
+  }
+
+  // Item 10, anotação na resposta inteira: a frase-modelo do prompt separa o
+  // Leonardo ("o Leonardo") da anotação ("Já deixei anotado para ele") em
+  // frases diferentes, então a conferência é do texto todo.
+  const anotados = listaDe(listas, 'agenda_anotado_frases');
+  if (contexto.anotacao_registrada !== true && contemPalavra(texto, 'leonardo')) {
+    const dizAnotado = anotados.find((item) => contemPalavra(texto, item));
+    if (dizAnotado) {
+      violacoes.push({
+        regra: 'anotacao_ausente',
+        detalhe: `diz que anotou para o Leonardo ("${dizAnotado}") sem anotar_para_leonardo nesta execução`,
       });
     }
   }

@@ -30,8 +30,14 @@ import {
   acaoResolverTransferencia,
 } from "../../acoes";
 import { estadoInicialAgente } from "../../estado-acoes";
-import { estadoPrazo, horaBrasilia, quandoRecebida } from "../../formatacao";
 import {
+  efeitoDeResolver,
+  estadoPrazo,
+  horaBrasilia,
+  quandoRecebida,
+} from "../../formatacao";
+import {
+  desfechosPara,
   FRASE_DESTINO_HANDOFF,
   MOTIVOS_SENSIVEIS,
   ROTULO_DESFECHO,
@@ -55,6 +61,8 @@ export interface FaixaTransferenciaProps {
   telefonePlantao?: string | null;
   /** Linha a mais no fim do texto (a pausa da Isadora nesta conversa). */
   rodape?: React.ReactNode;
+  /** Fim da pausa da Isadora nesta conversa; diz o que "resolver" faz com ela. */
+  pausadoAte?: string | null;
   agora?: Date;
 }
 
@@ -82,6 +90,7 @@ export function FaixaTransferencia({
   destinoDoPapel,
   telefonePlantao,
   rodape,
+  pausadoAte,
   agora = new Date(),
 }: FaixaTransferenciaProps) {
   const [mostrarResolver, definirMostrarResolver] = useState(false);
@@ -399,11 +408,11 @@ export function FaixaTransferencia({
           <EscolhaUnica
             rotulo="Como terminou"
             name="desfecho"
-            opcoes={Object.entries(ROTULO_DESFECHO).map(([valor, texto]) => ({
+            opcoes={desfechosPara(transferencia.motivo).map((valor) => ({
               valor,
-              rotulo: texto,
+              rotulo: ROTULO_DESFECHO[valor],
             }))}
-            descricao="Encerra a transferência e não muda quem responde a conversa."
+            descricao={efeitoDeResolver(pausadoAte, agora)}
           />
           {estadoResolver.erro ? (
             <FaixaAlerta

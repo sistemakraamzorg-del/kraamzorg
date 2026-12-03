@@ -27,7 +27,22 @@ import type {
  * sensível, e a Isadora está desligada para ela (PRD 8.3).
  */
 export type SituacaoConversa =
-  "isadora" | "equipe" | "pausada" | "nao_lead" | "freio";
+  | "isadora"
+  | "equipe"
+  | "pausada"
+  | "nao_lead"
+  | "freio"
+  | "silencio"
+  | "desligada"
+  | "fora_da_lista";
+
+/**
+ * Por que a Isadora não responde a esta conversa, pela regra do banco
+ * (`api.modo_agente_lista` e `api.modo_agente_conversa`, 0103): número da
+ * equipe ou plantão, Isadora desligada, ou modo teste com número fora da
+ * lista. Null: a regra do banco não diz nada disso (ou ela ainda não existe).
+ */
+export type SemRespostaIsadora = "silencio" | "desligada" | "fora_da_lista";
 
 export interface PreviaMensagem {
   conteudo: string | null;
@@ -149,19 +164,51 @@ export type ItemFio =
       nota: string | null;
     };
 
-/** Desfecho de "Marcar como resolvida" (fluxos.md, fluxo E). */
-export type DesfechoTransferencia =
-  | "formulario_enviado"
-  | "sessao_marcada"
-  | "condicao_negociada"
-  | "sem_retorno";
+/**
+ * Desfecho de "Marcar como resolvida" (fluxos.md, fluxo E). O neutro
+ * `atendida_pela_equipe` serve às transferências que não são do funil
+ * comercial (falha da Isadora, saúde, perda): não grava desfecho comercial
+ * falso (0103, item 14).
+ */
+export const DESFECHOS_TRANSFERENCIA = [
+  "formulario_enviado",
+  "sessao_marcada",
+  "condicao_negociada",
+  "sem_retorno",
+  "atendida_pela_equipe",
+] as const;
+
+export type DesfechoTransferencia = (typeof DESFECHOS_TRANSFERENCIA)[number];
 
 export const ROTULO_DESFECHO: Record<DesfechoTransferencia, string> = {
   formulario_enviado: "Formulário enviado",
   sessao_marcada: "Sessão marcada",
   condicao_negociada: "Condição negociada",
   sem_retorno: "Sem retorno",
+  atendida_pela_equipe: "Atendida pela equipe",
 };
+
+/** Motivos do funil comercial: só para eles a lista de desfechos é comercial. */
+const MOTIVOS_COMERCIAIS: readonly MotivoHandoff[] = [
+  "contratar",
+  "reuniao_realizada",
+  "condicao_comercial",
+  "cobertura_taxa",
+  "reembolso_fiscal",
+  "duvida_sem_resposta",
+];
+
+/**
+ * Quais desfechos a faixa oferece para cada motivo. Comercial: os quatro
+ * de sempre e o neutro. Falha da Isadora, saúde, perda e o resto: só o
+ * neutro e "sem retorno" (item 14), para não gravar desfecho de venda.
+ */
+export function desfechosPara(
+  motivo: MotivoHandoff,
+): readonly DesfechoTransferencia[] {
+  if (MOTIVOS_COMERCIAIS.includes(motivo)) return DESFECHOS_TRANSFERENCIA;
+  return ["atendida_pela_equipe", "sem_retorno"];
+}
 
 /** Categorias de "não lead" com mensagem de encaminhamento pronta (seed.sql). */
 export type ClassificacaoNaoLead = Extract<

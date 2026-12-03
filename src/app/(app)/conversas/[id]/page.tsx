@@ -113,6 +113,7 @@ export default async function PaginaConversa({
                   principal ? DESTINO_DO_PAPEL[principal] : undefined
                 }
                 telefonePlantao={telefonePlantao}
+                pausadoAte={conversa.agentePausadoAte}
                 rodape={
                   conversa.situacao === "pausada" ? (
                     <LinhaPausa

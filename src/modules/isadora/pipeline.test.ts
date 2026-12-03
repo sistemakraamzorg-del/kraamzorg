@@ -398,7 +398,9 @@ describe("modelo", () => {
         conversa: (pedido) => {
           vez += 1;
           if (vez === 1) return { falhou: false, motivo: null, texto: "[SILENCIO]" };
-          expect(pedido.entrada).toContain("Aviso do sistema");
+          // o aviso vai em campo próprio, nunca dentro da fala da família
+          expect(pedido.avisoDoSistema).toContain("Aviso do sistema");
+          expect(pedido.entrada).not.toContain("Aviso do sistema");
           return { falhou: false, motivo: null, texto: "Que bom! Me conta de quantas semanas você está?" };
         },
       },
@@ -783,5 +785,217 @@ describe("revisão de segurança: e-mail do convite", () => {
     });
     await processarConversa(c.dep, ENTRADA);
     expect(agenda[0]).toMatchObject({ operacao: "agendar", email: "carla@example.com", email_parceiro: "" });
+  });
+});
+
+describe("revisão 2: histórico, segunda chance e falhas do motor", () => {
+  const segundos = (iso: string) => Math.floor(Date.parse(iso) / 1000);
+
+  it("histórico que não se lê: sem modelo e sem aviso à equipe; a execução sai com ok=false para a varredura repetir", async () => {
+    const c = criarCenario({ bancoFuncoes: { contexto_conversa: () => ({ ok: false, erro: "falhou" }) } });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.ok).toBe(false);
+    expect(c.conversas).toHaveLength(0);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")).toHaveLength(0);
+    expect(chamadasDe(c.chamadas, "liberar_execucao").at(-1)?.args[2]).toBe(false);
+  });
+
+  it("histórico: tira do fim só as falas do lote, pelo tempo; a família sem resposta de antes fica", async () => {
+    const c = criarCenario({
+      banco: {
+        lote: [mensagem("aqui é Sandra", { carimbo: segundos("2026-09-24T22:45:00Z") })],
+        historico: [
+          { de: "familia", texto: "Boa noite", em: "2026-09-24T22:30:00Z" },
+          { de: "familia", texto: "Meu nome é Edilaine", em: "2026-09-24T22:31:00Z" },
+          { de: "familia", texto: "aqui é Sandra", em: "2026-09-24T22:45:00Z" },
+        ],
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    const textos = c.conversas[0]!.historico.map((t) => t.texto);
+    expect(textos).toEqual(["Boa noite", "Meu nome é Edilaine"]);
+  });
+
+  it("[SILENCIO] ou vazio: a segunda chance usa o aviso em campo próprio e não repete a ferramenta já feita", async () => {
+    let vez = 0;
+    const c = criarCenario({
+      ia: {
+        conversa: async (pedido) => {
+          vez += 1;
+          await chamarFerramenta(pedido, "atualizar_ficha", { dados: { semanas: "30" } });
+          if (vez === 1) return { falhou: false, motivo: null, texto: "" };
+          expect(pedido.avisoDoSistema).toContain("Aviso do sistema");
+          return { falhou: false, motivo: null, texto: "Que bom! De quantas semanas você está?" };
+        },
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(chamadasDe(c.chamadas, "atualizar_lead")).toHaveLength(1);
+    expect(paraFamilia(c.enviados)).toHaveLength(1);
+    expect(c.logs.find((l) => l.evento === "conversa_voltas")?.dados?.tentativa).toBe(1);
+  });
+
+  it("[SILENCIO] de novo: a última fala escrita antes de uma ferramenta vai pelo validador, não se perde", async () => {
+    const c = criarCenario({
+      ia: {
+        conversa: () => ({
+          falhou: false,
+          motivo: null,
+          texto: "[SILENCIO]",
+          textosIntermediarios: ["Vou anotar aqui."],
+        }),
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(c.logs.some((l) => l.evento === "silencio_usa_texto_anterior")).toBe(true);
+    expect(c.logs.some((l) => l.evento === "ia_fora_do_ar" && l.dados?.falha === "silencio_sem_motivo")).toBe(false);
+  });
+
+  it("transferência que não foi registrada não encerra a segunda chance", async () => {
+    let vez = 0;
+    const c = criarCenario({
+      banco: { falhas: ["registrar_handoff"] },
+      ia: {
+        conversa: async (pedido) => {
+          vez += 1;
+          if (vez === 1) {
+            await chamarFerramenta(pedido, "transferir_para_equipe", {
+              motivo: "outro",
+              resumo: "pergunta",
+              solicitacao: "pergunta",
+              dados: {},
+            });
+            return { falhou: false, motivo: null, texto: "[SILENCIO]" };
+          }
+          return { falhou: false, motivo: null, texto: "Oi, Ana!" };
+        },
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(c.conversas).toHaveLength(2);
+  });
+});
+
+describe("revisão 2 (motor): confiabilidade da execução", () => {
+  const AGORA = Date.parse("2026-09-24T22:40:00Z");
+  const alerta = { termos: [["sangramento", "handoff_saude", null]] as [string, string, string | null][], lote: [mensagem("Estou com sangramento")] };
+
+  it("[36] sem folga para a segunda chance, a equipe assume e a família não recebe nada", async () => {
+    let agora = AGORA;
+    const c = criarCenario({ ia: { conversa: async () => { agora += 200_000; return { falhou: false, motivo: null, texto: "[SILENCIO]" }; } } });
+    c.dep.agora = () => new Date(agora);
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(c.conversas).toHaveLength(1);
+    expect(c.logs.find((l) => l.evento === "ia_fora_do_ar")?.dados).toMatchObject({ falha: "prazo_esgotado" });
+    expect(paraFamilia(c.enviados)).toHaveLength(0);
+    expect(r.ok).toBe(true);
+  });
+
+  it("[36] sem folga antes do modelo, nenhum modelo roda e a execução repete (sem transferir na primeira tentativa)", async () => {
+    let agora = AGORA;
+    const c = criarCenario();
+    c.dep.agora = () => new Date(agora);
+    const original = c.dep.ia.estruturado.bind(c.dep.ia);
+    c.dep.ia.estruturado = async (pedido) => {
+      agora += 200_000; // o classificador levou mais de 150 s
+      return original(pedido);
+    };
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(c.conversas).toHaveLength(0);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")).toHaveLength(0);
+    expect(chamadasDe(c.chamadas, "liberar_execucao")[0]?.args[2]).toBe(false);
+    expect(c.logs.find((l) => l.evento === "execucao_falhou")?.dados).toMatchObject({ erro: "PrazoEsgotado" });
+    expect(r.ok).toBe(false);
+  });
+
+  it("[36] entrada sem orçamento para uma execução inteira não reivindica: a varredura pega depois, sem gastar tentativa", async () => {
+    const c = criarCenario();
+    const r = await processarConversa(c.dep, { ...ENTRADA, orcamentoRestanteMs: 50_000 });
+    expect(r).toMatchObject({ motivo: "sem_prazo", ok: false });
+    expect(chamadasDe(c.chamadas, "reivindicar_execucao")).toHaveLength(0);
+  });
+
+  it("[38] pode_responder falhou (banco fora) não é pausa: a entrada não sai como processada", async () => {
+    const c = criarCenario({ banco: { podeResponder: { ok: false, erro: "statement_timeout" } } });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(c.logs.some((l) => l.evento === "parou_no_modo")).toBe(false);
+    expect(chamadasDe(c.chamadas, "liberar_execucao")[0]?.args[2]).toBe(false);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")).toHaveLength(0);
+    expect(c.eventos).not.toContain("ia:conversar");
+    expect(r.ok).toBe(false);
+  });
+
+  it("[40] transferência que não foi registrada não deixa a resposta sair: a execução repete", async () => {
+    const c = criarCenario({ banco: { podeResponder: { ok: true, modo: "humano_nominal", agente_modo: "producao" }, handoff: { ok: false, erro: "erro_interno" } } });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(paraFamilia(c.enviados)).toHaveLength(0);
+    expect(chamadasDe(c.chamadas, "liberar_execucao")[0]?.args[2]).toBe(false);
+    expect(r.ok).toBe(false);
+  });
+
+  it("[39] pode_enviar com falha técnica não é negação: a resposta do modelo não sai e a execução repete", async () => {
+    const c = criarCenario({ banco: { podeEnviar: () => ({ ok: false, pode: false, erro: "statement_timeout" }) } });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(paraFamilia(c.enviados)).toHaveLength(0);
+    expect(chamadasDe(c.chamadas, "liberar_execucao")[0]?.args[2]).toBe(false);
+    expect(c.logs.some((l) => l.evento === "pode_enviar_indisponivel")).toBe(true);
+    expect(r.ok).toBe(false);
+  });
+
+  it("[achado 3] prazo esgotado na segunda chance sem transferência registrada: a execução não sai como ok e nada vai à família", async () => {
+    let agora = AGORA;
+    const c = criarCenario({
+      banco: { falhas: ["registrar_handoff"] },
+      ia: { conversa: async () => { agora += 200_000; return { falhou: false, motivo: null, texto: "[SILENCIO]" }; } },
+    });
+    c.dep.agora = () => new Date(agora);
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(paraFamilia(c.enviados)).toHaveLength(0);
+    expect(r.ok).toBe(false);
+  });
+
+  it("[achado 7] o texto escrito antes de uma ferramenta que falhou não vai à família como fallback", async () => {
+    let vez = 0;
+    const c = criarCenario({
+      banco: { falhas: ["registrar_marco"] },
+      ia: {
+        conversa: async (pedido) => {
+          vez += 1;
+          if (vez === 1) {
+            await chamarFerramenta(pedido, "anotar_para_leonardo", { anotacao: "pediu desconto" });
+            return { falhou: false, motivo: null, texto: "[SILENCIO]" };
+          }
+          return { falhou: false, motivo: null, texto: "[SILENCIO]", textosIntermediarios: ["Pronto, já deixei anotado para o Leonardo."] };
+        },
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(c.logs.some((l) => l.evento === "silencio_usa_texto_anterior")).toBe(false);
+    expect(paraFamilia(c.enviados)).toHaveLength(0);
+  });
+
+  it("[45] marca de alerta que não grava: o texto de saúde sai mesmo assim, a equipe é avisada e o erro fica no log", async () => {
+    const c = criarCenario({ banco: alerta, bancoFuncoes: { marcar_alerta_pendente: () => ({ ok: false }) } });
+    const r = await processarConversa(c.dep, ENTRADA);
+    // alerta de saúde nunca é calado nem atrasado por falha da marca (decisão do dono pendente)
+    expect(paraFamilia(c.enviados)).toHaveLength(1);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")).toHaveLength(1);
+    expect(c.logs).toContainEqual({ evento: "alerta_marca_falhou", dados: { nivel: "erro", conversa_id: CONVERSA } });
+    expect(r.ok).toBe(true);
+  });
+
+  it("[42] erro do banco ao reivindicar fica no log com nível erro", async () => {
+    const c = criarCenario({ banco: { reivindicacao: { ok: false, erro: "mensagem_nao_encontrada" } } });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(c.logs).toContainEqual({ evento: "reivindicar_erro", dados: { nivel: "erro", conversa_id: CONVERSA, erro: "mensagem_nao_encontrada" } });
+    expect(r.ok).toBe(false);
+  });
+
+  it("[47] registro da mensagem que já saiu é repetido uma vez e, se falhar de novo, fica no log", async () => {
+    const c = criarCenario({ bancoFuncoes: { registrar_mensagem: () => ({ ok: false, erro: "erro_interno" }) } });
+    await processarConversa(c.dep, ENTRADA);
+    expect(paraFamilia(c.enviados)).toHaveLength(1);
+    expect(chamadasDe(c.chamadas, "registrar_mensagem").filter((x) => x.args[1] === "saida")).toHaveLength(2);
+    expect(c.logs).toContainEqual({ evento: "registro_sem_confirmacao", dados: { nivel: "erro", funcao: "registrar_mensagem" } });
   });
 });

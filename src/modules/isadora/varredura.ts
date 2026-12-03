@@ -4,7 +4,7 @@ import { bancoAgente, bancoAgenteConfigurado } from "./banco";
 import { criarDepMotor, logDoMotor } from "./ambiente";
 import type { BancoAgente } from "./contratos";
 import { chamarNo } from "./no";
-import { processarConversa } from "./pipeline";
+import { PRAZO_EXECUCAO_MS, avisarEsgotada, processarConversa } from "./pipeline";
 import type { DepMotor, EventoDeLog } from "./tipos";
 import { limitarTexto, mascararDocumentos } from "../../../n8n/src/code/mascarar-documentos.js";
 
@@ -54,6 +54,11 @@ interface ItemDaVarredura {
   tipo: string;
   wa_message_id: string | null;
   audio_falhou: boolean;
+  /** [revisão 2, achado 37] Esgotou as tentativas: a equipe é avisada, sem modelo. */
+  esgotada?: boolean;
+  wa_jid?: string | null;
+  telefone?: string | null;
+  alerta_pendente?: boolean;
 }
 
 export async function executarVarredura(
@@ -76,13 +81,17 @@ export async function executarVarredura(
     return { motor: "n8n", encontradas: 0, processadas: 0, puladas: 0, motivo: "motor_n8n" };
   }
 
-  const lista = await chamarNo(banco, "conversas_sem_resposta", []);
-  const itens: ItemDaVarredura[] =
-    "resultado" in lista && Array.isArray((lista.resultado as { itens?: unknown }).itens)
-      ? ((lista.resultado as { itens: ItemDaVarredura[] }).itens)
-      : [];
-
+  // [revisão 2, achado 36] O relógio da rodada começa antes da lista: o prazo de cada entrada desconta isto.
   const inicio = dep.relogio();
+  const lista = await chamarNo(banco, "conversas_sem_resposta", []);
+  // [revisão 2, achado 41] Lista que não se leu não é "nada a fazer": a varredura fica cega sem aviso.
+  const bruto = "resultado" in lista ? (lista.resultado as { ok?: unknown; itens?: unknown } | null) : null;
+  if (bruto?.ok !== true || !Array.isArray(bruto.itens)) {
+    dep.log("varredura_lista_falhou", { nivel: "erro" });
+    return { motor: "nativo", encontradas: 0, processadas: 0, puladas: 0, motivo: "lista_indisponivel" };
+  }
+  const itens = bruto.itens as ItemDaVarredura[];
+
   let proximo = 0;
   let processadas = 0;
   const trabalhador = async () => {
@@ -92,6 +101,11 @@ export async function executarVarredura(
       proximo += 1;
       if (!item) return;
       try {
+        // [revisão 2, achado 37] Tentativas esgotadas: a equipe é avisada, nenhum modelo roda.
+        if (item.esgotada === true) {
+          if (await avisarEsgotada(depMotor, item)) processadas += 1;
+          continue;
+        }
         let audioFalhou = item.audio_falhou === true;
         if (audioFalhou && item.tipo === "audio" && item.wa_message_id) {
           // Áudio que ficou sem transcrição: tenta de novo antes de desistir.
@@ -102,13 +116,16 @@ export async function executarVarredura(
             audioFalhou = false;
           }
         }
-        await processarConversa(depMotor, {
+        const execucao = await processarConversa(depMotor, {
           conversaId: item.conversa_id,
           mensagemId: item.mensagem_id,
           audioFalhou,
           esperarAgrupamento: false,
+          // O prazo da entrada é o da rodada: o que já passou desde o começo sai do orçamento.
+          orcamentoRestanteMs: Math.max(0, PRAZO_EXECUCAO_MS - (dep.relogio() - inicio)),
         });
-        processadas += 1;
+        // Conta como processada só o que terminou bem; o resto segue na fila.
+        if (execucao.ok) processadas += 1;
       } catch {
         dep.log("varredura_conversa_falhou", { conversa_id: item.conversa_id });
       }

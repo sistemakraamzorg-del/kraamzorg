@@ -4,6 +4,7 @@ import { estadoPrazo, horaBrasilia } from "../formatacao";
 import { MOTIVOS_SENSIVEIS } from "../tipos";
 import type {
   ConversaComPausa,
+  SemRespostaIsadora,
   SituacaoConversa,
   TransferenciaTela,
 } from "../tipos";
@@ -29,7 +30,12 @@ import type {
  * "comigo" [v4.8, D-29]: as conversas em que a pessoa que está vendo é a
  * etiqueta de quem atende, porque assumiu ou porque um colega a marcou.
  */
-export type FiltroLista = "todas" | "esperando" | "comigo" | SituacaoConversa;
+// Silêncio, desligada e fora da lista não são filtro: a linha já diz o motivo.
+export type FiltroLista =
+  | "todas"
+  | "esperando"
+  | "comigo"
+  | Exclude<SituacaoConversa, SemRespostaIsadora>;
 
 /**
  * Transferências cuja última mensagem não vira prévia na lista: saúde,

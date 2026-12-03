@@ -1,5 +1,5 @@
 import "server-only";
-import { novoResumo, texto, type DepsProativos, type Estado, type ResumoLote } from "./tipos";
+import { novoResumo, semTempo, texto, type DepsProativos, type Estado, type ResumoLote } from "./tipos";
 
 /**
  * [0100, D-37] Primeira mensagem da Isadora ao lead do formulário do site que
@@ -10,9 +10,17 @@ import { novoResumo, texto, type DepsProativos, type Estado, type ResumoLote } f
  * `isadora_lead_site` pronto; aqui não há modelo de linguagem. Imediatamente
  * antes de sair, `pode_enviar` reconsulta freio, pausa, modo e janela. Todo
  * item reservado é fechado com `fechar_lead_site`, saia ou não.
+ *
+ * [revisão 2, achado 48] `inicio` é o começo da rodada: sem orçamento de tempo sobrando,
+ * nem reserva nada. O que sobra no meio da rodada fica reservado e expira em tarefa do
+ * comercial (nunca reenvia), até a reserva por lote entrar no banco.
  */
-export async function processarLeadsSite(deps: DepsProativos): Promise<ResumoLote> {
+export async function processarLeadsSite(deps: DepsProativos, inicio?: number): Promise<ResumoLote> {
   const resumo = novoResumo();
+  if (inicio !== undefined && semTempo(deps, inicio)) {
+    deps.log?.("lead_site_sem_tempo", { motivo: "rodada_sem_orcamento" });
+    return resumo;
+  }
   let bruto: Estado;
   try {
     bruto = await deps.banco.chamar<Estado>("leads_site_devidos", []);
@@ -21,9 +29,19 @@ export async function processarLeadsSite(deps: DepsProativos): Promise<ResumoLot
     deps.log?.("leads_site_devidos_falhou");
     return resumo;
   }
+  // [revisão 2, achado 41] Lista que não se leu não é "nenhum lead": o monitoramento precisa ver.
+  if (bruto?.ok !== true) {
+    resumo.erros += 1;
+    deps.log?.("leads_site_lista_falhou", { nivel: "erro" });
+    return resumo;
+  }
   const itens = Array.isArray(bruto?.itens) ? (bruto.itens as Estado[]) : [];
 
-  for (const item of itens) {
+  for (const [posicao, item] of itens.entries()) {
+    if (inicio !== undefined && semTempo(deps, inicio)) {
+      deps.log?.("lead_site_sem_tempo", { restantes: itens.length - posicao });
+      break;
+    }
     resumo.devidos += 1;
     const id = texto(item.site_lead_id);
     const conversaId = texto(item.conversa_id);
