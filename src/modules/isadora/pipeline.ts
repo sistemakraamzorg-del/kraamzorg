@@ -33,6 +33,7 @@ import {
   lerSaidaAgente,
   lerTermos,
   lerTextoDoSistema,
+  temSilencio,
   lerTransferenciaMidia,
   prepararAcrescimo,
   prepararAlerta,
@@ -50,6 +51,10 @@ import {
 import type { ResultadoEnvio } from "./contratos";
 import { avisarParada } from "./paradas";
 import type { DepMotor, ImagemAceita, ResultadoEstruturado, TurnoDoHistorico } from "./tipos";
+
+// Instrução do sistema na segunda chance (não é texto para a família).
+const AVISO_SILENCIO =
+  "[Aviso do sistema: a família está esperando resposta a esta mensagem. Responda a ela. [SILENCIO] só vale depois de acionar_equipe_saude.]";
 
 /**
  * [v4.9] Uma execução da Isadora para uma conversa (PRD 11.15, 19.4), na MESMA
@@ -627,19 +632,33 @@ async function executarReivindicada(
     },
   });
   const imagens = await baixarImagens(dep, mensagens);
-  const conversado = await dep.ia.conversar({
-    imagens,
-    sistema,
-    base: baseDeConhecimentoEmTexto(base),
-    contexto: contextoDaConversa(estado.prompt, config.textos.contextoTitulo),
-    tituloMensagensAnteriores: config.textos.historicoAnteriorTitulo,
-    historico,
-    entrada: estado.entrada_agente,
-    ferramentas,
-    maxIteracoes: config.modelo.maxIteracoes,
-    maxTokens: config.modelo.maxTokens,
-    esforco: config.modelo.esforco,
-  });
+  const conversar = (entrada: string) =>
+    dep.ia.conversar({
+      imagens,
+      sistema,
+      base: baseDeConhecimentoEmTexto(base),
+      contexto: contextoDaConversa(estado.prompt, config.textos.contextoTitulo),
+      tituloMensagensAnteriores: config.textos.historicoAnteriorTitulo,
+      historico,
+      entrada,
+      ferramentas,
+      maxIteracoes: config.modelo.maxIteracoes,
+      maxTokens: config.modelo.maxTokens,
+      esforco: config.modelo.esforco,
+    });
+  let conversado = await conversar(estado.entrada_agente);
+  // [SILENCIO] sem saúde nem transferência (Edilaine, 01 e 02/12): uma segunda
+  // chance antes de passar à equipe. Se calar de novo, segue a regra abaixo.
+  if (
+    !conversado.falhou &&
+    temSilencio(conversado.texto) &&
+    !registro.saudeAcionada &&
+    !registro.saudeSemAviso &&
+    !registro.passos.some((p) => p.action?.tool === "transferir_para_equipe")
+  ) {
+    dep.log("silencio_nova_tentativa", { conversa_id: conversaId });
+    conversado = await conversar(`${estado.entrada_agente}\n\n${AVISO_SILENCIO}`);
+  }
 
   // A ferramenta de saúde foi chamada e a equipe não foi avisada: mesma regra do filtro.
   if (registro.saudeSemAviso) throw new AlertaSemAviso();

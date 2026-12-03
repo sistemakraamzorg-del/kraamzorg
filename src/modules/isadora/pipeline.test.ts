@@ -340,7 +340,7 @@ describe("modelo", () => {
       },
     });
     await processarConversa(c.dep, ENTRADA);
-    expect(c.conversas).toHaveLength(1);
+    expect(c.conversas).toHaveLength(2); // [SILENCIO] sem motivo: segunda chance
   });
 
   it("acionar_equipe_saude descarta a resposta do modelo e trava as ferramentas seguintes", async () => {
@@ -388,6 +388,24 @@ describe("modelo", () => {
     expect(paraFamilia(c.enviados)).toHaveLength(0);
     expect(chamadasDe(c.chamadas, "sincronizar_memoria").at(-1)?.args[1]).toBe("descartado");
     expect(chamadasDe(c.chamadas, "registrar_handoff")).toHaveLength(1);
+    expect(c.conversas).toHaveLength(2);
+  });
+
+  it("[SILENCIO] sem motivo ganha uma segunda chance e a resposta dela sai", async () => {
+    let vez = 0;
+    const c = criarCenario({
+      ia: {
+        conversa: (pedido) => {
+          vez += 1;
+          if (vez === 1) return { falhou: false, motivo: null, texto: "[SILENCIO]" };
+          expect(pedido.entrada).toContain("Aviso do sistema");
+          return { falhou: false, motivo: null, texto: "Que bom! Me conta de quantas semanas você está?" };
+        },
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(paraFamilia(c.enviados)).toHaveLength(1);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")).toHaveLength(0);
   });
 
   it("[SILENCIO] depois de transferir_para_equipe: nada sai e não abre segunda transferência", async () => {
