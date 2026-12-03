@@ -410,6 +410,27 @@ describe("modelo", () => {
     expect(chamadasDe(c.chamadas, "registrar_handoff")).toHaveLength(0);
   });
 
+  it("transferir_para_equipe: o modelo não escreve a chave reservada `falha` nem as que começam com `_`", async () => {
+    const c = criarCenario({
+      ia: {
+        conversa: async (pedido) => {
+          await chamarFerramenta(pedido, "transferir_para_equipe", {
+            motivo: "outro",
+            resumo: "r",
+            solicitacao: "s",
+            dados: { falha: "forjada", _fluxo2: "x", opcao: "manha" },
+          });
+          return { falhou: false, motivo: null, texto: "Claro, já avisei a equipe." };
+        },
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    const dados = JSON.parse(String(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[4] ?? "{}")) as Record<string, unknown>;
+    expect(dados.falha).toBeUndefined();
+    expect(dados._fluxo2).not.toBe("x");
+    expect(dados.opcao).toBe("manha");
+  });
+
   it("[SILENCIO] depois de transferir_para_equipe: nada sai e não abre segunda transferência", async () => {
     const c = criarCenario({
       ia: {
@@ -835,7 +856,7 @@ describe("revisão 2: histórico, segunda chance e falhas do motor", () => {
     expect(c.logs.find((l) => l.evento === "conversa_voltas")?.dados?.tentativa).toBe(1);
   });
 
-  it("[SILENCIO] de novo: a última fala escrita antes de uma ferramenta vai pelo validador, não se perde", async () => {
+  it("[SILENCIO] de novo: fala escrita antes de uma ferramenta não vira resposta; a equipe assume", async () => {
     const c = criarCenario({
       ia: {
         conversa: () => ({
@@ -847,8 +868,9 @@ describe("revisão 2: histórico, segunda chance e falhas do motor", () => {
       },
     });
     await processarConversa(c.dep, ENTRADA);
-    expect(c.logs.some((l) => l.evento === "silencio_usa_texto_anterior")).toBe(true);
-    expect(c.logs.some((l) => l.evento === "ia_fora_do_ar" && l.dados?.falha === "silencio_sem_motivo")).toBe(false);
+    expect(c.logs.some((l) => l.evento === "silencio_usa_texto_anterior")).toBe(false);
+    expect(c.logs.some((l) => l.evento === "ia_fora_do_ar" && l.dados?.falha === "silencio_sem_motivo")).toBe(true);
+    expect(paraFamilia(c.enviados)).toHaveLength(0);
   });
 
   it("transferência que não foi registrada não encerra a segunda chance", async () => {

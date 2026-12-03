@@ -44,6 +44,8 @@ import type { DepMotor } from "./tipos";
 
 export interface EntradaHandoff {
   acao?: "transferir" | "alerta_saude" | "perda";
+  /** [revisão 2, achado do motor] Corta só o classificador de pedido no prazo da execução. */
+  sinal?: AbortSignal;
   wa_jid: string;
   conversa_id: string;
   nome?: string;
@@ -206,6 +208,7 @@ export async function acionarHandoff(
       esquema: ESQUEMA_CLASSIFICAR_PEDIDO,
       esforco: dep.config.modelo.esforcoClassificador,
       maxTokens: dep.config.modelo.maxTokensClassificador,
+      sinal: entrada.sinal,
     });
     // Falha ou recusa do classificador: vale o motivo do agente (o nó 8 já trata
     // resposta ausente como `classificador_falhou`).

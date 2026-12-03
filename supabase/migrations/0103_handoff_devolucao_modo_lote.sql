@@ -582,13 +582,13 @@ begin
   -- reaproveitam a transferência aberta da conversa sem janela de tempo. Se a
   -- pausa ainda vale e o prazo não venceu, a mensagem nova entra como acréscimo,
   -- sem aviso ao grupo; senão reavisa com o prefixo de atualização e repausa.
-  if v_motivo in ('midia_recebida', 'audio_nao_transcrito') or (v_dados -> 'falha') is not null then
+  if v_motivo in ('midia_recebida', 'audio_nao_transcrito') or (v_motivo = 'outro' and (v_dados -> 'falha') is not null) then
     select h.* into v_h
     from public.handoff h
     where h.conversa_id = v_c.id
       and h.motivo = v_motivo
       and h.status in ('aberto', 'assumido')
-      and (v_motivo in ('midia_recebida', 'audio_nao_transcrito') or (h.dados -> 'falha') is not null)
+      and (v_motivo in ('midia_recebida', 'audio_nao_transcrito') or (v_motivo = 'outro' and (h.dados -> 'falha') is not null))
     order by h.criado_em desc
     limit 1
     for update;
@@ -623,6 +623,7 @@ begin
         and h.motivo = v_motivo
         and h.status in ('aberto', 'assumido')
         and h.dados ->> '_hash_solicitacao' = v_hash
+        and ((h.dados -> 'falha') is not null) = ((v_dados -> 'falha') is not null)
         and h.criado_em >= pg_catalog.now() - pg_catalog.make_interval(secs => (v_janela * 60)::double precision)
       order by h.criado_em desc
       limit 1;
@@ -949,7 +950,7 @@ $$;
 -- serve aqui: a trava não é desta mensagem (mensagem_id nulo), então ela devolve liberada=false
 -- sem marcar nada, e a entrada volta à lista a cada varredura. Marca como processadas todas as
 -- entradas até esta, para a varredura não pegar uma mensagem mais antiga do mesmo lote.
-create function agente.encerrar_esgotada(conversa_id uuid, mensagem_id uuid) returns jsonb
+create or replace function agente.encerrar_esgotada(conversa_id uuid, mensagem_id uuid) returns jsonb
   language plpgsql
   volatile
   security definer
@@ -986,11 +987,19 @@ begin
   select count(*) into v_marcadas from marcadas;
 
   -- a equipe já foi avisada (a chamada só acontece depois do aviso): o alerta deixa de pendurar a entrada
+  -- Só desliga o alerta se a execução ainda é a da mensagem esgotada, ninguém segura a
+  -- trava e não há entrada mais nova (um alerta marcado depois do aviso fica pendente).
   update agente.execucao_conversa e
      set alerta_pendente = false,
          tentativas = 0,
          atualizada_em = pg_catalog.clock_timestamp()
-   where e.conversa_id = encerrar_esgotada.conversa_id;
+   where e.conversa_id = encerrar_esgotada.conversa_id
+     and e.tentativa_mensagem_id = encerrar_esgotada.mensagem_id
+     and (e.expira_em is null or e.expira_em <= pg_catalog.clock_timestamp())
+     and not exists (select 1 from public.mensagem m
+                      where m.conversa_id = encerrar_esgotada.conversa_id
+                        and m.direcao = 'entrada'
+                        and m.enviada_em > v_enviada);
 
   return pg_catalog.jsonb_build_object('ok', true, 'marcadas', v_marcadas);
 exception
@@ -998,6 +1007,7 @@ exception
     return privado.agente_erro(sqlstate, sqlerrm);
 end;
 $$;
+revoke execute on function agente.encerrar_esgotada(uuid, uuid) from public, anon, authenticated, service_role;
 grant execute on function agente.encerrar_esgotada(uuid, uuid) to n8n_agente;
 
 -- ---- 48 (base: 0101) ---------------------------------------------------------
@@ -1113,6 +1123,9 @@ declare
   v_itens jsonb;
 begin
   perform privado.autorizar(array['comercial', 'coordenacao', 'diretoria']::public.papel_usuario[], false);
+  if coalesce(pg_catalog.cardinality(modo_agente_lista.conversa_ids), 0) > 200 then
+    raise exception 'api.modo_agente_lista: no máximo 200 conversas por chamada' using errcode = '22023';
+  end if;
 
   v_modo := privado.agente_parametro('agente_modo') #>> '{}';
   if v_modo is null or v_modo not in ('desligado', 'teste', 'producao') then

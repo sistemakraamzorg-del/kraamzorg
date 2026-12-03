@@ -806,7 +806,7 @@ async function executarReivindicada(
     conversaId,
     banco: dep.banco,
     agenda: dep.agenda,
-    handoff: (entrada) => acionarHandoff(dep, entrada),
+    handoff: (entrada) => acionarHandoff(dep, { ...entrada, sinal: sinalAte(dep, prazoAte) }),
     instrucaoAposSaude: config.textos.instrucaoAposSaude,
     jid: estado.jid,
     telefone: estado.telefone ?? "",
@@ -846,7 +846,6 @@ async function executarReivindicada(
   if (!temFolga(dep, prazoAte)) throw new PrazoEsgotado();
   let conversado = await conversar(estado.entrada_agente);
   registrarVoltas(1, conversado);
-  const intermediarios = [...(conversado.textosIntermediarios ?? [])];
   // [SILENCIO] ou resposta vazia sem saúde nem transferência (Edilaine, 01 e 02/12): uma
   // segunda chance, com o aviso em bloco próprio e sem repetir o que já deu certo.
   if (semResposta(conversado) && !saudeNaExecucao(registro) && !transferiuDeFato(registro.passos)) {
@@ -860,24 +859,8 @@ async function executarReivindicada(
     registro.reaproveitar = true;
     conversado = await conversar(estado.entrada_agente, AVISO_SILENCIO);
     registrarVoltas(2, conversado);
-    intermediarios.push(...(conversado.textosIntermediarios ?? []));
-    // Ainda calada: o último texto escrito antes de uma ferramenta (que não seja
-    // silêncio) vai pelo validador dos nós 28 e 29, como qualquer resposta.
-    // Só vale se nenhuma ferramenta falhou: texto escrito antes de "anotei" com erro não sai.
-    const aproveitado = intermediarios.filter((t) => t.trim() && !temSilencio(t)).pop();
-    const ferramentaFalhou = registro.passos.some(
-      (p) => (p.observation as { ok?: unknown } | null)?.ok === false,
-    );
-    if (
-      aproveitado &&
-      !ferramentaFalhou &&
-      semResposta(conversado) &&
-      !saudeNaExecucao(registro) &&
-      !transferiuDeFato(registro.passos)
-    ) {
-      dep.log("silencio_usa_texto_anterior", { conversa_id: conversaId });
-      conversado = { falhou: false, motivo: null, texto: aproveitado };
-    }
+    // [revisão 2, achado do validador] Sem o texto de antes da ferramenta: um fragmento
+    // como "Vou anotar." não vira resposta à família. Calada de novo: a equipe assume.
   }
 
   // A ferramenta de saúde foi chamada e a equipe não foi avisada: mesma regra do filtro.
@@ -894,7 +877,13 @@ async function executarReivindicada(
   if (estado.responder !== true) {
     const transferiu = transferiuDeFato(registro.passos);
     if (estado.modelo_falhou === true) {
-      await iaForaDoAr(dep, estado, conversaId, estado.falha_agente ?? "modelo_de_conversa");
+      // [revisão 2, achado do pipeline] Se uma ferramenta já avisou a equipe (transferência
+      // registrada ou saúde), não repete o aviso da falha: a equipe já tem o caso.
+      if (transferiu || saudeNaExecucao(registro)) {
+        dep.log("modelo_falhou_equipe_ja_avisada", { conversa_id: conversaId });
+      } else {
+        await iaForaDoAr(dep, estado, conversaId, estado.falha_agente ?? "modelo_de_conversa");
+      }
     } else if (estado.saida_descartada_saude !== true && !transferiu) {
       // [SILENCIO] sem saúde nem transferência: a família ficaria sem resposta e
       // ninguém saberia (caso de 26/11). A equipe assume, como na IA fora do ar.

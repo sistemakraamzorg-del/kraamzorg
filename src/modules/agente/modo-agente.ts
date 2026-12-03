@@ -1,6 +1,5 @@
 import "server-only";
 import { criarClienteServidor } from "@/lib/db/cliente-servidor";
-import { ErroRepositorio } from "@/lib/dados/erros";
 import { modoDados } from "@/lib/dados/modo";
 import { rpcPendente } from "@/lib/dados/supabase/comum";
 import type { SemRespostaIsadora } from "./tipos";
@@ -15,12 +14,6 @@ import type { SemRespostaIsadora } from "./tipos";
  * Demonstração não tem banco, então também devolve null.
  */
 
-function semFuncaoOuSemAcesso(erro: unknown): boolean {
-  return (
-    erro instanceof ErroRepositorio &&
-    (erro.codigo === "funcao_pendente" || erro.codigo === "sem_permissao")
-  );
-}
 
 /** `modo` de `privado.agente_estado_conversa` que a tela trata como "não responde". */
 const MODO_PARA_SEM_RESPOSTA: Record<string, SemRespostaIsadora> = {
@@ -80,8 +73,8 @@ export async function obterSemRespostaDaLista(
     });
     return semRespostaDaLista(json);
   } catch (erro) {
-    if (semFuncaoOuSemAcesso(erro)) return null;
-    throw erro;
+    // Só exibição: qualquer falha de leitura vira tela como antes, sem derrubar a página.
+    return null;
   }
 }
 
@@ -97,7 +90,7 @@ export async function obterSemRespostaDaConversa(
     });
     return semRespostaDaConversa(json);
   } catch (erro) {
-    if (semFuncaoOuSemAcesso(erro)) return null;
-    throw erro;
+    // Só exibição: qualquer falha de leitura vira tela como antes, sem derrubar a página.
+    return null;
   }
 }

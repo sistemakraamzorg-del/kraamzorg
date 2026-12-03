@@ -131,3 +131,13 @@ describe("revisão 2: a varredura não fica cega nem perde tentativa esgotada", 
     expect(chamadasDe(cenario.chamadas, "encerrar_esgotada")).toHaveLength(1);
   });
 });
+
+describe("varredura: alerta pendente primeiro", () => {
+  it("[revisão 2] item com alerta de saúde pendente é reprocessado antes dos demais, mesmo que venha depois na lista", async () => {
+    const outra = "66666666-6666-4666-8666-666666666666";
+    const c = montar([ITEM, { ...ITEM, conversa_id: "77777777-7777-4777-8777-777777777777", mensagem_id: outra, wa_message_id: "WA-2", alerta_pendente: true }]);
+    c.varredura.paralelismo = 1;
+    await executarVarredura(c.varredura);
+    expect(chamadasDe(c.chamadas, "reivindicar_execucao")[0]?.args[1]).toBe(outra);
+  });
+});

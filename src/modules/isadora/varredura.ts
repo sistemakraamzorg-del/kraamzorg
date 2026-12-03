@@ -91,6 +91,8 @@ export async function executarVarredura(
     return { motor: "nativo", encontradas: 0, processadas: 0, puladas: 0, motivo: "lista_indisponivel" };
   }
   const itens = bruto.itens as ItemDaVarredura[];
+  // [revisão 2, achado do motor] Alerta de saúde pendente vai primeiro: a margem do modelo não o segura.
+  itens.sort((a, b) => Number(b.alerta_pendente === true) - Number(a.alerta_pendente === true));
 
   let proximo = 0;
   let processadas = 0;

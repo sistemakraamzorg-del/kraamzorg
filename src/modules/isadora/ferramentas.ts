@@ -234,7 +234,8 @@ export function criarFerramentas(ctx: ContextoDasFerramentas): {
             motivo: entrada.motivo,
             resumo: entrada.resumo,
             solicitacao: entrada.solicitacao,
-            dados: entrada.dados,
+            // A chave `falha` (IA fora do ar) e as `_` são do motor: o modelo não as escreve.
+            dados: Object.fromEntries(Object.entries(entrada.dados).filter(([k]) => k !== "falha" && !k.startsWith("_"))),
             enviar_texto: false,
             tipo: "",
             chave_texto: "",
