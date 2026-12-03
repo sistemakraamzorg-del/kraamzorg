@@ -216,7 +216,7 @@ const esquemaResolver = z.object({
     "sessao_marcada",
     "condicao_negociada",
     "sem_retorno",
-  ]),
+  ], { error: "Escolha como terminou. Isso entra no relatório de transferências." }),
 });
 
 /**
