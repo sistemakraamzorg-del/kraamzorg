@@ -16,7 +16,8 @@ Perguntas sem resposta até a data indicada não travam o projeto: o sistema seg
 | Jurídico (com o Leonardo) | 5 |
 | Contadora (com o Leonardo) | 3 |
 | Novas na v4.3 (agenda da Isadora): Leonardo 8, Edilaine 3, os dois juntos 2, jurídico 1 | 14 |
-| **Total** | **76** |
+| Revisão 2 do prompt (R2-1 a R2-4, no fim do arquivo): Leonardo 2, Edilaine 2 | 4 |
+| **Total** | **80** |
 
 ---
 
@@ -187,3 +188,16 @@ Origem: Treinamento da Isadora v3, seção 10, e Prompt de Sistema v6.0, seção
 ---
 
 Dúvidas sobre qualquer item deste documento podem ser respondidas direto aqui ou registradas no CRM, na ficha do item correspondente. Assim que uma resposta chega, ela entra no PRD com a marcação de quem decidiu e quando.
+
+---
+
+## Revisão 2 do prompt (pacote 3): textos e regra de saúde
+
+Origem: revisão 2 do código e do prompt (25/11), achados 22, 27, 34 e 35. Os itens R2-1 e R2-2 são sobre a regra de saúde: o sistema não afrouxou o filtro de termos nem criou exceção por frase. Nenhuma das opções abaixo entra em produção sem a decisão da Edilaine, e o padrão enquanto isso é o comportamento atual.
+
+| # | Pergunta | Padrão até a resposta | Opções e risco de cada uma | Quem decide |
+| :-: | :-- | :-- | :-- | :-- |
+| R2-1 | Pergunta hipotética com termo solto de saúde ("vocês atendem se tiver febre?") levanta o alerta de saúde, porque o filtro de termos vence o classificador (ver `n8n/src/code/ler-classificacao-mensagem.js`). | Manter o filtro como está: qualquer termo ativo em `handoff_saude` chama a equipe com prioridade máxima e manda o texto aprovado. | (a) Manter (padrão). Risco: a família que só pergunta recebe texto de urgência e a equipe é acionada à toa, mas nenhum alerta verdadeiro deixa de sair. (b) Ignorar o termo quando a mensagem é condicional (regex do tipo "se/caso ... tiver"). Risco alto: "se eu tiver sangramento de novo" é relato e seria silenciado; não recomendada. (c) Trocar termos soltos por frases de sintoma ("estou com febre"). Risco: sintoma descrito de outro jeito deixa de disparar; exige lista revisada e teste de cada frase. (d) Deixar o classificador decidir também quando há termo. Risco: contraria o PRD 11.11 item 1 e vale só com decisão clínica. Hoje o prompt do classificador já trata condicional sobre o serviço como "pergunta_geral" (texto em revisão, ver `ajustes-prompt-isadora.md`, seção 9), mas sem mexer no filtro. | Edilaine (clínico), com o Leonardo. Revisão dos casos já prevista em 30 dias (item H do doc de ajustes). |
+| R2-2 | Histórico de complicação com termo ativo ("tive pressão alta na primeira gravidez") levanta o alerta, embora o classificador leia "nenhum" e o prompt peça só registro de histórico (ver `classificar-mensagem.md` e `isadora-system.md`, "Situações especiais"). | Manter o alerta: termo ativo vence o classificador. | (a) Manter (padrão). Risco: a família que conta histórico recebe texto de urgência e a equipe é acionada, sem alerta perdido. (b) Ignorar o termo quando o classificador lê "nenhum" e há marcador explícito de gestação anterior ("na primeira gravidez", "na outra gestação", "no meu primeiro filho") sem verbo no presente. Risco: "tive febre ontem" junto de um marcador de gestação anterior deixaria de alertar. Exige teste com esses casos antes de qualquer uso. (c) Trocar o termo por sinônimo com contexto. Risco: cobertura menor e nova lista para aprovar. | Edilaine (clínico). |
+| R2-3 | Janela de reserva: o prompt diz agenda a partir de 20 semanas e janela ideal de 26 a 34. O seed tem `regua_faixa` com 28 a 34 (`supabase/seed.sql`, perto da linha 884) e o texto `regua_28_34` diz "entre 28 e 36 semanas" (perto da linha 568). | Prompt com 26 a 34. Banco como está em produção até conferir o valor real. | (a) Alinhar o banco ao 26 a 34 (recomendado: é a regra D-34 do PRD e do prompt). Risco: a família que ouviu 28 a 34 em outro material vê a diferença. (b) Manter 28 a 34 e mudar o prompt. Risco: contraria o D-34 e a faixa de 20 a 25 semanas do prompt ficaria sem janela. Antes de decidir, conferir o valor em produção. | Leonardo. |
+| R2-4 | Frase de prazo do Leonardo no banco (`instrucao_condicao`, `seed.sql`, perto da linha 664) diz que ele "vai falar com a família por aqui", enquanto o prompt proíbe prometer prazo. O validador de agenda só barra "vai falar com você" no singular, então a forma no plural passa. | Texto atual do banco até conferir o valor de produção. | (a) Ajustar `instrucao_condicao` para o presente sem prazo (recomendado: "quem cuida é o Leonardo", como no prompt). Risco: nenhum para a família; exige pluralizar a lista do validador em código (frente do motor, fora deste pacote). (b) Manter o texto. Risco: a família espera um contato sem data combinada. | Leonardo. |

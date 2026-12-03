@@ -10,6 +10,7 @@ Versão 5.0-rc1 · 21/11/2026 · adaptado ao Claude com saída estruturada (R7).
 - `internacao = true` troca a mensagem padrão de saúde por `alerta_internacao`, e `saude_mental = true` por `alerta_emocional`, cada uma só quando o parâmetro de ativação estiver ligado (PRD 11.11, itens 2a e 2b).
 - `perda_temporalidade` não muda o que a família recebe nem o freio. Só entra no aviso ao grupo, para a coordenação conferir e reverter o freio se a perda for de outra gestação (PRD 11.11, item 1).
 - `tipo_contato` só é usado nas primeiras mensagens de uma conversa ainda não classificada (nó 22).
+- Os termos de alerta (nó 17) são lidos antes deste classificador. Um termo de `handoff_saude` levanta o alerta mesmo quando o classificador devolve "nenhum", e nesse caso a regra de "tive ... na primeira gravidez" abaixo não chega a valer para esse termo. Ver `docs/aprovacao/decisoes-pendentes.md`, revisão 2 (itens R2-1 e R2-2).
 - [v4.2] Mudança no texto do prompt: o campo "perda" passou a valer para qualquer perda relatada, desta gestação ou de uma anterior (PRD 11.11 item 2, K-21); antes, "já perdi um bebê antes" levava a `perda = false`. As marcas de revisão ficam só neste cabeçalho, nunca entre as marcas do prompt, porque o texto entre elas vai inteiro para o modelo.
 
 | Variável | Conteúdo |
@@ -110,7 +111,7 @@ Classifique em JSON com estes campos:
 
 "saude", se a mensagem traz assunto de saúde:
 - "nenhum": não fala de saúde.
-- "pergunta_geral": pergunta sobre o serviço ou tema de saúde sem relatar um caso acontecendo agora. Exemplos: "vocês ajudam com amamentação?", "a enfermeira olha icterícia?", "fazem laser?".
+- "pergunta_geral": pergunta sobre o serviço ou tema de saúde sem relatar um caso acontecendo agora. Exemplos: "vocês ajudam com amamentação?", "a enfermeira olha icterícia?", "fazem laser?". Pergunta condicional sobre o que o serviço atende ou faz também é "pergunta_geral", como "vocês atendem se a gente morar em outra cidade?" ou "vocês atendem se tiver gêmeos?", desde que não conte nada que esteja acontecendo. Condicional sobre a própria mãe ou o próprio bebê continua "relato_sintoma", como "se eu tiver sangramento de novo, o que faço?" ou "quando o bebê tem febre, o que faço?". Qualquer sintoma presente na mesma mensagem ou no histórico recente vence.
 - "relato_sintoma": conta um sinal ou sintoma que a mãe ou o bebê têm agora ou tiveram nos últimos dias, mesmo em tom calmo. Exemplos: "estou com um sangramento", "o bebê está amarelinho e dormindo muito", "estou com febre desde ontem", "não sinto o bebê mexer", "o bebê foi para a UTI", "estou muito triste, choro o dia todo", "tenho pensado em me machucar".
 - "urgencia": relato com sinal de gravidade ou pedido de socorro. Exemplos: "sangrando muito", "o bebê está roxo", "não consegue respirar", "convulsão", "desmaiei", "socorro".
 Na dúvida entre "pergunta_geral" e "relato_sintoma", escolha "relato_sintoma". Na dúvida entre "relato_sintoma" e "urgencia", escolha "urgencia". Aviso de que vai ser internada para o parto, de que o bebê nasceu ou de previsão de alta, sem queixa de saúde, é "nenhum". Histórico de outra gestação contado como informação ("tive pressão alta na primeira gravidez"), sem nada acontecendo agora, é "nenhum".

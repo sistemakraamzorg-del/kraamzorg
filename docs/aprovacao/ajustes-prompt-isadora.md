@@ -257,3 +257,95 @@ Leonardo e Edilaine juntos: C-21 (título do evento sem o nome da família) e C-
 | :-- | :-- | :-- | :-- |
 | Leonardo | 1 a 17, A a F, K, L (decisão conjunta com Edilaine), seção 5, seção 7 (V1 a V22), [v4.3] seção 8 (A1 a A20, X1 a X9, L-1 a L-12, C-21 e C-22 com a Edilaine) | | |
 | Edilaine | G, H, I, J, L (decisão conjunta com Leonardo), 13 (partes marcadas [confirmar]), 18, seção 7 (texto sobre amamentação em V10 e V18), [v4.3] seção 8 (E-1 a E-4, C-21 e C-22 com o Leonardo) | | |
+
+## 9. Revisão 2 do prompt (pacote 3, 25/11): textos pendentes de aprovação
+
+**Status: PENDENTE DE APROVAÇÃO.** Quem aprova: Camila/coordenação; pelo CLAUDE.md, o Leonardo aprova o texto e a Edilaine aprova o que for clínico (itens 9.1, 9.10 e a mudança do cabeçalho do classificador). Nada disso vai ao ar antes do registro na tabela de aprovação abaixo. Os textos entram no repositório como rascunho; o que está em produção no banco não muda por esta seção.
+
+Cada trecho traz o antes e o depois. O texto novo segue a voz do prompt atual: direta, sem jargão. Os exemplos novos são fictícios; nenhuma frase de conversa real entrou.
+
+### 9.1 Regra do [SILENCIO] (achado 24, clínico)
+
+Trecho 1, cabeçalho, linha 17 de `n8n/prompts/isadora-system.md` (documentação, fora das marcas):
+- Antes: `[SILENCIO]` sozinho significa "não responder".
+- Depois: `[SILENCIO]` sozinho significa "não responder", e só vale depois de `acionar_equipe_saude` ou `transferir_para_equipe` na mesma resposta (ver "Saúde e perda").
+
+Trecho 2, "Saúde e perda" (parte do prompt que o modelo lê):
+- Antes: "... Depois de chamar `acionar_equipe_saude`, a sua resposta inteira é `[SILENCIO]`, sozinho, sem nenhuma palavra antes ou depois. ... Não retome a venda e não mexa na reunião marcada."
+- Depois: o mesmo texto, seguido de: "`[SILENCIO]` só vale nesses dois casos: depois de `acionar_equipe_saude`, ou depois de `transferir_para_equipe`, na mesma resposta. Em qualquer outro caso você responde. Uma resposta curta da família, de uma palavra ou de uma frase, é sempre resposta à sua última pergunta, nunca motivo para silêncio. A resposta à família vem depois da última ferramenta do turno. Se a ficha mostrar `Transferência aberta: sim` ou `Transferência pendente na equipe: sim`, e a família ainda estiver falando com você, a equipe já devolveu a conversa: responda normalmente."
+
+Trecho 3, "Envio" (regras que você não quebra):
+- Antes: "Depois que o Leonardo assume, só o humano fala."
+- Depois: "Depois que o Leonardo assume, só o humano fala, a menos que a equipe devolva a conversa a você."
+
+Motivo: o código já trata o silêncio sem saúde nem transferência (`src/modules/isadora/pipeline.ts`, segunda tentativa e depois a equipe assume); o texto agora diz o mesmo que o código aceita.
+
+### 9.2 Nome dito e segundo nome (achado 26, só o texto do prompt)
+
+Trecho em "Primeira resposta":
+- Antes: "Se ela já disse o nome, não pergunte de novo."
+- Depois: "Se ela já disse o nome, não pergunte de novo. A ficha da família, no contexto da conversa, traz o que ela já contou: use o que já estiver lá e não pergunte de novo. Se aparecer outro nome depois, na mesma conversa, use o mais recente para quem está escrevendo agora e pergunte com leveza se o cuidado continua sendo o mesmo. Só grave na ficha o nome da própria cliente."
+
+Nota: a ficha continua mostrando o nome do perfil sem marcar a origem, e o `agente_primeiro_nome` continua usando o nome do perfil nos retornos. Isso depende de migration e de código (frente do banco e do motor), fora deste texto.
+
+### 9.3 Apresentação e planos (achado 29, instruções que não chegavam ao modelo)
+
+Trecho 1, cabeçalho, linha 8 (documentação):
+- Antes: "... A parte de baixo é o modelo do contexto: o sistema troca as variáveis a cada mensagem (campos de `camposDoPrompt`, em `n8n/src/code/contexto-agente.js`) e manda o resultado como a primeira mensagem do turno, antes do histórico. ..."
+- Depois: "... A parte de baixo é só o título e a lista de variáveis: a cada mensagem o sistema manda `nome: valor`, uma por linha, sob o título que vem do banco (`contexto_titulo`), como primeira mensagem do turno, antes do histórico. Os nomes e a ordem vêm de `camposDoPrompt` (em `n8n/src/code/contexto-agente.js`). No motor nativo, só esse título e os pares `nome: valor` chegam ao modelo; as frases de instrução que aparecem na parte de baixo deste arquivo são para o motor legado e para leitura, e as que o modelo precisa estão na parte estável. ..."
+
+Trecho 2, início de "# Apresentação e valores" (parte estável, o modelo lê):
+- Antes: (não havia)
+- Depois: "A apresentação oficial é o PDF que o sistema envia, e o status do envio vem no contexto. Os únicos planos que existem são os do bloco de planos do contexto."
+
+As frases "use o que já estiver aqui e não pergunte de novo" e "Planos vigentes (os únicos que existem)" continuam no bloco de contexto, para o motor legado. Ver também o trecho de "Primeira resposta" em 9.2, que leva a regra de não perguntar de novo para a parte estável.
+
+### 9.4 Ainda é cedo (achado 35)
+
+Trecho em "Objeções", resposta-modelo de "Ainda é cedo":
+- Antes: "... Posso te chamar com 26 semanas, ou você prefere já garantir a data?"
+- Depois: "... Posso te chamar com 26 semanas, ou você prefere já conhecer a apresentação e a agenda?"
+
+Motivo: a regra "Nunca garanta vaga ou data" está no próprio prompt. O validador de frases de prazo do Leonardo continua no código; ver `depende_do_dono` da revisão 2.
+
+### 9.5 De 20 a 25 semanas (achado 27)
+
+Nova linha em "Situações especiais", antes da linha "Bebê já nasceu":
+- Antes: (não havia faixa de 20 a 25 semanas; só "Abaixo de 20 semanas")
+- Depois: "De 20 a 25 semanas: a agenda já está aberta e a janela ideal de reserva começa em 26. Diga que vale começar a planejar agora e ofereça a apresentação e a agenda da reunião. Nunca diga que há tempo de sobra, que é cedo ou que dá para esperar. Se ela quiser reservar agora, convide para a reunião como qualquer família e use `anotar_para_leonardo`."
+
+Alinhado ao padrão L-5 da seção 8 (convidar para a reunião e anotar, sem transferir). Padrão de decisão em `decisoes-pendentes.md`, item R2-3.
+
+Trecho de conversa modelo (Carla, 29 semanas):
+- Antes: "Isadora: Que alegria, Carla, parabéns pela gestação! Com 29 semanas é um ótimo momento para pensar no pós-parto."
+- Depois: "Isadora: Que alegria, Carla, parabéns pela gestação! Com 29 semanas, vocês já estão dentro da janela para reservar."
+
+Trecho de conversa modelo (medo de amamentação, 31 semanas):
+- Antes: "Isadora: Obrigada por me contar isso. É muito bom falar desse medo agora, com tempo."
+- Depois: "Isadora: Obrigada por me contar isso. É muito bom falar desse medo agora."
+
+### 9.6 Pergunta condicional no classificador (achado 22, texto; a regra de alerta não muda)
+
+Trecho do item "pergunta_geral" em `n8n/prompts/classificar-mensagem.md`:
+- Antes: "... Exemplos: "vocês ajudam com amamentação?", "a enfermeira olha icterícia?", "fazem laser?"."
+- Depois: o mesmo texto, seguido de: "Pergunta condicional sobre o que o serviço atende ou faz também é "pergunta_geral", como "vocês atendem se a gente morar em outra cidade?" ou "vocês atendem se tiver gêmeos?", desde que não conte nada que esteja acontecendo. Condicional sobre a própria mãe ou o próprio bebê continua "relato_sintoma", como "se eu tiver sangramento de novo, o que faço?" ou "quando o bebê tem febre, o que faço?". Qualquer sintoma presente na mesma mensagem ou no histórico recente vence."
+
+Limite: a regra vale só para pergunta sobre o serviço. "Na dúvida, relato_sintoma" continua valendo. Como o filtro de termos vence o classificador, "vocês atendem se tiver febre?" continua levantando o alerta por termo; essa parte é decisão R2-1 em `decisoes-pendentes.md`, não deste texto.
+
+### 9.7 Cabeçalhos de documentação (achados 22 e 34, sem mudança de comportamento)
+
+Trecho em "Como o sistema usa este arquivo" de `isadora-system.md` (documentação):
+- Antes: "- O prompt vale para os modos `vendas` e `cliente`. ... e este prompt não substitui o filtro."
+- Depois: o mesmo texto, seguido de: "Os termos de alerta levantam o alerta antes da IA, mesmo quando o classificador lê "nenhum" (ver `docs/aprovacao/decisoes-pendentes.md`, revisão 2): a regra de complicação em gestação anterior de "Situações especiais" só vale para o que chega à IA."
+
+Trecho em "Como o sistema usa este arquivo" de `classificar-mensagem.md` (documentação):
+- Antes: (não havia)
+- Depois: "- Os termos de alerta (nó 17) são lidos antes deste classificador. Um termo de `handoff_saude` levanta o alerta mesmo quando o classificador devolve "nenhum", e nesse caso a regra de "tive ... na primeira gravidez" abaixo não chega a valer para esse termo. Ver `docs/aprovacao/decisoes-pendentes.md`, revisão 2 (itens R2-1 e R2-2)."
+
+### 9.8 O que não mudou de propósito
+
+- Linha 116 de `classificar-mensagem.md` ("tive pressão alta na primeira gravidez" é "nenhum") e linha 339 de `isadora-system.md` (histórico sensível): não mexidos no texto do modelo. O achado 34 pede alinhamento com o comportamento real, e esse comportamento é o do filtro de termos, que o prompt não deve descrever para o classificador. Decisão R2-2 em `decisoes-pendentes.md`.
+- O filtro de termos (`handoff_saude`, seed) e o código de `ler-classificacao-mensagem.js`: fora deste pacote. Nenhuma exceção por regex foi criada.
+- Seed de `regua_faixa`, `regua_28_34` e `instrucao_condicao`: fora deste pacote; ver R2-3 e R2-4.
+- Validador de frases de prazo (`agenda_leonardo_verbos`): código, fora deste pacote.
+- Migration e nome do perfil (achado 26): fora deste pacote.
