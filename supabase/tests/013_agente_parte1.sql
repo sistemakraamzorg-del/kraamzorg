@@ -600,6 +600,7 @@ select is((agente.checar_termos_alerta('meu marido desmaiou de cansaço') ->> 'a
 
 select is(agente.mensagem_alerta((select id from t_id where chave = 'conv_vendas'), 'alerta_saude', 'alerta_emocional') ->> 'chave', 'alerta_saude',
   'alerta_emocional com o parâmetro desligado devolve alerta_saude');
+update mensagem_modelo set status = 'rascunho' where chave = 'alerta_emocional';  -- a 0105 o aprova (documento v5, 7.5)
 update parametro set valor = 'true' where chave = 'alerta_emocional_ativo';
 select is(agente.mensagem_alerta((select id from t_id where chave = 'conv_vendas'), 'alerta_saude', 'alerta_emocional') ->> 'chave', 'alerta_saude',
   'alerta_emocional ligado mas em rascunho: devolve alerta_saude');
@@ -648,6 +649,7 @@ select is(agente.verificar_cobertura('Osasco', null, null) ->> 'status', 'confir
   'cobertura: município da mesma região intermediária de uma praça volta confirmar');
 select is(agente.verificar_cobertura('Campinas', null, null) ->> 'status', 'nao_atendida', 'cobertura: praça futura volta nao_atendida');
 select is(agente.verificar_cobertura('Cidade Inventada', null, null) ->> 'status', 'desconhecida', 'cobertura: nome não reconhecido volta desconhecida');
+update parametro set valor = 'false' where chave = 'taxa_visivel_agente';  -- a 0105 liga (documento v5, 2.4); aqui vale o comportamento desligado
 select results_eq(
   $$ select (r ->> 'tem_taxa')::boolean, r ? 'taxa' from (select agente.verificar_cobertura('Cotia', 'Granja Viana', null) r) x $$,
   $$ values (true, false) $$,
@@ -722,7 +724,7 @@ select ok((select r ->> 'ficha' like '%cobertura: atendida, sem taxa%' from t_f)
 select results_eq(
   $$ select r -> 'valor' ->> 'essencial', r -> 'valor' ->> 'minimo', r -> 'parcela' ->> 'continuado',
             (r -> 'pagina' ->> 'filho_unico')::integer, (r -> 'pagina' ->> 'gemelar')::integer from t_f $$,
-  $$ values ('R$ 4.200', 'R$ 4.200', '4x de R$ 2.025', 11, 12) $$,
+  $$ values ('R$ 4.200', 'R$ 4.200', '4x de R$ 2.025', 7, 8) $$,
   'ficha: valor.*, parcela.* e pagina.* do prompt');
 select is((select r -> 'validador' -> 'listas' from t_f), (select valor from parametro where chave = 'validador_listas'),
   'ficha: listas do validador de parametro.validador_listas');

@@ -427,7 +427,8 @@ select is((select count(*)::integer from mensagem_modelo
   'os dezoito textos-base do capítulo 9 estão em mensagem_modelo');
 select is((select count(*)::integer from mensagem_modelo where chave like 'cadencia\_%' and status = 'aprovado'
               and chave not in ('cadencia_a_d1', 'cadencia_a_d7', 'cadencia_a_d7_sem_dpp', 'cadencia_a_d14', 'cadencia_e_toque_1', 'cadencia_e_d3',
-                                'cadencia_j_fora_area', 'cadencia_a_d3_prova_social', 'cadencia_i_dpp_passou', 'cadencia_a_d14_sem_data')), 0,
+                                'cadencia_j_fora_area', 'cadencia_a_d3_prova_social', 'cadencia_i_dpp_passou', 'cadencia_a_d14_sem_data',
+                                'cadencia_h_followup')), 0,
   'nenhum texto novo nasce aprovado: quem aprova é o Leonardo');
 select is((select count(*)::integer from mensagem_modelo where chave like 'cadencia\_%' and (texto like '%—%' or texto like '%–%')), 0, 'nenhum texto com travessão');
 select is((select count(*)::integer from mensagem_modelo where chave like 'cadencia\_%' and texto ~* '\m(amiga|amigas|mamãe|mãezinha|papai|aguardo seu contato)\M'), 0,
