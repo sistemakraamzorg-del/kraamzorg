@@ -188,7 +188,7 @@ export const MENSAGENS_VENDA: {
     chave: "formulario_ajuda_pacote",
     canal: "site",
     texto:
-      "O pacote que vocês escolheram com a equipe já vem marcado. Se quiser trocar, escolha outro; a equipe confere tudo antes do contrato.",
+      "O plano que vocês escolheram com a equipe já vem marcado. Se quiser trocar, escolha outro; a equipe confere tudo antes do contrato.",
   },
   {
     chave: "formulario_ajuda_pagamento",

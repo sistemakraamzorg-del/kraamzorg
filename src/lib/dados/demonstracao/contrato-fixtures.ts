@@ -255,12 +255,12 @@ export const MENSAGENS_COBRANCA: { chave: string; texto: string }[] = [
   {
     chave: "pagamento_confirmado",
     texto:
-      "Pagamento confirmado, {nome}. Obrigado pela confiança. Por volta das 34 semanas a Edilaine vai te chamar para o pré-natal online, e é nesse encontro que vocês montam juntos o plano de cuidado.",
+      "Pagamento confirmado, {nome}. Obrigado pela confiança. Por volta das 34 semanas a enfermeira vai te chamar para o pré-natal online, e é nesse encontro que vocês montam juntos o plano de cuidado.",
   },
   {
     chave: "pagamento_confirmado_34s",
     texto:
-      "Pagamento confirmado, {nome}. Obrigado pela confiança. Como você já está com {semanas} semanas, a Edilaine vai te chamar nos próximos dias para marcar o pré-natal online.",
+      "Pagamento confirmado, {nome}. Obrigado pela confiança. Como você já está com {semanas} semanas, a enfermeira vai te chamar nos próximos dias para marcar o pré-natal online.",
   },
 ];
 
