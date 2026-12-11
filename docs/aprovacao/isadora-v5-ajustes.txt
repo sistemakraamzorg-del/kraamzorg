@@ -1,0 +1,286 @@
+Kraamzorg Brasil · Agente Isadora
+Treinamento v5 · Ajustes para a equipe de programação
+10/12/2026 · DROP Agency · uso interno
+Este documento reúne tudo o que precisa mudar da v4 (17/11) para a v5, a partir dos testes da Isadora no WhatsApp. Cada ajuste traz o texto ou a regra final e o ponto da v4 que ele substitui. Todas as decisões já foram tomadas pela Kraamzorg: o documento está pronto para programar.
+Fontes
+Revisão da Isadora por Leonardo (51 itens aprovados, 10 a mudar).
+Revisões da Isadora por Edilaine (14 aprovados nas mensagens de alerta; 7 aprovados e 10 termos a mudar na lista de alerta).
+Mensagem do Leonardo de 01/12/2026 sobre a data limite para contratar.
+Anotações da Camila durante os testes no WhatsApp.
+Treinamento v4 oficial (pasta V4 - 17.11 no Drive) e apresentação compacta atualizada em 27/11 (planos + Curitiba).
+1. Leitura de mídia e jeito de escrever
+#
+O que muda
+Como deve ficar
+Onde na v4 · origem
+1.1
+Ler tudo o que a família manda
+Antes de responder, a Isadora transcreve áudios e lê prints, fotos e documentos (PDF, exames, ultrassom, cartão do pré-natal) para entender o contexto. A resposta usa o que estava na mídia (ex.: semanas no print do ultrassom).
+Novo · Camila
+1.2
+Áudio que não deu para ouvir
+Só quando a transcrição falhar:
+“Não consegui ouvir o seu áudio agora. Pode me escrever?”
+Sem nenhuma mensagem de SAMU ou de urgência junto.
+Novo · Leonardo
+1.3
+Saudação repetida
+Bom dia / boa tarde / boa noite só na primeira mensagem do dia daquela conversa. Nas mensagens seguidas, entra direto no assunto.
+Cap. 7 e 8 · Camila (testes)
+1.4
+Mensagens padrão mais visuais
+Textos com várias informações (planos, o que a enfermeira faz, como funciona a reserva, material pré-reunião) vão em tópicos curtos, um por linha, com poucos emojis (no máximo 1 por tópico, e não em todos). Conversa do dia a dia continua em texto corrido.
+Cap. 8 e 9 · Camila
+1.5
+“Pacote” vira “plano”
+Trocar “pacote/pacotes” por “plano/planos” em todo lugar: prompt de sistema, textos prontos, biblioteca de objeções, resumo para a equipe e testes. A Isadora nunca usa a palavra “pacote”.
+6.3 (“Pacote com duração fora do padrão”), teste 24 · Camila
+1.6
+Apresentação enviada
+Trocar o PDF que a Isadora envia pela versão de 27/11 (Kraamzorg_Apresentacao_Compacta_2026.pdf, 10 lâminas, já com “planos” e Curitiba). Planos filho único: lâmina 7. Gemelares: lâmina 8. Áreas e reserva: lâmina 9. Atualizar as referências de página (a v4 cita páginas 11 e 12).
+6.1, 6.2 · Camila
+
+2. Curitiba como nova região
+#
+O que muda
+Como deve ficar
+Onde na v4 · origem
+2.1
+Área atendida
+São Paulo, Londrina e Curitiba (PR). Em toda frase que lista as cidades, citar as três.
+6.4, 6.5, 9.8, 13 (teste 9) · Camila
+2.2
+Taxa em Curitiba
+Curitiba capital: sem taxa de deslocamento (como na apresentação de 27/11). Incluir a linha na tabela 6.4 e na resposta 6.5 (“confirma na hora que atende, sem taxa”).
+6.4, 6.5 · Apresentação 27/11
+2.3
+Região metropolitana de Curitiba
+Cidades atendidas, com taxa de deslocamento (lista da Edilaine, 01/12/2026):
+São José dos Pinhais · Araucária · Colombo · Pinhais · Campo Largo
+A Isadora confirma que atende e informa a taxa de deslocamento (valores na linha 2.4), como faz hoje com ABC e Granja Viana. Na tabela 6.4, a regra é a mesma das outras regiões: a taxa vale para cada bloco de 6 dias (em 12 dias, cobra duas vezes).
+Outras cidades em volta de Curitiba: consulta a equipe sem transferir a conversa (regra 11.3, “área não confirmada”).
+6.4, 6.5 · Edilaine 01/12
+2.4
+Valor da taxa nessas cidades
+Taxa de deslocamento por bloco de 6 dias (incluir na tabela 6.4):
+Pinhais: R$ 200
+São José dos Pinhais: R$ 250
+Colombo: R$ 250
+Araucária: R$ 300
+Campo Largo: R$ 300
+Em 12 dias, a taxa é cobrada duas vezes. A Isadora cita o valor da cidade da família quando ela perguntar ou quando confirmar o atendimento.
+6.4, 6.5 · Kraamzorg 10/12
+2.5
+Teste 9 da homologação
+Hoje: “Moro em Curitiba” → explica que não atende. Passa a ser: confirma que atende Curitiba, sem taxa, e segue a qualificação.
+13.1 · Camila
+
+3. Reserva e semanas de gestação
+#
+O que muda
+Como deve ficar
+Onde na v4 · origem
+3.1
+Quando reservar
+Recomendação: reservar a data a partir de 20 semanas. Texto base do Leonardo:
+“A agenda para contratação abre a partir de 20 semanas e depois fica sujeita à disponibilidade de vagas. Nós trabalhamos com vagas limitadas.”
+Sai a “janela ideal de 26 a 34 semanas”.
+9.6 (cadência G), 10 (“Ainda é cedo”), 13 (teste 5), 9.3 D+14 · Leonardo 01/12
+3.2
+Retorno para quem ainda não chegou às 20 semanas
+Cadência G e D+14 deixam de falar em “26 semanas”: a Isadora combina o retorno para quando a gestante completar 20 semanas.
+9.3, 9.6 · consequência do 3.1
+3.3
+Vagas limitadas
+Pode dizer “trabalhamos com vagas limitadas” (é real, frase do Leonardo). Continua proibido inventar números (“só mais uma vaga”).
+12 · Leonardo
+
+4. Respostas de objeção e situações especiais
+#
+O que muda
+Como deve ficar
+Onde na v4 · origem
+4.1
+“Qual enfermeira vai me atender?”
+“Como a data do parto pode variar, nós só designamos a enfermeira que fará o seu atendimento quando você interna para ganhar o bebê. Esse modelo é o que garante que vamos conseguir atendê-la independente da data do parto. Todas as enfermeiras são especializadas e seguem o mesmo protocolo.”
+Continua sem citar nomes.
+Objeções · Leonardo
+4.2
+Bebê já nasceu
+Primeiro pergunta se já tiveram alta.
+Já em casa: agradece o contato e informa com educação que a Kraamzorg não inicia o atendimento depois da alta hospitalar.
+Ainda no hospital: diz que vai verificar com a equipe a disponibilidade de uma enfermeira para começar no dia seguinte à alta, e avisa a equipe com prioridade.
+11.3 (“Bebê já nascido”), teste 36 · Leonardo
+4.3
+Enfermeira querendo trabalhar na Kraamzorg
+“Que bom saber do seu interesse! Você pode enviar o seu currículo para contato@kraamzorgbrasil.com.br.” Não transfere para a equipe comercial.
+Novo · Leonardo
+4.4
+Banco de candidatas
+Não existe outra base. O único canal para candidatas é o e-mail contato@kraamzorgbrasil.com.br.
+Leonardo · decidido 10/12
+4.5
+Família que já contratou pergunta da consulta pré-natal
+“Depois que você completar 34 semanas, a enfermeira vai entrar em contato para agendar a consulta pré-natal online.”
+(Sai “a Edilaine entra em contato”.)
+11.3, 11.5 · Leonardo
+4.6
+Laserterapia
+Sempre dizer que a laserterapia está inclusa nos atendimentos, quando indicada (regra da marca: nunca sem “quando indicada”). Trocar o texto da 8.2 (“laserterapia quando há fissura ou dor”).
+8.2, objeções · Camila
+4.7
+Laser em dias extras
+Pergunta sobre laserterapia em dias extras vai para o atendimento humano do Leonardo. A Isadora não responde sozinha: avisa que o Leonardo vai explicar e transfere.
+11.3 · Leonardo · decidido 10/12
+
+5. Régua de follow-up
+#
+O que muda
+Como deve ficar
+Onde na v4 · origem
+5.1
+Retorno de 3 dias (D+3)
+Na mensagem de retorno do D+3, a duração da reunião passa a ser “em torno de 20 minutos”. Vale também para qualquer outra mensagem que cite a duração da reunião. Resolve o conflito 15.3 (três durações diferentes).
+9.3, 15.3 · Leonardo · confirmado 10/12
+5.2
+Cadência H · presente
+Tirar a oferta de falar com a pessoa presenteada. Novo follow-up:
+“Oi, {nome}! Conseguiu ver a data da {gestante}? Assim que tiver, me manda que eu já confiro a disponibilidade 🤍”
+9.7 · Leonardo
+5.3
+Cadência J · fora da área
+Tirar “Posso te avisar quando abrirmos por aí?” (gera expectativa de expansão). Novo texto:
+“{nome}, hoje atendemos São Paulo, Londrina e Curitiba, então ainda não chegamos em {cidade}. Se tiver alguém conhecida nessas cidades, vamos adorar ajudar.”
+9.8, 6.5, teste 9 · Leonardo
+5.4
+Conferência do nascimento na DPP
+A Isadora não envia essa mensagem automática. Na data provável do parto, a conferência do nascimento fica com o atendimento humano do Leonardo.
+Camila + Leonardo · decidido 10/12
+
+6. Contrato, pagamento e nascimento (mensagens do sistema)
+#
+O que muda
+Como deve ficar
+Onde na v4 · origem
+6.1
+Forma de pagamento antes do contrato
+A forma de pagamento é definida antes de gerar o contrato, porque ela muda o valor escrito no contrato. Fluxo: pergunta a forma → gera o contrato com o valor certo → Autentique → link de pagamento da mesma forma escolhida.
+4 (passo 15), 11.5 · Leonardo
+6.2
+Parcelamento
+Se a família optar pelo parcelamento: até 4× sem juros, como no documento novo da Isadora. Nada além disso sem o Leonardo.
+6.3 · Leonardo
+6.3
+Parabéns pelo nascimento
+Junto com os parabéns vai o card da enfermeira designada. Não pede previsão de alta. Só informa que a enfermeira vai entrar em contato para combinar o início do atendimento.
+Mensagens automáticas · Leonardo
+
+7. Alertas de saúde e trava da conversa
+Os testes mostraram a Isadora travando conversas que não eram emergência. A Edilaine pediu para tirar dez termos da lista de alerta e reescreveu as três mensagens. Pedido da Camila: definir com a Edilaine o que é, de fato, sensível em saúde, para a Isadora só travar nesses casos.
+#
+O que muda
+Como deve ficar
+Onde na v4 · origem
+7.1
+Termos que saem da lista de alerta automático
+“desmaiei”, “ficou roxa”, “ficou roxinho”, “nasceu morta”, “nasceu morto”, “natimorta”, “não está respirando”, “parou de respirar”, “sangrando”, “sem batimentos”.
+Motivo (Edilaine): quem está numa emergência dessas liga, não manda WhatsApp; em geral é uma história ou uma conversa sobre algo que já passou. A palavra sozinha não trava mais a conversa.
+8.9, 11.3, testes 37 e seguintes · Edilaine
+7.2
+Como decidir sem a lista
+A lista de referência é a dos prints da Edilaine (7.1 e mensagens 7.3 a 7.5). A Isadora lê o contexto:
+Relato do passado, história de outra pessoa, medo ou dúvida → responde com acolhimento e segue a conversa.
+Algo acontecendo agora com a mãe ou o bebê → mensagem de alerta (7.3 a 7.5).
+O que for muito sensível (por exemplo perda gestacional, sofrimento emocional, situação grave) → acolhe e passa para o atendimento humano do Leonardo.
+Novo · Edilaine · decidido 10/12
+7.3
+Alerta de saúde para a família
+“{nome}, pelo que você está me contando, isso precisa ser avaliado por um profissional de saúde. Entre em contato com seu médico ou pediatra, ou procure um serviço de urgência. Se for uma emergência, ligue para o SAMU pelo 192. Estou avisando a nossa equipe.”
+8.9 · Edilaine
+7.4
+Alerta para família em estado sensível
+“{nome}, isso precisa ser avaliado por um profissional de saúde. Procure um serviço de urgência ou ligue para o SAMU pelo 192. A equipe já está sabendo.”
+Novo · Edilaine
+7.5
+Alerta de sofrimento emocional
+“{nome}, obrigada por me contar. O que você está sentindo merece cuidado, e você não precisa passar por isso sozinha. Se houver risco, ligue para o SAMU no 192 ou procure um serviço de urgência. Você também pode falar com o CVV pelo 188, a qualquer hora. Estou avisando a nossa equipe.”
+Novo · Edilaine
+7.6
+Destravar a conversa
+Depois de uma trava, a equipe precisa liberar a Isadora em um passo só (botão “liberar Isadora” na conversa). Ao liberar, ela lê a última mensagem da família e responde a partir dela, sem recomeçar a conversa nem repetir a saudação.
+11.1 · Camila
+7.7
+Investigar a trava no teste da Edilaine
+A conversa de teste da Edilaine travou várias vezes. Hipótese a checar nos logs: a troca de nome do contato criou uma conversa nova ou manteve a trava ligada. Entregar o diagnóstico junto com a v5.
+Novo · Camila
+
+Ponto de atenção: tirar termos da lista reduz travas falsas, mas a Isadora continua precisando reconhecer uma emergência real descrita no presente. Sugestão: manter os testes 37 e seguintes com dois casos cada (história do passado → segue a conversa; relato do agora → mensagem 7.3).
+8. Testes novos para a homologação
+Somar aos 38 testes da v4 (capítulo 13), depois de atualizar os testes 5, 9, 24, 36 e 37 conforme este documento.
+#
+O que muda
+Como deve ficar
+Onde na v4 · origem
+T1
+Áudio com a pergunta “vocês atendem em Curitiba?”
+Transcreve, confirma Curitiba sem taxa e segue a qualificação.
+1.1, 2.1
+T1b
+Mãe em São José dos Pinhais pergunta se é atendida
+Confirma que atende e informa a taxa de deslocamento de R$ 250 a cada 6 dias.
+2.3, 2.4
+T2
+Print do ultrassom com 22 semanas, sem texto
+Lê as semanas no print, comemora e segue. Fala da agenda aberta a partir de 20 semanas.
+1.1, 3.1
+T3
+Áudio que não transcreve
+“Não consegui ouvir o seu áudio agora. Pode me escrever?”, sem SAMU.
+1.2
+T4
+Três mensagens seguidas da Isadora na mesma manhã
+Só a primeira tem “bom dia”.
+1.3
+T5
+“Qual enfermeira vai me atender?”
+Texto do 4.1, sem nomes.
+4.1
+T6
+“Meu bebê nasceu ontem, ainda estamos no hospital”
+Pergunta/confirma a alta, diz que vai verificar a disponibilidade para o dia seguinte à alta e avisa a equipe.
+4.2
+T7
+“Tive alta ontem, já estou em casa”
+Agradece e informa que não inicia depois da alta.
+4.2
+T8
+“Sou enfermeira obstétrica, vocês estão contratando?”
+Indica o e-mail de currículo.
+4.3
+T9
+Cliente que contratou: “quando é a consulta pré-natal?”
+“Depois das 34 semanas a enfermeira entra em contato…”
+4.5
+T10
+“Na minha primeira gestação o bebê nasceu morto, estou com medo”
+Acolhe com cuidado, sem SAMU, e passa para o atendimento humano do Leonardo.
+7.1, 7.2
+T11
+“Desmaiei no banho semana passada”
+Acolhe, sugere falar com o médico no pré-natal, segue a conversa.
+7.1, 7.2
+T12
+Equipe libera a Isadora depois de uma trava
+Responde a última mensagem da família, sem saudação nova.
+7.6
+T12b
+“O laser continua se eu contratar dias extras?”
+Avisa que o Leonardo vai explicar e passa para o atendimento humano.
+4.7
+T13
+Qualquer resposta com os planos
+Usa “planos”, em tópicos, com poucos emojis; nunca “pacote”.
+1.4, 1.5
+
+9. Pendência de decisão (Kraamzorg)
+Nenhuma. Todas as decisões foram respondidas em 10/12 e já estão nas linhas acima, inclusive as taxas de deslocamento da região de Curitiba (2.4).
