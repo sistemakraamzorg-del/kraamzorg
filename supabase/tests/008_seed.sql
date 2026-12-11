@@ -40,7 +40,7 @@ select is(
 select is((select count(*)::integer from regiao where nome = 'Futuro' and not ativa), 1,
   'uma região "Futuro" inativa (Campinas e Sorocaba, sem data)');
 
-select is((select count(*)::integer from cidade), 14, 'catorze cidades semeadas (PRD 3.3)');
+select is((select count(*)::integer from cidade), 20, 'vinte cidades: as catorze do PRD 3.3 e as seis de Curitiba (0105, Isadora v5)');
 select is(
   (select taxa_deslocamento_centavos from cidade where nome = 'Alphaville'), 0,
   'Alphaville sem taxa');
@@ -64,8 +64,8 @@ select is(
 
 select ok((select count(*)::integer from municipio) > 0, 'tabela municipio populada');
 select is(
-  (select count(*)::integer from municipio where regiao_intermediaria not in ('São Paulo', 'Londrina')), 0,
-  'todo município semeado é da região intermediária de São Paulo ou de Londrina');
+  (select count(*)::integer from municipio where regiao_intermediaria not in ('São Paulo', 'Londrina', 'Curitiba')), 0,
+  'todo município semeado é da região intermediária de São Paulo, Londrina ou Curitiba');
 
 
 -- =============================================================================
@@ -158,12 +158,14 @@ select ok((select count(*)::integer from mensagem_modelo) >= 80,
   'mensagem_modelo cobre o capítulo 23 inteiro e os textos padrão da evolução');
 select is(
   (select count(*)::integer from mensagem_modelo
-     where status = 'aprovado' and chave not like 'arte\_boas\_vindas\_%'), 3,
-  'só alerta_saude, perda e fallback_confirmar vêm aprovados no prompt v4.0 (PRD 6.8); os textos da arte (0054, C-38) entram aprovados à parte');
+     where status = 'aprovado' and chave not like 'arte\_boas\_vindas\_%'), 9,
+  'só alerta_saude, perda e fallback_confirmar (prompt v4.0) e os seis textos palavra por palavra do documento v5 (0105) vêm aprovados; os textos da arte (0054, C-38) entram aprovados à parte');
 select is_empty(
   $$ select chave from mensagem_modelo where status = 'aprovado' and chave not like 'arte\_boas\_vindas\_%'
-       except select unnest(array['alerta_saude','perda','fallback_confirmar']) $$,
-  'os três aprovados são exatamente os do prompt v4.0');
+       except select unnest(array['alerta_saude','perda','fallback_confirmar',
+                                  'alerta_saude_sensivel','alerta_emocional','audio_nao_transcrito','nao_lead_candidata',
+                                  'cadencia_h_followup','cadencia_j_fora_area']) $$,
+  'os aprovados são os do prompt v4.0 e os do documento v5 (7.3 a 7.5, 1.2, 4.3, 5.2 e 5.3)');
 select ok((select count(*)::integer from mensagem_modelo where chave like 'evo\_%') >= 25,
   'textos padrão da evolução com prefixo evo_ (docs/analise-evolucoes.md seção 3)');
 select is_empty(
@@ -336,8 +338,10 @@ select ok((select count(*)::integer from mensagem where wa_message_id is null
 
 select ok((select count(*) > 0 from agente.base_conhecimento),
   'a base de conhecimento inicial do P26 foi carregada pelo seed de desenvolvimento');
-select is((select count(*)::integer from agente.base_conhecimento where status <> 'rascunho'), 0,
-  'todo item da base inicial entra em rascunho (só aprovado é indexado, PRD 19.2)');
+select is((select count(*)::integer from agente.base_conhecimento where status <> 'rascunho'
+              and titulo not in ('Objeção: "qual enfermeira vai atender a gente?"', 'Enfermeira que quer trabalhar na Kraamzorg',
+                                 'Cliente que já contratou: quando é a consulta pré-natal?', 'Quando reservar e vagas limitadas', 'Laserterapia')), 0,
+  'todo item da base inicial entra em rascunho, menos os cinco do documento v5 (0105) (só aprovado é indexado, PRD 19.2)');
 select is((select count(*)::integer from agente.base_conhecimento where fonte is null or btrim(fonte) = ''), 0,
   'todo item da base inicial tem fonte');
 select is((select (count(*) - count(distinct (tipo, titulo)))::integer from agente.base_conhecimento), 0,

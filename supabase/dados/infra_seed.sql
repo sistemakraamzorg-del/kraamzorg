@@ -28,7 +28,7 @@ insert into privado.modelo_whatsapp (mensagem_chave, nome_meta, idioma, categori
   ('regua_ate_20', 'kz_regua_inicio', 'pt_BR', 'marketing', array['nome'], '{"nome":"tudo bem"}',
    'Oi, {{1}}, aqui é da Kraamzorg Brasil 🤍 Como está a gestação? Quando quiser entender como funciona o cuidado nos primeiros dias em casa, é só me chamar por aqui.'),
   ('regua_28_34', 'kz_regua_janela', 'pt_BR', 'marketing', array['nome'], '{"nome":"tudo bem"}',
-   'Oi, {{1}}! Você está entrando na janela ideal para reservar o pós-parto, entre 28 e 36 semanas. Se fizer sentido, a Edilaine conversa com vocês uns 15 minutos, sem compromisso. Me passa dois dias e horários que ficam bons para vocês?'),
+   'Oi, {{1}}! A agenda para contratação já está aberta, e nós trabalhamos com vagas limitadas. Se fizer sentido, a Edilaine conversa com vocês em torno de 20 minutos, sem compromisso. Me passa dois dias e horários que ficam bons para vocês?'),
   ('regua_35_mais', 'kz_regua_reta_final', 'pt_BR', 'marketing', array['nome'], '{"nome":"tudo bem"}',
    'Oi, {{1}}! A chegada do bebê está pertinho 🤍 Se vocês ainda estiverem pensando no cuidado para os primeiros dias em casa, me conta a DPP e a cidade que eu vejo agora com a equipe como fica para vocês.'),
   ('regua_nasceu', 'kz_regua_nascimento', 'pt_BR', 'marketing', array[]::text[], '{}',

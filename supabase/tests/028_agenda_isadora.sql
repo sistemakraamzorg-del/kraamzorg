@@ -584,9 +584,9 @@ select results_eq(
   $$ values ('followup_d3_d14', 2) $$, 'etapa 2 em followup_d3_d14 aos 3 dias');
 insert into t_r select 'fu2', agente.followups_devidos();
 select results_eq(
-  $$ select i ->> 'etapa', i ->> 'motivo', i ->> 'texto_base' like '%reunião online de 30 minutos%' from jsonb_array_elements((select r -> 'itens' from t_r where chave = 'fu2')) i
+  $$ select i ->> 'etapa', i ->> 'motivo', i ->> 'texto_base' like '%em torno de 20 minutos%' from jsonb_array_elements((select r -> 'itens' from t_r where chave = 'fu2')) i
      where i ->> 'conversa_id' = testes.p25b_conv(9)::text $$,
-  $$ values ('2', 'oferecer_reuniao', true) $$, 'etapa 2: motivo é a reunião de 30 minutos');
+  $$ values ('2', 'oferecer_reuniao', true) $$, 'etapa 2: motivo é a reunião de em torno de 20 minutos');
 insert into t_r select 'passo' || 6, agente.registrar_followup((select (i ->> 'execucao_id')::uuid from jsonb_array_elements((select r -> 'itens' from t_r where chave = 'fu2')) i
                                   where i ->> 'conversa_id' = testes.p25b_conv(9)::text), 'Oi! A Edilaine faz uma reunião online de 30 minutos.', true);
 update automacao_execucao set executada_em = now() - interval '11 days' where familia_id = testes.p25b_fam(9) and status = 'executada';

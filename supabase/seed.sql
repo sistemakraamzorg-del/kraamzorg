@@ -165,11 +165,11 @@ insert into seed_pacote (chave) values
 insert into pacote (id, nome, linha, dias, gemelar, pagina_pdf, ordem, ativo)
 select p.id, v.nome, v.linha, v.dias, v.gemelar, v.pagina_pdf, v.ordem, true
 from (values
-  ('essencial',          'Essencial',          'Acompanhamento diário',  6, false, 11, 1),
-  ('imersao',            'Imersão',            'Presença estendida',     6, false, 11, 2),
-  ('continuado',         'Continuado',         'Cuidado prolongado',    12, false, 11, 3),
-  ('gemelar_essencial',  'Gemelar Essencial',  'Primeira semana',        6, true,  12, 4),
-  ('gemelar_continuado', 'Gemelar Continuado', 'Duas semanas',          12, true,  12, 5)
+  ('essencial',          'Essencial',          'Acompanhamento diário',  6, false, 7, 1),
+  ('imersao',            'Imersão',            'Presença estendida',     6, false, 7, 2),
+  ('continuado',         'Continuado',         'Cuidado prolongado',    12, false, 7, 3),
+  ('gemelar_essencial',  'Gemelar Essencial',  'Primeira semana',        6, true,  8, 4),
+  ('gemelar_continuado', 'Gemelar Continuado', 'Duas semanas',          12, true,  8, 5)
 ) as v(chave, nome, linha, dias, gemelar, pagina_pdf, ordem)
 join seed_pacote p on p.chave = v.chave;
 
@@ -206,8 +206,8 @@ join seed_pacote p on p.chave = v.chave;
 
 -- Condições comerciais: "tabela única de condições" (PRD 6.3, 22.2 C-04/C-05)
 insert into condicao_comercial (nome, tipo, valor, requer_aprovacao, ativa, observacao) values
-  ('3x sem juros no cartão', 'parcelamento', 3.00, false, true,
-   'Padrão de todos os pacotes (PRD 3.2). Exceção acima de 3x só com aprovação registrada (C-05).'),
+  ('4x sem juros no cartão', 'parcelamento', 4.00, false, true,
+   'Padrão de todos os planos (PRD 3.2; Isadora v5, 6.2): até 4x sem juros. Nada além disso sem o Leonardo (C-05).'),
   ('Pix à vista', 'desconto_pct', 5.00, false, true,
    'Revisão 1 (15/10, decisão do Gabriel em 21/10): 5% automático no Pix, sem aprovação (C-04, PRD 22.2).');
 
@@ -236,14 +236,14 @@ insert into parametro (chave, valor, descricao) values
    'PRD 6.8: JIDs dos grupos internos do WhatsApp. Placeholders sintéticos, nunca um JID real.'),
   ('plantao_telefones', '["+5511900000003"]',
    'PRD 6.8: números do plantão para prioridade máxima. Só dado sintético.'),
-  ('pdf_apresentacao', '{"path":"apresentacao/kraamzorg-2026-leve.pdf","nome":"Apresentação Kraamzorg 2026 (leve)","versao":"2026-03","tamanho_mb":3}',
-   'PRD 6.8, 22.1 T-04: caminho no storage, nome do arquivo e versão. Placeholder: o PDF real ainda não entra no repositório.'),
+  ('pdf_apresentacao', '{"path":"apresentacao/Kraamzorg_Apresentacao_Compacta_2026.pdf","nome":"Apresentação Kraamzorg 2026 (compacta)","versao":"2026-11","paginas":{"filho_unico":7,"gemelar":8,"areas_e_reserva":9}}',
+   'PRD 6.8, 22.1 T-04, Isadora v5 1.6: caminho no storage (bucket público de marketing), nome do arquivo e versão da apresentação compacta de 27/11 (Kraamzorg_Apresentacao_Compacta_2026.pdf, 10 lâminas). "paginas": filho_unico 7, gemelar 8, areas_e_reserva 9. As páginas dos planos também ficam em pacote.pagina_pdf. O arquivo é enviado ao storage à mão, antes de aplicar a migration 0105.'),
   ('horarios_edilaine', 'null',
    'PRD 6.8, 22.1 T-08: opcional, campo livre de link; sem ferramenta de vídeo definida ainda.'),
   ('pdf_reenvio_janela_horas', '0',
    'PRD 6.8, 11.11 item 3, 22.2 C-18: 0 = a apresentação sempre acompanha valor, sem pular reenvio, até o Leonardo decidir o item B dos ajustes.'),
-  ('taxa_visivel_agente', 'false',
-   'PRD 6.8, 22.2 C-17: a Isadora nunca confirma o valor da taxa de deslocamento, só avisa que existe e passa para o comercial.'),
+  ('taxa_visivel_agente', 'true',
+   'PRD 6.8, 22.2 C-17 revisado pela Isadora v5, 2.4 (10/12/2026): a Isadora informa a taxa de deslocamento da cidade da família, a cada 6 dias, quando ela pergunta ou quando a cobertura é confirmada. Desligar devolve o comportamento anterior: avisa que existe taxa e passa para o comercial.'),
   ('alerta_internacao_ativo', 'false',
    'PRD 6.8, 22.3 K-16: desligado até a Edilaine aprovar o texto alerta_internacao; enquanto isso vale alerta_saude.'),
   ('alerta_emocional_ativo', 'false',
@@ -251,7 +251,7 @@ insert into parametro (chave, valor, descricao) values
   ('alerta_saude_sensivel_ativo', 'false',
    '[v4.2] PRD 6.8, 22.3 K-20: desligado até a Edilaine aprovar; enquanto isso só o aviso interno de prioridade máxima.'),
   ('validador_listas',
-   '{"palavras_evitadas":["mãezinha","mamãe","papai","amiga","princesa","empoderamento","transformação","milagre","vibe","energia","cura","método infalível","garantimos","última vaga","imperdível","aguardo seu contato","aguardo seu retorno"],'
+   '{"palavras_evitadas":["mãezinha","mamãe","papai","amiga","princesa","empoderamento","transformação","milagre","vibe","energia","cura","método infalível","garantimos","última vaga","imperdível","aguardo seu contato","aguardo seu retorno","pacote","pacotes"],'
    '"termos_quantidade_vagas":["um","uma","dois","duas","tres","três","quatro","cinco","seis","sete","oito","nove","dez","poucas","pouca","ultimas","últimas","ultima","última"],'
    '"promessas":["garantimos","resultado garantido","com certeza vai","prometo que"],'
    '"escassez":["última vaga","corre que acaba","só hoje","imperdível","não perca essa chance"],'
@@ -450,7 +450,7 @@ on conflict (chave) do update set valor = excluded.valor, descricao = excluded.d
 -- --- 23.1 Para a família, enviadas pelo sistema ou pela Isadora -------------
 insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, status, aprovado_por, aprovado_em) values
   ('alerta_saude', 'whatsapp', 'familia',
-   '{nome}, pelo que você está me contando, isso precisa ser avaliado por um profissional de saúde agora. Entre em contato com seu médico ou pediatra, ou procure um serviço de urgência. Se for uma emergência, ligue para o SAMU pelo 192. Estou avisando a nossa equipe.',
+   '{nome}, pelo que você está me contando, isso precisa ser avaliado por um profissional de saúde. Entre em contato com seu médico ou pediatra, ou procure um serviço de urgência. Se for uma emergência, ligue para o SAMU pelo 192. Estou avisando a nossa equipe.',
    array['nome'], 'aprovado', null, now()),
   ('alerta_internacao', 'whatsapp', 'familia',
    'Sinto muito que vocês estejam passando por isso, {nome}. Estou avisando agora a nossa equipe, e a Edilaine ou o Leonardo vão falar com você por aqui.',
@@ -462,13 +462,13 @@ insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, statu
    'Essa informação eu vou confirmar com a equipe para te responder certinho, tá?',
    array[]::text[], 'aprovado', null, now()),
   ('alerta_emocional', 'whatsapp', 'familia',
-   '{nome}, obrigada por me contar. O que você está sentindo merece cuidado agora, e você não precisa passar por isso sozinha. Se houver risco, ligue para o SAMU no 192 ou procure um serviço de urgência. Você também pode falar com o CVV pelo 188, a qualquer hora. Estou avisando a nossa equipe.',
+   '{nome}, obrigada por me contar. O que você está sentindo merece cuidado, e você não precisa passar por isso sozinha. Se houver risco, ligue para o SAMU no 192 ou procure um serviço de urgência. Você também pode falar com o CVV pelo 188, a qualquer hora. Estou avisando a nossa equipe.',
    array['nome'], 'rascunho', null, null),
   ('midia_recebida', 'whatsapp', 'familia',
    'Recebi. Vou pedir para alguém da equipe olhar e te responder por aqui.',
    array[]::text[], 'rascunho', null, null),
   ('nao_lead_candidata', 'whatsapp', 'familia',
-   'Que bom saber do seu interesse em fazer parte da equipe 🤍 As candidaturas chegam pelo e-mail contato@kraamzorgbrasil.com.br. Manda por lá o seu currículo e conta um pouco da sua experiência com mãe e bebê.',
+   'Que bom saber do seu interesse! Você pode enviar o seu currículo para contato@kraamzorgbrasil.com.br.',
    array[]::text[], 'rascunho', null, null),
   ('nao_lead_fornecedor', 'whatsapp', 'familia',
    'Obrigada pelo contato! Propostas de parceria e fornecimento são recebidas pelo e-mail contato@kraamzorgbrasil.com.br.',
@@ -483,10 +483,10 @@ insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, statu
    'Oi! Vi que você entrou em contato com a Kraamzorg Brasil 🤍 Se ainda fizer sentido conhecer o nosso cuidado pós-parto, me conta de quantas semanas você está.',
    array[]::text[], 'rascunho', null, null),
   ('audio_nao_transcrito', 'whatsapp', 'familia',
-   'Não consegui ouvir o seu áudio agora. Pode me escrever? Se for algo urgente com você ou com o bebê, procure um serviço de urgência ou ligue para o SAMU pelo 192.',
+   'Não consegui ouvir o seu áudio agora. Pode me escrever?',
    array[]::text[], 'rascunho', null, null),
   ('alerta_saude_sensivel', 'whatsapp', 'familia',
-   '{nome}, isso precisa ser avaliado agora. Procure um serviço de urgência ou ligue para o SAMU pelo 192. A equipe já está sabendo.',
+   '{nome}, isso precisa ser avaliado por um profissional de saúde. Procure um serviço de urgência ou ligue para o SAMU pelo 192. A equipe já está sabendo.',
    array['nome'], 'rascunho', null, null);
 
 
@@ -529,7 +529,7 @@ insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, statu
 -- --- 23.2 Para a família, tarefas com texto sugerido enviadas por uma pessoa
 insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, status) values
   ('followup_d3', 'whatsapp', 'familia',
-   'Oi, {nome}! Se ajudar na decisão, a Edilaine faz uma reunião online de 30 minutos, sem compromisso, para explicar os planos e como funciona o atendimento. Quer que eu veja os horários dela para você?',
+   'Oi, {nome}! Se ajudar na decisão, a Edilaine faz uma reunião online, em torno de 20 minutos, sem compromisso, para explicar os planos e como funciona o atendimento. Quer que eu veja os horários dela para você?',
    array['nome'], 'rascunho'),
   ('followup_d14', 'whatsapp', 'familia',
    'Oi, {nome}! Quero respeitar o tempo de vocês 🤍 Prefere que eu te chame mais perto da sua DPP, ou que você fale com a gente quando sentir que é o momento?',
@@ -553,10 +553,10 @@ insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, statu
    'Contrato assinado, obrigado! Aqui está o link de pagamento: {link}. Dá para pagar no cartão em até 4x sem juros ou no Pix.',
    array['link'], 'rascunho'),
   ('pagamento_confirmado', 'whatsapp', 'familia',
-   'Pagamento confirmado, {nome}. Obrigado pela confiança. Por volta das 34 semanas a Edilaine vai te chamar para o pré-natal online, e é nesse encontro que vocês montam juntos o plano de cuidado.',
+   'Pagamento confirmado, {nome}. Obrigado pela confiança. Por volta das 34 semanas a enfermeira vai te chamar para o pré-natal online, e é nesse encontro que vocês montam juntos o plano de cuidado.',
    array['nome'], 'rascunho'),
   ('pagamento_confirmado_34s', 'whatsapp', 'familia',
-   'Pagamento confirmado, {nome}. Obrigado pela confiança. Como você já está com {semanas} semanas, a Edilaine vai te chamar nos próximos dias para marcar o pré-natal online.',
+   'Pagamento confirmado, {nome}. Obrigado pela confiança. Como você já está com {semanas} semanas, a enfermeira vai te chamar nos próximos dias para marcar o pré-natal online.',
    array['nome','semanas'], 'rascunho'),
   ('regua_ate_20', 'whatsapp', 'familia',
    'Oi, {nome}, aqui é da Kraamzorg Brasil 🤍 Como está a gestação? Quando quiser entender como funciona o cuidado nos primeiros dias em casa, é só me chamar por aqui.',
@@ -565,7 +565,7 @@ insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, statu
    'Oi, {nome}! Com {semanas} semanas muita família começa a pensar em como vão ser os primeiros dias depois da alta. Se quiser, te mando a nossa apresentação para você conhecer o cuidado com calma.',
    array['nome','semanas'], 'rascunho'),
   ('regua_28_34', 'whatsapp', 'familia',
-   'Oi, {nome}! Você está entrando na janela ideal para reservar o pós-parto, entre 28 e 36 semanas. Se fizer sentido, a Edilaine conversa com vocês uns 15 minutos, sem compromisso, e quem for estar com você nesses dias pode participar também. Me passa dois dias e horários que ficam bons para vocês?',
+   'Oi, {nome}! A agenda para contratação já está aberta, e nós trabalhamos com vagas limitadas. Se fizer sentido, a Edilaine conversa com vocês em torno de 20 minutos, sem compromisso, e quem for estar com você nesses dias pode participar também. Me passa dois dias e horários que ficam bons para vocês?',
    array['nome'], 'rascunho'),
   ('regua_35_mais', 'whatsapp', 'familia',
    'Oi, {nome}! A chegada do bebê está pertinho 🤍 Se vocês ainda estiverem pensando no cuidado para os primeiros dias em casa, me conta a DPP e a cidade que eu vejo agora com a equipe como fica para vocês.',
@@ -577,7 +577,7 @@ insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, statu
    'Oi, {nome}! A data prevista está chegando e a gente já está organizada para receber vocês 🤍 Quando o bebê nascer, avisa a gente por aqui? A primeira visita é marcada a partir da previsão de alta, então pode contar isso junto, se já souber.',
    array['nome'], 'rascunho'),
   ('parabens_nascimento', 'whatsapp', 'familia',
-   'Que alegria, parabéns pela chegada de {bebe}! 🤍 Quando souberem a previsão de alta, me contam? A {enfermeira} já está avisada.',
+   'Que alegria, parabéns pela chegada de {bebe}! 🤍 A {enfermeira} vai entrar em contato com vocês para combinar o início do atendimento.',
    array['bebe','enfermeira'], 'rascunho'),
   ('alta_boas_vindas', 'whatsapp', 'familia',
    'Bem-vindos em casa! 🤍 A {enfermeira} chega {dia}, às {hora}. Te mandei o guia de início do acompanhamento para vocês olharem com calma.',
@@ -834,7 +834,7 @@ insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, statu
    'Quem vai estar com você nesses dias pode assinar o contrato como testemunha. Se preferir, deixe em branco.',
    array[]::text[], 'rascunho'),
   ('formulario_ajuda_pacote', 'site', 'familia',
-   'O pacote que vocês escolheram com a equipe já vem marcado. Se quiser trocar, escolha outro; a equipe confere tudo antes do contrato.',
+   'O plano que vocês escolheram com a equipe já vem marcado. Se quiser trocar, escolha outro; a equipe confere tudo antes do contrato.',
    array[]::text[], 'rascunho'),
   ('formulario_ajuda_pagamento', 'site', 'familia',
    'O link de pagamento chega junto com o contrato. No Pix o valor já sai com o desconto; no cartão, as parcelas não têm juros.',
@@ -881,7 +881,7 @@ insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, statu
 insert into regua_faixa (ordem, semana_min, semana_max, objetivo, gatilho_comercial, mensagem_chave) values
   (1, null, 20, 'Presença e conteúdo de valor, sem oferta', 'Nenhum', 'regua_ate_20'),
   (2, 21, 27, 'O que acontece nos primeiros dias em casa', 'Convite leve para conhecer a apresentação', 'regua_21_27'),
-  (3, 28, 34, 'Janela ideal de reserva', 'Convite para a conversa com a Edilaine; disponibilidade só com dado real', 'regua_28_34'),
+  (3, 28, 34, 'Reserva da agenda (aberta a partir de 20 semanas, vagas limitadas)', 'Convite para a conversa com a Edilaine; disponibilidade só com dado real', 'regua_28_34'),
   (4, 35, null, 'Organização prática da chegada', 'Prioridade máxima na fila do comercial', 'regua_35_mais'),
   (5, null, null, 'Oferta adaptada, fluxo acelerado (já nasceu)', 'Encaminhamento imediato ao humano', 'regua_nasceu');
 
@@ -955,7 +955,7 @@ insert into automacao (id, nome, categoria, executor, gatilho, condicoes, acoes,
    '{"tipo":"sem_resposta_dias","parametro":"agente_cadencia_dias","etapas":[2,3]}',
    '[{"condicao":"conversa.agente_encerrado_em is null"},{"condicao":"nenhum handoff aberto"},{"condicao":"sem reunião agendada ou realizada"}]',
    '[{"tipo":"mensagem_agente","chaves":["followup_d3","sem_resposta_abertura_2","followup_d14"]}]',
-   true, 'PRD 10.1, D-21: uma mensagem da Isadora por etapa, com motivo novo (reunião de 30 minutos; respeitar o tempo). Depois da reunião realizada a cadência é do Leonardo.'),
+   true, 'PRD 10.1, D-21: uma mensagem da Isadora por etapa, com motivo novo (reunião inicial, em torno de 20 minutos; respeitar o tempo). Depois da reunião realizada a cadência é do Leonardo.'),
   ('lembrete_sessao', '[v4.3] Lembrete da reunião inicial com a Edilaine', 'operacional', 'agente',
    '{"tipo":"vespera_sessao_venda","hora_parametro":"agenda_lembrete_hora"}', '[]',
    '[{"tipo":"mensagem_agente","chaves":["lembrete_sessao"]}]',
@@ -1926,6 +1926,15 @@ insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, statu
    'Gestação com {ig}. Combine com a paciente e agende a consulta pré-natal. Ficha: {link_ficha}',
    array['ig', 'link_ficha'], 'rascunho')
 on conflict (chave) do nothing;
+
+-- --- Isadora v5, rev. 4 (aprovada pela Kraamzorg em 10/12/2026; migration 0105) --------
+-- Textos que estão no documento palavra por palavra entram aprovados: 1.2 (áudio),
+-- 4.3 (candidatas) e 7.3 a 7.5 (alertas; alerta_saude já nasce aprovado). Os da
+-- cadência H e J (5.2 e 5.3) e os itens da base de conhecimento vêm das migrations
+-- 0094 e 0105 e do arquivo dados/base_conhecimento_seed.sql.
+update mensagem_modelo
+   set status = 'aprovado', aprovado_em = now()
+ where chave in ('alerta_saude_sensivel', 'alerta_emocional', 'audio_nao_transcrito', 'nao_lead_candidata');
 
 commit;
 
