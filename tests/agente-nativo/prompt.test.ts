@@ -64,7 +64,8 @@ describe("prompt de sistema da Isadora (motor nativo)", () => {
       ["nada antes das 9h", /antes das 9h/],
       ["pedido do mesmo dia vai à coordenadora", /mesmo_dia/],
       ["agenda aberta a partir de 20 semanas", /20 semanas/],
-      ["janela ideal de 26 a 34 semanas", /26 e 34 semanas/],
+      ["vagas limitadas, sem janela ideal de 26 a 34 (v5)", /vagas limitadas/],
+      ["reunião em torno de 20 minutos (v5)", /em torno de 20 minutos/],
       ["até quatro mensagens", /quatro mensagens/],
       ["nunca áudio", /nunca envia áudio/i],
       ["PDF antes do valor", /valor sempre sai com o PDF/i],
@@ -76,6 +77,14 @@ describe("prompt de sistema da Isadora (motor nativo)", () => {
     for (const [nome, padrao] of regras) {
       expect(padrao.test(estavel), nome).toBe(true);
     }
+  });
+
+  it("v5: sem janela de 26 a 34, sem duração antiga da reunião, e \"pacote\" só na lista de palavras evitadas", () => {
+    expect(estavel).not.toMatch(/26 e 34 semanas|chamar com 26 semanas|15 a 20 minutos|30 minutos/);
+    const comPacote = estavel.split("\n").filter((l) => /pacote/i.test(l));
+    expect(comPacote).toHaveLength(1);
+    expect(comPacote[0]).toMatch(/^Palavras que você evita/);
+    expect(estavel).toMatch(/São Paulo, Londrina e Curitiba/);
   });
 
   it("sem marcas de texto de IA nos exemplos de resposta: sem travessão, meia-risca ou aguardo", () => {

@@ -1,6 +1,6 @@
 # Classificador de pedido de transferência (fluxo 2, nó 7)
 
-Versão 5.0-rc1 · 21/11/2026 · adaptado ao Claude com saída estruturada (R7). O texto do prompt e as categorias são os da 4.2-rc3, as que `ler-classificacao-pedido.js` lê.
+Versão 5.0 · 11/12/2026 · adaptado ao Claude com saída estruturada (R7). O texto do prompt e as categorias são os da 4.2-rc3, as que `ler-classificacao-pedido.js` lê. [v5] A cidade atendida passa a incluir Curitiba, e a pergunta sobre laserterapia em dias extras (4.7) é "outro", para o atendimento humano do Leonardo.
 
 ## Como o sistema usa este arquivo
 
@@ -79,7 +79,7 @@ Escolha um "tipo":
 - "contratar": a família decidiu contratar, pediu contrato, link de pagamento, quer reservar ou estender o acompanhamento.
 - "reuniao": quer a conversa de orientação com a Edilaine ou passou dias e horários para ela.
 - "condicao_comercial": pediu desconto, cupom, condição no Pix, mais parcelas ou qualquer condição especial.
-- "cobertura_taxa": dúvida sobre cidade, bairro atendido ou taxa de deslocamento.
+- "cobertura_taxa": dúvida sobre cidade (hoje São Paulo, Londrina e Curitiba, com a região de cada uma), bairro atendido ou taxa de deslocamento.
 - "reembolso_fiscal": nota fiscal ou reembolso de plano de saúde.
 - "duvida_sem_resposta": pergunta que a assistente não soube responder, inclusive disponibilidade para a data.
 - "pediu_humano": pediu para falar com uma pessoa da equipe.
@@ -87,7 +87,7 @@ Escolha um "tipo":
 - "pos_venda_operacao": família que já contratou falando de horário, visita, enfermeira ou rotina do atendimento.
 - "reclamacao": insatisfação, crítica ou queixa sobre a Kraamzorg.
 - "parceiro_medico": médico, clínica ou hospital falando como profissional.
-- "outro": algo que a equipe precisa ver e não se encaixa acima, como um arquivo que não abriu.
+- "outro": algo que a equipe precisa ver e não se encaixa acima, como um arquivo que não abriu ou a pergunta sobre laserterapia em dias extras, que o Leonardo explica.
 - "nao_lead": candidata a vaga, fornecedor, pessoa procurando o consultório médico ou mensagem sem relação com a Kraamzorg. Gestante que cita o Leonardo como seu médico e quer o cuidado pós-parto é lead, nunca "nao_lead".
 - "saude": relato de sinal ou sintoma da mãe ou do bebê acontecendo agora ou nos últimos dias. Na dúvida, escolha este.
 - "perda": perda gestacional, desta gestação ou de uma anterior, ou morte do bebê. Na dúvida, escolha este.
