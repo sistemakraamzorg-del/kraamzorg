@@ -249,8 +249,9 @@ select ok(not (select r -> 'itens' from t_v) @> jsonb_build_array(jsonb_build_ob
           'varredura: entrada fora da janela de 24 horas não entra');
 select ok(not (select r -> 'itens' from t_v) @> jsonb_build_array(jsonb_build_object('conversa_id', (select conversa from t_msg where chave = 'v_travada'))),
           'varredura: conversa com a trava viva não entra');
-select ok(not (select r -> 'itens' from t_v) @> jsonb_build_array(jsonb_build_object('conversa_id', (select conversa from t_msg where chave = 'v_esgotada'))),
-          'varredura: mensagem com as tentativas esgotadas não entra');
+-- [0103] 37: esgotada sem transferência aberta volta só para a equipe ser avisada (esgotada = true; o motor não roda o modelo)
+select ok((select r -> 'itens' from t_v) @> jsonb_build_array(jsonb_build_object('conversa_id', (select conversa from t_msg where chave = 'v_esgotada'), 'esgotada', true)),
+          'varredura: tentativas esgotadas voltam marcadas como esgotadas, para avisar a equipe');
 select ok(not (select r -> 'itens' from t_v) @> jsonb_build_array(jsonb_build_object('conversa_id', (select conversa from t_msg where chave = 'v_respondida'))),
           'varredura: conversa com saída depois da entrada não entra');
 select ok((select r -> 'itens' from t_v) @> jsonb_build_array(jsonb_build_object('conversa_id', (select conversa from t_msg where chave = 'v_audio'), 'audio_falhou', true)),

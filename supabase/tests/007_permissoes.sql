@@ -1102,6 +1102,8 @@ select set_eq(
             ('api.avaliacoes_enfermeira'), ('api.prenatal_marcar_nao_realizada'),
             -- 0095 (R8, cartão de nascimento) e 0099 (R9, paradas da Isadora)
             ('api.preparar_envio_arte'), ('api.registrar_envio_arte'), ('api.metricas_paradas_isadora'),
+            -- 0103 (revisão 2) modo do agente na tela
+            ('api.modo_agente_conversa'), ('api.modo_agente_lista'),
             -- R6, frente assistencial (0074)
             ('api.audios_do_acompanhamento'), ('api.iniciar_transcricao_audio'), ('api.gravar_transcricao_audio'),
             -- 0080 (R6b, ação 34): áudios do atendimento pela ficha do cliente
