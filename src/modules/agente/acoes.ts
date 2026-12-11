@@ -17,6 +17,7 @@ import {
   retomarPausaManual,
 } from "./repositorio";
 import { CLASSIFICACOES_NAO_LEAD } from "./loja-extra";
+import { refrescarIsadora, type ResultadoRefresh } from "@/modules/isadora/refresh";
 import { DESFECHOS_TRANSFERENCIA } from "./tipos";
 
 /**
@@ -145,8 +146,16 @@ export async function acaoRetomarPausaManual(
     return { erro: mensagemErro(erro, "devolver a conversa para a Isadora") };
   }
 
+  const refresh = await refrescarIsadora(id.data);
   revalidarTelas(id.data);
-  return { sucesso: "Você devolveu a conversa para a Isadora." };
+  return { sucesso: textoDevolucao(refresh) };
+}
+
+/** [v5 7.6] O que a equipe lê depois de devolver: se a Isadora já vai responder ou se espera a família. */
+function textoDevolucao(refresh: ResultadoRefresh): string {
+  return refresh === "vai_responder"
+    ? "Você devolveu a conversa. A Isadora já está respondendo a última mensagem da família."
+    : "Você devolveu a conversa. A Isadora responde a partir da próxima mensagem da família.";
 }
 
 /**
@@ -169,11 +178,9 @@ export async function acaoRetomarAgenteComercial(
     return { erro: mensagemErro(erro, "devolver a conversa para a Isadora") };
   }
 
+  const refresh = await refrescarIsadora(id.data);
   revalidarTelas(id.data);
-  return {
-    sucesso:
-      "A Isadora volta a responder a partir da próxima mensagem da família.",
-  };
+  return { sucesso: textoDevolucao(refresh) };
 }
 
 const esquemaNaoLead = z.object({

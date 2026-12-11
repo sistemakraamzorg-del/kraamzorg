@@ -144,7 +144,9 @@ select set_eq(
             -- 0099 (R9) parada da Isadora; 0100 (D-37) primeira mensagem ao lead do site
             ('registrar_parada'), ('leads_site_devidos'), ('fechar_lead_site'),
             -- 0103 (revisão 2) tentativas esgotadas avisam a equipe
-            ('encerrar_esgotada') $$,
+            ('encerrar_esgotada'),
+            -- 0104 (v5 7.6) refresh ao devolver
+            ('reabrir_para_refresh') $$,
   'n8n_agente executa exatamente as funções do Apêndice A');
 select is_empty(
   $$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace

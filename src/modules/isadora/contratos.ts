@@ -71,7 +71,9 @@ export type FuncaoAgente =
   | "registrar_parada"
   // [0100, D-37] primeira mensagem ao lead do formulário do site
   | "leads_site_devidos"
-  | "fechar_lead_site";
+  | "fechar_lead_site"
+  // [0104, v5 7.6] refresh ao devolver a conversa
+  | "reabrir_para_refresh";
 
 export interface BancoAgente {
   /** select agente.<funcao>($1..$n): devolve o jsonb da função. */

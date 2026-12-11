@@ -556,7 +556,7 @@ function BlocoEncerrada({
           <DialogoConteudo
             titulo="Devolver esta conversa à Isadora"
             rotuloFechar="Fechar"
-            descricao="A Isadora volta a responder nesta conversa a partir da próxima mensagem da família, inclusive com follow-up. A devolução fica registrada no histórico."
+            descricao="A Isadora volta a responder nesta conversa. Se a última mensagem for da família e ninguém tiver respondido, ela responde na hora, sem cumprimentar de novo. A devolução fica registrada no histórico."
           >
             <form
               action={acao}
