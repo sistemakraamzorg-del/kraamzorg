@@ -291,8 +291,8 @@
   },
   {
     "chave": "pdf_reenvio_janela_horas",
-    "valor": 0,
-    "descricao": "PRD 6.8, 11.11 item 3, 22.2 C-18: 0 = a apresentação sempre acompanha valor, sem pular reenvio, até o Leonardo decidir o item B dos ajustes.",
+    "valor": 24,
+    "descricao": "PRD 6.8, 11.11 item 3, 22.2 C-18: horas em que a apresentação não sai de novo por causa de valor. 24 desde o teste de 12/12/2026 (o mesmo PDF saía duas vezes em dois minutos) [confirmar: Leonardo]. 0 = sempre reenvia.",
     "restrito": true
   },
   {
