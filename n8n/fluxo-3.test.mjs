@@ -723,29 +723,32 @@ describe('fluxo 3 · prepararEnvio (função pura)', () => {
       'Se quiser, a Edilaine explica tudo numa reunião online. Quer que eu veja os horários dela?',
     ].join('\n\n');
     const r = prepararEnvio({ texto, pdf: { url: 'https://exemplo.invalid/a.pdf', nome_arquivo: 'a.pdf' }, agora: '2026-12-12T12:00:00Z', tamanhoAlvo: 220, maxBlocos: 4 });
+    // [12/12] O PDF sai antes do bloco que termina em dois-pontos e apresenta os valores.
     assert.deepEqual(
       r.envios.map((e) => (e.tipo === 'documento' ? 'PDF' : e.texto.split('\n')[0])),
       [
         'Que bom ter esse apoio. Muitas famílias combinam as duas.',
-        'Nas visitas, a enfermeira orienta quem está por perto.',
         'PDF',
+        'Te enviei a nossa apresentação. Os planos estão na página 7:',
         '• Essencial: 6 dias, R$ 4.200 ou 4x de R$ 1.050',
         'Se quiser, a Edilaine explica tudo numa reunião online. Quer que eu veja os horários dela?',
       ],
     );
-    assert.ok(r.envios[1].texto.endsWith('\n\nTe enviei a nossa apresentação. Os planos estão na página 7:'));
+    // [12/12] o excedente junta o par vizinho de menor tamanho somado, não o do fim
+    assert.ok(r.envios[0].texto.endsWith('\n\nNas visitas, a enfermeira orienta quem está por perto.'));
   });
 
   test('excedente do mesmo parágrafo segue na mesma linha; de parágrafos diferentes, com linha em branco', () => {
     const frase = (n) => `Frase ${n} ${'com bastante texto para ocupar o tamanho de uma mensagem inteira '.repeat(3).trim()}.`;
     const umParagrafo = [1, 2, 3, 4, 5, 6].map(frase).join(' ');
     const r = prepararEnvio({ texto: umParagrafo, agora: '2026-12-12T12:00:00Z', tamanhoAlvo: 220, maxBlocos: 4 });
-    const ultimo = r.envios.filter((e) => e.tipo === 'texto').at(-1).texto;
-    assert.ok(!ultimo.includes('\n'), 'frases do mesmo parágrafo não ganham linha em branco');
-    assert.ok(ultimo.startsWith('Frase 4') && ultimo.includes(' Frase 6'));
+    const textos = r.envios.filter((e) => e.tipo === 'texto').map((e) => e.texto);
+    assert.equal(textos.length, 4);
+    assert.ok(textos.every((t) => !t.includes('\n')), 'frases do mesmo parágrafo não ganham linha em branco');
+    assert.equal(textos.join(' '), umParagrafo);
   });
 
-  test('lista de tópicos longa não se parte em várias mensagens, e o excedente não gruda no tópico', () => {
+  test('[12/12] lista de tópicos longa se divide em mensagens do tamanho alvo, e tópico sozinho também leva marcador', () => {
     const texto = [
       'Funciona em poucos passos, Camila:\nReunião: a Edilaine explica os planos e o dia a dia em torno de 20 minutos, sem compromisso.\nReserva: é feita pela sua DPP, antes do nascimento, e a equipe confirma a disponibilidade a partir dela\nVagas: a Kraamzorg atende poucas famílias por semana em cada região\nContratação: quem cuida do pagamento e do contrato é o Leonardo',
       'Primeira ideia curta.',
@@ -753,11 +756,53 @@ describe('fluxo 3 · prepararEnvio (função pura)', () => {
       'Terceira ideia curta.',
       'Quarta ideia que sobra.',
     ].join('\n\n');
-    const r = prepararEnvio({ texto, agora: '2026-12-12T12:00:00Z', tamanhoAlvo: 220, maxBlocos: 4 });
+    const r = prepararEnvio({ texto, agora: '2026-12-12T12:00:00Z', tamanhoAlvo: 220, maxBlocos: 6 });
     const textos = r.envios.filter((e) => e.tipo === 'texto').map((e) => e.texto);
-    assert.equal(textos.length, 4);
-    assert.ok(textos[0].includes('• Reunião:') && textos[0].includes('• Contratação:'));
-    assert.equal(textos[3], 'Terceira ideia curta.\n\nQuarta ideia que sobra.');
+    assert.equal(textos.length, 6);
+    assert.ok(textos[0].startsWith('Funciona em poucos passos, Camila:\n\n• Reunião:'));
+    assert.ok(textos[1].startsWith('• Reserva:') && textos[1].includes('\n\n• Vagas:'));
+    assert.ok(textos[2].startsWith('• Contratação:'));
+    assert.ok(textos.every((t) => t.length <= 260), 'nenhuma bolha vira bloco');
+    assert.equal(textos[3], 'Primeira ideia curta.\n\nSegunda ideia curta.');
+  });
+
+  test('[12/12] excedente junta as bolhas pequenas, não as grandes do fim, e o convite nunca gruda na lista', () => {
+    // A resposta do print 2: juntando a partir do fim, saíam bolhas de 307 e 234 letras.
+    const texto = [
+      'Que bom ter esse apoio, Carla. Babá e enfermeira têm papéis diferentes: a babá cuida da rotina da casa e das crianças, e a enfermeira cuida da saúde da mãe e do bebê nos primeiros dias. Muitas famílias combinam as duas.',
+      'Nas visitas, a enfermeira olha a sua recuperação, o bebê, a amamentação e orienta quem está por perto, inclusive a babá, para a rotina se encaixar com o filho mais velho.',
+      'Te enviei a nossa apresentação para você conhecer com calma. Os planos estão na página 7, e todos têm parcelamento sem juros no cartão:',
+      'Essencial: 6 dias, R$ 4.200 ou 4x de R$ 1.050\nImersão: 6 dias, R$ 7.800 ou 4x de R$ 1.950\nContinuado: 12 dias, R$ 8.100 ou 4x de R$ 2.025',
+      'Se quiser, você pode conhecer tudo em detalhe numa reunião online com a Edilaine, nossa cofundadora e enfermeira. É sem compromisso, dura em torno de 20 minutos e ela explica os planos e o dia a dia. Quer que eu veja os horários dela?',
+    ].join('\n\n');
+    const r = prepararEnvio({ texto, pdf, agora, digitacao, tamanhoAlvo: 160, maxBlocos: 6 });
+    const textos = r.envios.filter((e) => e.tipo === 'texto').map((e) => e.texto);
+    assert.equal(textos.length, 6);
+    assert.ok(textos.every((t) => t.length <= 230), `bolha grande: ${textos.map((t) => t.length)}`);
+    const lista = textos.findIndex((t) => t.startsWith('• Essencial'));
+    assert.ok(!textos[lista].includes('reunião'), 'o convite sai à parte');
+    assert.equal(r.envios[r.envios.findIndex((e) => e.tipo === 'documento') + 1].texto.slice(0, 9), 'Te enviei');
+  });
+
+  test('[12/12] resposta do teste (cinco tópicos numa bolha só) sai em seis mensagens curtas', () => {
+    const texto = [
+      'Claro, Carla. Do primeiro passo até o atendimento em casa, funciona assim:',
+      [
+        'Reunião: online com a Edilaine, em torno de 20 minutos, sem compromisso. Ela explica os planos e o dia a dia, e a reunião não garante a reserva do atendimento.',
+        'Contratação: depois da reunião, os dados do contrato vão num formulário seguro. Quem cuida do plano, do pagamento e do contrato é o Leonardo, pelo WhatsApp.',
+        'Reserva: é feita pela DPP, e a equipe confirma a disponibilidade. Ela só se confirma na contratação.',
+        'Pré-natal online: depois de contratar, a enfermeira entra em contato quando você completar 34 semanas.',
+        'Atendimento em casa: depois da alta, uma enfermeira vai todos os dias, no mesmo período, até o último dia do plano.',
+      ].join('\n'),
+      'Vou conferir a agenda da Edilaine e já te respondo por aqui com os horários.',
+    ].join('\n\n');
+    const r = prepararEnvio({ texto, agora: '2026-12-12T12:00:00Z', tamanhoAlvo: 220, maxBlocos: 6 });
+    const textos = r.envios.map((e) => e.texto);
+    assert.equal(textos.length, 6);
+    assert.equal(textos[0], 'Claro, Carla. Do primeiro passo até o atendimento em casa, funciona assim:');
+    assert.ok(textos.slice(1, 5).every((t) => t.startsWith('• ')));
+    assert.ok(textos[3].includes('\n\n• Pré-natal online:'), 'dois tópicos curtos dividem a bolha');
+    assert.equal(textos[5], 'Vou conferir a agenda da Edilaine e já te respondo por aqui com os horários.');
   });
 
   test('tópicos "Nome: essencial" saem com marcador e linha em branco entre eles', () => {
@@ -785,6 +830,29 @@ describe('fluxo 3 · prepararEnvio (função pura)', () => {
     for (const envio of envios) assert.match(envio.texto, /[.!?]$/);
     const { blocos } = montarBlocos(`${frase.repeat(4)}`);
     assert.ok(blocos.every((bloco) => bloco.texto.length <= 300));
+  });
+
+  test('[12/12] apresentação antes da frase que termina em dois-pontos e apresenta os valores', () => {
+    const { envios } = prepararEnvio({
+      texto: [
+        'Tudo bem não ter pensado ainda, Carla.',
+        'Te mandei a apresentação, e os planos estão na página 7. Todos têm parcelamento em 4x sem juros no cartão:',
+        'Essencial: 6 dias, R$ 4.200 ou 4x de R$ 1.050\nImersão: 6 dias, R$ 7.800 ou 4x de R$ 1.950',
+        'Quer que eu veja os horários da Edilaine?',
+      ].join('\n\n'),
+      pdf,
+      agora,
+      digitacao,
+      tamanhoAlvo: 220,
+      maxBlocos: 6,
+    });
+    assert.deepEqual(envios.map((e) => (e.tipo === 'documento' ? 'PDF' : e.texto.slice(0, 12))), [
+      'Tudo bem não',
+      'PDF',
+      'Te mandei a ',
+      '• Essencial:',
+      'Quer que eu ',
+    ]);
   });
 
   test('apresentação antes do primeiro bloco com valor', () => {
