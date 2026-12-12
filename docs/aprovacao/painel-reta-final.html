@@ -8,33 +8,37 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#FCF8ED,#0F1F34);--card:light-dark(#FFFFFF,#16294A);--ink:light-dark(#0F1F34,#F3EEE2);--mut:light-dark(#4a5568,#b9c0cc);--gold:#B89757;--sand:light-dark(#E7DAC4,#22385c);--ok:light-dark(#4B7358,#8fc19f);--warn:light-dark(#B5822A,#e0b45e);--line:light-dark(#e6dcc8,#2b426a)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light;--bg:light-dark(#FCF8ED,#0F1F34);--card:light-dark(#FFFFFF,#16294A);--ink:light-dark(#0F1F34,#F3EEE2);--mut:light-dark(#4a5568,#b9c0cc);--gold:#B89757;--sand:light-dark(#E7DAC4,#22385c);--ok:light-dark(#4B7358,#8fc19f);--warn:light-dark(#B5822A,#e0b45e);--line:light-dark(#e6dcc8,#2b426a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:light}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Jost,Inter,sans-serif;font-weight:500;line-height:1.1;margin:0}
-header{background:#0F1F34;color:#FCF8ED;padding:28px 16px 0}
+header{background:#F1E8D7;color:#0F1F34;padding:28px 16px 0;border-bottom:1px solid #E7DAC4}
 .wrap{max-width:1000px;margin:0 auto;padding:0 16px}
 header .wrap{padding:0}
 h1{font-size:clamp(28px,5vw,44px)}
 h1 em{font-style:normal;color:var(--gold)}
-.intro{color:#d6d0c2;max-width:62ch;margin:10px 0 18px}
+.intro{color:#3a4658;max-width:62ch;margin:10px 0 18px}
 .topo{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:18px}
-.topo label{font-size:14px;color:#d6d0c2;display:grid;gap:4px}
+.topo label{font-size:14px;font-weight:600;color:#0F1F34;display:grid;gap:4px}
 input,textarea,select{font:16px/1.5 Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%}
-header input{background:#FCF8ED;color:#0F1F34;border:0;min-width:220px}
+header input{background:#fff;color:#0F1F34;border:2px solid #B89757;min-width:220px}
+header input.falta{border-color:#9E4438;box-shadow:0 0 0 3px #efd6d2}
 .barra{flex:1 1 220px}
-.prog{height:10px;background:#22385c;border-radius:6px;overflow:hidden}
+.prog{height:10px;background:#E7DAC4;border-radius:6px;overflow:hidden}
 .prog div{height:100%;background:var(--gold);width:0;transition:width .3s}
-.prog-t{font-size:14px;color:#d6d0c2;margin-top:4px}
+.prog-t{font-size:14px;color:#3a4658;margin-top:4px}
 nav{display:flex;gap:4px;overflow-x:auto}
-nav a{color:#d6d0c2;text-decoration:none;padding:12px 16px;border-radius:8px 8px 0 0;font-weight:500;white-space:nowrap}
-nav a.on{background:var(--bg);color:var(--ink)}
+nav a{flex:none;color:#3a4658;text-decoration:none;padding:12px 14px;border-radius:8px 8px 0 0;font-weight:500;white-space:nowrap}
+nav a.on{background:var(--bg);color:var(--ink);font-weight:600}
+nav a .n{font-size:13px;font-weight:500;color:#6b5a35;margin-left:6px}
+.guia{display:flex;flex-wrap:wrap;gap:8px 18px;margin:0 0 18px;padding:0;list-style:none;font-size:15px}
+.guia li{display:flex;gap:8px;align-items:center}
+.guia b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#0F1F34;color:#FCF8ED;font-size:13px}
+.item.feito{border-color:#B5C3B1;background:#f7f9f5}
 button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
 button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 button.pri{background:#0F1F34;color:#FCF8ED;border-color:#0F1F34}
-:root[data-theme=dark] button.pri{background:var(--gold);color:#0F1F34;border-color:var(--gold)}
-@media(prefers-color-scheme:dark){:root:not([data-theme=light]) button.pri{background:var(--gold);color:#0F1F34;border-color:var(--gold)}}
 button.sel{background:var(--gold);color:#0F1F34;border-color:var(--gold)}
 main{padding:24px 0 60px}
 .aviso{background:var(--sand);border-radius:10px;padding:12px 16px;margin-bottom:18px;font-size:15px}
@@ -74,16 +78,17 @@ section[hidden]{display:none}
  <div class="wrap">
   <h1>Kraamzorg, <em>reta final</em></h1>
   <p class="intro">Aprove ou ajuste os textos, responda as pendências e use o tutorial das campanhas. Cada resposta salva fica visível para a equipe e para o desenvolvimento.</p>
+  <ol class="guia"><li><b>1</b>Escreva seu nome</li><li><b>2</b>Leia cada item</li><li><b>3</b>Toque na sua resposta. Ela já fica salva</li><li><b>4</b>Para mudar um texto, toque em "Quero ajustar"</li></ol>
   <div class="topo">
    <label>Seu nome<input id="nome" placeholder="Ex.: Edilaine" autocomplete="name"></label>
    <div class="barra"><div class="prog"><div id="pbar"></div></div><div class="prog-t" id="ptxt">Carregando respostas...</div></div>
-   <button id="copiar" class="pri" type="button">Copiar todas as respostas</button>
+   <button id="copiar" type="button">Copiar todas as respostas</button>
   </div>
   <nav aria-label="Seções">
-   <a href="#textos" data-s="textos">Textos para aprovar</a>
-   <a href="#pendencias" data-s="pendencias">Pendências</a>
-   <a href="#tutorial" data-s="tutorial">Tutorial das campanhas</a>
-   <a href="#respostas" data-s="respostas">Respostas recebidas</a>
+   <a href="#textos" data-s="textos">Textos<span class="n" id="n-t"></span></a>
+   <a href="#pendencias" data-s="pendencias">Pendências<span class="n" id="n-p"></span></a>
+   <a href="#tutorial" data-s="tutorial">Tutorial</a>
+   <a href="#respostas" data-s="respostas">Respostas</a>
   </nav>
  </div>
 </header>
@@ -91,7 +96,7 @@ section[hidden]{display:none}
  <div class="aviso" id="avisoDb" hidden>O salvamento não está disponível nesta tela agora. Responda normalmente e use "Copiar todas as respostas" para mandar ao Gabriel pelo WhatsApp.</div>
 
  <section id="s-textos">
-  <p class="nota">Estes textos foram escritos pela equipe de desenvolvimento a partir do treinamento v5 e não estavam palavra por palavra no documento. Nenhum vai à família antes de ser aprovado. Para ajustar, toque em "Ajustar" e mude o texto direto no campo.</p>
+  <p class="nota">Estes textos foram escritos pela equipe de desenvolvimento a partir do treinamento v5 e não estavam palavra por palavra no documento. Nenhum vai à família antes de ser aprovado. Se o texto está bom, toque em "Aprovar como está". Para mudar, toque em "Quero ajustar", edite no campo que abre e toque em Salvar.</p>
   <div id="lista-textos"></div>
  </section>
 
@@ -179,21 +184,21 @@ const salvos={};   // id -> doc salvo
 let db=null;
 const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('vis');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('vis'),2200)};
 try{$('#nome').value=localStorage.getItem('kz-nome')||''}catch(e){}
-$('#nome').addEventListener('input',e=>{try{localStorage.setItem('kz-nome',e.target.value)}catch(_){}});
+$('#nome').addEventListener('input',e=>{e.target.classList.remove('falta');try{localStorage.setItem('kz-nome',e.target.value)}catch(_){}});
 
 const todos=[...D.textos.map(t=>({...t,k:'t'})),...D.pend.map(p=>({...p,k:'p'}))];
 
 function cartao(it){
- const decs=it.k==='t'?(it.decisoes||['Aprovar','Ajustar']):(it.tipo==='escolha'?it.opcoes:[]);
+ const decs=it.k==='t'?(it.decisoes||['Aprovar como está','Quero ajustar']):(it.tipo==='escolha'?it.opcoes:[]);
  const temTexto=it.k==='t';
  return `<article class="item" id="i-${it.id}" data-id="${it.id}">
-  <h3>${esc(it.titulo)}<span class="quem">${esc(it.quem)}</span><span class="tag" data-tag></span></h3>
+  <h3>${esc(it.titulo)}<span class="quem">Responde: ${esc(it.quem)}</span><span class="tag" data-tag></span></h3>
   ${it.nota?`<p class="nota">${esc(it.nota)}</p>`:''}
   ${temTexto?`<div class="texto">${esc(it.texto)}</div>`:''}
   ${decs.length?`<div class="dec" role="group" aria-label="Decisão">${decs.map(d=>`<button type="button" data-dec="${esc(d)}">${esc(d)}</button>`).join('')}</div>`:''}
   ${temTexto?`<div class="campo" data-ajuste><label for="aj-${it.id}">Texto ajustado</label><textarea id="aj-${it.id}" data-f="texto">${esc(it.texto)}</textarea></div>`:''}
   <div class="campo vis"><label for="cm-${it.id}">${it.k==='p'&&it.tipo==='texto'?'Resposta':'Comentário (opcional)'}</label><textarea id="cm-${it.id}" data-f="comentario" style="min-height:64px"></textarea></div>
-  <div class="rod"><button type="button" class="pri" data-salvar>Salvar resposta</button><span class="st" data-st>Sem resposta ainda</span></div>
+  <div class="rod"><button type="button" class="pri" data-salvar>Salvar</button><span class="st" data-st>Sem resposta ainda</span></div>
  </article>`;
 }
 function render(lista,alvo){
@@ -209,9 +214,10 @@ function pinta(id){
  const el=document.getElementById('i-'+id);if(!el)return;
  const s=estado[id]||{}, sv=salvos[id];
  el.querySelectorAll('[data-dec]').forEach(b=>{const on=b.dataset.dec===s.decisao;b.classList.toggle('sel',on);b.setAttribute('aria-pressed',on)});
- const aj=el.querySelector('[data-ajuste]');if(aj)aj.classList.toggle('vis',s.decisao==='Ajustar');
+ const aj=el.querySelector('[data-ajuste]');if(aj)aj.classList.toggle('vis',s.decisao==='Quero ajustar');
  const st=el.querySelector('[data-st]'), tag=el.querySelector('[data-tag]');
  const sujo=sv?JSON.stringify([s.decisao||'',s.texto||'',s.comentario||''])!==JSON.stringify([sv.decisao||'',sv.texto||'',sv.comentario||'']):!!(s.decisao||s.comentario);
+ el.classList.toggle('feito',!!sv&&!sujo);
  if(sv&&!sujo){st.textContent=`Salvo por ${sv.por||'alguém'} em ${fmt(sv.em)}`;st.className='st ok'}
  else if(sujo){st.textContent='Alterado, falta salvar';st.className='st pend'}
  else{st.textContent='Sem resposta ainda';st.className='st'}
@@ -223,12 +229,14 @@ function listaResp(){
 }
 function progresso(){listaResp();
  const n=todos.length,r=todos.filter(i=>salvos[i.id]).length;
- $('#pbar').style.width=(100*r/n)+'%';$('#ptxt').textContent=`${r} de ${n} respondidos`;
+ $('#pbar').style.width=(100*r/n)+'%';
+ const c=k=>{const l=todos.filter(i=>i.k===k);return ` ${l.filter(i=>salvos[i.id]).length}/${l.length}`};$('#n-t').textContent=c('t');$('#n-p').textContent=c('p');$('#ptxt').textContent=`${r} de ${n} respondidos`;
 }
 document.addEventListener('click',async e=>{
  const it=e.target.closest('.item');
  const dec=e.target.closest('[data-dec]');
- if(dec&&it){const id=it.dataset.id;estado[id]={...estado[id],decisao:dec.dataset.dec};pinta(id);return}
+ if(dec&&it){const id=it.dataset.id;estado[id]={...estado[id],decisao:dec.dataset.dec};pinta(id);
+  if(dec.dataset.dec==='Quero ajustar')it.querySelector('[data-f=texto]')?.focus();else salvar(id);return}
  if(e.target.closest('[data-salvar]')&&it){salvar(it.dataset.id);return}
  const cp=e.target.closest('[data-copia]');
  if(cp){copiar(document.getElementById(cp.dataset.copia).textContent)}
@@ -240,9 +248,9 @@ document.addEventListener('input',e=>{
 async function salvar(id){
  const it=todos.find(i=>i.id===id), s=estado[id]||{};
  const nome=$('#nome').value.trim();
- if(!nome){toast('Escreva seu nome no topo antes de salvar');$('#nome').focus();return}
+ if(!nome){toast('Antes, escreva seu nome no topo da página');$('#nome').classList.add('falta');scrollTo({top:0,behavior:'smooth'});$('#nome').focus({preventScroll:true});return}
  if(!s.decisao&&!(s.comentario||'').trim()){toast('Escolha uma opção ou escreva a resposta');return}
- const doc={id,titulo:it.titulo,grupo:it.grupo,decisao:s.decisao||'',comentario:(s.comentario||'').trim(),texto:s.decisao==='Ajustar'?(s.texto??it.texto):'',por:nome,em:Date.now()};
+ const doc={id,titulo:it.titulo,grupo:it.grupo,decisao:s.decisao||'',comentario:(s.comentario||'').trim(),texto:s.decisao==='Quero ajustar'?(s.texto??it.texto):'',por:nome,em:Date.now()};
  if(!db){salvos[id]=doc;pinta(id);progresso();toast('Guardado nesta tela. Use "Copiar todas as respostas"');return}
  try{await db.doc('respostas/'+id).set(doc);toast('Resposta salva')}
  catch(err){toast('Não deu para salvar agora. Tente de novo ou copie as respostas')}
@@ -254,7 +262,7 @@ $('#copiar').addEventListener('click',()=>{
   const s={...salvos[it.id],...estado[it.id]};
   if(!s.decisao&&!s.comentario)continue;
   linhas.push('* '+it.titulo+': '+(s.decisao||'')+(s.comentario?' | '+s.comentario:''));
-  if(s.decisao==='Ajustar')linhas.push('  Texto ajustado: '+(s.texto??it.texto));
+  if(s.decisao==='Quero ajustar')linhas.push('  Texto ajustado: '+(s.texto??it.texto));
  }
  if(linhas.length===2)linhas.push('Nenhuma resposta ainda.');
  copiar(linhas.join('\n'));
