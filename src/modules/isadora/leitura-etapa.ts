@@ -15,8 +15,10 @@ import type { Esforco, EventoDeLog, ModeloIA } from "./tipos";
  * freio). Ler não é responder: nada aqui envia mensagem à família.
  *
  * O `conversa_id` vem da lista do banco (`agente.conversas_para_leitura`), nunca do
- * modelo. Falha ou recusa do modelo: nada se move e a marca de leitura não anda (a
- * conversa volta na próxima rodada, dentro do teto por rodada do parâmetro).
+ * modelo. Recusa do modelo ou conversa sem texto: "manter" (a marca anda, para a
+ * conversa não ocupar a rodada até a próxima mensagem). Falha da API ou saída fora do
+ * esquema: nada se move, a marca não anda (volta na próxima rodada) e o log sai com
+ * nivel erro.
  */
 
 interface ConfigLeitura {
@@ -134,9 +136,15 @@ export async function lerEtapas(
 
     const ctx = await chamarNo(banco, "contexto_conversa", [item.conversa_id, config.historico_mensagens]);
     const mensagens = "resultado" in ctx ? (ctx.resultado as { ok?: unknown; mensagens?: unknown } | null) : null;
-    const conversa = mensagens?.ok === true ? conversaEmTexto(mensagens.mensagens) : "";
-    if (!conversa) {
+    if (mensagens?.ok !== true) {
       resultado.falhas += 1;
+      dep.log("leitura_contexto_falhou", { nivel: "erro", conversa_id: item.conversa_id });
+      continue;
+    }
+    const conversa = conversaEmTexto(mensagens.mensagens);
+    if (!conversa) {
+      // só mídia ou nada legível: lida, sem mudança
+      await aplicar(item, { etapa: "manter", motivo_codigo: "conversa_insuficiente", confianca: "baixa" });
       continue;
     }
 
@@ -154,14 +162,28 @@ export async function lerEtapas(
       esquema,
       esforco: config.esforco,
       maxTokens: config.max_tokens,
+      // a chamada nunca passa do orçamento da leitura (o cliente tem 90 s e 2 novas tentativas)
+      sinal: AbortSignal.timeout(Math.max(1_000, dep.orcamentoMs - (dep.relogio() - inicio))),
     });
+    if (!saida.ok && saida.motivo === "recusa") {
+      await aplicar(item, { etapa: "manter", motivo_codigo: "conversa_insuficiente", confianca: "baixa" });
+      continue;
+    }
     const lido = saida.ok ? lerSaida(saida.texto) : null;
     if (!lido) {
       resultado.falhas += 1;
-      dep.log("leitura_modelo_falhou", { conversa_id: item.conversa_id, motivo: saida.ok ? "saida_invalida" : saida.motivo });
+      dep.log("leitura_modelo_falhou", {
+        nivel: "erro",
+        conversa_id: item.conversa_id,
+        motivo: saida.ok ? "saida_invalida" : (saida.erro ?? saida.motivo),
+      });
       continue;
     }
+    await aplicar(item, lido);
+  }
+  return resultado;
 
+  async function aplicar(item: ItemLeitura, lido: { etapa: string; motivo_codigo: string; confianca: string }) {
     const aplicado = await chamarNo(banco, "aplicar_leitura_etapa", [
       item.conversa_id,
       lido.etapa,
@@ -173,8 +195,8 @@ export async function lerEtapas(
     const r = "resultado" in aplicado ? (aplicado.resultado as Record<string, unknown> | null) : null;
     if (r?.ok !== true) {
       resultado.falhas += 1;
-      dep.log("leitura_aplicar_falhou", { conversa_id: item.conversa_id, erro: String(r?.erro ?? "erro") });
-      continue;
+      dep.log("leitura_aplicar_falhou", { nivel: "erro", conversa_id: item.conversa_id, erro: String(r?.erro ?? "erro") });
+      return;
     }
     resultado.lidas += 1;
     const movimento: MovimentoLido = {
@@ -197,5 +219,4 @@ export async function lerEtapas(
       aplicado: movimento.aplicado,
     });
   }
-  return resultado;
 }

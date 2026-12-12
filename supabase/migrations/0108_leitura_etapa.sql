@@ -442,7 +442,8 @@ create function privado.leitura_etapa_config() returns jsonb
   with p as (select coalesce(privado.agente_parametro('agente_leitura_etapa'), '{}'::jsonb) as v)
   select pg_catalog.jsonb_build_object(
     'ativo', coalesce((p.v ->> 'ativo')::boolean, false)
-             and coalesce(privado.agente_parametro('agente_modo') #>> '{}', 'desligado') <> 'desligado',
+             and coalesce(privado.agente_parametro('agente_modo') #>> '{}', 'desligado') <> 'desligado'
+             and coalesce(privado.agente_parametro('agente_motor') #>> '{}', 'n8n') = 'nativo',
     'modelo', p.v ->> 'modelo',
     'esforco', coalesce(p.v ->> 'esforco', 'low'),
     'max_tokens', coalesce((p.v ->> 'max_tokens')::integer, 2048),
@@ -459,7 +460,7 @@ create function privado.leitura_etapa_config() returns jsonb
                       where e in ('em_negociacao')), '[]'::jsonb)))
   from p
 $$;
-comment on function privado.leitura_etapa_config() is '[0108, D-39] parametro.agente_leitura_etapa com a lista de etapas cortada pelo teto da leitura. ativo só com o parâmetro ligado e agente_modo diferente de desligado. Sem grant.';
+comment on function privado.leitura_etapa_config() is '[0108, D-39] parametro.agente_leitura_etapa com a lista de etapas cortada pelo teto da leitura. ativo só com o parâmetro ligado, agente_modo diferente de desligado e agente_motor = nativo (a leitura roda no servidor do app). Sem grant.';
 revoke execute on function privado.leitura_etapa_config() from public, anon, authenticated, service_role;
 
 create function agente.conversas_para_leitura(limite integer, backfill boolean, apos uuid)
@@ -488,7 +489,9 @@ begin
     from public.conversa c
     join public.familia f on f.id = c.familia_id
     cross join lateral privado.agente_oportunidade_aberta(c.familia_id) o
-    where c.classificacao = 'lead'
+    -- lead, ou ainda não classificada mas já ligada a uma família com oportunidade aberta
+    -- (a conversa que a equipe atende desde o início e ligou no CRM)
+    where c.classificacao in ('lead', 'nao_classificado')
       and f.mesclada_em_id is null
       and o.id is not null
       -- só onde a leitura ainda pode mover alguma coisa (não paga o modelo à toa)
@@ -523,7 +526,7 @@ exception
     return privado.agente_erro(sqlstate, sqlerrm);
 end;
 $$;
-comment on function agente.conversas_para_leitura(integer, boolean, uuid) is '[0108, D-39] Conversas de lead com mensagem nova (de qualquer lado, equipe inclusive) desde a última leitura, numa oportunidade onde a leitura ainda pode mover etapa, fora do freio da família (operacional). Leitura contínua: só com a leitura ativa e mensagem nova dentro de janela_horas, mais recentes primeiro. Backfill: sem janela, mesmo desligada (para o dry run), em ordem de id a partir de "apos". Até "limite" (padrão max_conversas_por_rodada). Devolve config, itens {conversa_id, ate, maquina, etapa_atual}. Só ids e códigos.';
+comment on function agente.conversas_para_leitura(integer, boolean, uuid) is '[0108, D-39] Conversas de lead (ou não classificadas já ligadas a uma família com oportunidade aberta) com mensagem nova (de qualquer lado, equipe inclusive) desde a última leitura, numa oportunidade onde a leitura ainda pode mover etapa, fora do freio da família (operacional). Leitura contínua: só com a leitura ativa e mensagem nova dentro de janela_horas, mais recentes primeiro. Backfill: sem janela, mesmo desligada (para o dry run), em ordem de id a partir de "apos". Até "limite" (padrão max_conversas_por_rodada). Devolve config, itens {conversa_id, ate, maquina, etapa_atual}. Só ids e códigos.';
 revoke execute on function agente.conversas_para_leitura(integer, boolean, uuid) from public, anon, authenticated, service_role;
 grant execute on function agente.conversas_para_leitura(integer, boolean, uuid) to n8n_agente;
 
@@ -591,6 +594,9 @@ begin
     v_motivo := 'confianca_baixa';
   elsif not (aplicar_leitura_etapa.etapa = any (v_perm)) then
     v_motivo := 'etapa_fora_da_lista';
+  elsif v_maquina = 'p2' and v_atual <> 'proposta_enviada' then
+    -- no P2 a leitura só anda de proposta_enviada (nunca tira de intercorrencia, que é da coordenação)
+    v_motivo := 'sem_caminho';
   else
     -- quem moveu por último: a equipe (sistema = false) ou o sistema
     select coalesce(not (e.dados ->> 'sistema')::boolean, false) into v_equipe

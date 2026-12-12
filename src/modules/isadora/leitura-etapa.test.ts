@@ -101,11 +101,19 @@ describe("etapa por leitura da conversa (D-39)", () => {
     expect(c.pedidos[0]!.esforco).toBe("low");
   });
 
-  it("falha ou recusa do modelo: nada se move e a marca não anda", async () => {
-    const c = montar({ saida: { ok: false, motivo: "recusa" } });
-    const r = await lerEtapas({ backfill: false, aplicar: true }, c.dep);
-    expect(c.chamadas.filter((x) => x.funcao === "aplicar_leitura_etapa")).toHaveLength(0);
+  it("recusa do modelo: lida como manter; falha da API ou saída inválida: nada se move, marca não anda, log de erro", async () => {
+    const recusa = montar({ saida: { ok: false, motivo: "recusa" } });
+    await lerEtapas({ backfill: false, aplicar: true }, recusa.dep);
+    const manter = recusa.chamadas.filter((x) => x.funcao === "aplicar_leitura_etapa");
+    expect(manter.map((x) => x.args[1])).toEqual(["manter", "manter"]);
+
+    const logs: Record<string, unknown>[] = [];
+    const falha = montar({ saida: { ok: false, motivo: "falha", erro: "erro_api_404" } });
+    falha.dep.log = (_evento, dados) => void logs.push(dados ?? {});
+    const r = await lerEtapas({ backfill: false, aplicar: true }, falha.dep);
+    expect(falha.chamadas.filter((x) => x.funcao === "aplicar_leitura_etapa")).toHaveLength(0);
     expect(r).toMatchObject({ lidas: 0, falhas: 2 });
+    expect(logs[0]).toMatchObject({ nivel: "erro", motivo: "erro_api_404" });
 
     const invalida = montar({ saida: { ok: true, texto: "não é JSON" } });
     await lerEtapas({ backfill: false, aplicar: true }, invalida.dep);

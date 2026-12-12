@@ -9,7 +9,7 @@
 -- =============================================================================
 
 begin;
-select plan(35);
+select plan(42);
 
 -- grants ----------------------------------------------------------------------
 select is(has_function_privilege('n8n_agente', 'agente.conversas_para_leitura(integer, boolean, uuid)', 'execute'), true, 'n8n_agente lista');
@@ -21,6 +21,7 @@ select is(has_table_privilege('n8n_agente', 'privado.leitura_autorizacao', 'inse
 
 -- cenário -----------------------------------------------------------------------
 update parametro set valor = '"producao"' where chave = 'agente_modo';
+update parametro set valor = '"nativo"' where chave = 'agente_motor';
 update parametro set valor = jsonb_set(valor, '{ativo}', 'true') where chave = 'agente_leitura_etapa';
 
 create temp table t (chave text, conversa uuid, familia uuid, op uuid) on commit drop;
@@ -60,11 +61,24 @@ from t where chave = 'equipe';
 insert into public.sessao_venda (familia_id, status, agendada_para)
 select familia, 'agendada', now() + interval '1 day' from t where chave = 'reuniao';
 
+-- P2: proposta registrada (no teste, a autorização faz as vezes do comercial)
+select pg_temp.cenario('p2', '{em_conversa_ia,qualificado}');
+select pg_temp.cenario('p2_pausa', '{em_conversa_ia,qualificado}');
+insert into privado.leitura_autorizacao (transacao, maquina, entidade_id, para)
+select txid_current(), 'p2', op, 'proposta_enviada' from t where chave in ('p2', 'p2_pausa');
+select privado.transicionar('p2', op, 'proposta_enviada', 'teste') from t where chave in ('p2', 'p2_pausa');
+select privado.transicionar('p2', op, 'intercorrencia', 'teste') from t where chave = 'p2_pausa';
+
 create temp table r (chave text, j jsonb) on commit drop;
 grant all on r to public;
-create temp table antes (n bigint) on commit drop;
+create temp table antes (tabela text, n bigint) on commit drop;
 grant all on antes to public;
-insert into antes select count(*) from public.mensagem;
+insert into antes values
+  ('mensagem', (select count(*) from public.mensagem)),
+  ('automacao_execucao', (select count(*) from public.automacao_execucao)),
+  ('handoff', (select count(*) from public.handoff)),
+  ('tarefa', (select count(*) from public.tarefa)),
+  ('notificacao', (select count(*) from public.notificacao));
 
 -- lista ------------------------------------------------------------------------
 set local role n8n_agente;
@@ -124,8 +138,34 @@ select is((select j ->> 'motivo' from r where chave = 'fraca'), 'confianca_baixa
 select is((select j ->> 'motivo' from r where chave = 'reuniao'), 'reuniao_registrada', 'reunião registrada agendada: quem marca realizada é o desfecho');
 select is((select j ->> 'erro' from r where chave = 'motivo'), 'motivo_invalido', 'motivo fora da lista fechada (texto livre) é recusado');
 
--- nenhuma mensagem, nenhuma execução de envio -----------------------------------
-select is((select count(*) from public.mensagem), (select n from antes), 'a leitura não cria mensagem');
+-- P2 ----------------------------------------------------------------------------
+set local role n8n_agente;
+insert into r select 'p2', agente.aplicar_leitura_etapa((select conversa from t where chave = 'p2'), 'em_negociacao', 'negociando_proposta', 'alta', now(), true);
+insert into r select 'p2_pausa', agente.aplicar_leitura_etapa((select conversa from t where chave = 'p2_pausa'), 'em_negociacao', 'negociando_proposta', 'alta', now(), true);
+reset role;
+select is((select estagio_p2::text from public.oportunidade where id = (select op from t where chave = 'p2')), 'em_negociacao', 'P2: proposta_enviada anda para em_negociacao (não automática, pela leitura)');
+select is((select j ->> 'motivo' from r where chave = 'p2_pausa'), 'sem_caminho', 'P2: a leitura nunca tira de intercorrencia');
+select is((select estagio_p2::text from public.oportunidade where id = (select op from t where chave = 'p2_pausa')), 'intercorrencia', 'P2: intercorrencia fica');
+
+-- o teto vence o parâmetro; o parâmetro restringe ---------------------------------
+update parametro set valor = jsonb_set(valor, '{etapas_permitidas,p1}', '["em_conversa_ia", "qualificado", "ganho", "fora_de_cobertura"]')
+ where chave = 'agente_leitura_etapa';
+set local role n8n_agente;
+insert into r select 'teto_lista', agente.conversas_para_leitura(100, false, null);
+insert into r select 'teto_fora', agente.aplicar_leitura_etapa((select conversa from t where chave = 'fato'), 'fora_de_cobertura', 'fora_do_perfil', 'alta', now(), true);
+insert into r select 'restrito', agente.aplicar_leitura_etapa((select conversa from t where chave = 'fato'), 'perdido', 'sem_interesse', 'alta', now(), true);
+reset role;
+select is((select j -> 'config' -> 'etapas_permitidas' -> 'p1' from r where chave = 'teto_lista'), '["em_conversa_ia", "qualificado"]'::jsonb, 'ganho e fora_de_cobertura no parâmetro são cortados pelo teto');
+select is((select j ->> 'motivo' from r where chave = 'teto_fora'), 'etapa_fora_da_lista', 'fora_de_cobertura no parâmetro continua recusada');
+select is((select j ->> 'motivo' from r where chave = 'restrito'), 'etapa_fora_da_lista', 'perdido fora do parâmetro é recusado');
+
+-- nenhuma mensagem, nenhuma execução de envio, transferência, tarefa ou aviso -----
+select is((select count(*) from public.mensagem), (select n from antes where tabela = 'mensagem'), 'a leitura não cria mensagem');
+select ok((select count(*) from public.automacao_execucao) = (select n from antes where tabela = 'automacao_execucao')
+          and (select count(*) from public.handoff) = (select n from antes where tabela = 'handoff')
+          and (select count(*) from public.tarefa) = (select n from antes where tabela = 'tarefa')
+          and (select count(*) from public.notificacao) = (select n from antes where tabela = 'notificacao'),
+          'a leitura não cria execução de automação, transferência, tarefa nem notificação');
 
 -- lista sem o que já foi lido; desligada não lista -------------------------------
 set local role n8n_agente;

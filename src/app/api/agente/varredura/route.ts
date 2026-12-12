@@ -22,7 +22,11 @@ async function tratar(requisicao: Request): Promise<Response> {
     const varredura = await executarVarredura();
     // [0108, D-39] Depois das respostas, a etapa por leitura das conversas com mensagem
     // nova. Falha aqui nunca derruba a varredura; ler não envia nada à família.
-    const leitura = await lerEtapas({ backfill: false, aplicar: true }).catch(() => ({ motivo: "erro_interno" }));
+    // A resposta leva só contagens (os movimentos com ids ficam no log).
+    const leitura = await lerEtapas({ backfill: false, aplicar: true }).then(
+      ({ movimentos: _movimentos, proximo: _proximo, ...contagens }) => contagens,
+      () => ({ motivo: "erro_interno" }),
+    );
     return Response.json({ ok: true, ...varredura, leitura });
   } catch {
     return Response.json({ ok: false, erro: "erro_interno" }, { status: 500 });
