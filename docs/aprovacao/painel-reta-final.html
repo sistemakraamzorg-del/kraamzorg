@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kraamzorg: aprovações, pendências e tutorial</title>
-<meta name="claude:search" content="Página de aprovação da Kraamzorg, feita para responder uma pergunta por vez com botões grandes. Mostra cada mensagem como balão de conversa, pede aprovação ou ajuste, guarda as respostas de cada pessoa e traz um guia visual de campanhas com links de captação.">
+<meta name="claude:search" content="Página de aprovação da Kraamzorg, feita para responder uma pergunta por vez com botões grandes. Mostra cada mensagem como balão de conversa, pede aprovação ou ajuste, guarda as respostas no aparelho para copiar ao WhatsApp e traz um guia visual de campanhas com links de captação.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -14,7 +14,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:19px/1.55 Inter,system-
 h1,h2,h3{font-family:Jost,Inter,sans-serif;font-weight:600;line-height:1.15;margin:0}
 .wrap{max-width:760px;margin:0 auto;padding:0 18px}
 svg{width:1em;height:1em;flex:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-button{font:600 19px Inter,sans-serif;min-height:60px;padding:0 22px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px}
+button,a.botao{font:600 19px Inter,sans-serif;min-height:60px;padding:0 22px;border-radius:14px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:10px}
 button[disabled]{opacity:.35;cursor:default}
 button svg{font-size:24px}
 button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,summary:focus-visible{outline:4px solid var(--gold);outline-offset:3px}
@@ -142,7 +142,7 @@ details.recado summary{cursor:pointer;font-size:17px;color:var(--mut);min-height
 </header>
 
 <main class="wrap">
- <div class="aviso" id="avisoDb" hidden>O salvamento está fora do ar agora. Responda mesmo assim e, no fim, mande ao Gabriel pelo botão da aba Respostas.</div>
+ <div class="aviso" style="background:var(--sand);color:var(--ink)">As respostas ficam guardadas neste aparelho. No fim, toque em <b>Respostas</b> e depois em <b>Copiar todas para o WhatsApp</b>. Cole na conversa com o Gabriel.</div>
 
  <section id="s-responder">
   <div id="ola" class="ola" hidden>
@@ -199,6 +199,7 @@ details.recado summary{cursor:pointer;font-size:17px;color:var(--mut);min-height
 
  <section id="s-respostas" hidden>
   <button type="button" class="copia" id="copiar"><svg><use href="#i-copia"/></svg>Copiar todas para o WhatsApp</button>
+  <div id="caixaCopia" hidden><textarea id="txtCopia" readonly style="min-height:140px;margin-top:12px"></textarea><a id="abrirWa" class="botao" target="_blank" rel="noopener" style="margin-top:12px;text-decoration:none;background:var(--ink);color:#fff;border-color:var(--ink)">Abrir o WhatsApp com as respostas</a></div>
   <div id="lista-resp"></div>
  </section>
 </main>
@@ -214,8 +215,8 @@ const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k
 const PESSOAS=[{n:'Edilaine',f:'Edilaine',c:'#DCE0D2'},{n:'Leonardo',f:'Leonardo',c:'#E9DCC2'},{n:'Camila',f:'Agência',c:'#E3E0E7',s:'agência'},{n:'Outra pessoa',f:'Todos',c:'#EFDFD4'}];
 const FILTROS=['Edilaine','Leonardo','Agência','Todos'];
 const todos=[...D.textos.map(t=>({...t,k:'t'})),...D.pend.map(p=>({...p,k:'p'}))];
-const estado={}, salvos={};
-let db=null, nome=ls.get('kz-nome')||'', filtro=ls.get('kz-filtro')||'Todos', atual=null;
+const estado={}, salvos=(()=>{try{return JSON.parse(ls.get('kz-resp')||'{}')||{}}catch(e){return{}}})();
+let nome=ls.get('kz-nome')||'', filtro=ls.get('kz-filtro')||'Todos', atual=null;
 
 const tipo=it=>it.k==='p'?'pend':it.id.startsWith('msg-')?'msg':(it.id.startsWith('base-')||it.id.startsWith('conf-'))?'base':it.id==='foto-linhas'?'linhas':'regras';
 const SELO={msg:['msg','Mensagem para a família'],base:['livro','O que a Isadora sabe'],linhas:['foto','Foto'],regras:['lista','Regra da Isadora'],pend:['alvo','Pergunta']};
@@ -250,7 +251,7 @@ function corpo(it){
 function tela(){
  cabecalho();
  const l=lista(), it=l.find(i=>i.id===atual);
- if(!it){$('#palco').innerHTML=`<div class="cartao fim"><div class="grande">${ic('ok')}</div><h2>${l.every(i=>salvos[i.id])?'Tudo respondido. Obrigado!':'Chegou ao fim'}</h2><p>${l.every(i=>salvos[i.id])?'As respostas já chegaram para o Gabriel.':'Ainda faltam algumas. Toque nos números acima para voltar a elas.'}</p>${filtro!=='Todos'?`<button type="button" data-f="Todos" style="margin-top:12px">Ver as perguntas dos outros</button>`:''}</div>`;return}
+ if(!it){$('#palco').innerHTML=`<div class="cartao fim"><div class="grande">${ic('ok')}</div><h2>${l.every(i=>salvos[i.id])?'Tudo respondido. Obrigado!':'Chegou ao fim'}</h2><p>${l.every(i=>salvos[i.id])?'Agora mande as respostas ao Gabriel pelo WhatsApp.':'Ainda faltam algumas. Toque nos números acima para voltar a elas.'}</p><button type="button" class="copia" data-enviar style="margin-top:12px">${ic('copia')}Copiar respostas para o WhatsApp</button>${filtro!=='Todos'?`<button type="button" data-f="Todos" style="margin-top:12px">Ver as perguntas dos outros</button>`:''}</div>`;return}
  const s=estado[it.id]||{...salvos[it.id]}, sv=salvos[it.id];
  const [si,sn]=SELO[tipo(it)], idx=l.indexOf(it);
  const ops=it.k==='t'?(it.decisoes||null):(it.tipo==='escolha'?it.opcoes:null);
@@ -288,18 +289,16 @@ document.addEventListener('click',e=>{
   if(/Outro|dúvida/.test(d)){tela();$('#cm')?.focus();return}
   salvar(id,true);return}
  if(b.hasAttribute('data-salvar')){salvar(atual,true);return}
+ if(b.hasAttribute('data-enviar')){enviar();return}
  if(b.dataset.copia){copiar(document.getElementById(b.dataset.copia).textContent)}
 });
 document.addEventListener('input',e=>{const c=e.target.dataset.campo;if(c&&atual)estado[atual]={...salvos[atual],...estado[atual],[c]:e.target.value}});
 
-async function salvar(id,avanca){
+function salvar(id,avanca){
  const it=todos.find(i=>i.id===id), s=estado[id]||{};
  if(!s.decisao&&!(s.comentario||'').trim()){toast('Escolha uma resposta primeiro');return}
  const doc={id,titulo:it.titulo,grupo:it.grupo,decisao:s.decisao||'',comentario:(s.comentario||'').trim(),texto:s.decisao==='Quero mudar'?(s.texto||it.texto):'',por:nome,em:Date.now()};
- if(!db){falha('a página ainda não conectou ao servidor');toast('Não salvou. Veja o aviso no topo');return}
- try{await db.doc('respostas/'+id).set(doc)}
- catch(err){falha('o servidor recusou a gravação ('+(err&&(err.code||err.message)||'erro')+')');toast('Não salvou. Veja o aviso no topo');return}
- salvos[id]=doc;delete estado[id];toast('Salvo no servidor');listaResp();
+ salvos[id]=doc;delete estado[id];ls.set('kz-resp',JSON.stringify(salvos));toast('Resposta guardada');listaResp();
  if(avanca)setTimeout(proxima,600);else tela();
 }
 async function copiar(txt){try{await navigator.clipboard.writeText(txt);toast('Copiado')}catch(e){toast('Selecione o texto e copie')}}
@@ -307,35 +306,21 @@ function listaResp(){
  const vs=Object.values(salvos).sort((a,b)=>(b.em||0)-(a.em||0));
  $('#lista-resp').innerHTML=vs.length?vs.map(v=>`<div class="resp"><h3>${esc(v.titulo)}</h3><div class="meta">${esc(v.por||'sem nome')}, ${esc(fmt(v.em))}</div>${v.decisao?`<div class="d">${esc(v.decisao)}</div>`:''}${v.comentario?`<div>${esc(v.comentario)}</div>`:''}${v.texto?`<div class="livro">${esc(v.texto)}</div>`:''}</div>`).join(''):'<p class="nota">Nenhuma resposta ainda.</p>';
 }
-$('#copiar').addEventListener('click',()=>{
+function enviar(){
  const vs=Object.values(salvos);
- copiar(vs.length?['Respostas Kraamzorg',''].concat(vs.map(v=>`* ${v.titulo}: ${v.decisao}${v.comentario?' | '+v.comentario:''}${v.texto?'\n  Como deve ficar: '+v.texto:''} (${v.por})`)).join('\n'):'Nenhuma resposta ainda.');
-});
+ const t=(vs.length?['Respostas Kraamzorg',''].concat(vs.map(v=>`* ${v.titulo}: ${v.decisao}${v.comentario?' | '+v.comentario:''}${v.texto?'\n  Como deve ficar: '+v.texto:''} (${v.por})`)).join('\n'):'Nenhuma resposta ainda.');
+ location.hash='#respostas';
+ // ponytail: se a cópia for bloqueada, o texto fica à vista para copiar à mão
+ $('#caixaCopia').hidden=false;$('#txtCopia').value=t;$('#abrirWa').href='https://wa.me/?text='+encodeURIComponent(t);
+ copiar(t);
+}
+$('#copiar').addEventListener('click',enviar);
 
 function aba(){const h=(location.hash||'#responder').slice(1),s=['responder','tutorial','respostas'].includes(h)?h:'responder';
  for(const n of ['responder','tutorial','respostas'])$('#s-'+n).hidden=n!==s;
  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.s===s));}
 addEventListener('hashchange',aba);aba();mostra();listaResp();
 
-function falha(m){const a=$('#avisoDb');a.textContent='Sua resposta não foi salva: '+m+'. Recarregue a página. Se continuar, mande um print deste aviso ao Gabriel.';a.hidden=false;scrollTo({top:0,behavior:'smooth'})}
-const espera=setTimeout(()=>{if(!db)falha('a conexão com o servidor não chegou')},25000);
-(async()=>{
- try{
-  // ponytail: window.claude chega depois do primeiro run do script; espera até 60 s
-  const ponte=()=>window.claude||(typeof claude!=='undefined'?claude:null);
-  for(let i=0;i<120&&!ponte();i++)await new Promise(r=>setTimeout(r,500));
-  if(!ponte()){clearTimeout(espera);falha('a página foi aberta fora do Claude ou sem login');return}
-  const ns=await ponte().use('db');
-  if(!ns){clearTimeout(espera);falha('o Claude não liberou o banco desta página (entre com sua conta)');return}
-  db=ns;
-  db.collection('respostas').onSnapshot(snap=>{
-   clearTimeout(espera);$('#avisoDb').hidden=true;
-   for(const d of snap.docs){const v=d.data();if(v&&v.id)salvos[v.id]={...v}}
-   listaResp();
-   if(nome){const a=document.activeElement;if(a&&a.tagName==='TEXTAREA')cabecalho();else mostra()}
-  },err=>{clearTimeout(espera);falha('não deu para ler as respostas ('+(err&&(err.code||err.message)||'erro')+')')});
- }catch(e){clearTimeout(espera);falha('erro ao conectar ('+(e&&e.message||'erro')+')')}
-})();
 }
 </script>
 </body>
