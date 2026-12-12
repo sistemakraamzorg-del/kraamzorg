@@ -47,7 +47,12 @@ export function montarBlocos(texto, { tamanhoAlvo = TAMANHO_ALVO, maxBlocos = MA
     }
     const conteudo = linhas.join('\n').trim();
     if (!conteudo) continue;
-    dividirEmBlocos(conteudo, { tamanhoAlvo, maxBlocos: Number.MAX_SAFE_INTEGER }).forEach((parte, indice) => {
+    // A mensagem de tópicos é a única que passa do tamanho (prompt 1.4): partida, um
+    // tópico ia para outra bolha. Fica inteira.
+    const partes = ehListaDeTopicos(conteudo)
+      ? [conteudo]
+      : dividirEmBlocos(conteudo, { tamanhoAlvo, maxBlocos: Number.MAX_SAFE_INTEGER });
+    partes.forEach((parte, indice) => {
       pedacos.push({ texto: parte, apresentacaoAntes: indice === 0 && marcaPendente });
     });
     marcaPendente = false;
@@ -58,7 +63,8 @@ export function montarBlocos(texto, { tamanhoAlvo = TAMANHO_ALVO, maxBlocos = MA
     const inicio = pedacos.slice(0, maxBlocos - 1);
     const resto = pedacos.slice(maxBlocos - 1);
     inicio.push({
-      texto: resto.map((pedaco) => pedaco.texto).join(' '),
+      // Parágrafo à parte, nunca grudado no fim do anterior (um tópico, por exemplo).
+      texto: resto.map((pedaco) => pedaco.texto).join('\n\n'),
       apresentacaoAntes: resto.some((pedaco) => pedaco.apresentacaoAntes),
     });
     blocos = inicio;
@@ -74,9 +80,13 @@ export function montarBlocos(texto, { tamanhoAlvo = TAMANHO_ALVO, maxBlocos = MA
 // ponto final); se pegar linha errada, apertar aqui.
 const LINHA_TOPICO = /^[^:.!?\n]{2,40}:\s+\S/;
 
+function ehListaDeTopicos(texto) {
+  return String(texto ?? '').split('\n').filter((linha) => LINHA_TOPICO.test(linha.trim())).length >= 2;
+}
+
 export function formatarTopicos(texto) {
+  if (!ehListaDeTopicos(texto)) return texto;
   const linhas = String(texto ?? '').split('\n').map((linha) => linha.trim()).filter(Boolean);
-  if (linhas.filter((linha) => LINHA_TOPICO.test(linha)).length < 2) return texto;
   return linhas.map((linha) => (LINHA_TOPICO.test(linha) ? `• ${linha}` : linha)).join('\n\n');
 }
 

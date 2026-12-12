@@ -693,6 +693,21 @@ describe('fluxo 3 · validarResposta (11.11 itens 3 a 8 e 5a)', () => {
 });
 
 describe('fluxo 3 · prepararEnvio (função pura)', () => {
+  test('lista de tópicos longa não se parte em várias mensagens, e o excedente não gruda no tópico', () => {
+    const texto = [
+      'Funciona em poucos passos, Camila:\nReunião: a Edilaine explica os planos e o dia a dia em torno de 20 minutos, sem compromisso.\nReserva: é feita pela sua DPP, antes do nascimento, e a equipe confirma a disponibilidade a partir dela\nVagas: a Kraamzorg atende poucas famílias por semana em cada região\nContratação: quem cuida do pagamento e do contrato é o Leonardo',
+      'Primeira ideia curta.',
+      'Segunda ideia curta.',
+      'Terceira ideia curta.',
+      'Quarta ideia que sobra.',
+    ].join('\n\n');
+    const r = prepararEnvio({ texto, agora: '2026-12-12T12:00:00Z', tamanhoAlvo: 220, maxBlocos: 4 });
+    const textos = r.envios.filter((e) => e.tipo === 'texto').map((e) => e.texto);
+    assert.equal(textos.length, 4);
+    assert.ok(textos[0].includes('• Reunião:') && textos[0].includes('• Contratação:'));
+    assert.equal(textos[3], 'Terceira ideia curta.\n\nQuarta ideia que sobra.');
+  });
+
   test('tópicos "Nome: essencial" saem com marcador e linha em branco entre eles', () => {
     const topicos = 'Em cada visita ela cuida de quatro frentes:\nCom a mãe: recuperação do parto 🤍\nCom o bebê: peso e sono\nNa amamentação: pega e posição';
     assert.equal(
