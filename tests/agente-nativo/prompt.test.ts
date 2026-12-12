@@ -94,7 +94,8 @@ describe("prompt de sistema da Isadora (motor nativo)", () => {
     expect(secao).toMatch(/Nunca avalie, descreva ou comente exame, resultado, laudo, ultrassom/);
     expect(secao).toMatch(/Nunca tome decisão clínica por uma imagem/);
     expect(secao).toMatch(/`acionar_equipe_saude`/);
-    expect(secao).toMatch(/`transferir_para_equipe` com o motivo `outro`/);
+    expect(secao).toMatch(/`transferir_para_equipe` com o motivo `midia_recebida`/);
+    expect(secao).toMatch(/primeiro `atualizar_ficha` com as semanas ou a DPP, depois/);
     expect(secao).toMatch(/Na dúvida se a imagem é clínica, trate como clínica/);
     expect(secao).toMatch(/só esses dois dados, e só em `atualizar_ficha`/);
     expect(secao).toMatch(/Nada mais da imagem vai para a ficha, para `anotar_para_leonardo`, para o resumo/);

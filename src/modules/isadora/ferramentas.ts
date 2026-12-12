@@ -70,6 +70,9 @@ const MOTIVOS_DE_TRANSFERENCIA = [
   "bebe_nasceu",
   "pos_venda_operacao",
   "parceiro_medico",
+  // [D-39] Foto clínica que a família mandou como contexto: a equipe olha (matriz
+  // 11.4: cliente vai à operação e quem está em atendimento à coordenação clínica).
+  "midia_recebida",
   "outro",
 ] as const;
 

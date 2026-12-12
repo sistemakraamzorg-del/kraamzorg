@@ -842,7 +842,8 @@ async function executarReivindicada(
     jid: estado.jid,
     telefone: estado.telefone ?? "",
     nome: estado.nome_whatsapp ?? "",
-    textoFamilia: estado.texto_agrupado,
+    // [D-39] Foto sem legenda: a linha da foto é o que a equipe lê como fala da família.
+    textoFamilia: String(estado.texto_agrupado ?? "").trim() || linhaDaFoto || "",
     modo: estado.modo_banco ?? estado.modo ?? "",
     textoAlertaJaSaiu: reivindicacao.texto_alerta_saiu === true,
     ativacao: {
