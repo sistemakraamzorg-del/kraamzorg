@@ -55,3 +55,17 @@ Candidatas que querem trabalhar na Kraamzorg, Quando reservar e vagas limitadas,
 - Linhas que a Isadora recebe junto com a foto: "[a família enviou {midia} com a legenda: {legenda}. A imagem segue junto, só como contexto]" e "[a família enviou {midia}, sem legenda. A imagem segue junto, só como contexto]". A família não vê estas linhas.
 - Regras de foto no prompt da Isadora: seção "Foto e áudio" de n8n/prompts/isadora-system.md. Resumo: a foto é só contexto; ela nunca avalia exame, laudo, ultrassom ou sinal de saúde; conteúdo clínico vai à equipe; da imagem só aproveita semanas e data prevista do parto.
 - Prompt da leitura de etapa: n8n/prompts/classificar-etapa.md. A leitura entra desligada e só liga depois deste OK.
+
+## Jeito de conversar da Isadora (prompt 5.1, teste de 12/12)
+
+No teste pelo WhatsApp com uma família fictícia, a conversa saiu robotizada: blocos grandes de texto, convite para a reunião em quase toda resposta e frases repetidas. A versão 5.1 do prompt (n8n/prompts/isadora-system.md) muda isto e, até o seu OK, roda só com o número de teste:
+
+- Até seis mensagens curtas por resposta, cada uma com uma ideia, de cerca de 160 letras. Lista longa, como os planos ou o que a enfermeira faz, chega dividida em mensagens.
+- O convite para a reunião com a Edilaine é feito uma vez. Ele volta quando a família traz um motivo novo, como decidir junto com o parceiro.
+- Nenhuma frase se repete na conversa. As frases do desconto e da sede deixam de ser texto pronto: a Isadora passa o mesmo conteúdo com as palavras dela.
+- O nome da pessoa aparece no máximo uma vez por resposta.
+- A apresentação em PDF sai uma vez por dia. Se a família pergunta valor de novo no mesmo dia, a Isadora cita a apresentação que já enviou.
+- A Isadora só diz que vai conferir e responder depois quando passou a pergunta para a equipe de fato.
+- Saem as frases de molde ("é natural ter muitas perguntas", "é um investimento importante") e a pressa ("sem deixar muito tempo passar").
+
+Como aprovar: responda ao Gabriel com OK ou com o que quer mudar. O detalhe de cada regra está na seção "O que mudou da 5.0 para a 5.1" do prompt.
