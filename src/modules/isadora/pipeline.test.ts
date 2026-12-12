@@ -784,6 +784,19 @@ describe("resposta em mensagens curtas", () => {
     expect(c.esperas.length).toBe(saidas.length - 1);
   });
 
+  it("apresentação enviada há menos de 24 horas: o valor sai sem o PDF de novo (C-18, teste de 12/12)", async () => {
+    const pdf = { ...FICHA.pdf, reenvio_janela_horas: 24, enviado_em: "2026-09-24T21:40:00Z" }; // 1 h antes de agora()
+    const c = criarCenario({
+      banco: { ficha: { ...FICHA, pdf } },
+      ia: { conversa: () => ({ falhou: false, motivo: null, texto: TEXTO }) },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    const saidas = c.enviados.filter((x) => x.numero === JID);
+    expect(saidas.some((x) => x.tipo === "texto" && /R\$/.test(x.texto ?? ""))).toBe(true);
+    expect(saidas.filter((x) => x.tipo === "documento")).toHaveLength(0);
+    expect(chamadasDe(c.chamadas, "registrar_marco").some((x) => x.args[1] === "pdf_enviado")).toBe(false);
+  });
+
   it("reconsulta pode_enviar antes de CADA mensagem, e para quando a equipe assume no meio", async () => {
     let n = 0;
     const c = criarCenario({

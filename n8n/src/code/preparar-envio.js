@@ -5,16 +5,18 @@
 //
 // Regras:
 // - `[SILENCIO]` em qualquer posição do texto encerra: nada sai (v4.2).
-// - No máximo três blocos de cerca de 280 caracteres, sem quebrar frase. Cada
+// - No máximo `maxBlocos` blocos de cerca de `tamanhoAlvo` caracteres (padrão
+//   três e 280; o motor nativo passa `agente_envio`), sem quebrar frase. Cada
 //   parágrafo do modelo (separado por linha em branco) vira bloco; parágrafo
 //   longo é dividido por frase, e a lista de tópicos entre tópicos, nunca no meio
-//   de um (12/12); o excedente junta vizinhos a partir do fim, sem juntar à lista
-//   o que vem depois dela.
+//   de um (12/12); acima do limite, junta o par vizinho de menor tamanho somado,
+//   primeiro dentro do mesmo parágrafo e por último o par que envolve a lista
+//   (12/12).
 // - A apresentação sai antes do primeiro bloco com valor em reais, "R$" ou
 //   "4.200 reais" / "4x de 1.050" (item 3; o mesmo detector do validador), ou antes
 //   da frase que termina em dois-pontos e apresenta esse bloco (12/12), salvo se o
-//   mesmo arquivo saiu dentro de `pdf_reenvio_janela_horas` (zero por padrão,
-//   ou seja, sempre sai). Com `[ENVIAR_APRESENTACAO]` sozinho numa linha, sai
+//   mesmo arquivo saiu dentro de `pdf_reenvio_janela_horas` (sem o parâmetro,
+//   zero: sempre sai). Com `[ENVIAR_APRESENTACAO]` sozinho numa linha, sai
 //   sempre, naquele ponto. Uma apresentação por resposta.
 // - Sem o arquivo da apresentação (parâmetro `pdf_apresentacao` vazio), valor
 //   nenhum sai: nada é enviado e o fluxo abre a transferência
@@ -190,7 +192,7 @@ export function tempoDeDigitacao(texto, { minimoMs, maximoMs, tamanhoAlvo = TAMA
 }
 
 // [R7] `tamanhoAlvo` e `maxBlocos` são opcionais: o motor nativo da Isadora os lê
-// de `parametro.agente_envio` (D-33, até quatro mensagens curtas); o n8n não os
+// de `parametro.agente_envio` (D-33, mensagens curtas); o n8n não os
 // passa e segue com os valores de sempre.
 export function prepararEnvio({
   texto,
