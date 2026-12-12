@@ -40,6 +40,7 @@ import {
   lerTextoDoSistema,
   temSilencio,
   lerTransferenciaMidia,
+  linhaDeMidia,
   prepararAcrescimo,
   prepararAlerta,
   prepararAudioNaoTranscrito,
@@ -89,7 +90,8 @@ const MARGEM_MODELO_MS = 90_000;
  *   -> áudio não transcrito
  *   -> decidir modo (humano_nominal, humano_comercial, parar)
  *   -> não lead no início (parceiro médico, ou encaminhamento)
- *   -> mídia (sem legenda: texto do sistema e FIM; com legenda: segue)
+ *   -> mídia (D-39: só fotos baixadas seguem como contexto, sem transferência; o resto
+ *      avisa a equipe, e sem legenda sai o texto do sistema e FIM)
  *   -> ficha_para_agente -> modelo (ferramentas) -> validar -> reescrever
  *   -> enviar em mensagens curtas -> liberar a execução.
  *
@@ -211,6 +213,23 @@ async function baixarImagens(
     imagens.push({ base64: midia.base64, mimetype: midia.mimetype as ImagemAceita });
   }
   return imagens;
+}
+
+/**
+ * [D-39, item 1.1 do v5] A leva só tem fotos e todas baixaram dentro dos limites
+ * (`imagens_max`, `imagem_max_bytes`): elas vão à Isadora só como contexto, com
+ * ou sem legenda, sem `midia_recebida` (que pausaria a conversa) e sem o texto
+ * do sistema. O que for clínico ela leva à equipe pelas ferramentas de saúde e
+ * de transferência (prompt, "Foto e áudio"). Vídeo, documento (PDF incluído),
+ * foto que não baixou, acima do tamanho ou além de `imagens_max`, e parâmetro
+ * em 0: o caminho de antes, com a equipe avisada.
+ */
+function fotosComoContexto(
+  mensagens: NonNullable<ReivindicacaoDoBanco["mensagens"]>,
+  baixadas: number,
+): boolean {
+  const midias = mensagens.filter((m) => MIDIAS.includes(m.tipo));
+  return midias.length > 0 && midias.every((m) => m.tipo === "imagem") && baixadas === midias.length;
 }
 
 /**
@@ -737,8 +756,19 @@ async function executarReivindicada(
     return;
   }
 
-  // --- Nó 24: mídia (sem legenda, a equipe é avisada e o texto sai; com legenda, segue) ---
+  // --- Nó 24: mídia. [D-39] Só fotos, todas baixadas: seguem ao modelo como contexto.
+  // O resto, como antes: a equipe é avisada; sem legenda o texto do sistema sai e para. ---
+  let imagens: { base64: string; mimetype: ImagemAceita }[] = [];
+  let linhaDaFoto: string | null = null;
   if (estado.midia === true) {
+    imagens = await baixarImagens(dep, mensagens);
+    const comLegenda = String(estado.texto_agrupado ?? "").trim().length > 0;
+    const modeloDaLinha = comLegenda ? config.textos.linhaFoto : config.textos.linhaFotoSemLegenda;
+    if (modeloDaLinha && fotosComoContexto(mensagens, imagens.length)) {
+      linhaDaFoto = linhaDeMidia(estado, { modelo: modeloDaLinha, nomes: config.textos.nomesMidia });
+    }
+  }
+  if (estado.midia === true && linhaDaFoto === null) {
     estado = prepararMidia(estado);
     const retorno = await transferirOuFalhar(dep, estado, conversaId);
     estado = lerTransferenciaMidia(estado, retorno);
@@ -766,6 +796,7 @@ async function executarReivindicada(
     await iaForaDoAr(dep, estado, conversaId, "ficha_do_agente");
     return;
   }
+  if (linhaDaFoto !== null) estado = { ...estado, entrada_agente: linhaDaFoto };
 
   // --- Nó 26: o modelo de conversa, com as ferramentas ---
   let sistema: string;
@@ -819,7 +850,6 @@ async function executarReivindicada(
       alerta_emocional_ativo: estado.ativacao?.alerta_emocional_ativo === true,
     },
   });
-  const imagens = await baixarImagens(dep, mensagens);
   const conversar = (entrada: string, aviso?: string) =>
     dep.ia.conversar({
       imagens,

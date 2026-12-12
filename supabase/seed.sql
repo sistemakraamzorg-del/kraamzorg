@@ -246,10 +246,10 @@ insert into parametro (chave, valor, descricao) values
    'PRD 6.8, 22.2 C-17 revisado pela Isadora v5, 2.4 (10/12/2026): a Isadora informa a taxa de deslocamento da cidade da família, a cada 6 dias, quando ela pergunta ou quando a cobertura é confirmada. Desligar devolve o comportamento anterior: avisa que existe taxa e passa para o comercial.'),
   ('alerta_internacao_ativo', 'false',
    'PRD 6.8, 22.3 K-16: desligado até a Edilaine aprovar o texto alerta_internacao; enquanto isso vale alerta_saude.'),
-  ('alerta_emocional_ativo', 'false',
-   'PRD 6.8, 22.3 K-17: desligado até a Edilaine aprovar o texto alerta_emocional; enquanto isso vale alerta_saude.'),
-  ('alerta_saude_sensivel_ativo', 'false',
-   '[v4.2] PRD 6.8, 22.3 K-20: desligado até a Edilaine aprovar; enquanto isso só o aviso interno de prioridade máxima.'),
+  ('alerta_emocional_ativo', 'true',
+   'PRD 6.8, 22.3 K-17, D-39 (12/12): ligado. Sofrimento emocional recebe o texto alerta_emocional (7.5 do v5, aprovado em 10/12).'),
+  ('alerta_saude_sensivel_ativo', 'true',
+   '[v4.2] PRD 6.8, 22.3 K-20, D-39 (12/12): ligado. O alerta em estado sensível (humano_nominal) recebe o texto alerta_saude_sensivel (7.4 do v5, aprovado em 10/12).'),
   ('validador_listas',
    '{"palavras_evitadas":["mãezinha","mamãe","papai","amiga","princesa","empoderamento","transformação","milagre","vibe","energia","cura","método infalível","garantimos","última vaga","imperdível","aguardo seu contato","aguardo seu retorno","pacote","pacotes"],'
    '"termos_quantidade_vagas":["um","uma","dois","duas","tres","três","quatro","cinco","seis","sete","oito","nove","dez","poucas","pouca","ultimas","últimas","ultima","última"],'

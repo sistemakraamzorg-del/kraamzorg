@@ -598,6 +598,8 @@ select is((agente.checar_termos_alerta('meu marido desmaiou de cansaço') ->> 'a
 -- 11. agente.mensagem_alerta (Apêndice A [v4.2])
 -- =============================================================================
 
+-- [D-39] O seed liga os dois alertas; aqui eles começam desligados para provar o padrão.
+update parametro set valor = 'false' where chave in ('alerta_emocional_ativo', 'alerta_saude_sensivel_ativo');
 select is(agente.mensagem_alerta((select id from t_id where chave = 'conv_vendas'), 'alerta_saude', 'alerta_emocional') ->> 'chave', 'alerta_saude',
   'alerta_emocional com o parâmetro desligado devolve alerta_saude');
 update mensagem_modelo set status = 'rascunho' where chave = 'alerta_emocional';  -- a 0105 o aprova (documento v5, 7.5)
