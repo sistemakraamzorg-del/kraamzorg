@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kraamzorg: aprovações, pendências e tutorial</title>
+<meta name="claude:search" content="Página de aprovação da Kraamzorg com três abas: textos para aprovar ou ajustar, pendências da reta final com resposta de cada pessoa, e tutorial de campanhas com links de captação e UTM. Cada resposta é salva e fica visível para a equipe.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#FCF8ED,#0F1F34);--card:light-dark(#FFFFFF,#16294A);--ink:light-dark(#0F1F34,#F3EEE2);--mut:light-dark(#4a5568,#b9c0cc);--gold:#B89757;--sand:light-dark(#E7DAC4,#22385c);--ok:light-dark(#4B7358,#8fc19f);--warn:light-dark(#B5822A,#e0b45e);--line:light-dark(#e6dcc8,#2b426a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Jost,Inter,sans-serif;font-weight:500;line-height:1.1;margin:0}
+header{background:#0F1F34;color:#FCF8ED;padding:28px 16px 0}
+.wrap{max-width:1000px;margin:0 auto;padding:0 16px}
+header .wrap{padding:0}
+h1{font-size:clamp(28px,5vw,44px)}
+h1 em{font-style:normal;color:var(--gold)}
+.intro{color:#d6d0c2;max-width:62ch;margin:10px 0 18px}
+.topo{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:18px}
+.topo label{font-size:14px;color:#d6d0c2;display:grid;gap:4px}
+input,textarea,select{font:16px/1.5 Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%}
+header input{background:#FCF8ED;color:#0F1F34;border:0;min-width:220px}
+.barra{flex:1 1 220px}
+.prog{height:10px;background:#22385c;border-radius:6px;overflow:hidden}
+.prog div{height:100%;background:var(--gold);width:0;transition:width .3s}
+.prog-t{font-size:14px;color:#d6d0c2;margin-top:4px}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav a{color:#d6d0c2;text-decoration:none;padding:12px 16px;border-radius:8px 8px 0 0;font-weight:500;white-space:nowrap}
+nav a.on{background:var(--bg);color:var(--ink)}
+button{font:500 15px Inter,sans-serif;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button:focus-visible,a:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+button.pri{background:#0F1F34;color:#FCF8ED;border-color:#0F1F34}
+:root[data-theme=dark] button.pri{background:var(--gold);color:#0F1F34;border-color:var(--gold)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) button.pri{background:var(--gold);color:#0F1F34;border-color:var(--gold)}}
+button.sel{background:var(--gold);color:#0F1F34;border-color:var(--gold)}
+main{padding:24px 0 60px}
+.aviso{background:var(--sand);border-radius:10px;padding:12px 16px;margin-bottom:18px;font-size:15px}
+.grupo{font-size:22px;margin:28px 0 12px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px;margin-bottom:14px}
+.item h3{font-size:19px}
+.quem{display:inline-block;font-size:13px;color:var(--mut);margin-left:6px}
+.nota{color:var(--mut);font-size:14px;margin:4px 0 10px}
+.texto{white-space:pre-wrap;background:var(--bg);border-left:3px solid var(--gold);padding:12px 14px;border-radius:6px;margin:8px 0 12px}
+.dec{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.campo{display:none;margin-top:8px}
+.campo.vis{display:block}
+.campo label{font-size:14px;color:var(--mut);display:block;margin-bottom:4px}
+textarea{min-height:110px;resize:vertical}
+.rod{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
+.st{font-size:14px;color:var(--mut)}
+.st.ok{color:var(--ok)}.st.pend{color:var(--warn)}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:20px;background:var(--sand);margin-left:8px;vertical-align:middle}
+.tut h2{font-size:24px;margin:30px 0 8px}
+.tut ol,.tut ul{padding-left:22px}
+.tut li{margin:4px 0}
+pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;white-space:pre-wrap;word-break:break-all;font-size:14px}
+.copia{display:flex;gap:8px;align-items:start;flex-wrap:wrap}
+.copia pre{flex:1 1 260px;margin:0}
+.passos{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin:12px 0}
+.passo{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.passo b{font-family:Jost,sans-serif;font-size:28px;color:var(--gold);display:block;line-height:1}
+section[hidden]{display:none}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#0F1F34;color:#FCF8ED;padding:10px 18px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.vis{opacity:1}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <h1>Kraamzorg, <em>reta final</em></h1>
+  <p class="intro">Aprove ou ajuste os textos, responda as pendências e use o tutorial das campanhas. Cada resposta salva fica visível para a equipe e para o desenvolvimento.</p>
+  <div class="topo">
+   <label>Seu nome<input id="nome" placeholder="Ex.: Edilaine" autocomplete="name"></label>
+   <div class="barra"><div class="prog"><div id="pbar"></div></div><div class="prog-t" id="ptxt">Carregando respostas...</div></div>
+   <button id="copiar" class="pri" type="button">Copiar todas as respostas</button>
+  </div>
+  <nav aria-label="Seções">
+   <a href="#textos" data-s="textos">Textos para aprovar</a>
+   <a href="#pendencias" data-s="pendencias">Pendências</a>
+   <a href="#tutorial" data-s="tutorial">Tutorial das campanhas</a>
+  </nav>
+ </div>
+</header>
+<main class="wrap">
+ <div class="aviso" id="avisoDb" hidden>O salvamento não está disponível nesta tela agora. Responda normalmente e use "Copiar todas as respostas" para mandar ao Gabriel pelo WhatsApp.</div>
+
+ <section id="s-textos">
+  <p class="nota">Estes textos foram escritos pela equipe de desenvolvimento a partir do treinamento v5 e não estavam palavra por palavra no documento. Nenhum vai à família antes de ser aprovado. Para ajustar, toque em "Ajustar" e mude o texto direto no campo.</p>
+  <div id="lista-textos"></div>
+ </section>
+
+ <section id="s-pendencias" hidden>
+  <p class="nota">O que falta da Kraamzorg e da agência para o sistema ficar 100% nesta semana.</p>
+  <div id="lista-pend"></div>
+ </section>
+
+ <section id="s-tutorial" class="tut" hidden>
+  <h2 style="margin-top:0">Como cada lead chega ao CRM com a origem certa</h2>
+  <p>Para a equipe e para a agência. A mesma explicação, mais curta, está no sistema, no bloco "Como usar" da tela de canais: <b>Configurações, aba Canais de captação</b> (diretoria) ou <b>Marketing, aba Canais e custos</b>.</p>
+  <div class="passos">
+   <div class="passo"><b>1</b>Crie um canal para cada lugar onde o link vai aparecer.</div>
+   <div class="passo"><b>2</b>Copie o texto pronto ou o link do canal para o anúncio ou a bio.</div>
+   <div class="passo"><b>3</b>Preencha os UTM no Meta Ads.</div>
+   <div class="passo"><b>4</b>Veja a origem na ficha do lead.</div>
+  </div>
+
+  <h2>1. Criar um canal</h2>
+  <ol>
+   <li>Abra a tela de canais e role até <b>Novo canal</b>.</li>
+   <li><b>Código</b>: de 3 a 12 letras maiúsculas ou números, sem espaço nem hífen. Exemplo: METADEZ. Depois que o código sai num link, ele não muda mais. Se precisar de outro, crie outro canal.</li>
+   <li><b>Nome do canal</b>: como a equipe vai reconhecer. Exemplo: "Meta, campanha de dezembro".</li>
+   <li><b>Origem</b>: o que o canal grava no lead (Instagram orgânico, Meta Ads, Google, site, evento ou outro).</li>
+   <li>Toque em <b>Salvar canal</b>.</li>
+  </ol>
+  <p>Cada canal mostra, prontos para copiar: a <b>página de captação</b> (abre o WhatsApp com o código e guarda os UTM), a <b>página com o modelo de UTM</b>, o <b>texto pronto da mensagem</b> com o código no fim (exemplo: KZ-METADEZ) e o <b>link direto do WhatsApp</b>. Também dá para editar nome e origem e desativar ou reativar o canal.</p>
+
+  <h2>2. Anúncio da Meta que abre o WhatsApp</h2>
+  <ol>
+   <li>Copie o <b>texto pronto da mensagem</b> do canal.</li>
+   <li>No Gerenciador de Anúncios, cole no campo da mensagem pré-preenchida do anúncio.</li>
+   <li>Publique. Quando a família manda a mensagem, o sistema lê o código e grava a origem do canal.</li>
+  </ol>
+  <p>Esse anúncio não tem link, então não tem UTM: a origem vem do código.</p>
+
+  <h2>3. Bio do Instagram e anúncio com link</h2>
+  <ul>
+   <li><b>Bio</b>: cole a página de captação do canal no campo de site do perfil.</li>
+   <li><b>Anúncio com destino a um site</b>: use a página de captação como endereço e preencha os parâmetros de URL (passo 4).</li>
+  </ul>
+
+  <h2>4. Etiquetas UTM</h2>
+  <p>UTM são etiquetas no fim de um link que dizem de onde a pessoa veio: fonte (utm_source), meio (utm_medium), campanha (utm_campaign), anúncio (utm_content) e palavra buscada (utm_term). No anúncio da Meta, no campo <b>Parâmetros de URL</b>, cole:</p>
+  <div class="copia"><pre id="utm">utm_source=meta&amp;utm_medium=paid&amp;utm_campaign={{campaign.name}}&amp;utm_content={{ad.name}}</pre><button type="button" data-copia="utm">Copiar</button></div>
+  <p><b>Regra de nome</b>: campanha e anúncio só com letras sem acento, números, espaço, traço baixo e hífen. Exemplo bom: dezembro_2026 video parto. Com acento, barra ou parênteses, a etiqueta é descartada e o lead fica só com a origem do canal.</p>
+
+  <h2>5. Formulário do site</h2>
+  <p>O formulário aceita os mesmos UTM. Quem cuida do site manda esses campos junto, lendo do endereço da página. A origem segue esta ordem:</p>
+  <ol>
+   <li>UTM que bate com o mapa: Meta, Facebook ou Instagram com meio pago vira <b>Meta Ads</b>; Google vira <b>Google</b>.</li>
+   <li>Senão, vale o "como conheceu" do formulário.</li>
+   <li>Sem nenhum dos dois, fica <b>site</b>.</li>
+  </ol>
+  <p>O mapa muda em Configurações, aba Parâmetros, sem mexer no código.</p>
+
+  <h2>6. Onde ver a origem no CRM</h2>
+  <ul>
+   <li><b>Vendas</b>: o cartão do lead mostra a origem.</li>
+   <li><b>Ficha da família, linha do tempo</b>: o evento "Origem registrada pelo link do canal" (ou "pelo formulário do site") mostra canal, fonte, meio, campanha, anúncio e termo.</li>
+   <li><b>Marketing</b>: o relatório soma leads, qualificados e contratos por origem e por canal.</li>
+  </ul>
+
+  <h2>7. Quando a família muda o texto</h2>
+  <p>Se a família apagar ou mudar o código antes de enviar, a origem fica <b>desconhecida</b>. A conversa segue normal com a Isadora, e a equipe pode perguntar como ela conheceu a Kraamzorg.</p>
+
+  <h2>Ainda não funciona</h2>
+  <p>Anúncio que abre o WhatsApp direto, sem o código: a Meta manda uma informação do anúncio junto da primeira mensagem, mas ainda falta um exemplo real para o sistema ler. Até lá, use o texto pronto com o código.</p>
+ </section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const D={"textos": [{"id": "msg-parabens_nascimento", "grupo": "Mensagens para a família", "titulo": "Parabéns pelo nascimento", "nota": "Sai sozinho com o card da enfermeira assim que for aprovado.", "texto": "Que alegria, parabéns pela chegada de {bebe}! 🤍 A {enfermeira} vai entrar em contato com vocês para combinar o início do atendimento.", "quem": "Leonardo"}, {"id": "msg-pagamento_confirmado", "grupo": "Mensagens para a família", "titulo": "Pagamento confirmado", "nota": "O que está entre chaves o sistema troca pelo dado da família.", "texto": "Pagamento confirmado, {nome}. Obrigado pela confiança. Por volta das 34 semanas a enfermeira vai te chamar para o pré-natal online, e é nesse encontro que vocês montam juntos o plano de cuidado.", "quem": "Leonardo"}, {"id": "msg-pagamento_confirmado_34s", "grupo": "Mensagens para a família", "titulo": "Pagamento confirmado, com 34 semanas ou mais", "nota": "O que está entre chaves o sistema troca pelo dado da família.", "texto": "Pagamento confirmado, {nome}. Obrigado pela confiança. Como você já está com {semanas} semanas, a enfermeira vai te chamar nos próximos dias para marcar o pré-natal online.", "quem": "Leonardo"}, {"id": "msg-regua_28_34", "grupo": "Mensagens para a família", "titulo": "Retorno entre 28 e 34 semanas", "nota": "O que está entre chaves o sistema troca pelo dado da família.", "texto": "Oi, {nome}! A agenda para contratação já está aberta, e nós trabalhamos com vagas limitadas. Se fizer sentido, a Edilaine conversa com vocês em torno de 20 minutos, sem compromisso, e quem for estar com você nesses dias pode participar também. Me passa dois dias e horários que ficam bons para vocês?", "quem": "Leonardo"}, {"id": "msg-cadencia_g_26_semanas", "grupo": "Mensagens para a família", "titulo": "Retorno quando chega às 20 semanas", "nota": "O que está entre chaves o sistema troca pelo dado da família.", "texto": "{nome}, você está chegando às 20 semanas, quando a agenda para contratação abre. Nós trabalhamos com vagas limitadas. A Edilaine tem {opcao_1} para uma conversa com vocês. Fica bom?", "quem": "Leonardo"}, {"id": "base-0", "grupo": "Base de conhecimento da Isadora", "titulo": "Amamentação: como a Kraamzorg apoia", "nota": "A Isadora usa como informação; não copia inteiro para a família.", "texto": "O apoio à amamentação acontece em todas as visitas, com acompanhamento diário da pega e da posição, ajustes práticos de conforto para a mãe e o bebê, e laserterapia, inclusa nos atendimentos quando indicada, para dor e cicatrização do mamilo. O acompanhamento é respeitoso e sem imposição: cada amamentação tem sua história, e o papel da equipe é amparar essa história, não corrigi-la de cima para baixo.\n\nUma revisão sistemática publicada pela BVSalud documenta aumento de 12% para 67% no aleitamento materno exclusivo quando a família recebe visitas domiciliares de suporte qualificado nos primeiros dias. É um dado sobre o que a presença estruturada costuma favorecer, não uma promessa de resultado individual: cada mãe e cada bebê seguem seu próprio ritmo.", "quem": "Leonardo"}, {"id": "base-1", "grupo": "Base de conhecimento da Isadora", "titulo": "Quem atende: fundadores e equipe técnica", "nota": "A Isadora usa como informação; não copia inteiro para a família.", "texto": "A Kraamzorg Brasil foi fundada por Leonardo Giovanini Rossetto, médico ginecologista e obstetra com pós-graduação em Medicina Fetal, que viu na prática clínica a falta de cuidado entre o hospital e a casa da paciente, e por Edilaine Giovanini Rossetto, enfermeira, mestre e doutora em Enfermagem em Saúde Pública pela USP, com mais de 20 anos em saúde materno-infantil e coordenadora de um projeto multicêntrico financiado pela Fundação Bill & Melinda Gates. Os dois são mãe e filho, com formações que se completam.\n\nOs atendimentos domiciliares são feitos por enfermeiras obstétricas ou neonatais especializadas, alinhadas a protocolo internacional e integradas ao cuidado médico da família. A equipe atua em São Paulo, Londrina e Curitiba, sob coordenação de enfermagem da Edilaine. A Kraamzorg não substitui o médico da família: complementa, como a ponte entre o hospital e a vida real em casa.", "quem": "Leonardo"}, {"id": "base-2", "grupo": "Base de conhecimento da Isadora", "titulo": "Como funciona a reserva", "nota": "A Isadora usa como informação; não copia inteiro para a família.", "texto": "A reserva é feita antes do parto, pela data provável do parto, a DPP. A agenda para contratação abre a partir de 20 semanas e depois fica sujeita à disponibilidade de vagas. Nós trabalhamos com vagas limitadas. Se o bebê chegar antes ou depois da DPP, a equipe organiza a agenda a partir da reserva já feita e acompanha a família nesse ajuste.\n\nA Kraamzorg atende um número limitado de famílias por semana em cada região, para manter presença total e o mesmo padrão técnico em cada visita. Depois da reserva confirmada, a equipe agenda o pré-natal online, e a enfermeira que fará o atendimento só é designada quando a mãe interna para ganhar o bebê.", "quem": "Leonardo"}, {"id": "base-3", "grupo": "Base de conhecimento da Isadora", "titulo": "Atendem a minha região?", "nota": "A Isadora usa como informação; não copia inteiro para a família.", "texto": "A Kraamzorg atende famílias em São Paulo, Londrina e Curitiba (PR). Em São Paulo, a capital e região, incluindo Alphaville. Em Londrina, a cidade e região, incluindo Apucarana e Arapongas. Em Curitiba, a capital, sem taxa de deslocamento, e a região metropolitana: São José dos Pinhais, Colombo, Pinhais, Araucária e Campo Largo, com taxa de deslocamento.\n\nAlgumas cidades fora de São Paulo capital, Londrina e Curitiba têm taxa de deslocamento. O valor da tabela cobre cada bloco de 6 dias, e num plano de 12 dias ela conta duas vezes. Quando a família perguntar ou quando confirmar o atendimento, o valor da cidade dela vem da consulta de cobertura. Outras cidades em volta de Curitiba, a equipe confirma antes, sem transferir a conversa. Fora dessas praças, ainda não há atendimento, embora a Kraamzorg esteja de olho em outras regiões para o futuro.\n\nA confirmação da cobertura para o endereço exato da família sempre passa pela equipe, nunca pelo DDD do telefone.", "quem": "Leonardo"}, {"id": "conf-0", "grupo": "Já aprovados, vale conferir", "titulo": "Quando reservar e vagas limitadas", "nota": "Texto do documento v5 com uma instrução nossa para a Isadora junto.", "texto": "A agenda para contratação abre a partir de 20 semanas e depois fica sujeita à disponibilidade de vagas. Nós trabalhamos com vagas limitadas.\n\nPode dizer que trabalhamos com vagas limitadas, mas nunca invente número de vagas (nada de \"só mais uma vaga\"). Para quem ainda não chegou às 20 semanas, combine o retorno para quando a gestante completar 20 semanas.", "quem": "Leonardo"}, {"id": "conf-1", "grupo": "Já aprovados, vale conferir", "titulo": "Laserterapia", "nota": "Texto do documento v5 com uma instrução nossa para a Isadora junto.", "texto": "A laserterapia está inclusa nos atendimentos, quando indicada. Diga sempre assim, nunca sem \"quando indicada\".\n\nSe a pergunta for sobre laserterapia em dias extras, não responda sozinha: avise que o Leonardo vai explicar e transfira para o atendimento humano dele.", "quem": "Leonardo"}, {"id": "foto-linhas", "grupo": "Foto e leitura de etapa", "titulo": "Linhas que a Isadora recebe junto com a foto", "nota": "A família não vê estas linhas.", "texto": "[a família enviou {midia} com a legenda: {legenda}. A imagem segue junto, só como contexto]\n\n[a família enviou {midia}, sem legenda. A imagem segue junto, só como contexto]", "quem": "Leonardo e Edilaine"}, {"id": "foto-regras", "grupo": "Foto e leitura de etapa", "titulo": "Regras de foto no prompt da Isadora", "nota": "Clínico: precisa do OK da Edilaine.", "texto": "A foto chega só como contexto para entender a conversa.\n\nNunca avalia, descreve ou comenta exame, resultado, laudo, ultrassom, receita, sintoma ou sinal de saúde numa imagem, nem para dizer que parece normal. Nunca decide nada clínico por uma imagem.\n\nImagem que mostra algo acontecendo agora com a mãe ou o bebê: segue o alerta de saúde e aciona a equipe.\n\nExame ou laudo que a família pede para olhar: acolhe, diz que quem avalia é o médico ou a enfermeira, e passa para a equipe. Na dúvida se é clínico, trata como clínico.\n\nDa imagem só aproveita semanas e data prevista do parto, para a ficha. Nada mais.", "quem": "Edilaine"}, {"id": "etapa-prompt", "grupo": "Foto e leitura de etapa", "titulo": "Leitura de etapa: pode ligar?", "nota": "A Isadora lê a conversa e move o lead no funil, sem responder. Entra desligada e só liga com este OK.", "texto": "Move só: em conversa, qualificado, reunião agendada, reunião realizada, nutrição, não qualificado, perdido e em negociação.\n\nNunca move contrato, assinatura nem pagamento: esses seguem os fatos do sistema.\n\nNunca volta uma etapa que a equipe moveu. Cada movimento aparece na linha do tempo da família, com o motivo.\n\nAntes de ler os leads antigos, sai uma lista de prévia para a equipe conferir.", "quem": "Leonardo", "decisoes": ["Pode ligar", "Ainda não"]}], "pend": [{"id": "p-curitiba-enf", "grupo": "Kraamzorg", "titulo": "Curitiba: quem são as enfermeiras da região?", "nota": "Sem enfermeira cadastrada, o sistema não calcula vaga em Curitiba.", "tipo": "texto", "quem": "Edilaine"}, {"id": "p-curitiba-limite", "grupo": "Kraamzorg", "titulo": "Curitiba: limite de famílias por semana", "nota": "Usamos 3, como as outras praças.", "tipo": "escolha", "opcoes": ["3 está certo", "Outro número (escrever abaixo)"], "quem": "Leonardo"}, {"id": "p-curitiba-sede", "grupo": "Kraamzorg", "titulo": "Curitiba é sede ou só área atendida?", "nota": "O texto \"O que é a Kraamzorg\" fala em sedes em São Paulo e Londrina.", "tipo": "escolha", "opcoes": ["É sede", "Só área atendida"], "quem": "Leonardo"}, {"id": "p-selos", "grupo": "Kraamzorg", "titulo": "Selos dos planos, como no PDF", "nota": "\"Mais escolhido\" no Continuado e \"Recomendado\" no Gemelar Continuado. Fica em Configurações, planos.", "tipo": "escolha", "opcoes": ["Pode marcar", "Não marcar"], "quem": "Leonardo"}, {"id": "p-canais-comercial", "grupo": "Kraamzorg", "titulo": "O comercial também mexe nos canais de campanha?", "nota": "Hoje só a diretoria e o marketing.", "tipo": "escolha", "opcoes": ["Sim, o comercial também", "Não, fica como está"], "quem": "Leonardo"}, {"id": "a-links", "grupo": "Agência", "titulo": "Usar a mensagem pronta com o código nos anúncios de WhatsApp e os UTM no Meta Ads", "nota": "Passo a passo na aba Tutorial.", "tipo": "escolha", "opcoes": ["Feito", "Em andamento"], "quem": "Agência"}, {"id": "a-form", "grupo": "Agência", "titulo": "Mandar os UTM junto no formulário do site", "nota": "Sem isso, todo lead do formulário vira \"site\".", "tipo": "escolha", "opcoes": ["Feito", "Em andamento"], "quem": "Agência"}, {"id": "a-anuncio", "grupo": "Agência", "titulo": "Mandar uma conversa real vinda de anúncio que abre o WhatsApp direto", "nota": "Com ela o sistema passa a marcar Meta Ads mesmo quando a família apaga o código.", "tipo": "escolha", "opcoes": ["Mandei", "Ainda não"], "quem": "Agência"}, {"id": "a-nomes", "grupo": "Agência", "titulo": "Nomes de campanha e anúncio sem acento nem símbolo", "nota": "Com acento, o UTM é descartado.", "tipo": "escolha", "opcoes": ["Combinado", "Dúvida (escrever abaixo)"], "quem": "Agência"}, {"id": "p-outro", "grupo": "Kraamzorg", "titulo": "Algo mais que a equipe quer ajustar?", "nota": "", "tipo": "texto", "quem": "Todos"}]};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const $=s=>document.querySelector(s);
+const estado={};   // id -> {decisao,texto,comentario,por,em}
+const salvos={};   // id -> doc salvo
+let db=null;
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('vis');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('vis'),2200)};
+try{$('#nome').value=localStorage.getItem('kz-nome')||''}catch(e){}
+$('#nome').addEventListener('input',e=>{try{localStorage.setItem('kz-nome',e.target.value)}catch(_){}});
+
+const todos=[...D.textos.map(t=>({...t,k:'t'})),...D.pend.map(p=>({...p,k:'p'}))];
+
+function cartao(it){
+ const decs=it.k==='t'?(it.decisoes||['Aprovar','Ajustar']):(it.tipo==='escolha'?it.opcoes:[]);
+ const temTexto=it.k==='t';
+ return `<article class="item" id="i-${it.id}" data-id="${it.id}">
+  <h3>${esc(it.titulo)}<span class="quem">${esc(it.quem)}</span><span class="tag" data-tag></span></h3>
+  ${it.nota?`<p class="nota">${esc(it.nota)}</p>`:''}
+  ${temTexto?`<div class="texto">${esc(it.texto)}</div>`:''}
+  ${decs.length?`<div class="dec" role="group" aria-label="Decisão">${decs.map(d=>`<button type="button" data-dec="${esc(d)}">${esc(d)}</button>`).join('')}</div>`:''}
+  ${temTexto?`<div class="campo" data-ajuste><label for="aj-${it.id}">Texto ajustado</label><textarea id="aj-${it.id}" data-f="texto">${esc(it.texto)}</textarea></div>`:''}
+  <div class="campo vis"><label for="cm-${it.id}">${it.k==='p'&&it.tipo==='texto'?'Resposta':'Comentário (opcional)'}</label><textarea id="cm-${it.id}" data-f="comentario" style="min-height:64px"></textarea></div>
+  <div class="rod"><button type="button" class="pri" data-salvar>Salvar resposta</button><span class="st" data-st>Sem resposta ainda</span></div>
+ </article>`;
+}
+function render(lista,alvo){
+ let g='',h='';
+ for(const it of lista){if(it.grupo!==g){g=it.grupo;h+=`<h2 class="grupo">${esc(g)}</h2>`}h+=cartao(it)}
+ $(alvo).innerHTML=h;
+}
+render(todos.filter(i=>i.k==='t'),'#lista-textos');
+render(todos.filter(i=>i.k==='p'),'#lista-pend');
+
+const fmt=ms=>{if(!ms)return'';const d=new Date(ms);return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' às '+d.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})};
+function pinta(id){
+ const el=document.getElementById('i-'+id);if(!el)return;
+ const s=estado[id]||{}, sv=salvos[id];
+ el.querySelectorAll('[data-dec]').forEach(b=>{const on=b.dataset.dec===s.decisao;b.classList.toggle('sel',on);b.setAttribute('aria-pressed',on)});
+ const aj=el.querySelector('[data-ajuste]');if(aj)aj.classList.toggle('vis',s.decisao==='Ajustar');
+ const st=el.querySelector('[data-st]'), tag=el.querySelector('[data-tag]');
+ const sujo=sv?JSON.stringify([s.decisao||'',s.texto||'',s.comentario||''])!==JSON.stringify([sv.decisao||'',sv.texto||'',sv.comentario||'']):!!(s.decisao||s.comentario);
+ if(sv&&!sujo){st.textContent=`Salvo por ${sv.por||'alguém'} em ${fmt(sv.em)}`;st.className='st ok'}
+ else if(sujo){st.textContent='Alterado, falta salvar';st.className='st pend'}
+ else{st.textContent='Sem resposta ainda';st.className='st'}
+ tag.textContent=sv?(sv.decisao||'Respondido'):'';tag.hidden=!sv;
+}
+function progresso(){
+ const n=todos.length,r=todos.filter(i=>salvos[i.id]).length;
+ $('#pbar').style.width=(100*r/n)+'%';$('#ptxt').textContent=`${r} de ${n} respondidos`;
+}
+document.addEventListener('click',async e=>{
+ const it=e.target.closest('.item');
+ const dec=e.target.closest('[data-dec]');
+ if(dec&&it){const id=it.dataset.id;estado[id]={...estado[id],decisao:dec.dataset.dec};pinta(id);return}
+ if(e.target.closest('[data-salvar]')&&it){salvar(it.dataset.id);return}
+ const cp=e.target.closest('[data-copia]');
+ if(cp){copiar(document.getElementById(cp.dataset.copia).textContent)}
+});
+document.addEventListener('input',e=>{
+ const it=e.target.closest('.item');const f=e.target.dataset.f;
+ if(it&&f){const id=it.dataset.id;estado[id]={...estado[id],[f]:e.target.value};pinta(id)}
+});
+async function salvar(id){
+ const it=todos.find(i=>i.id===id), s=estado[id]||{};
+ const nome=$('#nome').value.trim();
+ if(!nome){toast('Escreva seu nome no topo antes de salvar');$('#nome').focus();return}
+ if(!s.decisao&&!(s.comentario||'').trim()){toast('Escolha uma opção ou escreva a resposta');return}
+ const doc={id,titulo:it.titulo,grupo:it.grupo,decisao:s.decisao||'',comentario:(s.comentario||'').trim(),texto:s.decisao==='Ajustar'?(s.texto??it.texto):'',por:nome,em:Date.now()};
+ if(!db){salvos[id]=doc;pinta(id);progresso();toast('Guardado nesta tela. Use "Copiar todas as respostas"');return}
+ try{await db.doc('respostas/'+id).set(doc);toast('Resposta salva')}
+ catch(err){toast('Não deu para salvar agora. Tente de novo ou copie as respostas')}
+}
+async function copiar(txt){try{await navigator.clipboard.writeText(txt);toast('Copiado')}catch(e){toast('Selecione o texto e copie')}}
+$('#copiar').addEventListener('click',()=>{
+ const linhas=['Respostas Kraamzorg ('+($('#nome').value||'sem nome')+')',''];
+ for(const it of todos){
+  const s={...salvos[it.id],...estado[it.id]};
+  if(!s.decisao&&!s.comentario)continue;
+  linhas.push('* '+it.titulo+': '+(s.decisao||'')+(s.comentario?' | '+s.comentario:''));
+  if(s.decisao==='Ajustar')linhas.push('  Texto ajustado: '+(s.texto??it.texto));
+ }
+ if(linhas.length===2)linhas.push('Nenhuma resposta ainda.');
+ copiar(linhas.join('\n'));
+});
+
+// abas
+function aba(){const h=(location.hash||'#textos').slice(1);const s=['textos','pendencias','tutorial'].includes(h)?h:'textos';
+ for(const n of ['textos','pendencias','tutorial'])$('#s-'+n).hidden=n!==s;
+ document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.s===s));}
+addEventListener('hashchange',aba);aba();
+todos.forEach(i=>pinta(i.id));progresso();
+
+// salvamento compartilhado
+const espera=setTimeout(()=>{if(!db){$('#avisoDb').hidden=false;$('#ptxt').textContent='0 de '+todos.length+' respondidos'}},10000);
+(async()=>{
+ try{
+  const ns=window.claude&&await window.claude.use('db');
+  if(!ns){clearTimeout(espera);$('#avisoDb').hidden=false;progresso();return}
+  db=ns;
+  db.collection('respostas').onSnapshot(snap=>{
+   clearTimeout(espera);$('#avisoDb').hidden=true;
+   for(const d of snap.docs){const v=d.data();if(!v||!v.id)continue;salvos[v.id]=v;
+    const el=document.getElementById('i-'+v.id);const foco=el&&el.contains(document.activeElement);
+    if(!foco){estado[v.id]={decisao:v.decisao,texto:v.texto||undefined,comentario:v.comentario};
+     if(el){const c=el.querySelector('[data-f=comentario]');if(c)c.value=v.comentario||'';const t=el.querySelector('[data-f=texto]');if(t&&v.texto)t.value=v.texto}}
+    pinta(v.id)}
+   progresso();
+  },()=>{clearTimeout(espera);$('#avisoDb').hidden=false});
+ }catch(e){clearTimeout(espera);$('#avisoDb').hidden=false}
+})();
+}
+</script>
+</body>
+</html>
