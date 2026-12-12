@@ -52,6 +52,7 @@ textarea{min-height:110px;resize:vertical}
 .rod{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:10px}
 .st{font-size:14px;color:var(--mut)}
 .st.ok{color:var(--ok)}.st.pend{color:var(--warn)}
+.resp{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:10px}.resp h3{font-size:17px}.resp .meta{font-size:14px;color:var(--mut);margin:2px 0 8px}.resp .dec-r{font-weight:600}
 .tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:20px;background:var(--sand);margin-left:8px;vertical-align:middle}
 .tut h2{font-size:24px;margin:30px 0 8px}
 .tut ol,.tut ul{padding-left:22px}
@@ -82,6 +83,7 @@ section[hidden]{display:none}
    <a href="#textos" data-s="textos">Textos para aprovar</a>
    <a href="#pendencias" data-s="pendencias">Pendências</a>
    <a href="#tutorial" data-s="tutorial">Tutorial das campanhas</a>
+   <a href="#respostas" data-s="respostas">Respostas recebidas</a>
   </nav>
  </div>
 </header>
@@ -96,6 +98,11 @@ section[hidden]{display:none}
  <section id="s-pendencias" hidden>
   <p class="nota">O que falta da Kraamzorg e da agência para o sistema ficar 100% nesta semana.</p>
   <div id="lista-pend"></div>
+ </section>
+
+ <section id="s-respostas" hidden>
+  <p class="nota">Tudo o que já foi salvo, de todas as pessoas, do mais recente para o mais antigo. Atualiza sozinho quando alguém salva.</p>
+  <div id="lista-resp"><p class="nota">Nenhuma resposta salva ainda.</p></div>
  </section>
 
  <section id="s-tutorial" class="tut" hidden>
@@ -210,7 +217,11 @@ function pinta(id){
  else{st.textContent='Sem resposta ainda';st.className='st'}
  tag.textContent=sv?(sv.decisao||'Respondido'):'';tag.hidden=!sv;
 }
-function progresso(){
+function listaResp(){
+ const vs=Object.values(salvos).sort((a,b)=>(b.em||0)-(a.em||0));
+ $('#lista-resp').innerHTML=vs.length?vs.map(v=>`<div class="resp"><h3>${esc(v.titulo)}</h3><div class="meta">${esc(v.grupo)} · ${esc(v.por||'sem nome')} · ${esc(fmt(v.em))}</div>${v.decisao?`<div class="dec-r">${esc(v.decisao)}</div>`:''}${v.comentario?`<div>${esc(v.comentario)}</div>`:''}${v.texto?`<div class="texto">${esc(v.texto)}</div>`:''}</div>`).join(''):'<p class="nota">Nenhuma resposta salva ainda.</p>';
+}
+function progresso(){listaResp();
  const n=todos.length,r=todos.filter(i=>salvos[i.id]).length;
  $('#pbar').style.width=(100*r/n)+'%';$('#ptxt').textContent=`${r} de ${n} respondidos`;
 }
@@ -250,8 +261,8 @@ $('#copiar').addEventListener('click',()=>{
 });
 
 // abas
-function aba(){const h=(location.hash||'#textos').slice(1);const s=['textos','pendencias','tutorial'].includes(h)?h:'textos';
- for(const n of ['textos','pendencias','tutorial'])$('#s-'+n).hidden=n!==s;
+function aba(){const h=(location.hash||'#textos').slice(1);const s=['textos','pendencias','tutorial','respostas'].includes(h)?h:'textos';
+ for(const n of ['textos','pendencias','tutorial','respostas'])$('#s-'+n).hidden=n!==s;
  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.s===s));}
 addEventListener('hashchange',aba);aba();
 todos.forEach(i=>pinta(i.id));progresso();
