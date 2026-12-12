@@ -21,7 +21,8 @@ export type PromptAuxiliar =
   | "classificar-mensagem"
   | "classificar-pedido"
   | "reescrever-resposta"
-  | "isadora-followup";
+  | "isadora-followup"
+  | "classificar-etapa";
 
 function ler(nome: string, diretorio: string): string {
   return readFileSync(path.join(diretorio, `${nome}.md`), "utf8");
