@@ -68,6 +68,8 @@ const FUNCOES = [
   "leads_site_devidos",
   "fechar_lead_site",
   "reabrir_para_refresh",
+  "conversas_para_leitura",
+  "aplicar_leitura_etapa",
 ] as const satisfies readonly FuncaoAgente[];
 
 // Se alguém acrescentar uma função em `FuncaoAgente` e esquecer a lista acima,

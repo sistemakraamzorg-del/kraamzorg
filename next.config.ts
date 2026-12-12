@@ -11,6 +11,8 @@ const nextConfig: NextConfig = {
     "/sessoes-venda/**": ["./src/modules/crm/prompts/**/*.md"],
     // [R7 proativos] A rota dos proativos lê o prompt de follow-up do repositório.
     "/api/agente/proativos": ["./n8n/prompts/isadora-followup.md"],
+    // [0108, D-39] A etapa por leitura lê o prompt do classificador de etapa.
+    "/api/agente/leitura-etapa": ["./n8n/prompts/classificar-etapa.md"],
     // Os PDFs leem as fontes e o logo do disco; sem isto o rastreio da Vercel
     // deixa esses arquivos fora da função e o render falha.
     "/evolucoes/**": PDF_ARQUIVOS,

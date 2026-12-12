@@ -22,6 +22,7 @@ const VARIAVEIS_DO_PIPELINE: Record<string, string[]> = {
   "classificar-mensagem.md": ["historico", "mensagem", "modo"],
   "classificar-pedido.md": ["pedido_atual", "contexto", "motivo_agente", "resumo_agente", "iniciada_por"],
   "reescrever-resposta.md": ["resposta", "violacoes", "ultima_mensagem"],
+  "classificar-etapa.md": ["etapa_atual", "etapas_permitidas", "conversa"],
 };
 
 describe("prompts de n8n/prompts", () => {

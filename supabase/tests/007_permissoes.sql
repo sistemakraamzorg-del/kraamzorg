@@ -336,6 +336,9 @@ insert into matriz values
   ('agente.entrada_processada',      '{}', 'nega'),
   ('agente.parada',                  '{}', 'nega'),
   ('agente.ingestao_execucao',       '{}', 'nega'),
+  -- 0108 (D-39): marca da etapa por leitura e autorização da transição, só pelas funções
+  ('agente.leitura_etapa',           '{}', 'nega'),
+  ('privado.leitura_autorizacao',    '{}', 'nega'),
   ('agente_n8n.documentos',          '{}', 'nega'),
   ('agente_n8n.chat_memoria',        '{}', 'nega'),
   ('privado.transicao_permitida',    '{}', 'nega'),

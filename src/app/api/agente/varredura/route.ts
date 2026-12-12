@@ -1,5 +1,6 @@
 import { segredoConfere } from "@/modules/isadora/webhook";
 import { executarVarredura } from "@/modules/isadora/varredura";
+import { lerEtapas } from "@/modules/isadora/leitura-etapa";
 
 export const runtime = "nodejs";
 export const maxDuration = 300;
@@ -18,7 +19,15 @@ async function tratar(requisicao: Request): Promise<Response> {
     return Response.json({ ok: false }, { status: 401 });
   }
   try {
-    return Response.json({ ok: true, ...(await executarVarredura()) });
+    const varredura = await executarVarredura();
+    // [0108, D-39] Depois das respostas, a etapa por leitura das conversas com mensagem
+    // nova. Falha aqui nunca derruba a varredura; ler não envia nada à família.
+    // A resposta leva só contagens (os movimentos com ids ficam no log).
+    const leitura = await lerEtapas({ backfill: false, aplicar: true }).then(
+      ({ movimentos: _movimentos, proximo: _proximo, ...contagens }) => contagens,
+      () => ({ motivo: "erro_interno" }),
+    );
+    return Response.json({ ok: true, ...varredura, leitura });
   } catch {
     return Response.json({ ok: false, erro: "erro_interno" }, { status: 500 });
   }
