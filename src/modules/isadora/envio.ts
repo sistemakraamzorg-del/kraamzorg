@@ -30,6 +30,12 @@ export interface EnvioDaIsadora {
   registrarMensagem?: boolean;
   /** Telefone E.164, só para o registro da mensagem (a conversa já existe). */
   telefone?: string;
+  /**
+   * [teste de 12/12] Consultada antes de cada mensagem: verdadeiro quando a família mandou
+   * mensagem nova depois do lote. O resto não sai e o envio termina como "mensagem_nova";
+   * quem chama responde tudo junto na volta seguinte.
+   */
+  mensagemNova?: () => Promise<boolean>;
 }
 
 /**
@@ -98,9 +104,10 @@ export interface ResumoDoEnvio {
   /**
    * Por que parou: "negado" é intencional (a equipe assumiu, pausa); "falhou" é a
    * UAZAPI que não entregou, e quem chama decide entre tentar de novo (nada saiu)
-   * e avisar a equipe (saiu parte, reenviar duplicaria).
+   * e avisar a equipe (saiu parte, reenviar duplicaria). "mensagem_nova" é a família
+   * escrevendo durante a resposta: a volta seguinte lê tudo junto.
    */
-  motivo: "negado" | "falhou" | null;
+  motivo: "negado" | "falhou" | "mensagem_nova" | null;
 }
 
 /**
@@ -136,6 +143,12 @@ export async function executarPlano(
       resumo.resultados.push({ ok: false, erro: "prazo_esgotado" });
       resumo.interrompido = true;
       resumo.motivo = "falhou";
+      break;
+    }
+
+    if (envio.mensagemNova && (await envio.mensagemNova())) {
+      resumo.interrompido = true;
+      resumo.motivo = "mensagem_nova";
       break;
     }
 

@@ -379,8 +379,9 @@ describe("agrupamento e trava de execução", () => {
     });
     const r = await processarConversa(c.dep, ENTRADA);
     expect(r.rodadas).toBe(2);
+    // a sonda de mensagem nova (antes de cada bolha) repete a chamada com a mesma mensagem
     const reivindicacoes = chamadasDe(c.chamadas, "reivindicar_execucao");
-    expect(reivindicacoes.map((x) => x.args[1])).toEqual([MENSAGEM, "66666666-6666-4666-8666-666666666666"]);
+    expect([...new Set(reivindicacoes.map((x) => x.args[1]))]).toEqual([MENSAGEM, "66666666-6666-4666-8666-666666666666"]);
     expect(c.esperas).toEqual([20_000]);
   });
 
@@ -397,6 +398,129 @@ describe("agrupamento e trava de execução", () => {
     expect(chamadasDe(c.chamadas, "liberar_execucao")[0]?.args).toEqual([CONVERSA, MENSAGEM, false]);
     expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("outro");
     expect(paraFamilia(c.enviados)).toHaveLength(0);
+  });
+});
+
+describe("mensagem nova da família durante a resposta (teste de 12/12)", () => {
+  // A família mandou "Carla" e, 26 s depois, "tô com 30 semanas", enquanto a Isadora
+  // ainda escrevia. A pergunta da primeira resposta saiu, e a segunda volta respondeu a
+  // mensagem que chegou antes dela com outra pergunta: duas perguntas sem resposta.
+  const NOVA = "77777777-7777-4777-8777-777777777777";
+  const em = (carimbo: number) => new Date(carimbo * 1000).toISOString();
+  const historico = [
+    { de: "isadora", texto: "Como você se chama?", em: em(990) },
+    { de: "familia", texto: "Carla", em: em(1000) },
+  ];
+  const reivindicada = (lote: ReturnType<typeof mensagem>[]) => ({
+    ok: true,
+    reivindicada: true,
+    tentativa: 1,
+    mensagens: lote,
+    conversa: {
+      wa_jid: JID,
+      lid: null,
+      telefone: "+5500000000001",
+      nome_whatsapp: "Ana",
+      nome_contato_salvo: null,
+      classificacao: "lead",
+      numero_equipe: false,
+      numero_plantao: false,
+    },
+    agrupamento_segundos: 20,
+  });
+  // A primeira chamada de cada mensagem reivindica; as seguintes são a sonda, que o banco
+  // responde "nao_ultima" quando há entrada mais nova pronta e "em_execucao" quando não há.
+  function bancoComSondas(sondas: string[]) {
+    const vistas = new Set<string>();
+    let liberacoes = 0;
+    return {
+      reivindicar_execucao: (_c: string, id: string) => {
+        if (!vistas.has(id)) {
+          vistas.add(id);
+          return reivindicada(
+            id === NOVA
+              ? [mensagem("tô com 30 semanas", { id: NOVA, carimbo: 1026 })]
+              : [mensagem("Carla", { carimbo: 1000 })],
+          );
+        }
+        return { ok: true, reivindicada: false, motivo: id === MENSAGEM ? (sondas.shift() ?? "em_execucao") : "em_execucao" };
+      },
+      liberar_execucao: () => {
+        liberacoes += 1;
+        return liberacoes === 1
+          ? { ok: true, liberada: true, pendente: true, mensagem_id: NOVA }
+          : { ok: true, liberada: true, pendente: false, mensagem_id: null };
+      },
+    };
+  }
+  const DUAS = "Prazer, Carla! Que bom falar com você por aqui.\n\nO cuidado é para você ou para alguém da sua família?";
+  const TRES =
+    "Prazer, Carla! Que bom falar com você por aqui.\n\nA enfermeira vai todos os dias à sua casa depois da alta, no mesmo período.\n\nO cuidado é para você ou para alguém da sua família?";
+  const responde = (texto: string) => () => ({ falhou: false, motivo: null, texto });
+
+  it("chegou antes da primeira bolha: nada sai, e a volta seguinte responde as duas juntas", async () => {
+    const c = criarCenario({
+      banco: { historico },
+      bancoFuncoes: bancoComSondas(["nao_ultima"]),
+      ia: { conversa: responde(DUAS) },
+    });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.rodadas).toBe(2);
+    expect(c.conversas.map((p) => p.entrada)).toEqual(["Carla", "tô com 30 semanas"]);
+    // "Carla" ficou sem resposta: volta como fala da família no histórico da segunda volta
+    expect(c.conversas[1]?.historico.at(-1)).toEqual({ papel: "user", texto: "Carla" });
+    // só a segunda resposta chegou à família: uma pergunta, não duas
+    expect(paraFamilia(c.enviados).map((e) => e.texto)).toEqual(DUAS.split("\n\n"));
+    expect(c.logs.find((l) => l.evento === "resposta_enviada")?.dados).toMatchObject({
+      mensagens: 0,
+      motivo: "mensagem_nova",
+    });
+    expect(chamadasDe(c.chamadas, "liberar_execucao")[0]?.args).toEqual([CONVERSA, MENSAGEM, true]);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")).toHaveLength(0);
+  });
+
+  it("chegou no meio do envio: para antes da bolha seguinte, sem passar a conversa para a equipe", async () => {
+    const c = criarCenario({
+      banco: { historico },
+      bancoFuncoes: bancoComSondas(["em_execucao", "nao_ultima"]),
+      ia: { conversa: responde(TRES) },
+    });
+    const r = await processarConversa(c.dep, ENTRADA);
+    expect(r.ok).toBe(true);
+    expect(paraFamilia(c.enviados)[0]?.texto).toBe(TRES.split("\n\n")[0]);
+    expect(c.logs.find((l) => l.evento === "resposta_enviada")?.dados).toMatchObject({
+      mensagens: 1,
+      motivo: "mensagem_nova",
+    });
+    expect(chamadasDe(c.chamadas, "registrar_handoff")).toHaveLength(0);
+  });
+
+  it("ferramenta que mexe fora da conversa (consultar_equipe): a resposta sai inteira", async () => {
+    const c = criarCenario({
+      banco: { historico },
+      bancoFuncoes: bancoComSondas(["nao_ultima"]),
+      ia: {
+        conversa: async (pedido) => {
+          await chamarFerramenta(pedido, "consultar_equipe", { tipo: "area", pergunta: "Atendem em Santo André?" });
+          return { falhou: false, motivo: null, texto: "Vou confirmar com a equipe e já te respondo por aqui." };
+        },
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(paraFamilia(c.enviados)[0]?.texto).toBe("Vou confirmar com a equipe e já te respondo por aqui.");
+    expect(chamadasDe(c.chamadas, "reivindicar_execucao").filter((x) => x.args[1] === MENSAGEM)).toHaveLength(1);
+  });
+
+  it("sem volta seguinte (última tentativa), a resposta sai inteira mesmo com mensagem nova", async () => {
+    const c = criarCenario({
+      banco: { historico },
+      bancoFuncoes: bancoComSondas(["nao_ultima"]),
+      config: { varredura: { ...CONFIG.varredura, tentativasMax: 0 } },
+      ia: { conversa: responde(DUAS) },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(paraFamilia(c.enviados).map((e) => e.texto)).toEqual(DUAS.split("\n\n"));
+    expect(chamadasDe(c.chamadas, "reivindicar_execucao")).toHaveLength(1);
   });
 });
 

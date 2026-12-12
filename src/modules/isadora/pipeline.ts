@@ -534,6 +534,19 @@ function saudeNaExecucao(registro: RegistroDeFerramentas): boolean {
   return lerSaidaAgente({}, { output: "", intermediateSteps: registro.passos }).saida_descartada_saude === true;
 }
 
+/**
+ * [teste de 12/12] Ferramentas que podem rodar de novo sem efeito fora da conversa: só
+ * leitura, ou gravação que se repete igual (ficha, nota ao Leonardo). Com qualquer outra
+ * (agenda, equipe, transferência, saúde, retorno), a resposta sai inteira.
+ */
+const FERRAMENTAS_REPETIVEIS = new Set([
+  "verificar_cobertura",
+  "verificar_disponibilidade",
+  "consultar_planos",
+  "atualizar_ficha",
+  "anotar_para_leonardo",
+]);
+
 /** Houve transferência de fato: o registro foi feito, ou o grupo de reserva recebeu o aviso. */
 function transferiuDeFato(passos: PassoDeFerramenta[]): boolean {
   return passos.some((p) => {
@@ -557,6 +570,8 @@ async function executarReivindicada(
   mensagemId: string,
   reivindicacao: ReivindicacaoDoBanco,
   prazoAte: number,
+  /** Há volta seguinte no laço de `processarConversa` para responder uma entrada nova. */
+  podeAdiar: boolean,
 ): Promise<void> {
   const { config } = dep;
   const conversa = reivindicacao.conversa;
@@ -1019,6 +1034,19 @@ async function executarReivindicada(
     }
     return;
   }
+  // [teste de 12/12] A família escreveu durante a resposta: antes de cada bolha, a mesma
+  // reivindicação diz se há entrada mais nova pronta ("nao_ultima"). Aí o resto não sai e a
+  // volta seguinte responde tudo junto, sem empilhar duas perguntas. Só sem ferramenta de
+  // efeito fora da conversa e com volta e prazo para a próxima resposta; na dúvida, sai inteira.
+  const podeParar =
+    podeAdiar &&
+    !saudeNaExecucao(registro) &&
+    registro.passos.every((p) => FERRAMENTAS_REPETIVEIS.has(p.action?.tool));
+  const mensagemNova = async () => {
+    if (dep.agora().getTime() + config.agrupamentoSegundos * 1000 + MARGEM_MODELO_MS > prazoAte) return false;
+    const sonda = await chamarNo(dep.banco, "reivindicar_execucao", [conversaId, mensagemId, false]);
+    return "resultado" in sonda && (sonda.resultado as { motivo?: unknown } | null)?.motivo === "nao_ultima";
+  };
   const resumo = await executarPlano(dep, plano, {
     conversaId,
     jid: estado.jid,
@@ -1027,6 +1055,7 @@ async function executarReivindicada(
     tipo: "resposta",
     handoffId: estado.handoff_id_execucao ?? null,
     prazoMs: prazoAte,
+    ...(podeParar ? { mensagemNova } : {}),
   });
   dep.log("resposta_enviada", {
     conversa_id: conversaId,
@@ -1107,7 +1136,14 @@ export async function processarConversa(
 
     ok = true;
     try {
-      await executarReivindicada(dep, conversaId, mensagemId, reivindicacao, prazoAte);
+      await executarReivindicada(
+        dep,
+        conversaId,
+        mensagemId,
+        reivindicacao,
+        prazoAte,
+        volta < dep.config.varredura.tentativasMax,
+      );
     } catch (erro) {
       ok = false;
       const ultimaTentativa = (reivindicacao.tentativa ?? 1) >= dep.config.varredura.tentativasMax;
