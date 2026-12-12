@@ -53,6 +53,8 @@ export const CONFIG: ConfigMotor = {
     resumoIaForaDoAr: "IA fora do ar, responder a família",
     linhaMidia: "[a família enviou {midia} com a legenda: {legenda}; a equipe já foi avisada]",
     nomesMidia: { imagem: "uma foto", video: "um vídeo", documento: "um documento", padrao: "um arquivo" },
+    linhaFoto: "[a família enviou {midia} com a legenda: {legenda}. A imagem segue junto, só como contexto]",
+    linhaFotoSemLegenda: "[a família enviou {midia}, sem legenda. A imagem segue junto, só como contexto]",
     prefixoEquipe: "[Mensagem enviada pela equipe humana da Kraamzorg] ",
     grupoReservaJid: "000000000-teste-reserva@g.us",
     grupoReservaTexto: '[NÃO REGISTRADO NO SISTEMA] Possível alerta de saúde · {telefone} · "{texto_familia}"',

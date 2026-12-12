@@ -132,6 +132,27 @@ describe("ordem de segurança do pipeline (a do fluxo 3)", () => {
     expect(pausado.eventos).not.toContain("ia:conversar");
   });
 
+  it("[D-39] alertas 7.4 e 7.5 ligados: sofrimento emocional pede alerta_emocional; alerta em estado sensível manda alerta_saude_sensivel à família", async () => {
+    const ligados = { alerta_internacao_ativo: false, alerta_emocional_ativo: true, alerta_saude_sensivel_ativo: true };
+    const emocional = criarCenario({
+      banco: { podeResponder: { ok: true, modo: "vendas", agente_modo: "producao", ...ligados }, lote: [mensagem("Não paro de chorar, não estou dando conta")] },
+      ia: { mensagem: { ...CLASSIFICACAO_NENHUM, saude: "relato_sintoma", saude_mental: true, porque: "sofrimento agora" } },
+    });
+    await processarConversa(emocional.dep, ENTRADA);
+    expect(chamadasDe(emocional.chamadas, "mensagem_alerta")[0]?.args[2]).toBe("alerta_emocional");
+    expect(paraFamilia(emocional.enviados).map((x) => x.texto)).toEqual(["[alerta alerta_emocional]"]);
+
+    const sensivel = criarCenario({
+      banco: {
+        podeResponder: { ok: true, modo: "humano_nominal", agente_modo: "producao", ...ligados },
+        termos: [["sangramento", "handoff_saude", null]],
+        lote: [mensagem("Estou com sangramento")],
+      },
+    });
+    await processarConversa(sensivel.dep, ENTRADA);
+    expect(paraFamilia(sensivel.enviados).map((x) => x.texto)).toEqual(["[alerta alerta_saude_sensivel]"]);
+  });
+
   it("estado sensível (humano_nominal) abre transferência e não responde", async () => {
     const c = criarCenario({ banco: { podeResponder: { ok: true, modo: "humano_nominal", agente_modo: "producao" } } });
     await processarConversa(c.dep, ENTRADA);
@@ -142,7 +163,7 @@ describe("ordem de segurança do pipeline (a do fluxo 3)", () => {
 });
 
 describe("mídia", () => {
-  it("sem legenda: avisa a equipe, manda o texto do sistema e não chama o modelo", async () => {
+  it("fotos desligadas (imagens_max 0), sem legenda: avisa a equipe, manda o texto do sistema e não chama o modelo", async () => {
     const c = criarCenario({ banco: { lote: [mensagem("", { tipo: "imagem" })] } });
     await processarConversa(c.dep, ENTRADA);
     expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("midia_recebida");
@@ -159,7 +180,7 @@ describe("mídia", () => {
     expect(chamadasDe(c.chamadas, "registrar_mensagem").filter((x) => x.args[1] === "saida")).toHaveLength(0);
   });
 
-  it("com legenda: avisa a equipe e segue ao modelo, com a linha da mídia", async () => {
+  it("fotos desligadas, com legenda: avisa a equipe e segue ao modelo, com a linha da mídia", async () => {
     const c = criarCenario({ banco: { lote: [mensagem("Segue o exame", { tipo: "imagem" })] } });
     await processarConversa(c.dep, ENTRADA);
     expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("midia_recebida");
@@ -168,7 +189,7 @@ describe("mídia", () => {
     expect(c.conversas[0]?.entrada).toContain("Segue o exame");
   });
 
-  it("[R9] com o parâmetro ligado, a foto vai ao modelo como contexto; acima do limite, fica de fora", async () => {
+  it("[D-39] foto com legenda, baixada: vai ao modelo como contexto, sem midia_recebida; acima do limite, caminho de antes", async () => {
     const modelo = { ...CONFIG.modelo, imagensMax: 2, imagemMaxBytes: 1000 };
     const c = criarCenario({
       banco: { lote: [mensagem("É esse plano?", { tipo: "imagem" })] },
@@ -177,6 +198,9 @@ describe("mídia", () => {
     });
     await processarConversa(c.dep, ENTRADA);
     expect(c.conversas[0]?.imagens).toEqual([{ base64: "/9j/AA", mimetype: "image/jpeg" }]);
+    expect(c.conversas[0]?.entrada).toContain("É esse plano?");
+    expect(c.conversas[0]?.entrada).toContain("só como contexto");
+    expect(chamadasDe(c.chamadas, "registrar_handoff")).toHaveLength(0);
 
     const grande = criarCenario({
       banco: { lote: [mensagem("É esse plano?", { tipo: "imagem" })] },
@@ -185,6 +209,122 @@ describe("mídia", () => {
     });
     await processarConversa(grande.dep, ENTRADA);
     expect(grande.conversas[0]?.imagens).toEqual([]);
+    expect(chamadasDe(grande.chamadas, "registrar_handoff")[0]?.args[1]).toBe("midia_recebida");
+    expect(grande.conversas[0]?.entrada).toContain("a equipe já foi avisada");
+  });
+
+  it("[D-39] foto sem legenda, baixada: vai ao modelo como contexto, sem texto do sistema e sem transferência", async () => {
+    const c = criarCenario({
+      banco: { lote: [mensagem("", { tipo: "imagem" })] },
+      whatsapp: { midia: { base64: "/9j/AA", mimetype: "image/jpeg" } },
+      config: { modelo: { ...CONFIG.modelo, imagensMax: 2, imagemMaxBytes: 1000 } },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(c.conversas).toHaveLength(1);
+    expect(c.conversas[0]?.imagens).toEqual([{ base64: "/9j/AA", mimetype: "image/jpeg" }]);
+    expect(c.conversas[0]?.entrada).toBe("[a família enviou uma foto, sem legenda. A imagem segue junto, só como contexto]");
+    expect(chamadasDe(c.chamadas, "registrar_handoff")).toHaveLength(0);
+    expect(chamadasDe(c.chamadas, "mensagem_sistema")).toHaveLength(0);
+    // o filtro de saúde rodou antes do download
+    menor(c.eventos, "ia:classificar_mensagem", "whatsapp:baixar");
+  });
+
+  it("[D-39] foto sem legenda clínica: a ferramenta de saúde e a transferência levam a linha da foto como fala da família", async () => {
+    const fotos = { modelo: { ...CONFIG.modelo, imagensMax: 2, imagemMaxBytes: 1000 } };
+    const linha = "[a família enviou uma foto, sem legenda. A imagem segue junto, só como contexto]";
+    const saude = criarCenario({
+      banco: { lote: [mensagem("", { tipo: "imagem" })] },
+      whatsapp: { midia: { base64: "/9j/AA", mimetype: "image/jpeg" } },
+      config: fotos,
+      ia: {
+        conversa: async (pedido) => {
+          await chamarFerramenta(pedido, "acionar_equipe_saude", { tipo: "saude", resumo: "mandou foto de um sintoma" });
+          return { falhou: false, motivo: null, texto: "[SILENCIO]" };
+        },
+      },
+    });
+    await processarConversa(saude.dep, ENTRADA);
+    const handoffSaude = chamadasDe(saude.chamadas, "registrar_handoff");
+    expect(handoffSaude).toHaveLength(1);
+    expect(handoffSaude[0]?.args[1]).toBe("saude");
+    expect(handoffSaude[0]?.args[6]).toBe(linha);
+    expect(paraFamilia(saude.enviados).map((x) => x.texto)).toEqual(["[alerta alerta_saude]"]);
+    expect(saude.enviados.some((x) => x.numero === GRUPO)).toBe(true);
+
+    const exame = criarCenario({
+      banco: { lote: [mensagem("", { tipo: "imagem" })] },
+      whatsapp: { midia: { base64: "/9j/AA", mimetype: "image/jpeg" } },
+      config: fotos,
+      ia: {
+        conversa: async (pedido) => {
+          await chamarFerramenta(pedido, "transferir_para_equipe", {
+            motivo: "midia_recebida",
+            resumo: "mandou um exame por foto",
+            solicitacao: "a família mandou um exame por foto",
+            dados: {},
+          });
+          return { falhou: false, motivo: null, texto: "Obrigada por mandar. Quem avalia exame é o médico ou a enfermeira, e a equipe já vai olhar." };
+        },
+      },
+    });
+    await processarConversa(exame.dep, ENTRADA);
+    const handoffExame = chamadasDe(exame.chamadas, "registrar_handoff");
+    expect(handoffExame).toHaveLength(1);
+    expect(handoffExame[0]?.args[1]).toBe("midia_recebida");
+    expect(handoffExame[0]?.args[6]).toBe(linha);
+    // midia_recebida não passa pelo classificador de pedido (não vira sem_aviso)
+    expect(exame.eventos).not.toContain("ia:classificar_pedido");
+  });
+
+  it("[D-39] foto sem legenda grande demais: volta ao texto do sistema, com a equipe avisada", async () => {
+    const c = criarCenario({
+      banco: { lote: [mensagem("", { tipo: "imagem" })] },
+      whatsapp: { midia: { base64: "A".repeat(4000), mimetype: "image/jpeg" } },
+      config: { modelo: { ...CONFIG.modelo, imagensMax: 2, imagemMaxBytes: 1000 } },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("midia_recebida");
+    expect(paraFamilia(c.enviados).map((x) => x.texto)).toEqual(["[texto midia_recebida]"]);
+    expect(c.eventos).not.toContain("ia:conversar");
+  });
+
+  it("[D-39] vídeo ou documento (PDF incluído) sem legenda: caminho de antes, mesmo com as fotos ligadas", async () => {
+    for (const tipo of ["video", "documento"]) {
+      const c = criarCenario({
+        banco: { lote: [mensagem("", { tipo })] },
+        whatsapp: { midia: { base64: "JVBERi0", mimetype: "application/pdf" } },
+        config: { modelo: { ...CONFIG.modelo, imagensMax: 2, imagemMaxBytes: 1000 } },
+      });
+      await processarConversa(c.dep, ENTRADA);
+      expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("midia_recebida");
+      expect(c.eventos).not.toContain("ia:conversar");
+    }
+  });
+
+  it("[D-39] linha da foto ausente no banco: caminho de antes", async () => {
+    const c = criarCenario({
+      banco: { lote: [mensagem("", { tipo: "imagem" })] },
+      whatsapp: { midia: { base64: "/9j/AA", mimetype: "image/jpeg" } },
+      config: {
+        modelo: { ...CONFIG.modelo, imagensMax: 2, imagemMaxBytes: 1000 },
+        textos: { ...CONFIG.textos, linhaFotoSemLegenda: undefined },
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("midia_recebida");
+    expect(c.eventos).not.toContain("ia:conversar");
+  });
+
+  it("[D-39] alerta com foto: a foto nem é baixada", async () => {
+    const c = criarCenario({
+      banco: { lote: [mensagem("", { tipo: "imagem" })] },
+      whatsapp: { midia: { base64: "/9j/AA", mimetype: "image/jpeg" } },
+      config: { modelo: { ...CONFIG.modelo, imagensMax: 2, imagemMaxBytes: 1000 } },
+      ia: { mensagem: { ...CLASSIFICACAO_NENHUM, saude: "relato_sintoma", porque: "sintoma" } },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    expect(chamadasDe(c.chamadas, "registrar_handoff")[0]?.args[1]).toBe("saude");
+    expect(c.eventos).not.toContain("whatsapp:baixar");
   });
 
   it("[R9] sem o parâmetro, nenhuma foto é baixada", async () => {

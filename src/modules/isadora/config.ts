@@ -47,6 +47,10 @@ const esquema = z.object({
     resumo_ia_fora_do_ar: z.string().min(1),
     linha_midia: z.string().min(1),
     nomes_midia: z.record(z.string(), z.string()),
+    // [D-39, 0110] Linha da foto que vai à Isadora como contexto (com e sem
+    // legenda). Sem a chave, a foto segue o caminho de antes (midia_recebida).
+    linha_foto: z.string().min(1).optional(),
+    linha_foto_sem_legenda: z.string().min(1).optional(),
     prefixo_equipe: z.string().min(1),
     grupo_reserva_jid: z.string(),
     grupo_reserva_texto: z.string().min(1),
@@ -91,6 +95,8 @@ export interface ConfigMotor {
     resumoIaForaDoAr: string;
     linhaMidia: string;
     nomesMidia: Record<string, string>;
+    linhaFoto?: string;
+    linhaFotoSemLegenda?: string;
     prefixoEquipe: string;
     grupoReservaJid: string;
     grupoReservaTexto: string;
@@ -159,6 +165,8 @@ export function lerConfigDoResultado(bruto: unknown): ConfigMotor {
       resumoIaForaDoAr: c.textos.resumo_ia_fora_do_ar,
       linhaMidia: c.textos.linha_midia,
       nomesMidia: c.textos.nomes_midia,
+      linhaFoto: c.textos.linha_foto,
+      linhaFotoSemLegenda: c.textos.linha_foto_sem_legenda,
       prefixoEquipe: c.textos.prefixo_equipe,
       grupoReservaJid: c.textos.grupo_reserva_jid,
       grupoReservaTexto: c.textos.grupo_reserva_texto,

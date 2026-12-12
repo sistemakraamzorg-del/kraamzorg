@@ -52,6 +52,7 @@ export {
 } from "../../../n8n/src/code/envio-sistema.js";
 export {
   prepararEntradaAgente,
+  linhaDeMidia,
   camposDoPrompt,
   VARIAVEIS_PROMPT_ISADORA,
 } from "../../../n8n/src/code/contexto-agente.js";

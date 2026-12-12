@@ -51,8 +51,8 @@
   },
   {
     "chave": "alerta_emocional_ativo",
-    "valor": false,
-    "descricao": "PRD 6.8, 22.3 K-17: desligado até a Edilaine aprovar o texto alerta_emocional; enquanto isso vale alerta_saude.",
+    "valor": true,
+    "descricao": "PRD 6.8, 22.3 K-17, D-39 (12/12): ligado. Sofrimento emocional recebe o texto alerta_emocional (7.5 do v5, aprovado em 10/12).",
     "restrito": true
   },
   {
@@ -63,8 +63,8 @@
   },
   {
     "chave": "alerta_saude_sensivel_ativo",
-    "valor": false,
-    "descricao": "[v4.2] PRD 6.8, 22.3 K-20: desligado até a Edilaine aprovar; enquanto isso só o aviso interno de prioridade máxima.",
+    "valor": true,
+    "descricao": "[v4.2] PRD 6.8, 22.3 K-20, D-39 (12/12): ligado. O alerta em estado sensível (humano_nominal) recebe o texto alerta_saude_sensivel (7.4 do v5, aprovado em 10/12).",
     "restrito": true
   },
   {

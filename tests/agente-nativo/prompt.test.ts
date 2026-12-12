@@ -87,6 +87,35 @@ describe("prompt de sistema da Isadora (motor nativo)", () => {
     expect(estavel).toMatch(/São Paulo, Londrina e Curitiba/);
   });
 
+  it("D-39, item 1.1: foto só como contexto, sem avaliação clínica, clínico vai à equipe, só semanas e DPP", () => {
+    const secao = estavel.slice(estavel.indexOf("## Foto e áudio"), estavel.indexOf("# Modo cliente"));
+    expect(secao.length).toBeGreaterThan(500);
+    expect(secao).toMatch(/só como contexto/);
+    expect(secao).toMatch(/Nunca avalie, descreva ou comente exame, resultado, laudo, ultrassom/);
+    expect(secao).toMatch(/Nunca tome decisão clínica por uma imagem/);
+    expect(secao).toMatch(/`acionar_equipe_saude`/);
+    expect(secao).toMatch(/`transferir_para_equipe` com o motivo `midia_recebida`/);
+    expect(secao).toMatch(/primeiro `atualizar_ficha` com as semanas ou a DPP, depois/);
+    expect(secao).toMatch(/Na dúvida se a imagem é clínica, trate como clínica/);
+    expect(secao).toMatch(/só esses dois dados, e só em `atualizar_ficha`/);
+    expect(secao).toMatch(/Nada mais da imagem vai para a ficha, para `anotar_para_leonardo`, para o resumo/);
+    expect(secao).toMatch(/não descreva a imagem/);
+    // a regra velha ("a equipe já foi avisada" para toda mídia) só vale quando a imagem não veio
+    expect(secao).toMatch(/Se a linha da mídia disser que a equipe já foi avisada, a imagem não veio junto/);
+    expect(estavel).toMatch(/Veio uma foto\? Não descrevi nem avaliei nada dela/);
+  });
+
+  it("D-39: cabeçalhos citam a decisão; nada de item 1.1 fora de escopo nem de OK pendente da Edilaine", () => {
+    const sistema = arquivo("isadora-system");
+    const classificador = arquivo("classificar-mensagem");
+    expect(sistema).toMatch(/1\.1 Foto e áudio só como contexto \(PRD D-39/);
+    expect(sistema).not.toMatch(/1\.1 \(ler exames e ultrassom na imagem, fora de escopo/);
+    expect(classificador).toMatch(/perda de outra pessoa sem alerta, PRD D-39/);
+    expect(classificador).not.toMatch(/fica para o OK da Edilaine|aguarda OK da Edilaine/i);
+    // a regra 7.2 continua no texto que vai ao modelo
+    expect(classificador).toMatch(/A perda contada como história de outra pessoa[^.]*é false\. Na dúvida de quem é a perda, true\./);
+  });
+
   it("sem marcas de texto de IA nos exemplos de resposta: sem travessão, meia-risca ou aguardo", () => {
     expect(estavel).not.toMatch(/[\u2014\u2013]/);
     for (const linha of estavel.split("\n").filter((l) => l.startsWith("Isadora:"))) {
