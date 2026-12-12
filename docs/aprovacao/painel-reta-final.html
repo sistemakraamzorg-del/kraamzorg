@@ -296,9 +296,10 @@ async function salvar(id,avanca){
  const it=todos.find(i=>i.id===id), s=estado[id]||{};
  if(!s.decisao&&!(s.comentario||'').trim()){toast('Escolha uma resposta primeiro');return}
  const doc={id,titulo:it.titulo,grupo:it.grupo,decisao:s.decisao||'',comentario:(s.comentario||'').trim(),texto:s.decisao==='Quero mudar'?(s.texto||it.texto):'',por:nome,em:Date.now()};
- try{if(db)await db.doc('respostas/'+id).set(doc);else $('#avisoDb').hidden=false}
- catch(err){$('#avisoDb').hidden=false}
- salvos[id]=doc;delete estado[id];toast('Salvo');listaResp();
+ if(!db){falha('a página ainda não conectou ao servidor');toast('Não salvou. Veja o aviso no topo');return}
+ try{await db.doc('respostas/'+id).set(doc)}
+ catch(err){falha('o servidor recusou a gravação ('+(err&&(err.code||err.message)||'erro')+')');toast('Não salvou. Veja o aviso no topo');return}
+ salvos[id]=doc;delete estado[id];toast('Salvo no servidor');listaResp();
  if(avanca)setTimeout(proxima,600);else tela();
 }
 async function copiar(txt){try{await navigator.clipboard.writeText(txt);toast('Copiado')}catch(e){toast('Selecione o texto e copie')}}
@@ -316,21 +317,24 @@ function aba(){const h=(location.hash||'#responder').slice(1),s=['responder','tu
  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.s===s));}
 addEventListener('hashchange',aba);aba();mostra();listaResp();
 
-const espera=setTimeout(()=>{if(!db)$('#avisoDb').hidden=false},25000);
+function falha(m){const a=$('#avisoDb');a.textContent='Sua resposta não foi salva: '+m+'. Recarregue a página. Se continuar, mande um print deste aviso ao Gabriel.';a.hidden=false;scrollTo({top:0,behavior:'smooth'})}
+const espera=setTimeout(()=>{if(!db)falha('a conexão com o servidor não chegou')},25000);
 (async()=>{
  try{
   // ponytail: window.claude chega depois do primeiro run do script; espera até 60 s
-  for(let i=0;i<120&&!window.claude;i++)await new Promise(r=>setTimeout(r,500));
-  const ns=window.claude?await window.claude.use('db'):null;
-  if(!ns){clearTimeout(espera);$('#avisoDb').hidden=false;return}
+  const ponte=()=>window.claude||(typeof claude!=='undefined'?claude:null);
+  for(let i=0;i<120&&!ponte();i++)await new Promise(r=>setTimeout(r,500));
+  if(!ponte()){clearTimeout(espera);falha('a página foi aberta fora do Claude ou sem login');return}
+  const ns=await ponte().use('db');
+  if(!ns){clearTimeout(espera);falha('o Claude não liberou o banco desta página (entre com sua conta)');return}
   db=ns;
   db.collection('respostas').onSnapshot(snap=>{
    clearTimeout(espera);$('#avisoDb').hidden=true;
    for(const d of snap.docs){const v=d.data();if(v&&v.id)salvos[v.id]={...v}}
    listaResp();
    if(nome){const a=document.activeElement;if(a&&a.tagName==='TEXTAREA')cabecalho();else mostra()}
-  },()=>{clearTimeout(espera);$('#avisoDb').hidden=false});
- }catch(e){clearTimeout(espera);$('#avisoDb').hidden=false}
+  },err=>{clearTimeout(espera);falha('não deu para ler as respostas ('+(err&&(err.code||err.message)||'erro')+')')});
+ }catch(e){clearTimeout(espera);falha('erro ao conectar ('+(e&&e.message||'erro')+')')}
 })();
 }
 </script>
