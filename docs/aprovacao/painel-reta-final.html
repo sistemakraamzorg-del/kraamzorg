@@ -316,10 +316,12 @@ function aba(){const h=(location.hash||'#responder').slice(1),s=['responder','tu
  document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.s===s));}
 addEventListener('hashchange',aba);aba();mostra();listaResp();
 
-const espera=setTimeout(()=>{if(!db)$('#avisoDb').hidden=false},10000);
+const espera=setTimeout(()=>{if(!db)$('#avisoDb').hidden=false},25000);
 (async()=>{
  try{
-  const ns=window.claude&&await window.claude.use('db');
+  // ponytail: window.claude chega depois do primeiro run do script; espera até 60 s
+  for(let i=0;i<120&&!window.claude;i++)await new Promise(r=>setTimeout(r,500));
+  const ns=window.claude?await window.claude.use('db'):null;
   if(!ns){clearTimeout(espera);$('#avisoDb').hidden=false;return}
   db=ns;
   db.collection('respostas').onSnapshot(snap=>{
