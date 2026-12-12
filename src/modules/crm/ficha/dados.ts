@@ -109,7 +109,8 @@ export async function listarLinhaDoTempoTela(
     titulo: tituloEvento(e),
     criadoEm: e.criadoEm,
     restrito: e.restrito,
-    ...(e.tipo === "formulario_site" ? { dados: e.dados } : {}),
+    // [0109] O evento de origem leva o canal e os UTM da campanha.
+    ...(e.tipo === "formulario_site" || e.tipo === "origem" ? { dados: e.dados } : {}),
   }));
 }
 

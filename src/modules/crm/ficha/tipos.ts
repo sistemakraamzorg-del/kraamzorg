@@ -49,7 +49,7 @@ export interface EventoTela {
   titulo: string;
   criadoEm: string;
   restrito: boolean;
-  /** [0102] Só no evento formulario_site: nome do formulário e respostas. */
+  /** [0102] No evento formulario_site: nome do formulário e respostas. [0109] No evento origem: canal e UTM. */
   dados?: unknown;
 }
 

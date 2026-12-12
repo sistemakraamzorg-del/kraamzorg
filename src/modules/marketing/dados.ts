@@ -31,7 +31,8 @@ export type TelaMarketing =
       enderecoBase: string;
     };
 
-async function enderecoDoApp(): Promise<string> {
+/** Endereço do app, do cabeçalho do pedido (nada fixo no código). */
+export async function enderecoDoApp(): Promise<string> {
   const cabecalhos = await headers();
   const host = cabecalhos.get("x-forwarded-host") ?? cabecalhos.get("host");
   const protocolo =

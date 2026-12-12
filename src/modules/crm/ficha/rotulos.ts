@@ -46,6 +46,7 @@ export const ROTULO_TIPO_EVENTO: Record<string, string> = {
   entrada: "Entrada",
   lead_entrou: "Entrada",
   formulario_site: "Formulário do site",
+  origem: "Origem do lead",
   estagio: "Mudança de estágio",
   marco: "Marco comercial",
   pdf_enviado: "Apresentação enviada",

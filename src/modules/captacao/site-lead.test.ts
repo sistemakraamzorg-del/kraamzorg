@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { booleano, dataIso, nomeAceitavel, normalizarCampos, todasAsRespostas } from "./site-lead";
+import { booleano, dataIso, nomeAceitavel, normalizarCampos, todasAsRespostas, utmDoFormulario } from "./site-lead";
 
 describe("formulário do site (D-37)", () => {
   it("checkbox de HTML e variações viram booleano", () => {
@@ -20,6 +20,13 @@ describe("formulário do site (D-37)", () => {
     const d = normalizarCampos({ name: "Ana", phone: "(11) 98888-7766", como_conheceu: "google", conteudos: "on", bairro: "x".repeat(200) });
     expect(d).toMatchObject({ nome: "Ana", whatsapp: "(11) 98888-7766", origem: "google", aceita_conteudo: true, quer_reuniao: false });
     expect(d.bairro).toHaveLength(80);
+  });
+
+  it("[0109] junta só as cinco chaves de UTM, sem vazio, para o banco limpar e mapear", () => {
+    const campos = { nome: "Ana", utm_source: " meta ", utm_medium: "paid", utm_campaign: "", utm_id: "123", utm_term: 5 };
+    expect(utmDoFormulario(campos)).toEqual({ utm_source: "meta", utm_medium: "paid" });
+    expect(normalizarCampos(campos).utm).toEqual({ utm_source: "meta", utm_medium: "paid" });
+    expect(normalizarCampos({ nome: "Ana" }).utm).toEqual({});
   });
 
   it("recusa nome com link, e-mail ou número e aceita nome comum", () => {

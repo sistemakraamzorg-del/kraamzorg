@@ -50,6 +50,8 @@ export async function acaoSalvarCanal(
       ativo: lido.data.ativo === "sim",
     });
     revalidatePath("/marketing");
+    // [D-39] A mesma lista mora na aba de canais das Configurações.
+    revalidatePath("/configuracoes");
     return { sucesso: `Canal ${canal.codigo} salvo.` };
   } catch (erro) {
     return { erro: fraseErroRelacao(erro, "salvar o canal") };

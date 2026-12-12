@@ -10,6 +10,7 @@ import {
   AbasConfiguracoes,
   type AbaConfiguracoes,
 } from "@/modules/configuracoes/componentes/abas";
+import { SecaoCanais } from "@/modules/configuracoes/componentes/secao-canais";
 import { SecaoCondicoes } from "@/modules/configuracoes/componentes/secao-condicoes";
 import { SecaoMensagens } from "@/modules/configuracoes/componentes/secao-mensagens";
 import { SecaoPacotes } from "@/modules/configuracoes/componentes/secao-pacotes";
@@ -35,6 +36,8 @@ const ABAS_DIRETORIA: AbaConfiguracoes[] = [
   { chave: "colunas-vendas", rotulo: "Colunas de vendas" },
   // [v4.9] R7: conexão do número da Isadora com a UAZAPI (QR code e webhook)
   { chave: "whatsapp", rotulo: "WhatsApp da Isadora" },
+  // [D-39, item 5] links por canal (bio, anúncios) com código de origem e UTM
+  { chave: "canais", rotulo: "Canais de captação" },
 ];
 
 const ABAS_COORDENACAO: AbaConfiguracoes[] = [
@@ -121,7 +124,7 @@ export default async function PaginaConfiguracoes({
         titulo="Configurações"
         subtitulo={
           vePreco
-            ? "Parâmetros, preços, regiões, condições comerciais, mensagens, termos de alerta, a régua de contato e as colunas dos quadros de vendas."
+            ? "Parâmetros, preços, regiões, condições comerciais, mensagens, termos de alerta, a régua de contato, as colunas dos quadros de vendas e os canais de captação."
             : "Os termos que disparam alerta ou bloqueio para a equipe de saúde."
         }
       />
@@ -183,6 +186,10 @@ export default async function PaginaConfiguracoes({
         ) : aba === "colunas-vendas" && vePreco ? (
           <div className={BLOCO_TABELA}>
             <SecaoColunasPipeline />
+          </div>
+        ) : aba === "canais" && vePreco ? (
+          <div className="rounded-3 bg-superficie shadow-1 p-4 lg:p-5">
+            <SecaoCanais />
           </div>
         ) : aba === "whatsapp" && vePreco ? (
           <div className="rounded-3 bg-superficie shadow-1 p-4 lg:p-5">

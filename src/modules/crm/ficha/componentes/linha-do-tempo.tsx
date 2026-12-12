@@ -89,6 +89,7 @@ export function LinhaDoTempo({
                 {evento.titulo || rotuloTipoEvento(evento.tipo)}
               </div>
               <RespostasFormulario evento={evento} />
+              <OrigemCampanha evento={evento} />
               {evento.restrito ? (
                 <div className="text-tinta-50 text-[11px]">
                   Evento restrito, visível só para a coordenação e a diretoria.
@@ -126,6 +127,45 @@ function RespostasFormulario({ evento }: { evento: EventoTela }) {
         <div key={campo} className="contents">
           <dt className="text-tinta-50">{campo}</dt>
           <dd className="text-texto break-words">{valor as string}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const ROTULO_UTM: [chave: string, rotulo: string][] = [
+  ["utm_source", "Fonte"],
+  ["utm_medium", "Meio"],
+  ["utm_campaign", "Campanha"],
+  ["utm_content", "Anúncio"],
+  ["utm_term", "Termo"],
+];
+
+/**
+ * [0109, D-39] Canal e UTM do evento de origem: de que link e de que campanha
+ * a família chegou. Só texto, nunca HTML.
+ */
+function OrigemCampanha({ evento }: { evento: EventoTela }) {
+  if (evento.tipo !== "origem") return null;
+  const dados = (evento.dados ?? null) as { canal?: unknown; utm?: unknown } | null;
+  const utm =
+    dados?.utm && typeof dados.utm === "object" && !Array.isArray(dados.utm)
+      ? (dados.utm as Record<string, unknown>)
+      : {};
+  const linhas = ROTULO_UTM.filter(([chave]) => typeof utm[chave] === "string");
+  if (typeof dados?.canal !== "string" && linhas.length === 0) return null;
+  return (
+    <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11.5px]">
+      {typeof dados?.canal === "string" ? (
+        <>
+          <dt className="text-tinta-50">Canal</dt>
+          <dd className="text-texto font-mono break-words">{dados.canal}</dd>
+        </>
+      ) : null}
+      {linhas.map(([chave, rotulo]) => (
+        <div key={chave} className="contents">
+          <dt className="text-tinta-50">{rotulo}</dt>
+          <dd className="text-texto break-words">{utm[chave] as string}</dd>
         </div>
       ))}
     </dl>
