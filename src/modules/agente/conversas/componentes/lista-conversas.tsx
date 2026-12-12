@@ -224,9 +224,11 @@ export function ListaConversas({
         </div>
       </div>
 
+      {/* relative: o texto sr-only (absolute) do prazo fica preso aqui; sem
+          ele escapa da rolagem e estica a página (tela branca de 12/12). */}
       <div
         data-tour="/conversas:lista"
-        className="bg-superficie rounded-3 flex flex-col p-1.5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:rounded-none lg:bg-transparent lg:px-2 lg:pt-0 lg:pb-2"
+        className="bg-superficie rounded-3 relative flex flex-col p-1.5 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:rounded-none lg:bg-transparent lg:px-2 lg:pt-0 lg:pb-2"
       >
         {fixadas.length > 0 ? (
           <ul

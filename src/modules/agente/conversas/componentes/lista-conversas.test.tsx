@@ -295,6 +295,32 @@ describe("ListaConversas com as transferências juntas (pedido do dono em 30/09)
     expect(linha).toHaveTextContent("vence em 3 h");
   });
 
+  it("o texto do prazo para o leitor de tela não escapa da rolagem da lista (tela branca de 12/12)", () => {
+    // `sr-only` é position: absolute. Sem ancestral posicionado dentro da área
+    // que rola, ele sai do recorte e estica a página inteira: com muitas
+    // conversas vencidas, a página rolava para um vazio creme.
+    const { container } = render(
+      <ListaConversas
+        conversas={COM_FILA}
+        fila={[
+          transferencia({
+            id: "t-vencida",
+            conversaId: "c3",
+            slaVenceEm: new Date(Date.now() - 60 * 60 * 1000).toISOString(),
+          }),
+        ]}
+      />,
+    );
+    const rolagem = container.querySelector('[data-tour="/conversas:lista"]');
+    const ocultos = rolagem?.querySelectorAll(".sr-only") ?? [];
+    expect(ocultos.length).toBeGreaterThan(0);
+    for (const oculto of ocultos) {
+      let e = oculto.parentElement;
+      while (e && e !== rolagem && !e.classList.contains("relative")) e = e.parentElement;
+      expect(e?.classList.contains("relative")).toBe(true);
+    }
+  });
+
   it("prioridade máxima esperando alguém fica no topo em qualquer filtro (fluxos.md, fluxo E)", async () => {
     const usuario = userEvent.setup();
     render(<ListaConversas conversas={COM_FILA} fila={FILA} />);
