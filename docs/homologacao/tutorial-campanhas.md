@@ -86,7 +86,7 @@ O mapa pode mudar na tela de Configurações, aba Parâmetros, sem mexer no cód
 ## 6. Onde ver a origem no CRM
 
 - **Vendas**: o cartão do lead mostra a origem.
-- **Ficha da família, linha do tempo**: o evento **Origem do lead** mostra o canal e as etiquetas da campanha (fonte, meio, campanha, anúncio e termo). O formulário do site aparece também no evento **Formulário do site**, com todas as respostas.
+- **Ficha da família, linha do tempo**: o evento **Origem registrada pelo link do canal** (ou **pelo formulário do site**) mostra o canal e as etiquetas da campanha (fonte, meio, campanha, anúncio e termo). O formulário do site aparece também no evento **Formulário do site**, com todas as respostas.
 - **Marketing**: o relatório soma leads, qualificados e contratos por origem e por canal.
 
 ## 7. Quando a família muda o texto

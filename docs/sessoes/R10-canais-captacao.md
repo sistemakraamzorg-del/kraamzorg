@@ -5,7 +5,7 @@
 - **Configurações, aba Canais de captação** (`/configuracoes?aba=canais`, diretoria). Mostra a mesma lista da aba Canais e custos do Marketing: criar canal (código, nome, origem), editar nome e origem, desativar e reativar. Em cada canal, prontos para copiar: a página `/c/<código>`, a página com o modelo de UTM, o texto pronto da mensagem com o código e o link `wa.me`. O endereço do app vem do cabeçalho do pedido (`enderecoDoApp`), nada fixo.
 - **Como usar** dentro da tela (bloco recolhível, nas duas telas) e o tutorial longo em `docs/homologacao/tutorial-campanhas.md`.
 - **Formulário do site com UTM** (migration `0109_canais_captacao_tela.sql`): `site_lead_receber` aceita `utm` (a rota junta `utm_source`, `utm_medium`, `utm_campaign`, `utm_content` e `utm_term`), limpa por `privado.captacao_utm`, grava na família nova e em `conversa_origem`, e tira a origem do mapa `parametro.site_lead.utm_origem` (`privado.captacao_origem_por_utm`). Ordem: UTM mapeado, "como conheceu", `site`.
-- **UTM no CRM**: o evento "Origem do lead" da linha do tempo leva o canal e os UTM (página de captação e formulário do site), e a ficha mostra os dois.
+- **UTM no CRM**: o evento de origem da linha do tempo ("Origem registrada pelo link do canal" ou "pelo formulário do site") leva o canal e os UTM (página de captação e formulário do site), e a ficha mostra os dois.
 - Contrato do webhook atualizado em `docs/sessoes/R9-webhook-site.md`.
 
 ## Decisões

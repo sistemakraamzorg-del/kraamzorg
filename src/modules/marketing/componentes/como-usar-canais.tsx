@@ -64,8 +64,8 @@ export function ComoUsarCanais({ prefixo }: { prefixo: string | null }) {
           <h3 className="text-texto font-semibold">5. Onde ver no CRM</h3>
           <p>
             A origem aparece no cartão do lead em Vendas. Na ficha da família,
-            na linha do tempo, o evento Origem do lead mostra o canal e as
-            etiquetas da campanha.
+            na linha do tempo, o evento &quot;Origem registrada&quot; mostra o
+            canal e as etiquetas da campanha.
           </p>
         </section>
         <section className="flex flex-col gap-1">

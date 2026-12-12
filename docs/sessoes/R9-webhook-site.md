@@ -39,7 +39,7 @@ A chave fica no HTML do formulário, então funciona como identificador. A prote
 | `cidade`, `bairro` | não | texto |
 | `dpp` | não | `AAAA-MM-DD` ou `DD/MM/AAAA` |
 | `origem` | não | `instagram_organico`, `meta_ads`, `google`, `indicacao_obstetra`, `indicacao_pediatra`, `indicacao_cliente`, `indicacao_amigo`, `presente`, `evento` ou `outro`. Sem valor, fica `site`. |
-| `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term` | não | [0109, D-39] os UTM da página onde o formulário está (leia do endereço e mande em campos escondidos). Letras sem acento, números, espaço, `_`, `-` e pontuação simples, até o tamanho de `parametro.captacao.utm_tamanho_max`; valor fora disso é descartado. Vão para a família (só lead novo) e para o evento "Origem do lead". |
+| `utm_source`, `utm_medium`, `utm_campaign`, `utm_content`, `utm_term` | não | [0109, D-39] os UTM da página onde o formulário está (leia do endereço e mande em campos escondidos). Letras sem acento, números, espaço, `_`, `-` e pontuação simples, até o tamanho de `parametro.captacao.utm_tamanho_max`; valor fora disso é descartado. Vão para a família (só lead novo) e para o evento "Origem registrada pelo formulário do site". |
 | `quer_reuniao`, `aceita_conteudo` | não | `true` ou `"on"` |
 | `formulario` | não | nome do formulário (ex.: `contato`, `ebook-amamentacao`). Sem ele, vale o domínio de onde veio. |
 | qualquer outro campo | não | guardado como veio, até 40 campos e 500 caracteres cada |
