@@ -693,6 +693,37 @@ describe('fluxo 3 · validarResposta (11.11 itens 3 a 8 e 5a)', () => {
 });
 
 describe('fluxo 3 · prepararEnvio (função pura)', () => {
+  test('com mais partes que o limite, a lista de tópicos fica sozinha e o convite sai em mensagem própria', () => {
+    const texto = [
+      'Que bom ter esse apoio. Muitas famílias combinam as duas.',
+      'Nas visitas, a enfermeira orienta quem está por perto.',
+      'Te enviei a nossa apresentação. Os planos estão na página 7:',
+      'Essencial: 6 dias, R$ 4.200 ou 4x de R$ 1.050\nImersão: 6 dias, R$ 7.800 ou 4x de R$ 1.950\nContinuado: 12 dias, R$ 8.100 ou 4x de R$ 2.025',
+      'Se quiser, a Edilaine explica tudo numa reunião online. Quer que eu veja os horários dela?',
+    ].join('\n\n');
+    const r = prepararEnvio({ texto, pdf: { url: 'https://exemplo.invalid/a.pdf', nome_arquivo: 'a.pdf' }, agora: '2026-12-12T12:00:00Z', tamanhoAlvo: 220, maxBlocos: 4 });
+    assert.deepEqual(
+      r.envios.map((e) => (e.tipo === 'documento' ? 'PDF' : e.texto.split('\n')[0])),
+      [
+        'Que bom ter esse apoio. Muitas famílias combinam as duas.',
+        'Nas visitas, a enfermeira orienta quem está por perto.',
+        'PDF',
+        '• Essencial: 6 dias, R$ 4.200 ou 4x de R$ 1.050',
+        'Se quiser, a Edilaine explica tudo numa reunião online. Quer que eu veja os horários dela?',
+      ],
+    );
+    assert.ok(r.envios[1].texto.endsWith('\n\nTe enviei a nossa apresentação. Os planos estão na página 7:'));
+  });
+
+  test('excedente do mesmo parágrafo segue na mesma linha; de parágrafos diferentes, com linha em branco', () => {
+    const frase = (n) => `Frase ${n} ${'com bastante texto para ocupar o tamanho de uma mensagem inteira '.repeat(3).trim()}.`;
+    const umParagrafo = [1, 2, 3, 4, 5, 6].map(frase).join(' ');
+    const r = prepararEnvio({ texto: umParagrafo, agora: '2026-12-12T12:00:00Z', tamanhoAlvo: 220, maxBlocos: 4 });
+    const ultimo = r.envios.filter((e) => e.tipo === 'texto').at(-1).texto;
+    assert.ok(!ultimo.includes('\n'), 'frases do mesmo parágrafo não ganham linha em branco');
+    assert.ok(ultimo.startsWith('Frase 4') && ultimo.includes(' Frase 6'));
+  });
+
   test('lista de tópicos longa não se parte em várias mensagens, e o excedente não gruda no tópico', () => {
     const texto = [
       'Funciona em poucos passos, Camila:\nReunião: a Edilaine explica os planos e o dia a dia em torno de 20 minutos, sem compromisso.\nReserva: é feita pela sua DPP, antes do nascimento, e a equipe confirma a disponibilidade a partir dela\nVagas: a Kraamzorg atende poucas famílias por semana em cada região\nContratação: quem cuida do pagamento e do contrato é o Leonardo',

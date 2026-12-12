@@ -7,7 +7,8 @@
 // - `[SILENCIO]` em qualquer posição do texto encerra: nada sai (v4.2).
 // - No máximo três blocos de cerca de 280 caracteres, sem quebrar frase. Cada
 //   parágrafo do modelo (separado por linha em branco) vira bloco; parágrafo
-//   longo é dividido por frase; o excedente entra no último bloco.
+//   longo é dividido por frase (a lista de tópicos fica inteira); o excedente
+//   junta vizinhos a partir do fim, sem juntar nada à lista de tópicos.
 // - A apresentação sai antes do primeiro bloco com valor em reais, "R$" ou
 //   "4.200 reais" / "4x de 1.050" (item 3; o mesmo detector do validador), salvo se o
 //   mesmo arquivo saiu dentro de `pdf_reenvio_janela_horas` (zero por padrão,
@@ -31,12 +32,15 @@ const MAX_BLOCOS = 3;
 export function montarBlocos(texto, { tamanhoAlvo = TAMANHO_ALVO, maxBlocos = MAX_BLOCOS } = {}) {
   const pedacos = [];
   let marcaPendente = false;
+  // Pedaços do mesmo parágrafo têm o mesmo grupo: no excedente seguem na mesma linha.
+  let grupo = 0;
   for (const paragrafo of String(texto ?? '').split(/\n[ \t]*\n/)) {
     const linhas = [];
     for (const linha of paragrafo.split('\n')) {
       if (MARCA_APRESENTACAO_LINHA.test(linha)) {
         if (linhas.length > 0) {
-          pedacos.push({ texto: linhas.join('\n').trim(), apresentacaoAntes: marcaPendente });
+          pedacos.push({ texto: linhas.join('\n').trim(), apresentacaoAntes: marcaPendente, grupo });
+          grupo += 1;
           linhas.length = 0;
           marcaPendente = false;
         }
@@ -53,23 +57,38 @@ export function montarBlocos(texto, { tamanhoAlvo = TAMANHO_ALVO, maxBlocos = MA
       ? [conteudo]
       : dividirEmBlocos(conteudo, { tamanhoAlvo, maxBlocos: Number.MAX_SAFE_INTEGER });
     partes.forEach((parte, indice) => {
-      pedacos.push({ texto: parte, apresentacaoAntes: indice === 0 && marcaPendente });
+      pedacos.push({ texto: parte, apresentacaoAntes: indice === 0 && marcaPendente, grupo });
     });
+    grupo += 1;
     marcaPendente = false;
   }
 
-  let blocos = pedacos;
-  if (pedacos.length > maxBlocos) {
-    const inicio = pedacos.slice(0, maxBlocos - 1);
-    const resto = pedacos.slice(maxBlocos - 1);
-    inicio.push({
-      // Parágrafo à parte, nunca grudado no fim do anterior (um tópico, por exemplo).
-      texto: resto.map((pedaco) => pedaco.texto).join('\n\n'),
-      apresentacaoAntes: resto.some((pedaco) => pedaco.apresentacaoAntes),
+  // Acima de maxBlocos, junta vizinhos: o par mais à direita em que nenhum é lista
+  // de tópicos, para a lista ficar sozinha na bolha e o que vem depois dela (o
+  // convite, por exemplo) sair à parte. Sem par assim, junta os dois últimos. Frase
+  // do mesmo parágrafo continua na linha; parágrafo diferente vem depois de uma
+  // linha em branco, nunca grudado no anterior.
+  const blocos = pedacos.map((pedaco) => ({ ...pedaco, grupoInicio: pedaco.grupo, grupoFim: pedaco.grupo }));
+  while (blocos.length > maxBlocos) {
+    let i = blocos.length - 2;
+    for (let j = blocos.length - 2; j >= 0; j -= 1) {
+      if (!ehListaDeTopicos(blocos[j].texto) && !ehListaDeTopicos(blocos[j + 1].texto)) {
+        i = j;
+        break;
+      }
+    }
+    const [a, b] = [blocos[i], blocos[i + 1]];
+    blocos.splice(i, 2, {
+      texto: `${a.texto}${a.grupoFim === b.grupoInicio ? ' ' : '\n\n'}${b.texto}`,
+      apresentacaoAntes: a.apresentacaoAntes || b.apresentacaoAntes,
+      grupoInicio: a.grupoInicio,
+      grupoFim: b.grupoFim,
     });
-    blocos = inicio;
   }
-  return { blocos, apresentacaoNoFim: marcaPendente };
+  return {
+    blocos: blocos.map(({ texto: t, apresentacaoAntes }) => ({ texto: t, apresentacaoAntes })),
+    apresentacaoNoFim: marcaPendente,
+  };
 }
 
 // Tópicos (prompt 1.4): o modelo escreve "Nome: essencial", um por linha, sem
