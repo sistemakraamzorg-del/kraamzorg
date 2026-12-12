@@ -41,7 +41,24 @@ export function normalizarCampos(campos: Record<string, unknown>) {
     origem: textoOuNulo(primeiro(campos, "origem", "como_conheceu"), 40),
     quer_reuniao: booleano(primeiro(campos, "quer_reuniao", "reuniao")),
     aceita_conteudo: booleano(primeiro(campos, "aceita_conteudo", "conteudos")),
+    utm: utmDoFormulario(campos),
   };
+}
+
+const CHAVES_UTM = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"] as const;
+
+/**
+ * [0109, D-39] UTM que o site manda junto com o formulário. Aqui só junta as
+ * cinco chaves; quem limpa (caracteres e tamanho) e tira a origem é o banco
+ * (privado.captacao_utm e parametro.site_lead.utm_origem).
+ */
+export function utmDoFormulario(campos: Record<string, unknown>): Record<string, string> {
+  const saida: Record<string, string> = {};
+  for (const chave of CHAVES_UTM) {
+    const valor = textoOuNulo(campos[chave], 200);
+    if (valor) saida[chave] = valor;
+  }
+  return saida;
 }
 
 /**

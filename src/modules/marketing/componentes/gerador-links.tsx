@@ -13,7 +13,14 @@ import { BotaoCopiar } from "@/modules/relacao/botao-copiar";
 import { estadoInicialRelacao } from "@/modules/relacao/frases";
 import { ORIGENS_DE_CANAL, ROTULO_ORIGEM } from "@/modules/relacao/rotulos";
 import { acaoSalvarCanal } from "../acoes";
-import { codigoDeOrigem, linkDaPagina, linkWhatsAppDoCanal } from "../links";
+import {
+  codigoDeOrigem,
+  linkDaPagina,
+  linkDaPaginaComUtm,
+  linkWhatsAppDoCanal,
+  textoDoCanal,
+} from "../links";
+import { ComoUsarCanais } from "./como-usar-canais";
 
 function CartaoCanal({
   canais,
@@ -29,7 +36,9 @@ function CartaoCanal({
     estadoInicialRelacao,
   );
   const pagina = linkDaPagina(enderecoBase, canal.codigo);
+  const paginaComUtm = linkDaPaginaComUtm(enderecoBase, canal.codigo);
   const whatsapp = linkWhatsAppDoCanal(canais, canal);
+  const texto = textoDoCanal(canais, canal);
   return (
     <li
       className="rounded-3 border-linha bg-superficie flex flex-col gap-4 border p-5"
@@ -69,6 +78,32 @@ function CartaoCanal({
         </div>
         <div className="rounded-2 bg-areia-clara flex flex-col gap-1 p-3">
           <span className="text-apoio text-texto font-semibold">
+            Página com o modelo de UTM (troque as palavras em maiúsculas)
+          </span>
+          <code className="text-apoio text-texto break-all">
+            {paginaComUtm}
+          </code>
+          <BotaoCopiar
+            texto={paginaComUtm}
+            rotulo="Copiar modelo"
+            rotuloAcessivel={`Copiar a página do canal ${canal.nome} com o modelo de UTM`}
+          />
+        </div>
+        {texto ? (
+          <div className="rounded-2 bg-areia-clara flex flex-col gap-1 p-3">
+            <span className="text-apoio text-texto font-semibold">
+              Texto pronto da mensagem (para o anúncio que abre o WhatsApp)
+            </span>
+            <p className="text-apoio text-texto break-words">{texto}</p>
+            <BotaoCopiar
+              texto={texto}
+              rotulo="Copiar texto"
+              rotuloAcessivel={`Copiar o texto pronto da mensagem do canal ${canal.nome}`}
+            />
+          </div>
+        ) : null}
+        <div className="rounded-2 bg-areia-clara flex flex-col gap-1 p-3">
+          <span className="text-apoio text-texto font-semibold">
             Link direto do WhatsApp (código no texto)
           </span>
           {whatsapp ? (
@@ -91,6 +126,8 @@ function CartaoCanal({
         </div>
       </div>
 
+      <EditarCanal canal={canal} />
+
       <form onSubmit={acao} className="flex flex-wrap items-center gap-3">
         <input type="hidden" name="id" value={canal.id} />
         <input type="hidden" name="codigo" value={canal.codigo} />
@@ -111,6 +148,60 @@ function CartaoCanal({
         </span>
       </form>
     </li>
+  );
+}
+
+/** Troca o nome e a origem do canal. O código não muda depois de usado. */
+function EditarCanal({ canal }: { canal: CanalCaptacao }) {
+  const [estado, acao, salvando] = useFormularioSemReset(
+    acaoSalvarCanal,
+    estadoInicialRelacao,
+  );
+  return (
+    <details className="rounded-2 border-linha border">
+      <summary className="min-h-toque text-corpo text-texto flex cursor-pointer items-center px-4 py-2 font-medium">
+        Editar nome e origem
+      </summary>
+      <form onSubmit={acao} className="flex flex-col gap-4 px-4 pt-1 pb-4">
+        <input type="hidden" name="id" value={canal.id} />
+        <input type="hidden" name="codigo" value={canal.codigo} />
+        <input
+          type="hidden"
+          name="ativo"
+          value={canal.ativo ? "sim" : "nao"}
+        />
+        <CampoTexto
+          rotulo="Nome do canal"
+          name="nome"
+          required
+          maxLength={80}
+          defaultValue={canal.nome}
+        />
+        <CampoSelecao
+          rotulo="Origem que o canal grava na família"
+          name="origem"
+          defaultValue={canal.origem}
+          opcoes={ORIGENS_DE_CANAL.map((o) => ({
+            valor: o,
+            rotulo: ROTULO_ORIGEM[o],
+          }))}
+        />
+        <div className="flex flex-wrap items-center gap-3">
+          <Botao
+            type="submit"
+            variante="secundario"
+            tamanho="compacto"
+            carregando={salvando}
+            rotuloCarregando="Salvando"
+          >
+            Salvar alterações
+          </Botao>
+          <span role="status" className="text-apoio text-texto-2">
+            {estado.erro ?? estado.sucesso ?? ""}
+          </span>
+        </div>
+      </form>
+    </details>
   );
 }
 
@@ -188,6 +279,7 @@ export function GeradorLinks({
 }) {
   return (
     <div className="flex flex-col gap-6">
+      <ComoUsarCanais prefixo={canais.prefixo} />
       {canais.canais.length === 0 ? (
         <p className="text-corpo text-texto-2 max-w-[60ch]">
           Ainda não há canais. Crie o primeiro abaixo: cada canal ganha um
