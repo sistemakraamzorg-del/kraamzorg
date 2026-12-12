@@ -1,86 +1,51 @@
 # Kraamzorg OS: o que falta para usar no atendimento desta semana
 
-Atualizado em 12/12/2026. Cada item diz de quem depende.
+Atualizado em 12/12/2026, à tarde. Cada item diz de quem depende.
 
-## 1. Respostas aos pontos da Camila
+## 1. O que foi feito hoje (pronto, ainda não publicado)
 
-### 1.1 A Isadora mover os leads no funil lendo a conversa
+Tudo abaixo está programado e testado. Vai ao ar junto, depois que as atualizações do banco (0106 a 0110) rodarem na homologação.
 
-Parte disso já acontece. A Isadora move sozinha as etapas do começo do funil: em conversa, qualificado, reunião agendada, nutrição e sem interesse. Ela faz isso pelo que entende da conversa e pela agenda da Edilaine.
+- **Isadora move o lead no funil lendo a conversa.** Ela lê toda conversa, inclusive as que a equipe atende, e move a etapa pelo ponto em que a conversa está. Ler não é responder: quando a conversa está com a equipe, ela continua calada. Move só etapas que não dependem de fato no sistema: em conversa, qualificado, reunião agendada, reunião realizada, nutrição, não qualificado, perdido e em negociação. Contrato, assinatura e pagamento continuam mudando pelos fatos (Autentique e InfinitePay). Nunca volta uma etapa que a equipe moveu. Cada movimento aparece na linha do tempo da família, com o motivo.
+- **Leitura dos leads que já entraram.** A mesma leitura roda uma vez nos leads antigos. Primeiro sai uma lista de prévia, sem mover nada, para a equipe conferir. Depois aplica.
+- **Canais de campanha.** Nova aba "Canais de captação" em Configurações, com os links prontos para copiar (página do canal, modelo de UTM, mensagem pronta e link do WhatsApp) e o tutorial "Como usar". Versão longa do tutorial: `docs/homologacao/tutorial-campanhas.md`.
+- **UTM no formulário do site.** O formulário passa a aceitar UTM. Meta, Facebook ou Instagram pagos viram "Meta Ads"; Google vira "Google". A ficha do lead mostra canal, campanha e anúncio.
+- **Foto como contexto.** A Isadora vê a foto só para entender a conversa. Nunca avalia exame, laudo, ultrassom ou sinal de saúde; conteúdo clínico vai à equipe. Da imagem só aproveita semanas e data prevista do parto.
+- **Alertas da Edilaine ligados.** Sofrimento emocional recebe o texto 7.5, com o CVV 188. Família em estado sensível recebe o texto 7.4. Perda contada como história de outra pessoa não gera alerta (regra 7.2).
+- **Forma de pagamento antes do contrato.** O contrato só é gerado depois de escolher a forma, porque ela muda o valor. O link de pagamento sai na mesma forma.
+- **Parabéns pelo nascimento com o card da enfermeira** saindo sozinhos, sempre barrados por freio, estado sensível e "não contatar".
 
-Da reunião em diante, quem conduz é o Leonardo, e isso foi decidido de propósito: depois da reunião a Isadora não fala mais com a família. As etapas seguintes mudam sozinhas com fatos do sistema, não com leitura de conversa: proposta enviada, contrato gerado, assinado no Autentique e pagamento confirmado na InfinitePay. Por isso, os leads em negociação que foram atendidos fora do sistema, direto no WhatsApp, ficaram parados.
+Já estavam no ar desde 11/12: as correções da trava da Isadora e o refresh ao devolver a conversa.
 
-Proposta: a Isadora passa a sugerir a etapa nas conversas que estão com o Leonardo, e ele confirma com um toque. Mover sozinha depois da reunião muda uma regra travada do projeto e precisa do OK do Leonardo.
-
-### 1.2 Rodar uma leitura nos leads que já entraram
-
-Dá para fazer. É uma rodada única: a Isadora lê o histórico de cada conversa e propõe a etapa, a origem e se é lead, cliente, candidata ou fornecedor. Ninguém recebe mensagem. A equipe revisa a lista e aprova em lote.
-
-Antes de rodar, preciso de duas coisas:
-- o OK do Leonardo para a regra acima;
-- o OK do custo, porque cada conversa lida é uma chamada à IA. Passo a estimativa com o número de conversas.
-
-### 1.3 Origem do lead: Meta Ads aparece como site
-
-O sistema já tem a origem "Meta Ads", e já tem um jeito de marcar a origem de cada campanha. Hoje ele não está sendo usado, e por isso tudo cai em "site" ou fica sem origem.
-
-Como funciona: cada campanha ganha um link próprio do sistema, no formato `kraamzorg-five.vercel.app/c/CODIGO`. O anúncio aponta para esse link, que abre o WhatsApp com uma mensagem pronta e um código. Quando a família manda essa primeira mensagem, o sistema grava a origem e os UTM da campanha.
-
-O que falta:
-- **Agência:** usar esses links nos anúncios de clique para o WhatsApp, um por campanha, com os UTM.
-- **Agência:** no formulário do site, mandar junto o `utm_source`, o `utm_medium` e o `utm_campaign` da visita. Hoje o formulário não manda, e por isso todo lead dele vira "site".
-- **Leonardo:** aprovar os textos da página do link, que estão em rascunho.
-- **Nós:** cadastrar os canais (Meta Ads, Instagram, Google) e mandar os links prontos para a agência. Também vamos ler o UTM do formulário quando ele chegar.
-
-Anúncio que abre o WhatsApp direto, sem passar pelo link, não traz o código. Para esses, o WhatsApp manda um aviso de anúncio na mensagem. Ler esse aviso é trabalho nosso e depende de uma conversa real vinda de anúncio para testar.
-
-### 1.4 Coluna EQUIPE
-
-O sistema já separa quem não é lead: candidata, médico parceiro, fornecedor, consultório e outro. Hoje esses contatos saem do funil e ficam numa lista à parte. O que falta é mostrar essa lista como uma coluna "Equipe e parceiros" ao lado da entrada de leads. É trabalho nosso e não muda nenhuma regra.
-
-### 1.5 Chat da Isadora igual ao WhatsApp
-
-Hoje a caixa de resposta da equipe no sistema manda só texto.
-
-- **Emoji:** o texto já aceita emoji pelo teclado do celular e pelo atalho do computador. Falta um botão de emoji na caixa.
-- **Foto e arquivo:** o envio de arquivo já existe por trás, porque a Isadora manda o PDF da apresentação. Falta o botão na tela e guardar o arquivo com segurança. Foto da família é dado de saúde, então o arquivo fica privado e com acesso registrado.
-- **Gravar áudio:** falta tudo, da gravação no navegador ao envio.
-
-Os três são trabalho nosso. Sugiro esta ordem: emoji e foto/arquivo nesta semana, áudio na seguinte.
-
-## 2. O que já está no ar
-
-- As correções da trava da Isadora: a segunda chance antes de ela silenciar e o botão "Devolver à Isadora" fechando a transferência de "IA fora do ar".
-- O refresh: ao devolver a conversa, a Isadora responde na hora a última mensagem da família, sem cumprimentar de novo.
-
-## 3. O que falta, por quem
+## 2. O que falta, por quem
 
 ### Kraamzorg (Leonardo e Edilaine)
 
-1. Subir o PDF novo da apresentação no Storage e rodar a atualização do banco da v5. Sem isso, a v5 da Isadora não vai ao ar: Curitiba, 20 semanas, "plano", 4x, os novos textos de objeção e de alerta. As instruções já estão com o Gabriel.
-2. Aprovar os textos em rascunho em Configurações. Mensagens: parabéns pelo nascimento, régua das 28 a 34 semanas, retorno das 20 semanas e as duas de pagamento confirmado. Base de conhecimento: como funciona a reserva, atendem a minha região, quem atende e amamentação. Enquanto os parabéns estiverem em rascunho, eles não saem sozinhos.
-3. Conferir três itens da base que entraram aprovados com instruções nossas junto do texto do documento: candidatas, vagas limitadas e laserterapia.
-4. Edilaine: ligar os alertas de estado sensível e de sofrimento emocional, cujos textos já estão aprovados.
-5. Edilaine: confirmar se a perda contada como história de outra pessoa deixa de gerar alerta, como pede a regra 7.2. Hoje está assim, com alerta na dúvida.
-6. Curitiba: cadastrar as enfermeiras da região, confirmar o limite de 3 famílias por semana e dizer se Curitiba é sede ou só área atendida.
-7. Marcar os selos dos planos em Configurações: "Mais escolhido" no Continuado e "Recomendado" no Gemelar Continuado, como no PDF.
-8. Leonardo: decidir a sugestão de etapa (1.1) e a leitura dos leads antigos (1.2).
-9. Jurídico: ler exames, ultrassom e cartão do pré-natal por foto (item 1.1 da v5) fica fora até o OK do jurídico.
+1. Aprovar os textos da lista `docs/aprovacao/textos-para-aprovar-12-12.md`. Enquanto o parabéns pelo nascimento estiver em rascunho, ele fica com a coordenação e não sai sozinho. A leitura de etapa entra desligada e liga depois do OK no prompt dela.
+2. Curitiba: cadastrar as enfermeiras da região, confirmar o limite de 3 famílias por semana e dizer se Curitiba é sede ou só área atendida.
+3. Marcar os selos dos planos em Configurações: "Mais escolhido" no Continuado e "Recomendado" no Gemelar Continuado.
+4. Decidir se o comercial também mexe nos canais de campanha. Hoje é só a diretoria e o marketing.
 
 ### Agência
 
-1. Usar os links de campanha do sistema nos anúncios de WhatsApp.
-2. Mandar os UTM no formulário do site.
-3. Mandar o print ou o texto de uma conversa vinda de anúncio, para testarmos a leitura do aviso de anúncio.
+1. Usar a mensagem pronta com o código (ou o link do canal) nos anúncios de clique para o WhatsApp, e os UTM no campo "Parâmetros de URL" do Meta Ads, como no tutorial.
+2. Mandar os UTM junto no formulário do site.
+3. Mandar uma conversa real vinda de anúncio que abre o WhatsApp direto. Com ela, o sistema passa a marcar "Meta Ads" também quando a família apaga o código.
+4. Nomear campanhas e anúncios sem acento nem símbolo. Com acento, o UTM é descartado.
 
 ### Nós (Gabriel e desenvolvimento)
 
-1. Publicar a v5 assim que o PDF e o banco estiverem prontos, e conferir que o link do PDF abre.
-2. Terminar a escolha da forma de pagamento antes do contrato e os parabéns com o card da enfermeira saindo sozinhos. O trabalho está quase pronto e falta testar.
-3. Reconhecer a resposta automática do WhatsApp Business, que pausou a Isadora nas conversas de 06/12 e 07/12. Depende do resultado de uma consulta que o Gabriel roda no banco.
-4. Rodar os testes de conversa T1 a T13 da v5, que usam a IA de verdade, depois do OK do custo.
-5. Cadastrar os canais de campanha e mandar os links para a agência.
-6. Ler o UTM do formulário do site e o aviso de anúncio do WhatsApp.
-7. Coluna "Equipe e parceiros" no funil.
-8. Caixa do chat: emoji e foto/arquivo nesta semana, áudio na seguinte.
-9. Sugestão de etapa e leitura dos leads antigos, depois do OK do Leonardo.
+1. Subir o PDF novo da apresentação no Storage e rodar as atualizações do banco 0105 a 0110 na homologação.
+2. Publicar e conferir no ar: link do PDF, aba de canais, formulário do site com UTM.
+3. Rodar a lista de prévia da leitura dos leads antigos e mandar à equipe.
+4. Reconhecer a resposta automática do WhatsApp Business, que pausou a Isadora em 06/12 e 07/12. Depende de uma consulta no banco.
+5. Rodar os testes de conversa T1 a T13 da v5 com a IA de verdade, depois do OK do custo.
+6. Coluna "Equipe e parceiros" no funil.
+7. Caixa do chat da equipe: emoji e foto/arquivo, depois gravar áudio.
+
+## 3. Pontos para saber
+
+- A foto comum da família (barriga, quarto do bebê) deixa de avisar a equipe. Só chega à equipe quando a Isadora encaminha.
+- Conversas que a equipe atende desde o início e que ainda não viraram família no CRM não são lidas pela leitura de etapa. Criar a família sozinha arriscaria transformar fornecedor ou candidata em lead.
+- Algumas etapas não têm volta direta no funil (qualificado, reunião realizada, em negociação). Se a Isadora errar, a equipe corrige movendo para a frente ou pede ajuste.
+- Ler exames por foto para avaliar continua fora: a Isadora só usa a foto como contexto.
