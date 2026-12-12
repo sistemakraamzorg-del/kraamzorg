@@ -265,7 +265,12 @@ export function criarWhatsappFalso(
   // falharApos: quantos envios saem antes de a UAZAPI começar a falhar
   const falha = () => opcoes.falhar === true || (opcoes.falharApos !== undefined && enviados.length > opcoes.falharApos);
   const enviados: { tipo: "texto" | "documento"; numero: string; texto?: string; url?: string; nome?: string; digitandoMs?: number }[] = [];
+  // quantos envios já tinham saído a cada pedido de voltar a offline
+  const offline: number[] = [];
   const whatsapp = {
+    async ficarOffline() {
+      offline.push(enviados.length);
+    },
     async texto(numero: string, texto: string, op?: { digitandoMs?: number }) {
       eventos.push("whatsapp:texto");
       enviados.push({ tipo: "texto", numero, texto, digitandoMs: op?.digitandoMs });
@@ -285,7 +290,7 @@ export function criarWhatsappFalso(
       return opcoes.midia ?? null;
     },
   };
-  return { whatsapp, enviados };
+  return { whatsapp, enviados, offline };
 }
 
 export interface RoteiroDaIa {
@@ -363,7 +368,7 @@ const PROMPTS: Record<string, string> = {
 export function criarCenario(opcoes: OpcoesDoCenario = {}) {
   const eventos = criarEventos();
   const { banco, chamadas } = criarBancoFalso(eventos, opcoes.banco, opcoes.bancoFuncoes);
-  const { whatsapp, enviados } = criarWhatsappFalso(eventos, opcoes.whatsapp);
+  const { whatsapp, enviados, offline } = criarWhatsappFalso(eventos, opcoes.whatsapp);
   const { ia, pedidos, conversas } = criarIaFalsa(eventos, opcoes.ia);
   const esperas: number[] = [];
   const logs: { evento: string; dados?: Record<string, unknown> }[] = [];
@@ -382,7 +387,7 @@ export function criarCenario(opcoes: OpcoesDoCenario = {}) {
     },
     prompt: (arquivo) => PROMPTS[arquivo] ?? "",
   };
-  return { dep, eventos, chamadas, enviados, pedidos, conversas, esperas, logs };
+  return { dep, eventos, chamadas, enviados, offline, pedidos, conversas, esperas, logs };
 }
 
 export function indice(eventos: string[], evento: string, desde = 0): number {

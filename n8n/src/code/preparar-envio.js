@@ -240,16 +240,23 @@ export function prepararEnvio({
     nome_arquivo: typeof pdf.nome_arquivo === 'string' ? pdf.nome_arquivo.trim() : '',
     espera_segundos: intervaloSegundos,
   };
+  // [12/12] A frase que termina em dois-pontos e as partes da lista são uma unidade:
+  // `continua` diz ao envio que não pare ali quando a família escreve no meio (o envio
+  // parou antes dos valores e a volta seguinte comentou a própria mensagem cortada).
+  const abre = (bloco) => !!bloco && /:\s*$/.test(bloco.texto);
   blocos.forEach((bloco, indice) => {
-    if (apresentacao && apresentacao.indice === indice) envios.push({ ...documento });
+    const anterior = blocos[indice - 1];
+    const continua = abre(anterior) || (bloco.lista && anterior?.lista === true);
+    if (apresentacao && apresentacao.indice === indice) envios.push({ ...documento, continua });
     envios.push({
       tipo: 'texto',
       texto: formatarTopicos(bloco.texto, { lista: bloco.lista }),
       delay_ms: tempoDeDigitacao(bloco.texto, { minimoMs: digitacao.minimoMs, maximoMs: digitacao.maximoMs, tamanhoAlvo }),
       espera_segundos: intervaloSegundos,
+      continua,
     });
   });
-  if (apresentacao && apresentacao.indice >= blocos.length) envios.push({ ...documento });
+  if (apresentacao && apresentacao.indice >= blocos.length) envios.push({ ...documento, continua: abre(blocos.at(-1)) });
 
   envios.forEach((envio, ordem) => {
     envio.ordem = ordem;

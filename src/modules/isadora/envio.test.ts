@@ -114,4 +114,21 @@ describe("revisão 2: prazo e falha técnica no envio", () => {
     expect(chamadasDe(c.chamadas, "registrar_mensagem")).toHaveLength(2);
     expect(c.logs).toContainEqual({ evento: "registro_sem_confirmacao", dados: { nivel: "erro", funcao: "registrar_mensagem" } });
   });
+
+  it("exceção no meio do envio: a instância volta a offline mesmo assim (revisão de 12/12)", async () => {
+    const c = criarCenario();
+    const agora = () => new Date("2026-09-24T22:40:00Z");
+    const plano = planejarEnvio("Oi, Ana!\n\nComo vai?", {}, CONFIG, agora());
+    const esperar = async () => {
+      throw new Error("relógio");
+    };
+    await expect(
+      executarPlano(
+        { banco: c.dep.banco, whatsapp: c.dep.whatsapp, config: CONFIG, esperar, agora, log: () => undefined },
+        plano,
+        { conversaId: CONVERSA, jid: JID, numero: JID, telefone: "", tipo: "resposta" },
+      ),
+    ).rejects.toThrow("relógio");
+    expect(c.offline).toEqual([1]);
+  });
 });

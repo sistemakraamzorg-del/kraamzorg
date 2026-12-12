@@ -495,6 +495,62 @@ describe("mensagem nova da família durante a resposta (teste de 12/12)", () => 
     expect(chamadasDe(c.chamadas, "registrar_handoff")).toHaveLength(0);
   });
 
+  it("chegou logo depois da frase que apresenta a lista: a lista sai inteira e só a pergunta fica (teste de 12/12)", async () => {
+    // A família mandou "tem desconto à vista?" logo depois de "... sem juros no cartão:"; o
+    // envio parou antes dos valores e a volta seguinte escreveu "minha mensagem anterior
+    // ficou sem os valores". A frase com dois-pontos e a lista são uma unidade só.
+    const COM_LISTA = [
+      "Te enviei a apresentação, e os planos estão na página 7. São três formatos, todos sem juros no cartão:",
+      "Essencial: 6 dias, R$ 4.200\nImersão: 6 dias, R$ 6.300\nContinuado: 12 dias, R$ 8.100",
+      "Algum desses chamou mais a sua atenção?",
+    ].join("\n\n");
+    let voltas = 0;
+    const c = criarCenario({
+      banco: { historico },
+      // sondas antes do PDF e da frase; a terceira, "nao_ultima", seria antes do 1º valor
+      bancoFuncoes: bancoComSondas(["em_execucao", "em_execucao", "nao_ultima"]),
+      ia: {
+        conversa: () => ({
+          falhou: false,
+          motivo: null,
+          texto: voltas++ === 0 ? COM_LISTA : "Com 30 semanas dá tempo de organizar tudo com calma.",
+        }),
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    const textos = paraFamilia(c.enviados).filter((e) => e.tipo === "texto").map((e) => e.texto ?? "");
+    expect(textos.some((t) => /no cartão:$/.test(t))).toBe(true);
+    for (const plano of ["Essencial", "Imersão", "Continuado"]) expect(textos.join("\n")).toContain(plano);
+    expect(textos.join("\n")).not.toContain("Algum desses");
+    expect(c.logs.find((l) => l.evento === "resposta_enviada")?.dados).toMatchObject({ motivo: "mensagem_nova" });
+  });
+
+  it("frase com dois-pontos seguida de texto corrido também vai junto: nenhuma resposta cortada termina em dois-pontos", async () => {
+    // Revisão separada: a regra vale para qualquer bolha depois dos dois-pontos, não só
+    // para lista, porque o que a frase anuncia pode vir em texto corrido.
+    const COM_FRASE = [
+      "Vou te contar como funciona a primeira semana:",
+      "A enfermeira vai todos os dias, no mesmo período, e acompanha você e o bebê.",
+      "Quer que eu conte como são os planos?",
+    ].join("\n\n");
+    let voltas = 0;
+    const c = criarCenario({
+      banco: { historico },
+      bancoFuncoes: bancoComSondas(["em_execucao", "nao_ultima"]),
+      ia: {
+        conversa: () => ({
+          falhou: false,
+          motivo: null,
+          texto: voltas++ === 0 ? COM_FRASE : "Com 30 semanas dá tempo de organizar tudo com calma.",
+        }),
+      },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    const textos = paraFamilia(c.enviados).map((e) => e.texto ?? "");
+    expect(textos.slice(0, 2)).toEqual(COM_FRASE.split("\n\n").slice(0, 2));
+    expect(textos.join("\n")).not.toContain("Quer que eu conte");
+  });
+
   it("ferramenta que mexe fora da conversa (consultar_equipe): a resposta sai inteira", async () => {
     const c = criarCenario({
       banco: { historico },
@@ -782,6 +838,14 @@ describe("resposta em mensagens curtas", () => {
     expect(chamadasDe(c.chamadas, "sincronizar_memoria").at(-1)?.args[1]).toBe("ia");
     // pausa entre as mensagens
     expect(c.esperas.length).toBe(saidas.length - 1);
+  });
+
+  it("depois da última mensagem, a instância volta a offline (o celular do número volta a tocar)", async () => {
+    const c = criarCenario({ ia: { conversa: () => ({ falhou: false, motivo: null, texto: TEXTO }) } });
+    await processarConversa(c.dep, ENTRADA);
+    const saidas = c.enviados.filter((x) => x.numero === JID).length;
+    expect(saidas).toBeGreaterThan(1);
+    expect(c.offline).toEqual([c.enviados.length]);
   });
 
   it("apresentação enviada há menos de 24 horas: o valor sai sem o PDF de novo (C-18, teste de 12/12)", async () => {

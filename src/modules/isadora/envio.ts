@@ -64,6 +64,8 @@ export interface PlanoDeEnvio {
     arquivo?: string;
     nome_arquivo?: string;
     delay_ms?: number;
+    /** Continua a mensagem anterior (frase com dois-pontos e lista): a mensagem nova não para aqui. */
+    continua?: boolean;
   }[];
 }
 
@@ -126,6 +128,21 @@ export async function executarPlano(
   plano: PlanoDeEnvio,
   envio: Omit<EnvioDaIsadora, "texto" | "pdf">,
 ): Promise<ResumoDoEnvio> {
+  try {
+    return await enviarCadaItem(dep, plano, envio);
+  } finally {
+    // O "digitando" deixou a instância online (uazapi.ts); online, o celular do número pode
+    // parar de tocar as notificações: volta a offline no fim de toda resposta com texto,
+    // mesmo se algo lançar no meio.
+    if (plano.envios.some((item) => item.tipo === "texto")) await dep.whatsapp.ficarOffline?.();
+  }
+}
+
+async function enviarCadaItem(
+  dep: DepEnvio,
+  plano: PlanoDeEnvio,
+  envio: Omit<EnvioDaIsadora, "texto" | "pdf">,
+): Promise<ResumoDoEnvio> {
   const resumo: ResumoDoEnvio = {
     resultados: [],
     textosEnviados: [],
@@ -146,7 +163,9 @@ export async function executarPlano(
       break;
     }
 
-    if (envio.mensagemNova && (await envio.mensagemNova())) {
+    // [12/12] Dentro da unidade frase com dois-pontos e lista, a mensagem nova espera a
+    // lista terminar. O prazo (acima) e o pode_enviar (abaixo) seguem antes de cada uma.
+    if (!item.continua && envio.mensagemNova && (await envio.mensagemNova())) {
       resumo.interrompido = true;
       resumo.motivo = "mensagem_nova";
       break;

@@ -112,6 +112,12 @@ async function postar(
   return { ok: true, corpo: lido ?? {} };
 }
 
+// A presença é cortesia (o texto sai sem ela), mas a recusa fica no log, no formato do
+// motor (sem número nem texto), para o "digitando" que some não passar em silêncio.
+function avisarSeFalhou(caminho: string, r: Awaited<ReturnType<typeof postar>>): void {
+  if (!r.ok) console.info(JSON.stringify({ modulo: "isadora", evento: "presenca_falhou", caminho, erro: r.erro }));
+}
+
 function resultado(
   r: Awaited<ReturnType<typeof postar>>,
 ): ResultadoEnvio {
@@ -149,16 +155,32 @@ export function envioWhatsApp(
       };
       if (opcoes?.digitandoMs && opcoes.digitandoMs > 0) {
         corpo.delay = Math.round(opcoes.digitandoMs);
-        // O `delay` sozinho não mostrou "digitando" à família (teste de 12/12): a presença
-        // `composing` vai antes, em segundo plano na UAZAPI, e some quando o texto sai.
-        // Se ela falhar, o texto sai mesmo assim.
-        await postar(envio(), "/message/presence", {
-          number: numero,
-          presence: "composing",
-          delay: corpo.delay,
-        }, PRAZO_PRESENCA_MS);
+        // O "digitando" não apareceu no celular nem com `delay` nem com `composing` (teste
+        // de 12/12). Pela documentação da UAZAPI, a instância nasce `unavailable` e o
+        // "digitando" só circula com a conta online: a instância fica online antes e volta
+        // a offline no fim da resposta (`ficarOffline`, chamado por executarPlano). As duas
+        // presenças vão juntas, para a espera não somar; a `composing` some quando o texto
+        // sai. A rota de captura de homologação não tem presença: no envio simulado, só o
+        // texto. Se a presença falhar, o texto sai mesmo assim.
+        const config = envio();
+        if (config && !config.simulado) {
+          const [online, digitando] = await Promise.all([
+            postar(config, "/instance/presence", { presence: "available" }, PRAZO_PRESENCA_MS),
+            postar(config, "/message/presence", { number: numero, presence: "composing", delay: corpo.delay }, PRAZO_PRESENCA_MS),
+          ]);
+          avisarSeFalhou("/instance/presence", online);
+          avisarSeFalhou("/message/presence", digitando);
+        }
       }
       return resultado(await postar(envio(), "/send/text", corpo));
+    },
+
+    // Online, o celular do número pode parar de tocar as notificações, como com o
+    // WhatsApp Web aberto (doc da UAZAPI): online só enquanto a Isadora digita.
+    async ficarOffline() {
+      const config = envio();
+      if (!config || config.simulado) return;
+      avisarSeFalhou("/instance/presence", await postar(config, "/instance/presence", { presence: "unavailable" }, PRAZO_PRESENCA_MS));
     },
 
     async documento(numero, url, nomeArquivo) {

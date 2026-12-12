@@ -98,6 +98,11 @@ export interface EnvioWhatsApp {
   transcreverAudio(messageId: string): Promise<{ texto: string | null }>;
   /** [R9] Mídia recebida em base64 (UAZAPI /message/download), ou `null`. Nunca vai ao banco. */
   baixarMidia(messageId: string, opcoes?: { mp3?: boolean }): Promise<MidiaBaixada | null>;
+  /**
+   * Volta a instância a offline no fim da resposta. O "digitando" pede a conta online e,
+   * online, o celular do número pode parar de tocar as notificações (doc da UAZAPI).
+   */
+  ficarOffline?(): Promise<void>;
 }
 
 export interface MidiaBaixada {

@@ -43,24 +43,46 @@ describe("envio pela UAZAPI", () => {
     expect(c.chamadas[1]!.corpo).toMatchObject({ type: "document", file: "https://drive.exemplo.invalid/apresentacao.pdf" });
   });
 
-  it("com digitando, pede a presença composing antes do texto; falha da presença não impede o envio", async () => {
+  it("com digitando, fica online e pede a presença composing antes do texto; falha da presença não impede o envio", async () => {
     const c = configFalsa();
     const envio = envioWhatsApp({ envio: c.config, transcricao: null, whisper: null });
     expect(await envio.texto("5511900000001", "Oi", { digitandoMs: 3000 })).toEqual({ ok: true, messageId: "wa-1" });
+    // A instância nasce offline na UAZAPI e o WhatsApp não repassa o "digitando" de conta
+    // offline (teste de 12/12: nem o delay nem o composing apareceram no celular).
     expect(c.chamadas.map((x) => x.url)).toEqual([
+      "https://uazapi.exemplo.invalid/instance/presence",
       "https://uazapi.exemplo.invalid/message/presence",
       "https://uazapi.exemplo.invalid/send/text",
     ]);
-    expect(c.chamadas[0]!.corpo).toEqual({ number: "5511900000001", presence: "composing", delay: 3000 });
-    expect(c.chamadas[1]!.corpo).toMatchObject({ delay: 3000 });
+    expect(c.chamadas[0]!.corpo).toEqual({ presence: "available" });
+    expect(c.chamadas[1]!.corpo).toEqual({ number: "5511900000001", presence: "composing", delay: 3000 });
+    expect(c.chamadas[2]!.corpo).toMatchObject({ delay: 3000 });
+    // fim da resposta: volta a offline (online, o celular do número pode parar de tocar)
+    await envio.ficarOffline!();
+    expect(c.chamadas[3]).toEqual({ url: "https://uazapi.exemplo.invalid/instance/presence", corpo: { presence: "unavailable" } });
 
     const falha = vi.fn(async (url: string) =>
-      url.endsWith("/message/presence")
+      url.endsWith("/presence")
         ? new Response("erro", { status: 500 })
         : new Response(JSON.stringify({ messageid: "wa-2" }), { status: 200 }),
     ) as unknown as typeof fetch;
     const envio2 = envioWhatsApp({ envio: { ...c.config, fetchImpl: falha }, transcricao: null, whisper: null });
+    const log = vi.spyOn(console, "info").mockImplementation(() => {});
     expect(await envio2.texto("5511900000001", "Oi", { digitandoMs: 3000 })).toEqual({ ok: true, messageId: "wa-2" });
+    // a recusa vai ao log, sem número, texto nem token
+    const linhas = log.mock.calls.map((x) => String(x[0]));
+    expect(linhas).toHaveLength(2);
+    expect(linhas.every((l) => l.includes("presenca_falhou") && l.includes("uazapi_http_500"))).toBe(true);
+    expect(linhas.join("\n")).not.toMatch(/5511900000001|token-de-teste|"Oi"/);
+  });
+
+  it("envio simulado de homologação: sem presença (a rota de captura não tem), só o texto com delay", async () => {
+    const c = configFalsa();
+    const envio = envioWhatsApp({ envio: { ...c.config, simulado: true }, transcricao: null, whisper: null });
+    await envio.texto("5511900000001", "Oi", { digitandoMs: 3000 });
+    await envio.ficarOffline!();
+    expect(c.chamadas.map((x) => x.url)).toEqual(["https://uazapi.exemplo.invalid/send/text"]);
+    expect(c.chamadas[0]!.corpo).toMatchObject({ delay: 3000 });
   });
 
   it("documento sem link http(s) falha antes de chamar a UAZAPI", async () => {
