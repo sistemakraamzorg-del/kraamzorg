@@ -8,6 +8,7 @@ import { EscolhaUnica } from "@/components/ui/escolha-unica";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import type { EstadoAcaoOperacao } from "../../comum/estado-acoes";
 import { estadoInicialOperacao } from "../../comum/estado-acoes";
+import { armarParabens } from "@/modules/crm/card-enfermeira/sinal-parabens";
 import { useAcao } from "../../comum/use-acao";
 import {
   acaoRegistrarAlta,
@@ -105,7 +106,11 @@ export function FormularioNascimento({
 
   return (
     <form
-      onSubmit={acao}
+      onSubmit={(evento) => {
+        // [v5 6.3] Titular já designada: os parabéns saem com o card dela.
+        armarParabens(familiaId);
+        acao(evento);
+      }}
       noValidate
       className="flex flex-col gap-4"
       data-form="nascimento"

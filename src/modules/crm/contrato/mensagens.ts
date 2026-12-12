@@ -12,6 +12,10 @@ const FRASES: Record<string, string> = {
     "Esse contrato não está mais disponível. Atualize a tela.",
   formulario_pendente:
     "A família ainda não mandou os dados pelo formulário seguro. O contrato sai depois disso.",
+  pedido_sem_aprovacao:
+    "A forma de pagamento vem antes do contrato. Revise e aprove o pedido na tela do pedido de venda.",
+  pedido_sem_forma:
+    "Este pedido ainda não tem forma de pagamento. Escolha Pix ou cartão na revisão do pedido de venda.",
   contrato_ja_enviado:
     "Este contrato já foi enviado para assinatura. O PDF não muda mais.",
   familia_em_estado_sensivel:

@@ -20,7 +20,7 @@
 
 begin;
 
-select plan(274);
+select plan(275);
 
 -- -----------------------------------------------------------------------------
 -- 0. Preparação
@@ -845,10 +845,11 @@ select is((select count(*)::integer from notificacao where usuario_id = testes.p
              and titulo = 'O bebê de uma das suas famílias nasceu'), 1, 'a titular é avisada, sem nome de família no título');
 select results_eq(
   $$ select papel_responsavel::text, prioridade::text,
-            payload ->> 'textoSugerido' like '%Bebê Teste Um%' and payload ->> 'textoSugerido' like '%Ana%'
+            payload ->> 'textoSugerido' like '%Bebê Teste Um%' and payload ->> 'textoSugerido' like '%Ana%',
+            payload ? 'pedir_previsao_alta'
        from tarefa where familia_id = testes.p21_id('c', 1) and payload ->> 'mensagemChave' = 'parabens_nascimento' $$,
-  $$ values ('coordenacao'::text, 'alta'::text, true) $$,
-  'a tarefa pede a previsão de alta, com o texto parabens_nascimento (nome do bebê e da enfermeira)');
+  $$ values ('coordenacao'::text, 'alta'::text, true, false) $$,
+  '[0107] com a titular designada, a tarefa dos parabéns nasce com o texto parabens_nascimento (nome do bebê e da enfermeira) e não pede a previsão de alta');
 select is((select count(*)::integer from tarefa where familia_id = testes.p21_id('c', 1)
             and tipo in ('agendar_prenatal', 'designar_profissional') and status = 'aberta'), 0,
   'pré-natal feito e titular definida: nada ficou para trás');
@@ -876,7 +877,7 @@ select results_eq(
       where familia_id = testes.p21_id('c', 1) $$,
   $$ values (testes.p21_hoje() + 1, null::date) $$, 'a previsão fica no acompanhamento; data_alta continua vazia (é fato)');
 select is((select status::text from tarefa where familia_id = testes.p21_id('c', 1) and payload ->> 'mensagemChave' = 'parabens_nascimento'),
-  'concluida', 'a tarefa que pedia a previsão é concluída');
+  'aberta', '[0107] os parabéns não pedem mais a previsão: a tarefa segue aberta até alguém mandar');
 
 select testes.autenticar_authenticated(testes.p21_user(1), 'aal2');
 select throws_ok(format($f$ select api.registrar_alta(%L, %L) $f$, testes.p21_id('c', 1), testes.p21_hoje() + 1),
@@ -972,9 +973,15 @@ select results_eq(
   $$ select ordem, nome from bebe where familia_id = testes.p21_id('c', 14) order by ordem $$,
   $$ values (1, 'Um'::text), (2, 'Dois') $$, 'um bebê por ordem: tudo que é do bebê referencia bebe_id');
 select is((select gemelar from familia where id = testes.p21_id('c', 14)), true, 'a família passa a gemelar');
+select is((select count(*)::integer from tarefa
+             where familia_id = testes.p21_id('c', 14) and payload ->> 'mensagemChave' = 'parabens_nascimento'), 0,
+  '[0107] sem enfermeira designada, os parabéns esperam: vão com o card dela');
+select testes.p21_coord(format($f$ select api.atribuir_designacao(%L, %L, 'titular', null) $f$,
+                               testes.p21_id('c', 14), testes.p21_prof(12)));
 select is((select payload ->> 'textoSugerido' like '%Um e Dois%' from tarefa
-             where familia_id = testes.p21_id('c', 14) and payload ->> 'mensagemChave' = 'parabens_nascimento'), true,
-  'o texto cita os dois bebês');
+             where familia_id = testes.p21_id('c', 14) and payload ->> 'mensagemChave' = 'parabens_nascimento'
+               and status = 'aberta' and papel_responsavel = 'coordenacao'), true,
+  '[0107] a designação depois do nascimento abre a tarefa dos parabéns, e o texto cita os dois bebês');
 
 -- a data que chega pela ficha (P16) também dispara a automação, como sistema
 do $$

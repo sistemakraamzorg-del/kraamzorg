@@ -106,7 +106,8 @@ export function etapaDe(
         ? "aguardando_dados"
         : "formulario_vencido";
     }
-    if (k.ficha && !k.aprovadoEm) return "aguardando_aprovacao";
+    // [0106] Todo contrato espera a forma de pagamento e a aprovação.
+    if (!k.aprovadoEm || !k.formaPagamento) return "aguardando_aprovacao";
     return "pronto_para_gerar";
   }
   if (k.status === "gerado") {
@@ -634,7 +635,11 @@ export function criarContratoDemonstracao(
         recusar("formulario_pendente");
       }
       if (k.enviadoEm) recusar("contrato_ja_enviado");
-      if (k.ficha && !k.aprovadoEm) recusar("pedido_sem_aprovacao");
+      // [0106] A forma vem antes do contrato; só o que já estava gerado segue.
+      if (k.ficha || k.status === "aguardando_dados") {
+        if (!k.aprovadoEm) recusar("pedido_sem_aprovacao");
+        if (!k.formaPagamento) recusar("pedido_sem_forma");
+      }
       if (sensivel(l, k.familiaId)) recusar("familia_em_estado_sensivel");
       const mae = l.pessoas.find((p) => p.id === k.contratantePessoaId);
       const dadosMae = mae ? lv.dadosContrato[mae.id] : undefined;

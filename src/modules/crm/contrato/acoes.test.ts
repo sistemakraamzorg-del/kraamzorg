@@ -175,6 +175,9 @@ function prepararRecebido(recebido = true) {
     expiraEm: new Date(Date.now() - 3_600_000).toISOString(),
     status: "aguardando_dados",
     criadoEm: new Date().toISOString(),
+    // [0106] O pedido já passou pela revisão: forma escolhida e aprovado.
+    formaPagamento: "cartao",
+    aprovadoEm: new Date().toISOString(),
   });
   return id;
 }

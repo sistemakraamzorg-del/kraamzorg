@@ -256,7 +256,7 @@ describe("conteúdo do contrato", () => {
     if (!r.ok) return;
     const texto = textosDoContrato(r.conteudo).join("\n");
     expect(texto).not.toContain("R$");
-    expect(texto).not.toContain("Valor do pacote");
+    expect(texto).not.toContain("Valor do plano");
     expect(texto).toContain("Carla Teste Presenteadora");
     expect(texto).toContain("presenteia a CONTRATANTE");
     expect(texto).not.toContain("390.533.447-05");

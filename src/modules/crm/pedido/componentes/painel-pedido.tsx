@@ -59,7 +59,9 @@ export function PainelPedido({
   clausulas?: ClausulasDoPedido | null;
 }) {
   const k = pedido.contrato;
-  const fichaRecebida = Boolean(pedido.ficha && k?.ficha);
+  // [v5 6.1] Todo contrato passa pela revisão (forma de pagamento) antes de
+  // sair, o da ficha e o da proposta.
+  const fichaRecebida = Boolean(pedido.ficha);
   const emRevisao =
     fichaRecebida &&
     (k?.etapa === "aguardando_aprovacao" || k?.etapa === "pronto_para_gerar");
@@ -498,11 +500,17 @@ function BlocoRevisao({ pedido }: { pedido: PedidoVenda }) {
           largaTotal
           carregando={enviando}
           rotuloCarregando="Enviando"
-          disabled={pedido.sensivel || editado}
+          disabled={pedido.sensivel || editado || !k.formaPagamento}
           onClick={aprovarEEnviar}
         >
           Aprovar e enviar
         </Botao>
+        {!k.formaPagamento ? (
+          <p className="text-apoio text-texto-2">
+            Escolha a forma de pagamento e salve a revisão: ela define o valor
+            que vai escrito no contrato e o link de pagamento.
+          </p>
+        ) : null}
         {editado ? (
           <p className="text-apoio text-texto-2">
             Salve a revisão antes de aprovar: a aprovação vale o que está
@@ -521,8 +529,7 @@ function BlocoAndamento({ pedido }: { pedido: PedidoVenda }) {
   const [enviando, iniciarEnvio] = React.useTransition();
   const assinado = k.etapa === "assinado";
   const pago = c?.status === "paga";
-  const pendente =
-    k.ficha && k.aprovadoEm && (k.etapa === "gerado" || !c || !c.temLink);
+  const pendente = k.aprovadoEm && (k.etapa === "gerado" || !c || !c.temLink);
 
   return (
     <section className="rounded-3 bg-superficie shadow-1 flex flex-col gap-4 p-5 lg:p-6">

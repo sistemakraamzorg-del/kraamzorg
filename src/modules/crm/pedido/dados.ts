@@ -33,7 +33,6 @@ export async function obterTelaPedido(
     const k = tela.contrato;
     const emRevisao =
       k !== null &&
-      k.ficha &&
       (k.etapa === "aguardando_aprovacao" || k.etapa === "pronto_para_gerar");
     return {
       situacao: "ok",

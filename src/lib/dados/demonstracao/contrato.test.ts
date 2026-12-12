@@ -57,6 +57,9 @@ function prepararRecebido(
     presente?: boolean;
     dpp?: string;
     estado?: "normal" | "bloqueio_total";
+    /** [0106] Sem a revisão do pedido: forma de pagamento e aprovação. */
+    forma?: "pix" | "cartao" | null;
+    aprovado?: boolean;
   } = {},
 ) {
   const l = obterLoja();
@@ -110,6 +113,9 @@ function prepararRecebido(
     expiraEm: new Date(Date.now() - 3_600_000).toISOString(),
     status: "aguardando_dados",
     criadoEm: new Date().toISOString(),
+    // [0106] O pedido já passou pela revisão: forma escolhida e aprovado.
+    formaPagamento: ajustes.forma === undefined ? "cartao" : ajustes.forma,
+    aprovadoEm: ajustes.aprovado === false ? null : new Date().toISOString(),
   });
   return { familiaId: familia.id, contratoId, oportunidadeId: o.id };
 }
@@ -176,6 +182,43 @@ describe("situação do contrato", () => {
     expect(s.assinantes.map((a) => a.papel)).toEqual(["gestante", "kraamzorg"]);
     expect(s.assinantes[0]?.email).toBe("j***@exemplo.invalid");
     expect(s.modelo.aprovado).toBe(false);
+  });
+
+  it("[v5 6.1] a forma de pagamento vem antes do contrato, também no caminho da proposta", async () => {
+    // Formulário recebido, sem revisão do pedido: espera a forma e a aprovação.
+    const semRevisao = prepararRecebido({ forma: null, aprovado: false });
+    const { contratos } = repos("comercial");
+    const s = await contratos.obterSituacao(semRevisao.familiaId);
+    expect(s.contrato?.etapa).toBe("aguardando_aprovacao");
+    expect(s.podeGerar).toBe(false);
+    await expect(
+      contratos.dadosParaContrato(semRevisao.contratoId),
+    ).rejects.toThrow(/pedido_sem_aprovacao/);
+
+    // Aprovado sem forma (não acontece pela tela) também não gera.
+    const k = obterLojaVenda().contratos.find(
+      (x) => x.id === semRevisao.contratoId,
+    )!;
+    k.aprovadoEm = new Date().toISOString();
+    await expect(
+      contratos.dadosParaContrato(semRevisao.contratoId),
+    ).rejects.toThrow(/pedido_sem_forma/);
+    expect(
+      (await contratos.obterSituacao(semRevisao.familiaId)).contrato?.etapa,
+    ).toBe("aguardando_aprovacao");
+
+    // Com a forma escolhida, o contrato sai com ela.
+    k.formaPagamento = "pix";
+    const dados = await contratos.dadosParaContrato(semRevisao.contratoId);
+    expect(dados.contrato.formaPagamento).toBe("pix");
+
+    // Contrato da proposta gerado antes da regra continua podendo ser refeito.
+    k.status = "gerado";
+    k.formaPagamento = null;
+    k.aprovadoEm = null;
+    await expect(
+      contratos.dadosParaContrato(semRevisao.contratoId),
+    ).resolves.toBeTruthy();
   });
 
   it("o comercial vê da cobrança só o status, sem valor nem id", async () => {
@@ -573,9 +616,11 @@ describe("paridade com o seed", () => {
     );
     const achado = /\$modelo\$([\s\S]*?)\$modelo\$/.exec(migration);
     expect(achado).not.toBeNull();
-    expect(JSON.parse(achado![1]!)).toEqual(
-      PARAMETROS_CONTRATO.contrato_modelo,
-    );
+    // [0106, v5 1.5] O rótulo do valor diz plano: a 0106 troca só esse texto.
+    const modelo = JSON.parse(achado![1]!);
+    expect(modelo.valores.pacote).toBe("Valor do pacote");
+    modelo.valores.pacote = "Valor do plano";
+    expect(modelo).toEqual(PARAMETROS_CONTRATO.contrato_modelo);
     const ficha = /\('ficha_pedido', '([^']+)'/.exec(
       readFileSync(
         path.join(

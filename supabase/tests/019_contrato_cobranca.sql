@@ -26,7 +26,12 @@
 
 begin;
 
-select plan(186);
+select plan(192);
+
+-- [0106, v5 1.5] No contrato que a família lê, o valor é do plano (a chave do JSON segue pacote; antes
+-- de a preparação trocar o modelo pelo de teste)
+select is((select valor #>> '{valores,pacote}' from parametro where chave = 'contrato_modelo'), 'Valor do plano',
+  '0106: o rótulo do valor no contrato diz plano, não pacote');
 
 -- -----------------------------------------------------------------------------
 -- 0. Preparação
@@ -213,6 +218,29 @@ select testes.autenticar_authenticated('a1900000-0000-4000-8000-000000000004', '
 select throws_ok($s$ select api.contrato_situacao('c1900000-0000-4000-8000-000000000001') $s$,
   '42501', null, 'coordenação não vê o contrato');
 select testes.encerrar();
+
+-- [0106, v5 6.1] A forma de pagamento vem antes do contrato também no caminho da
+-- proposta: com o formulário recebido, o contrato espera a revisão (forma) e a
+-- aprovação do pedido.
+select testes.autenticar_authenticated('a1900000-0000-4000-8000-000000000001', 'aal2');
+select is(api.contrato_situacao('c1900000-0000-4000-8000-000000000001') #>> '{contrato,etapa}', 'aguardando_aprovacao',
+  '0106: formulário recebido sem forma nem aprovação espera o pedido');
+select is(api.contrato_situacao('c1900000-0000-4000-8000-000000000001') -> 'pode_gerar', 'false'::jsonb,
+  '0106: sem forma de pagamento o contrato não é gerado');
+select throws_like($s$ select api.dados_para_contrato('b1900000-0000-4000-8000-000000000001') $s$,
+  '%venda:pedido_sem_aprovacao%', '0106: os dados do PDF não saem antes da aprovação do pedido');
+select testes.encerrar();
+update contrato set aprovado_em = now(), aprovado_por = 'a1900000-0000-4000-8000-000000000001'
+ where id = 'b1900000-0000-4000-8000-000000000001';
+select testes.autenticar_authenticated('a1900000-0000-4000-8000-000000000001', 'aal2');
+select throws_like($s$ select api.dados_para_contrato('b1900000-0000-4000-8000-000000000001') $s$,
+  '%venda:pedido_sem_forma%', '0106: aprovado sem forma de pagamento também não gera');
+select is(api.contrato_situacao('c1900000-0000-4000-8000-000000000001') #>> '{contrato,etapa}', 'aguardando_aprovacao',
+  '0106: sem forma a etapa continua na aprovação');
+select testes.encerrar();
+-- daqui em diante, os dois contratos com o formulário recebido já passaram pela revisão e pela aprovação
+update contrato set forma_pagamento = 'cartao', aprovado_em = now(), aprovado_por = 'a1900000-0000-4000-8000-000000000001'
+ where id in ('b1900000-0000-4000-8000-000000000001', 'b1900000-0000-4000-8000-000000000003');
 
 select testes.autenticar_authenticated('a1900000-0000-4000-8000-000000000001', 'aal2');
 insert into t_r select 'sit0', api.contrato_situacao('c1900000-0000-4000-8000-000000000001');

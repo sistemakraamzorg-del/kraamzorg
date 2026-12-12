@@ -33,7 +33,7 @@ export const PARAMETROS_CONTRATO: Record<string, Json> = {
       "As partes resolvem celebrar o presente Contrato de Prestação de Serviços de Assistência Domiciliar Pós-Natal, que se regerá pelas cláusulas e condições a seguir.",
     frentes: [],
     valores: {
-      pacote: "Valor do pacote",
+      pacote: "Valor do plano",
       desconto: "Desconto",
       taxa: "Taxa de deslocamento",
       total: "Total",

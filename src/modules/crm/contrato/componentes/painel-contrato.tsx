@@ -236,11 +236,13 @@ export function PainelContrato({
           {etapa === "aguardando_aprovacao" ? (
             <>
               <h2 className="text-3 text-texto font-semibold">
-                A ficha de pedido chegou e espera a aprovação
+                Os dados chegaram e o pedido espera a aprovação
               </h2>
               <p className="text-corpo text-texto-2">
-                O contrato deste pedido sai pela tela do pedido de venda, depois
-                da revisão e da aprovação do comercial.
+                A forma de pagamento é definida antes de gerar o contrato,
+                porque muda o valor escrito nele. Revise e aprove o pedido na
+                tela do pedido de venda: o contrato e o link de pagamento saem
+                de lá, com a mesma forma.
               </p>
               <Botao
                 asChild

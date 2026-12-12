@@ -8,6 +8,7 @@ import type { Candidata } from "@/lib/dados/tipos-operacao";
 import { estadoInicialOperacao } from "../../comum/estado-acoes";
 import { useAcao } from "../../comum/use-acao";
 import { ROTULO_ESTADO_ENFERMEIRA } from "../../comum/rotulos";
+import { armarParabens } from "@/modules/crm/card-enfermeira/sinal-parabens";
 import { acaoAtribuirDesignacao, acaoOferecerDesignacao } from "../acoes";
 import { notasDaCandidata } from "../candidatas";
 
@@ -67,7 +68,11 @@ export function FormularioDesignar({
 
   return (
     <form
-      onSubmit={enviar}
+      onSubmit={(evento) => {
+        // [v5 6.3] Com a designação registrada, os parabéns saem com o card dela.
+        armarParabens(familiaId);
+        enviar(evento);
+      }}
       noValidate
       className="flex flex-col gap-4"
       data-designar="registrar"

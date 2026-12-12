@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { IdCard, ImageDown, Share2 } from "lucide-react";
-import { inter, jost } from "@/app/fonts";
 import { Botao } from "@/components/ui/botao";
 import {
   Dialogo,
@@ -10,19 +9,11 @@ import {
   DialogoGatilho,
 } from "@/components/ui/dialogo";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
-import {
-  carregarFontes,
-  carregarImagem,
-  cursiva,
-} from "../arte-boas-vindas/botao-arte";
-import { LADO } from "../arte-boas-vindas/desenho";
-import { desenharCard } from "./desenho";
+import { gerarCardPng, type ImagensCard } from "./gerar";
 import type { CardEnfermeira } from "./regras";
 
 // Nome genérico de propósito: nem a enfermeira nem a família vão no nome do arquivo.
 const NOME_ARQUIVO = "enfermeira-kraamzorg.png";
-
-type Imagem = HTMLImageElement;
 
 /**
  * Botão "Gerar card da enfermeira" (reunião de 10/11, R6d): o card de
@@ -35,50 +26,14 @@ export function BotaoCardEnfermeira({ card }: { card: CardEnfermeira }) {
   const [arquivoGerado, definirArquivo] = React.useState<File | null>(null);
   const [erro, definirErro] = React.useState<string | null>(null);
   const [semFoto, definirSemFoto] = React.useState(!card.fotoUrl);
-  const imagens = React.useRef<{
-    logo?: Imagem | null;
-    foto?: Imagem | null;
-  }>({});
+  const imagens = React.useRef<ImagensCard>({});
 
   React.useEffect(() => {
     if (!aberto) return;
     let cancelado = false;
     (async () => {
       try {
-        await carregarFontes();
-        imagens.current.logo ??= await carregarImagem(
-          "/brand/logo-vertical-dourado.png",
-        ).catch(() => null);
-        // Foto que não abre não quebra o card: vira o estado sem foto.
-        if (imagens.current.foto === undefined) {
-          imagens.current.foto = card.fotoUrl
-            ? await carregarImagem(card.fotoUrl).catch(() => null)
-            : null;
-        }
-        const canvas = document.createElement("canvas");
-        canvas.width = LADO;
-        canvas.height = LADO;
-        const ctx = canvas.getContext("2d");
-        if (!ctx) throw new Error("sem canvas");
-        desenharCard(ctx, {
-          nome: card.nome,
-          formacao: card.formacao,
-          apresentacao: card.apresentacao,
-          titulo: card.textos.titulo,
-          marca: card.textos.marca,
-          slogan: card.textos.slogan,
-          fontes: {
-            titulo: jost.style.fontFamily,
-            corpo: inter.style.fontFamily,
-            cursiva: cursiva.style.fontFamily,
-          },
-          foto: imagens.current.foto,
-          logo: imagens.current.logo,
-        });
-        const blob = await new Promise<Blob | null>((r) =>
-          canvas.toBlob(r, "image/png"),
-        );
-        if (!blob) throw new Error("sem imagem");
+        const blob = await gerarCardPng(card, imagens.current);
         if (cancelado) return;
         definirSemFoto(!imagens.current.foto);
         definirArquivo(new File([blob], NOME_ARQUIVO, { type: "image/png" }));

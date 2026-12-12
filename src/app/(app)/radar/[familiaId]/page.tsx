@@ -57,6 +57,7 @@ import { obterTextosArte } from "@/modules/crm/arte-boas-vindas/dados";
 import { obterFichaTela } from "@/modules/crm/ficha/dados";
 import { BotaoCardEnfermeira } from "@/modules/crm/card-enfermeira/botao-card";
 import { obterCardEnfermeira } from "@/modules/crm/card-enfermeira/dados";
+import { ParabensAutomatico } from "@/modules/crm/card-enfermeira/parabens-automatico";
 import {
   ESTADOS_RADAR,
   podeGerarCard,
@@ -206,6 +207,8 @@ function BlocoDesignacao({
       </div>
       {atual && card ? (
         <div className="flex flex-col gap-2">
+          {/* [v5 6.3] Logo depois do registro, os parabéns saem com o card. */}
+          <ParabensAutomatico familiaId={familiaId} card={card} />
           <p className="text-corpo text-texto-2">
             O card com a foto e a apresentação dela, para mandar à família no
             WhatsApp.

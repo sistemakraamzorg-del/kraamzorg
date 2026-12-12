@@ -7,6 +7,7 @@ import { modoDados } from "@/lib/dados/modo";
 import { ErroRepositorio } from "@/lib/dados/erros";
 import { rpcPendente } from "@/lib/dados/supabase/comum";
 import { criarMensageiro } from "@/lib/messaging";
+import { pngValido } from "./png";
 
 /**
  * [R8, D-35] "Enviar pelo WhatsApp" do cartão de nascimento: a imagem montada
@@ -18,11 +19,6 @@ import { criarMensageiro } from "@/lib/messaging";
  * família, nascimento registrado, legenda aprovada e o freio. A mesma
  * conferência roda de novo no instante de sair (invariante 3).
  */
-
-// ponytail: teto técnico do corpo da ação (next.config, serverActions 4 MB,
-// com o base64 33% maior); não é regra de negócio.
-const BYTES_MAX = 2_900_000;
-const ASSINATURA_PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
 
 const FRASES: Record<string, string> = {
   texto_nao_aprovado:
@@ -40,21 +36,13 @@ const FRASE_FREIO =
 const FRASE_PADRAO =
   "Não deu para enviar agora. Tente de novo ou use Compartilhar.";
 
-export type ResultadoEnvioArte =
-  | { ok: true }
-  | { ok: false; erro: string };
+export type ResultadoEnvioArte = { ok: true } | { ok: false; erro: string };
 
 function frase(motivo: string): string {
   if (FRASES[motivo]) return FRASES[motivo];
-  if (motivo.startsWith("freio") || motivo === "nao_contatar") return FRASE_FREIO;
+  if (motivo.startsWith("freio") || motivo === "nao_contatar")
+    return FRASE_FREIO;
   return FRASE_PADRAO;
-}
-
-function pngValido(base64: string): boolean {
-  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(base64)) return false;
-  const bytes = Buffer.from(base64, "base64");
-  if (bytes.length === 0 || bytes.length > BYTES_MAX) return false;
-  return ASSINATURA_PNG.every((b, i) => bytes[i] === b);
 }
 
 export async function acaoEnviarArte(
@@ -62,14 +50,23 @@ export async function acaoEnviarArte(
   imagemBase64: string,
 ): Promise<ResultadoEnvioArte> {
   await exigirSessao("/familias");
-  if (!z.uuid().safeParse(familiaId).success || typeof imagemBase64 !== "string") {
+  if (
+    !z.uuid().safeParse(familiaId).success ||
+    typeof imagemBase64 !== "string"
+  ) {
     return { ok: false, erro: "Atualize a tela e tente de novo." };
   }
   if (!pngValido(imagemBase64)) {
-    return { ok: false, erro: "A imagem não saiu inteira. Feche e abra a arte de novo." };
+    return {
+      ok: false,
+      erro: "A imagem não saiu inteira. Feche e abra a arte de novo.",
+    };
   }
   if (modoDados() === "demonstracao") {
-    return { ok: false, erro: "Na demonstração o cartão não sai pelo WhatsApp. Use Compartilhar." };
+    return {
+      ok: false,
+      erro: "Na demonstração o cartão não sai pelo WhatsApp. Use Compartilhar.",
+    };
   }
 
   try {
@@ -77,7 +74,12 @@ export async function acaoEnviarArte(
     const preparar = async () =>
       (await rpcPendente(cliente, "preparar_envio_arte", {
         p_familia_id: familiaId,
-      })) as { enviar?: boolean; motivo?: string; telefone?: string; legenda?: string };
+      })) as {
+        enviar?: boolean;
+        motivo?: string;
+        telefone?: string;
+        legenda?: string;
+      };
 
     const preparo = await preparar();
     if (preparo.enviar !== true || !preparo.telefone || !preparo.legenda) {
@@ -97,10 +99,15 @@ export async function acaoEnviarArte(
       async () => {
         const agora = await preparar();
         const pode = agora.enviar === true;
-        return { pode, motivo: pode ? "" : frase(agora.motivo ?? ""), codigo: agora.motivo };
+        return {
+          pode,
+          motivo: pode ? "" : frase(agora.motivo ?? ""),
+          codigo: agora.motivo,
+        };
       },
     );
-    if (!resultado.ok) return { ok: false, erro: resultado.motivo || FRASE_PADRAO };
+    if (!resultado.ok)
+      return { ok: false, erro: resultado.motivo || FRASE_PADRAO };
 
     // A imagem já saiu: falha no registro não volta atrás nem reenvia.
     await rpcPendente(cliente, "registrar_envio_arte", {
