@@ -66,6 +66,20 @@ export function montarBlocos(texto, { tamanhoAlvo = TAMANHO_ALVO, maxBlocos = MA
   return { blocos, apresentacaoNoFim: marcaPendente };
 }
 
+// Tópicos (prompt 1.4): o modelo escreve "Nome: essencial", um por linha, sem
+// marcador (o validador tira hífen e número). Com duas linhas ou mais nesse
+// formato, o sistema põe "• " em cada uma e uma linha em branco entre as linhas,
+// para a família bater o olho no WhatsApp (pedido da agência em 12/12).
+// ponytail: o "Nome:" é heurístico (até 40 letras antes dos dois pontos, sem
+// ponto final); se pegar linha errada, apertar aqui.
+const LINHA_TOPICO = /^[^:.!?\n]{2,40}:\s+\S/;
+
+export function formatarTopicos(texto) {
+  const linhas = String(texto ?? '').split('\n').map((linha) => linha.trim()).filter(Boolean);
+  if (linhas.filter((linha) => LINHA_TOPICO.test(linha)).length < 2) return texto;
+  return linhas.map((linha) => (LINHA_TOPICO.test(linha) ? `• ${linha}` : linha)).join('\n\n');
+}
+
 function horasDesde(isoData, agora) {
   const momento = Date.parse(isoData);
   const referencia = Date.parse(agora);
@@ -139,7 +153,7 @@ export function prepararEnvio({
     if (apresentacao && apresentacao.indice === indice) envios.push({ ...documento });
     envios.push({
       tipo: 'texto',
-      texto: bloco.texto,
+      texto: formatarTopicos(bloco.texto),
       delay_ms: tempoDeDigitacao(bloco.texto, { minimoMs: digitacao.minimoMs, maximoMs: digitacao.maximoMs, tamanhoAlvo }),
       espera_segundos: intervaloSegundos,
     });

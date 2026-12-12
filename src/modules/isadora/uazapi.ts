@@ -5,7 +5,8 @@ import { configWhisperDoAmbiente, transcreverComWhisper, type ConfigWhisper } fr
 /**
  * [v4.9] Envio e leitura pela UAZAPI, só no servidor (PRD D-31, D-33, 11.15).
  *
- * - `/send/text` com `delay` (a UAZAPI mostra "digitando" pelo tempo pedido) e
+ * - `/message/presence` (`composing`) e `/send/text` com `delay`, para a família ver
+ *   "digitando" pelo tempo pedido, e
  *   `track_source` próprio (`kraamzorg-isadora`), que `extrair-dados.js` reconhece
  *   como eco do próprio envio;
  * - `/send/media` para a apresentação em PDF;
@@ -24,6 +25,8 @@ import { configWhisperDoAmbiente, transcreverComWhisper, type ConfigWhisper } fr
 export const TRACK_SOURCE_ISADORA = "kraamzorg-isadora";
 
 const PRAZO_MS = 15_000;
+// A presença volta na hora (a UAZAPI cuida dela em segundo plano).
+const PRAZO_PRESENCA_MS = 5_000;
 // ponytail: o PDF é baixado pela própria UAZAPI (`file: url`), então leva mais tempo que
 // uma mensagem de texto. Subir isso a 45 s é o ajuste até o PDF ficar no storage do app.
 const PRAZO_DOCUMENTO_MS = 45_000;
@@ -146,6 +149,14 @@ export function envioWhatsApp(
       };
       if (opcoes?.digitandoMs && opcoes.digitandoMs > 0) {
         corpo.delay = Math.round(opcoes.digitandoMs);
+        // O `delay` sozinho não mostrou "digitando" à família (teste de 12/12): a presença
+        // `composing` vai antes, em segundo plano na UAZAPI, e some quando o texto sai.
+        // Se ela falhar, o texto sai mesmo assim.
+        await postar(envio(), "/message/presence", {
+          number: numero,
+          presence: "composing",
+          delay: corpo.delay,
+        }, PRAZO_PRESENCA_MS);
       }
       return resultado(await postar(envio(), "/send/text", corpo));
     },

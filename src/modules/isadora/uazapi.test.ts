@@ -43,6 +43,26 @@ describe("envio pela UAZAPI", () => {
     expect(c.chamadas[1]!.corpo).toMatchObject({ type: "document", file: "https://drive.exemplo.invalid/apresentacao.pdf" });
   });
 
+  it("com digitando, pede a presença composing antes do texto; falha da presença não impede o envio", async () => {
+    const c = configFalsa();
+    const envio = envioWhatsApp({ envio: c.config, transcricao: null, whisper: null });
+    expect(await envio.texto("5543988376610", "Oi", { digitandoMs: 3000 })).toEqual({ ok: true, messageId: "wa-1" });
+    expect(c.chamadas.map((x) => x.url)).toEqual([
+      "https://uazapi.exemplo.invalid/message/presence",
+      "https://uazapi.exemplo.invalid/send/text",
+    ]);
+    expect(c.chamadas[0]!.corpo).toEqual({ number: "5543988376610", presence: "composing", delay: 3000 });
+    expect(c.chamadas[1]!.corpo).toMatchObject({ delay: 3000 });
+
+    const falha = vi.fn(async (url: string) =>
+      url.endsWith("/message/presence")
+        ? new Response("erro", { status: 500 })
+        : new Response(JSON.stringify({ messageid: "wa-2" }), { status: 200 }),
+    ) as unknown as typeof fetch;
+    const envio2 = envioWhatsApp({ envio: { ...c.config, fetchImpl: falha }, transcricao: null, whisper: null });
+    expect(await envio2.texto("5543988376610", "Oi", { digitandoMs: 3000 })).toEqual({ ok: true, messageId: "wa-2" });
+  });
+
   it("documento sem link http(s) falha antes de chamar a UAZAPI", async () => {
     const c = configFalsa();
     const envio = envioWhatsApp({ envio: c.config, transcricao: null, whisper: null });

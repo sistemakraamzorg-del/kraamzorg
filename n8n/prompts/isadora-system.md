@@ -79,7 +79,7 @@ Fonte: documento de ajustes rev. 4 (10/12), PRD D-38 e as decisões de 12/12 (PR
 - A nota de margem sugere o título do evento com o nome da cliente. CLAUDE.md proíbe nome de família em título de evento (regra de assunto de e-mail). O prompt não fala de título; a decisão é da frente de agenda.
 - A ficha ainda pode trazer "30 minutos" na linha "Reunião inicial" (bloco da agenda). Para a família vale "em torno de 20 minutos" (v5, item 5.1): o parâmetro que alimenta essa linha precisa dizer isso, e o prompt também fixa essa duração.
 - Taxa de deslocamento: o prompt só cita valor de taxa que estiver em `valores_permitidos` (`taxa_visivel_agente` ligado e as taxas cadastradas, inclusive as da região metropolitana de Curitiba).
-- O documento v5 pede "tópicos, um por linha, com no máximo um emoji por tópico" (1.4), e o validador de resposta (`validar-resposta.js`) mantém um emoji por resposta e tira marcadores de lista no começo da linha. O prompt segue o documento; o excesso de emoji é cortado pelo validador sem reprovar a resposta.
+- O documento v5 pede "tópicos, um por linha, com no máximo um emoji por tópico" (1.4), e o validador de resposta (`validar-resposta.js`) mantém um emoji por resposta e tira marcadores de lista no começo da linha. O prompt segue o documento; o excesso de emoji é cortado pelo validador sem reprovar a resposta. Na hora do envio, `formatarTopicos` (`preparar-envio.js`) põe "• " nas linhas "Nome: essencial" e uma linha em branco entre elas, quando a mensagem tem duas ou mais (pedido da agência, 12/12).
 - Item 4.1 "a responsável é definida na reserva" (v4) contra "só designamos a enfermeira quando você interna" (v5): vale o v5.
 
 === INÍCIO DO PROMPT ===

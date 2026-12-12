@@ -49,7 +49,7 @@ import { lerPodeResponder, rotaDoModo, aplicarClassificacaoMensagem, historicoPa
 import { MODOS_COM_TEXTO_DE_ALERTA, enviarTextoPorModo } from './src/code/modos.js';
 import { prepararAlerta, prepararAudioNaoTranscrito, lerRetornoFluxo2, prepararIaForaDoAr } from './src/code/chamadas-fluxo2.js';
 import { validarResposta, encontrarValores, planosCitados, temValorPorExtenso } from './src/code/validar-resposta.js';
-import { prepararEnvio, montarBlocos, apresentacaoPorValorSai } from './src/code/preparar-envio.js';
+import { prepararEnvio, montarBlocos, apresentacaoPorValorSai, formatarTopicos } from './src/code/preparar-envio.js';
 import { lerSaidaAgente, consolidarEnvio } from './src/code/saida-agente.js';
 import { lerReescrita, validarRespostaDoAgente } from './src/code/resposta-agente.js';
 import { separarFollowups, fecharFollowup, lerJanelaFollowup } from './src/code/followup.js';
@@ -693,6 +693,19 @@ describe('fluxo 3 · validarResposta (11.11 itens 3 a 8 e 5a)', () => {
 });
 
 describe('fluxo 3 · prepararEnvio (função pura)', () => {
+  test('tópicos "Nome: essencial" saem com marcador e linha em branco entre eles', () => {
+    const topicos = 'Em cada visita ela cuida de quatro frentes:\nCom a mãe: recuperação do parto 🤍\nCom o bebê: peso e sono\nNa amamentação: pega e posição';
+    assert.equal(
+      formatarTopicos(topicos),
+      'Em cada visita ela cuida de quatro frentes:\n\n• Com a mãe: recuperação do parto 🤍\n\n• Com o bebê: peso e sono\n\n• Na amamentação: pega e posição',
+    );
+    // Uma linha só, ou linhas sem "Nome:", ficam como estão.
+    assert.equal(formatarTopicos('Prazer, Camila! Hoje atendemos três cidades.'), 'Prazer, Camila! Hoje atendemos três cidades.');
+    assert.equal(formatarTopicos('Horário: 10h\nFica bom para você?'), 'Horário: 10h\nFica bom para você?');
+    const r = prepararEnvio({ texto: topicos, agora: '2026-12-12T12:00:00Z', tamanhoAlvo: 220, maxBlocos: 4 });
+    assert.ok(r.envios.some((e) => e.tipo === 'texto' && e.texto.includes('\n\n• Com o bebê')));
+  });
+
   const pdf = FICHA.pdf;
   const agora = '2026-09-24T22:40:00.000Z';
   const digitacao = { minimoMs: 2500, maximoMs: 5000 };
