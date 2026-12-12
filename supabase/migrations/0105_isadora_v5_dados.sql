@@ -106,21 +106,30 @@ insert into public.parametro (chave, valor, descricao) values
 on conflict (chave) do update set valor = excluded.valor, descricao = excluded.descricao;
 
 -- 1.6: apresentação compacta de 27/11 (10 lâminas, já com "planos" e Curitiba).
--- ATENÇÃO: o arquivo precisa estar no storage ANTES desta migration, porque a
--- Isadora passa a enviar este caminho. Se o parâmetro tem "url" (URL pública
--- completa), só o nome do arquivo no fim dela é trocado.
+-- Bucket público "marketing" (CLAUDE.md: a única exceção a storage privado é o
+-- PDF comercial da apresentação). Só onde existe o schema storage.
+do $$
+begin
+  if to_regclass('storage.buckets') is not null then
+    insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+    values ('marketing', 'marketing', true, 10485760, array['application/pdf'])
+    on conflict (id) do nothing;
+  end if;
+end $$;
+
+-- ATENÇÃO, nesta ordem: (1) o arquivo já está em marketing/apresentacao/;
+-- (2) AGENTE_URL_PUBLICA_MARKETING aponta para .../storage/v1/object/public/marketing;
+-- (3) esta migration. O "url" antigo (link do Google Drive) sai: com ele a
+-- Isadora continuaria mandando o PDF velho, e trocar só o fim de um link do
+-- Drive quebra o link. Sem "url", o motor monta o endereço com a base + "path".
 update public.parametro p
-   set valor = (p.valor - 'tamanho_mb')
+   set valor = (p.valor - 'tamanho_mb' - 'url')
                || pg_catalog.jsonb_build_object(
                     'path', 'apresentacao/Kraamzorg_Apresentacao_Compacta_2026.pdf',
                     'nome', 'Apresentação Kraamzorg 2026 (compacta)',
                     'versao', '2026-11',
-                    'paginas', pg_catalog.jsonb_build_object('filho_unico', 7, 'gemelar', 8, 'areas_e_reserva', 9))
-               || case when pg_catalog.jsonb_typeof(p.valor -> 'url') = 'string'
-                       then pg_catalog.jsonb_build_object('url',
-                              pg_catalog.regexp_replace(p.valor ->> 'url', '[^/]*$', 'Kraamzorg_Apresentacao_Compacta_2026.pdf'))
-                       else '{}'::jsonb end,
-       descricao = 'PRD 6.8, 22.1 T-04, Isadora v5 1.6: caminho no storage (bucket público de marketing), nome do arquivo e versão da apresentação compacta de 27/11 (Kraamzorg_Apresentacao_Compacta_2026.pdf, 10 lâminas). "paginas": filho_unico 7, gemelar 8, areas_e_reserva 9. As páginas dos planos também ficam em pacote.pagina_pdf. O arquivo é enviado ao storage à mão, antes de aplicar a migration 0105.',
+                    'paginas', pg_catalog.jsonb_build_object('filho_unico', 7, 'gemelar', 8, 'areas_e_reserva', 9)),
+       descricao = 'PRD 6.8, 22.1 T-04, Isadora v5 1.6: caminho no storage (bucket público de marketing), nome do arquivo e versão da apresentação compacta de 27/11 (Kraamzorg_Apresentacao_Compacta_2026.pdf, 10 lâminas). "paginas": filho_unico 7, gemelar 8, areas_e_reserva 9. As páginas dos planos também ficam em pacote.pagina_pdf. O arquivo fica no bucket público marketing; o endereço completo é AGENTE_URL_PUBLICA_MARKETING + path.',
        atualizado_em = now()
  where p.chave = 'pdf_apresentacao' and pg_catalog.jsonb_typeof(p.valor) = 'object';
 

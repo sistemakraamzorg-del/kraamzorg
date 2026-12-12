@@ -16,7 +16,7 @@
 -- =============================================================================
 
 begin;
-select plan(89);
+select plan(90);
 
 -- -----------------------------------------------------------------------------
 -- 1. Curitiba (2.1 a 2.4)
@@ -125,6 +125,7 @@ select is((select valor ->> 'path' from parametro where chave = 'pdf_apresentaca
 select is((select valor -> 'paginas' from parametro where chave = 'pdf_apresentacao'),
   '{"filho_unico": 7, "gemelar": 8, "areas_e_reserva": 9}'::jsonb, 'páginas: filho único 7, gemelares 8, áreas e reserva 9');
 select ok((select not (valor ? 'tamanho_mb') from parametro where chave = 'pdf_apresentacao'), 'pdf_apresentacao: sem o tamanho da versão antiga');
+select ok((select not (valor ? 'url') from parametro where chave = 'pdf_apresentacao'), 'pdf_apresentacao: sem o link antigo do Google Drive; o endereço vem de AGENTE_URL_PUBLICA_MARKETING + path');
 select results_eq(
   $$ select (r -> 'pagina' ->> 'filho_unico')::integer, (r -> 'pagina' ->> 'gemelar')::integer, (r -> 'pagina' ->> 'areas_reserva')::integer from t_ficha $$,
   $$ values (7, 8, 9) $$,
