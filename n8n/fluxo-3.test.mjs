@@ -693,6 +693,27 @@ describe('fluxo 3 · validarResposta (11.11 itens 3 a 8 e 5a)', () => {
 });
 
 describe('fluxo 3 · prepararEnvio (função pura)', () => {
+  test('marcador: só dentro do mesmo parágrafo, sem "• •", e nome de tópico de até 60 letras', () => {
+    // Dois parágrafos de uma linha cada não são lista.
+    assert.equal(formatarTopicos('Atenção: chegou o horário\n\nDúvida: fica bom para você'), 'Atenção: chegou o horário\n\nDúvida: fica bom para você');
+    // Linha que já tem marcador não ganha outro.
+    assert.equal(formatarTopicos('• Com a mãe: recuperação\n- Com o bebê: peso'), '• Com a mãe: recuperação\n\n• Com o bebê: peso');
+    // Lista seguida de convite no mesmo bloco: o convite fica como está.
+    assert.equal(
+      formatarTopicos('Essencial: 6 dias\nImersão: 6 dias\n\nQuer que eu veja os horários?'),
+      '• Essencial: 6 dias\n\n• Imersão: 6 dias\n\nQuer que eu veja os horários?',
+    );
+    // Nome com destaque, mais longo que 40 letras.
+    const longo = 'Gemelar Continuado, o mais escolhido pelas famílias: 12 dias\nGemelar Essencial: 6 dias';
+    assert.equal(formatarTopicos(longo), '• Gemelar Continuado, o mais escolhido pelas famílias: 12 dias\n\n• Gemelar Essencial: 6 dias');
+  });
+
+  test('com limite de 2 mensagens, a introdução junta com a lista e o convite fica à parte', () => {
+    const texto = 'Os planos:\n\nEssencial: 6 dias\nImersão: 6 dias\n\nQuer que eu veja os horários?';
+    const r = prepararEnvio({ texto, agora: '2026-12-12T12:00:00Z', tamanhoAlvo: 220, maxBlocos: 2 });
+    assert.deepEqual(r.envios.map((e) => e.texto), ['Os planos:\n\n• Essencial: 6 dias\n\n• Imersão: 6 dias', 'Quer que eu veja os horários?']);
+  });
+
   test('com mais partes que o limite, a lista de tópicos fica sozinha e o convite sai em mensagem própria', () => {
     const texto = [
       'Que bom ter esse apoio. Muitas famílias combinam as duas.',

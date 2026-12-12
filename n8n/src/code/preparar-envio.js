@@ -65,18 +65,20 @@ export function montarBlocos(texto, { tamanhoAlvo = TAMANHO_ALVO, maxBlocos = MA
 
   // Acima de maxBlocos, junta vizinhos: o par mais à direita em que nenhum é lista
   // de tópicos, para a lista ficar sozinha na bolha e o que vem depois dela (o
-  // convite, por exemplo) sair à parte. Sem par assim, junta os dois últimos. Frase
+  // convite, por exemplo) sair à parte. Frase
   // do mesmo parágrafo continua na linha; parágrafo diferente vem depois de uma
   // linha em branco, nunca grudado no anterior.
   const blocos = pedacos.map((pedaco) => ({ ...pedaco, grupoInicio: pedaco.grupo, grupoFim: pedaco.grupo }));
   while (blocos.length > maxBlocos) {
-    let i = blocos.length - 2;
-    for (let j = blocos.length - 2; j >= 0; j -= 1) {
-      if (!ehListaDeTopicos(blocos[j].texto) && !ehListaDeTopicos(blocos[j + 1].texto)) {
-        i = j;
-        break;
-      }
+    let i = -1;
+    for (let j = blocos.length - 2; j >= 0 && i < 0; j -= 1) {
+      if (!ehListaDeTopicos(blocos[j].texto) && !ehListaDeTopicos(blocos[j + 1].texto)) i = j;
     }
+    // Sem par assim, a introdução entra na lista que vem depois dela; por último, os dois últimos.
+    for (let j = blocos.length - 2; j >= 0 && i < 0; j -= 1) {
+      if (!ehListaDeTopicos(blocos[j].texto) && ehListaDeTopicos(blocos[j + 1].texto)) i = j;
+    }
+    if (i < 0) i = blocos.length - 2;
     const [a, b] = [blocos[i], blocos[i + 1]];
     blocos.splice(i, 2, {
       texto: `${a.texto}${a.grupoFim === b.grupoInicio ? ' ' : '\n\n'}${b.texto}`,
@@ -92,21 +94,44 @@ export function montarBlocos(texto, { tamanhoAlvo = TAMANHO_ALVO, maxBlocos = MA
 }
 
 // Tópicos (prompt 1.4): o modelo escreve "Nome: essencial", um por linha, sem
-// marcador (o validador tira hífen e número). Com duas linhas ou mais nesse
-// formato, o sistema põe "• " em cada uma e uma linha em branco entre as linhas,
-// para a família bater o olho no WhatsApp (pedido da agência em 12/12).
-// ponytail: o "Nome:" é heurístico (até 40 letras antes dos dois pontos, sem
+// marcador (o validador tira hífen e número). Num parágrafo com duas linhas ou
+// mais nesse formato, o sistema põe "• " em cada uma e uma linha em branco entre
+// as linhas, para a família bater o olho no WhatsApp (pedido da agência em 12/12).
+// ponytail: o "Nome:" é heurístico (até 60 letras antes dos dois pontos, sem
 // ponto final); se pegar linha errada, apertar aqui.
-const LINHA_TOPICO = /^[^:.!?\n]{2,40}:\s+\S/;
+const MARCADOR = /^[•*-]\s+/;
+const LINHA_TOPICO = /^[^:.!?\n]{2,60}:\s+\S/;
+const PARAGRAFO = /\n[ \t]*\n/;
+
+function ehTopico(linha) {
+  return LINHA_TOPICO.test(linha.trim().replace(MARCADOR, ''));
+}
+
+// Lista de tópicos: duas linhas de tópico ou mais dentro do mesmo parágrafo.
+function paragrafoEhLista(paragrafo) {
+  return paragrafo.split('\n').filter(ehTopico).length >= 2;
+}
 
 function ehListaDeTopicos(texto) {
-  return String(texto ?? '').split('\n').filter((linha) => LINHA_TOPICO.test(linha.trim())).length >= 2;
+  return String(texto ?? '').split(PARAGRAFO).some(paragrafoEhLista);
 }
 
 export function formatarTopicos(texto) {
   if (!ehListaDeTopicos(texto)) return texto;
-  const linhas = String(texto ?? '').split('\n').map((linha) => linha.trim()).filter(Boolean);
-  return linhas.map((linha) => (LINHA_TOPICO.test(linha) ? `• ${linha}` : linha)).join('\n\n');
+  return String(texto)
+    .split(PARAGRAFO)
+    .map((paragrafo) =>
+      paragrafoEhLista(paragrafo)
+        ? paragrafo
+            .split('\n')
+            .map((linha) => linha.trim())
+            .filter(Boolean)
+            .map((linha) => (ehTopico(linha) ? `• ${linha.replace(MARCADOR, '')}` : linha))
+            .join('\n\n')
+        : paragrafo.trim(),
+    )
+    .filter(Boolean)
+    .join('\n\n');
 }
 
 function horasDesde(isoData, agora) {
