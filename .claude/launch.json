@@ -1,6 +1,0 @@
-{
-  "version": "0.0.1",
-  "configurations": [
-    { "name": "app", "runtimeExecutable": "env", "runtimeArgs": ["KZ_DADOS=demonstracao", "NEXT_PUBLIC_APP_ENV=desenvolvimento", "UAZAPI_BASE_URL=http://127.0.0.1:3999", "UAZAPI_TOKEN=tk-local", "pnpm", "dev", "--port", "3107"], "port": 3107 }
-  ]
-}
