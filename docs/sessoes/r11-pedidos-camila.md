@@ -31,3 +31,15 @@ Branch `r11-pedidos-camila`, a partir de `r9-webhook-site` (6ac7211). Junta trê
 - Prova real contra a UAZAPI do envio de mídia (T-23) e de um anúncio real com CTWA (C-60).
 - Nenhuma tela foi vista no navegador nesta junção, nem a 390 px.
 - O texto velho do teste offline acima.
+
+## Revisão de segurança separada (depois da junção)
+
+Corrigido:
+- Abrir mídia pede `return_link: false` à UAZAPI, como a transcrição já fazia, e assim não gera link público de 2 dias. Falta confirmar o efeito na prova real.
+- Arquivo maior que o teto recebe 413 antes de ser decodificado.
+
+Pendente, para decidir:
+- Não há limite de taxa nas duas rotas de mídia, nem na de texto. Uma sessão comercial roubada baixa toda a mídia em laço. Proposta: `privado.relacao_limite` por `auth.uid()`, com teto em `parametro.conversa_midia`. Isso pede migration nova.
+- A abertura de mídia não vai ao `log_auditoria` (C-59, decisão da Kraamzorg).
+- O papel comercial não exige MFA e agora abre foto e exame da família. Avaliar MFA para quem abre mídia.
+- O título e o link do anúncio vêm da própria mensagem e podem ser forjados por quem envia. Só afetam relatório e rótulo (o React escapa o texto) e não há XSS.
