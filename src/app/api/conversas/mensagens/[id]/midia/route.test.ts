@@ -89,4 +89,13 @@ describe("GET /api/conversas/mensagens/[id]/midia (R11, D-41)", () => {
     expect(r.status).toBe(502);
     expect((await r.json()).erro).toMatch(/abra no WhatsApp/);
   });
+
+  it("arquivo maior que o teto: 413 sem decodificar", async () => {
+    m.baixar.mockResolvedValue({ base64: "A".repeat(6_000_000), mimetype: "audio/mpeg" });
+    const decodificar = vi.spyOn(Buffer, "from");
+    const r = await abrir();
+    expect(r.status).toBe(413);
+    expect(decodificar).not.toHaveBeenCalledWith(expect.any(String), "base64");
+    decodificar.mockRestore();
+  });
 });

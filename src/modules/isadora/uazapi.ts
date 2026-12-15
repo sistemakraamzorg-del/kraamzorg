@@ -206,6 +206,8 @@ export function envioWhatsApp(
       const r = await postar(transcricao(), "/message/download", {
         id: messageId,
         return_base64: true,
+        // Sem link: a UAZAPI deixaria o arquivo numa URL pública dela por 2 dias (C-59).
+        return_link: false,
         generate_mp3: opcoes?.mp3 === true,
         transcribe: false,
       });

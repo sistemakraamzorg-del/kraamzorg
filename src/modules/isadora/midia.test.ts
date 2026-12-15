@@ -72,6 +72,14 @@ describe("[R9] imagem como contexto", () => {
     expect(await whatsapp.baixarMidia("img-1")).toEqual({ base64: "/9j/AA", mimetype: "image/jpeg" });
   });
 
+  it("baixarMidia pede sem link público da UAZAPI (C-59)", async () => {
+    const fetchImpl = vi.fn(async () => resposta({ base64Data: "/9j/AA", mimetype: "image/jpeg" })) as unknown as typeof fetch;
+    const whatsapp = envioWhatsApp({ transcricao: { ...UAZAPI, fetchImpl } });
+    await whatsapp.baixarMidia("img-1");
+    const corpo = JSON.parse(String((fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls[0]![1]!.body));
+    expect(corpo).toMatchObject({ return_base64: true, return_link: false });
+  });
+
   it("a foto vai na última mensagem, antes do texto da família", () => {
     const pedido = {
       sistema: "s",

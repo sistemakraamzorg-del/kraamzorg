@@ -87,8 +87,10 @@ export async function GET(
     );
   }
 
-  const bytes = Buffer.from(midia.base64, "base64");
-  if (bytes.byteLength > RESPOSTA_MAX_BYTES) {
+  // Confere pelo tamanho do base64 antes de decodificar (cerca de 4/3 dos bytes).
+  const grandeDemais = midia.base64.length > Math.ceil(RESPOSTA_MAX_BYTES / 3) * 4 + 4;
+  const bytes = grandeDemais ? null : Buffer.from(midia.base64, "base64");
+  if (!bytes || bytes.byteLength > RESPOSTA_MAX_BYTES) {
     return falha(
       "O arquivo é grande demais para abrir por aqui. Abra no WhatsApp.",
       413,
