@@ -34,6 +34,10 @@ Pedido da Kraamzorg: "Tb sugiro haver uma coluna EQUIPE para que todas as enferm
 - Cartão de lead cadastrado à mão, sem conversa no WhatsApp, não tem o que marcar: a tela explica.
 - Aviso de parada ao grupo (`agente_aviso_paradas`, fase de testes): cada mensagem de contato marcado gera "conversa marcada como não lead", no máximo uma vez por hora por conversa. Se incomodar, é desligar o aviso ou tirar esse motivo.
 - A lista "Não lead" da tela de Conversas continua com o rótulo antigo, à espera do Leonardo (`rotulos-a-confirmar`).
+- `src/lib/db/types.ts` foi editado à mão (os dois valores do enum e as três funções). Regenerar com `supabase gen types` depois de aplicar as migrations.
+- No bloco de condução da conversa, o contato marcado como fornecedor ainda mostra a frase antiga ("manda uma resposta de encaminhamento"), porque `fornecedor` também é uma classificação que a Isadora dá sozinha e a tela não sabe quem marcou. Marcado pela equipe, nenhuma mensagem sai.
+- Busca sem resultado no quadro 1 mostra as colunas vazias e a coluna da equipe quando há alguém nela, em vez do aviso de "nenhuma família".
+- O filtro vale só no quadro 1. No quadro 2 a família marcada continua aparecendo.
 - Capítulo 22 do PRD não foi atualizado com estes itens.
 
 ## Como testar
@@ -45,10 +49,14 @@ pnpm typecheck && pnpm lint
 # banco local (sem Docker), com PGDATA e porta próprios
 export LC_ALL=en_US.UTF-8 PG_BIN=/opt/homebrew/opt/postgresql@17/bin PG_USER_OS=$(whoami) PGDATA=/tmp/kz-pg-r11a PGPORT=54361
 supabase/sem-docker/scripts/iniciar.sh && supabase/sem-docker/scripts/resetar.sh
+# pg_prove vem do TAP::Parser::SourceHandler::pgTAP (CPAN); o 000_harness.sql vai sempre primeiro
 pg_prove --host 127.0.0.1 --port 54361 --dbname kraamzorg --username postgres supabase/tests/000_harness.sql supabase/tests/114_equipe_parceiros.sql
+supabase/sem-docker/scripts/parar.sh
 ```
 
 Resultado desta sessão: vitest 34 arquivos, 431 testes, todos passaram. pgTAP na pasta inteira: 87 arquivos, 7037 testes, todos passaram (o `114_equipe_parceiros.sql` tem 39). `pnpm typecheck` sem erro; `pnpm lint` com 0 erros e os 4 avisos que já existiam.
+
+Conferido no navegador, em modo demonstração (dados fictícios), a 390 px e a 1280 px: a coluna depois de "Novo"; marcar pela conversa (menu, categoria, confirmar) leva o cartão para a coluna com "Prestador de serviço" e tira a família das colunas de lead; "Voltar para leads" devolve à mesma etapa; cartão sem conversa mostra a explicação. Contra o banco de verdade a tela não foi exercitada: só o pgTAP.
 
 Roteiro manual, depois de aplicar as migrations na homologação:
 

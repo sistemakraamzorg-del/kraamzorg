@@ -154,7 +154,8 @@ export default async function PaginaPipeline({
           listarEquipeTela(),
         ]);
       // Quem está na coluna da equipe não aparece como lead (quadro, lista, tabela e gráficos).
-      cartoes = semFamiliasDaEquipe(cartoes, equipe);
+      // Só no quadro 1, onde a coluna existe e explica a ausência.
+      if (pipeline === 1) cartoes = semFamiliasDaEquipe(cartoes, equipe);
       if (visao !== "kanban") {
         for (const u of listaUsuarios) nomesResponsaveis.set(u.id, u.nome);
         if (sessao.usuarioId && !nomesResponsaveis.has(sessao.usuarioId))
@@ -341,7 +342,9 @@ export default async function PaginaPipeline({
                 papeis={sessao.papeis}
                 colunas={colunasQuadro}
                 colunaDepoisDaPrimeira={
-                  pipeline === 1 && podeMarcarEquipe ? (
+                  pipeline === 1 &&
+                  podeMarcarEquipe &&
+                  (cartoes.length > 0 || equipe.length > 0) ? (
                     <ColunaEquipe cartoes={equipe} />
                   ) : undefined
                 }
