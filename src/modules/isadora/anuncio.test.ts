@@ -47,9 +47,10 @@ describe("detectarAnuncio", () => {
     expect(fundo).toEqual({ anuncio_id: "77", ctwa_clid: "clid-1" });
   });
 
-  it("lê content entregue como texto JSON", () => {
-    const r = detectarAnuncio(corpo({ content: JSON.stringify({ text: "Oi", contextInfo: { externalAdReply: AD_REPLY } }) }));
-    expect(r?.ctwa_clid).toBe(AD_REPLY.ctwaClid);
+  it("texto que a família digitou nunca vira anúncio, mesmo imitando os campos", () => {
+    const digitado = JSON.stringify({ contextInfo: { externalAdReply: AD_REPLY, conversionSource: "FB_Ads" } });
+    expect(detectarAnuncio(corpo({ text: digitado, content: digitado }))).toBeNull();
+    expect(detectarAnuncio(corpo({ content: { text: digitado } }))).toBeNull();
   });
 
   it("conversionSource de anúncio basta, mesmo sem externalAdReply", () => {

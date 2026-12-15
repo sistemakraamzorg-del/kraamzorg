@@ -35,17 +35,9 @@ function texto(valor: unknown, max: number): string | undefined {
 }
 
 function objetoDe(valor: unknown): Record<string, unknown> | null {
-  if (valor && typeof valor === "object" && !Array.isArray(valor)) return valor as Record<string, unknown>;
-  // Alguns provedores entregam o conteúdo da mensagem como texto JSON.
-  if (typeof valor === "string" && valor.length < 20_000 && valor.trimStart().startsWith("{")) {
-    try {
-      const lido: unknown = JSON.parse(valor);
-      return lido && typeof lido === "object" && !Array.isArray(lido) ? (lido as Record<string, unknown>) : null;
-    } catch {
-      return null;
-    }
-  }
-  return null;
+  // Só objeto. Texto nunca é lido como JSON: um `content` em texto é o que a família
+  // digitou, e ela não pode se atribuir a um anúncio escrevendo as chaves na mensagem.
+  return valor && typeof valor === "object" && !Array.isArray(valor) ? (valor as Record<string, unknown>) : null;
 }
 
 /** Origem de conversão que indica anúncio: "FB_Ads", "ctwa_ad", "ad". */
@@ -80,7 +72,7 @@ export function detectarAnuncio(corpo: unknown): DadosAnuncio | null {
       ) {
         achados.set(k, filho);
       }
-      if (filho && (typeof filho === "object" || k === "content")) andar(filho, nivel + 1);
+      if (filho && typeof filho === "object") andar(filho, nivel + 1);
     }
   };
   try {

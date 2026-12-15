@@ -33,7 +33,7 @@ export function MetaFicha({ ficha }: { ficha: FichaTela }) {
   const campanha = ficha.oportunidade?.origemCampanha ?? null;
   return (
     <>
-      {origem && origem !== "desconhecida" ? (
+      {!sensivel && origem && origem !== "desconhecida" ? (
         <Selo
           variante="neutro"
           title={

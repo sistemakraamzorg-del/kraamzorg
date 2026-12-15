@@ -40,4 +40,10 @@ describe("MetaFicha: etiqueta de origem (0116, D-42)", () => {
     expect(screen.queryByTitle(/De onde veio/)).toBeNull();
     expect(screen.getByText("Novo")).toBeInTheDocument();
   });
+
+  it("em perda ou intercorrência com freio, a origem sai do cabeçalho", () => {
+    render(<MetaFicha ficha={{ ...ficha({ origem: "meta_ads", origemCampanha: "Campanha de dezembro" }), estadoSensivel: "bloqueio_total" }} />);
+    expect(screen.queryByTitle(/De onde veio/)).toBeNull();
+    expect(screen.queryByText(/Meta Ads/)).toBeNull();
+  });
 });

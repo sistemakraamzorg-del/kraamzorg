@@ -41,7 +41,7 @@ Pedido da Kraamzorg (15/12): "muitas estão marcadas como vindo do site, mas com
 
 - **Primeiro contato continua valendo.** O anúncio no WhatsApp só preenche origem `desconhecida`. Não troca `site`, `instagram_organico` nem o que a família declarou. O anúncio fica guardado e aparece na linha do tempo.
 - **Canal próprio `METAWPP`** em vez de afrouxar `conversa_origem.canal_id`: o relatório de Marketing passa a contar essas conversas num canal, sem mudar nenhuma consulta.
-- **Não é só na primeira mensagem.** Conversa antiga de família ainda sem origem que escreve a partir de um anúncio também vira `meta_ads`. Assim o teste com um número que já conversou funciona.
+- **Não é só na primeira mensagem.** Conversa antiga de família ainda sem origem que escreve a partir de um anúncio também vira `meta_ads`. Assim o teste com um número que já conversou funciona. O custo: cliente antiga sem origem registrada que toca num anúncio passa a contar para a Meta no relatório de Marketing. Decisão aberta.
 - **`fbclid` vira Meta Ads**, como pedido. O mapa é parâmetro, então dá para tirar a regra sem deploy.
 - **Só o motor nativo.** O n8n não foi mexido.
 - Rodapé dos commits: a sessão pede "Claude Fable 5.2"; a tarefa pedia "Claude Opus 5.5". Foi usada a linha da sessão.
@@ -49,18 +49,21 @@ Pedido da Kraamzorg (15/12): "muitas estão marcadas como vindo do site, mas com
 ## Pendências
 
 1. Gabriel: revisar e aplicar a 0116 na homologação (depois da 0109).
-2. **Conferir com um anúncio real.** Ainda não vimos uma mensagem de anúncio entregue pela UAZAPI (PRD C-58). A leitura segue o formato do WhatsApp e procura as chaves em qualquer nível, mas só um teste com anúncio no ar confirma. Se o lead não virar Meta Ads, guardar o corpo do webhook dessa mensagem (sem o texto) para ajustar.
+2. **Conferir com um anúncio real.** Ainda não vimos uma mensagem de anúncio entregue pela UAZAPI (PRD C-58). A leitura segue o formato do WhatsApp e procura as chaves em qualquer nível, mas só um teste com anúncio no ar confirma. Se o lead não virar Meta Ads, o sistema não tem o corpo guardado: copiar essa entrega do painel da UAZAPI (histórico de webhooks da instância) ou apontar por um instante o webhook para um coletor de teste, e mandar o corpo sem o texto da conversa para ajustar.
 3. Kraamzorg e agência: `fbclid` sem UTM conta como anúncio? Ele também aparece em toque de publicação e de link da bio. E o anúncio pode trocar a origem `site`? (PRD C-58.)
 4. Webdesigner: mandar no formulário os `utm_*` e o endereço completo da página (campo `pagina`) ou os campos `fbclid` e `gclid`.
 5. Agência: pôr UTM nos links dos anúncios que levam ao site. É a evidência mais firme.
 6. O ID `C-58` do capítulo 22 pode colidir com outro branch desta rodada. Renumerar na junção, se for o caso.
-7. Tela não foi conferida com captura em 390 px e desktop nesta sessão (só testes de componente). Conferir na homologação.
+7. A página de captação `/c/<canal>` continua lendo só os `utm_*`; `fbclid` e `gclid` no endereço dela ainda não contam (ali a origem já vem do canal do link).
+8. Tela não foi conferida com captura em 390 px e desktop nesta sessão (só testes de componente). Conferir na homologação.
 
 ## Leads antigos: duas consultas para o Gabriel rodar à mão
 
-Rodar no editor SQL, como `postgres`, **depois de aplicar a 0116** (usam `privado.captacao_origem_por_clique`). Só entra família que hoje está como `site` ou `desconhecida` e que tem evidência guardada de Meta Ads ou Google. Nada é reclassificado por suposição. Evidência, da mais forte para a mais fraca: código de canal, UTM (pelo mapa `utm_origem`), dados de anúncio que abre o WhatsApp, identificador de clique (pelo mapa `clique_origem`). As fontes: `familia.utm`, `familia.codigo_origem`, `privado.conversa_origem`, o evento de origem e as respostas guardadas do formulário do site (campo próprio ou endereço da página).
+Rodar no editor SQL, como `postgres`, **depois de aplicar a 0116** (usam `privado.captacao_origem_por_clique`). Só entra família que hoje está como `site` ou `desconhecida` e que tem evidência guardada de Meta Ads ou Google. Nada é reclassificado por suposição. Evidência, da mais forte para a mais fraca: código de canal, UTM (pelo mapa `utm_origem`), identificador de clique (pelo mapa `clique_origem`). As fontes: `familia.utm`, `familia.codigo_origem`, `privado.conversa_origem`, o evento de origem e as respostas guardadas do formulário do site (campo próprio ou endereço da página).
 
-Para deixar o `fbclid` de fora, apague o bloco 4 de `evidencia` nas duas consultas.
+Para deixar o `fbclid` de fora, apague o bloco 3 de `evidencia` nas duas consultas.
+
+Os dados de anúncio que abre o WhatsApp (`anuncio_id`, `ctwa_clid`) ficam de fora de propósito. Família sem origem que escreve por um anúncio já vira Meta Ads na hora, pela 0116. Quem tem dado de anúncio guardado e continua como `site` é justamente o caso em que a D-42 manteve a origem (primeiro contato). Trocar esses leads depende da resposta à C-58.
 
 Mensagem de anúncio no WhatsApp anterior a esta entrega não tem evidência guardada (o corpo do webhook não é gravado), então esses leads não entram.
 
@@ -126,14 +129,8 @@ evidencia as (
          concat_ws(' / ', g.dados ->> 'utm_source', g.dados ->> 'utm_medium', g.dados ->> 'utm_campaign')
   from guardado g
   union all
-  -- 3. dados do anúncio de clique para o WhatsApp
-  select g.familia_id, 3, g.fonte || ': anúncio que abre o WhatsApp', 'meta_ads'::public.origem_lead,
-         coalesce(g.dados ->> 'anuncio_id', g.dados ->> 'anuncio_fonte', 'ctwa_clid')
-  from guardado g
-  where g.dados ?| array['anuncio_id', 'ctwa_clid', 'anuncio_fonte']
-  union all
-  -- 4. identificador de clique, pelo mapa parametro.site_lead.clique_origem
-  select g.familia_id, 4, g.fonte || ': identificador de clique', privado.captacao_origem_por_clique(privado.captacao_clique(g.dados)),
+  -- 3. identificador de clique, pelo mapa parametro.site_lead.clique_origem
+  select g.familia_id, 3, g.fonte || ': identificador de clique', privado.captacao_origem_por_clique(privado.captacao_clique(g.dados)),
          (select string_agg(k, ', ') from jsonb_object_keys(privado.captacao_clique(g.dados)) k)
   from guardado g
 ),
@@ -214,14 +211,8 @@ evidencia as (
          concat_ws(' / ', g.dados ->> 'utm_source', g.dados ->> 'utm_medium', g.dados ->> 'utm_campaign')
   from guardado g
   union all
-  -- 3. dados do anúncio de clique para o WhatsApp
-  select g.familia_id, 3, g.fonte || ': anúncio que abre o WhatsApp', 'meta_ads'::public.origem_lead,
-         coalesce(g.dados ->> 'anuncio_id', g.dados ->> 'anuncio_fonte', 'ctwa_clid')
-  from guardado g
-  where g.dados ?| array['anuncio_id', 'ctwa_clid', 'anuncio_fonte']
-  union all
-  -- 4. identificador de clique, pelo mapa parametro.site_lead.clique_origem
-  select g.familia_id, 4, g.fonte || ': identificador de clique', privado.captacao_origem_por_clique(privado.captacao_clique(g.dados)),
+  -- 3. identificador de clique, pelo mapa parametro.site_lead.clique_origem
+  select g.familia_id, 3, g.fonte || ': identificador de clique', privado.captacao_origem_por_clique(privado.captacao_clique(g.dados)),
          (select string_agg(k, ', ') from jsonb_object_keys(privado.captacao_clique(g.dados)) k)
   from guardado g
 ),
