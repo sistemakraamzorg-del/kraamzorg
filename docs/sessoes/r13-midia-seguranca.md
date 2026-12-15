@@ -39,6 +39,9 @@ Branch `r13-midia-seguranca`. Fecha as três pendências da revisão de seguran�
 - Mostrar as aberturas de mídia com rótulo próprio na tela do log de auditoria. A linha aparece com a ação `leitura` e a entidade `mensagem_midia`.
 - Log da leitura do texto da conversa (continua sem log, como registrado no C-59).
 - A contagem por extenso da seção 6 do ADR 0002 ("cento e trinta e três funções") já estava defasada antes desta sessão (a linha lista 152 depois desta) e não foi corrigida.
+- O capítulo 13 do PRD e a seção 2 do ADR 0002 continuam dizendo que o comercial não é obrigado a ter MFA. Continua verdade para entrar e para enviar; a exceção nova (abrir mídia) está só na D-41 e no C-59. Vale uma frase lá, em commit de PRD à parte.
+- Na linha da D-41 o PRD citava "C-58" como pendência; o C-58 é da coluna Equipe e parceiros (D-40). Foi corrigido para C-59 no commit do PRD.
+- `pnpm e2e` e `pnpm e2e:offline` não rodaram nesta sessão (nada de sincronização offline foi tocado).
 - Prova real contra a UAZAPI (T-23) e captura de tela a 390 px: o app não foi aberto nesta sessão.
 - Revisão separada não rodou (sessão de subagente). Conferidor de peça e de copy não se aplicam; o de código rodou sem erro.
 
@@ -58,7 +61,7 @@ pnpm typecheck && pnpm lint
 pg_prove ... supabase/tests/000_harness.sql supabase/tests/121_midia_seguranca.sql supabase/tests/007_permissoes.sql
 ```
 
-Resultado nesta sessão: vitest 51 testes em 6 arquivos; pgTAP 7188 testes em 93 arquivos, em banco recém-resetado; a 0121 rodada duas vezes seguidas sem erro, preservando valor já configurado.
+Resultado nesta sessão: vitest 51 testes em 6 arquivos nos caminhos acima e 4904 na suíte inteira (345 arquivos); pgTAP 7188 testes em 93 arquivos, em banco recém-resetado; a 0121 rodada duas vezes seguidas sem erro, preservando valor já configurado.
 
 Roteiro manual em homologação, com a 0121 aplicada:
 
