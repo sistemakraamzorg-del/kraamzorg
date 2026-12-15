@@ -173,7 +173,8 @@ export async function salvarCampo(
       criadoNoClienteEm,
       estado: "rascunho_local",
       tentativas: 0,
-      proximoEnvioEm: Date.parse(criadoNoClienteEm),
+      // Pronto para enviar já: criadoNoClienteEm pode estar 1 ms à frente só para manter a ordem.
+      proximoEnvioEm: Math.min(Date.parse(criadoNoClienteEm), Date.now()),
     };
 
     const rascunho: RascunhoCampo = {
@@ -227,7 +228,8 @@ export async function enfileirarRegistroAssistencial(
       criadoNoClienteEm,
       estado: "rascunho_local",
       tentativas: 0,
-      proximoEnvioEm: Date.parse(criadoNoClienteEm),
+      // Pronto para enviar já: criadoNoClienteEm pode estar 1 ms à frente só para manter a ordem.
+      proximoEnvioEm: Math.min(Date.parse(criadoNoClienteEm), Date.now()),
     };
     await db.fila.add(item);
   });
