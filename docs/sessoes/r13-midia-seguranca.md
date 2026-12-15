@@ -28,14 +28,15 @@ Branch `r13-midia-seguranca`. Fecha as três pendências da revisão de seguran�
 - **O log sai antes do download.** A linha significa abertura autorizada. Se a UAZAPI falhar depois (502) ou o arquivo for grande demais (413), a linha fica. Preferi sobrar a faltar.
 - **Formato do log:** `privado.registrar_leitura`, a mesma das `assistencial.ler_*`: `acao = 'leitura'`, `entidade = 'mensagem_midia'`, `entidade_id` = id da mensagem, `valor_antes` e `valor_depois` nulos. Entram também as colunas de toda linha do log (`origem` e `ip` de quem abriu). Não entra conteúdo, legenda, nome, telefone, id do provedor nem nome de arquivo. Recusa (MFA, limite, mensagem sem arquivo) não grava abertura.
 - **Toda tentativa conta no limite**, inclusive id que não existe, para o teto valer também contra varredura de ids. Recusa por MFA não conta.
-- **Quem tem o fator cadastrado e está em AAL1** nem chega à função: a regra de `/conversas` já manda para o desafio. O link da tela é só o do cadastro.
+- **Quem tem o fator cadastrado e está em AAL1** nem chega à função: a regra de `/conversas` barra antes e a rota responde 403 com a frase "Entre de novo com o código do aplicativo autenticador e abra o arquivo outra vez.". O link da tela é só o do cadastro, e abre em outra aba para o texto já digitado na conversa não se perder.
+- **O teto vale também em rajada.** `privado.relacao_limite` (0027) contava e só depois inseria, sem trava: chamadas paralelas da mesma chave não viam a linha ainda não confirmada umas das outras e todas passavam. A 0121 recria a função com uma trava por chave (`pg_advisory_xact_lock` sobre o HMAC) até o fim da transação. Como a função é compartilhada, a trava vale também para os limites das páginas públicas (captação, link do portal, candidatura, lead do site). Prova: `supabase/tests/121_midia_seguranca.sql`, seção 4 (a trava em `pg_locks` e duas conexões por dblink; o trecho de dblink é pulado onde a conexão sem senha não é aceita).
+- **Página de cadastro do MFA:** quem chega com `?proximo` de `/conversas` lê "Para abrir arquivos da família é preciso o código do aplicativo autenticador. Depois de ativar, cada entrada também vai pedir esse código.".
 - **Os tipos com arquivo** (`imagem`, `audio`, `documento`, `video`, `figurinha`) passaram a ser conferidos no banco, porque o log não pode ser gravado para mensagem de texto. É a mesma lista de `TIPOS_COM_ARQUIVO`, que a tela continua usando.
 - **Janela fixa de um minuto**, porque a chave do parâmetro já diz "por minuto".
 
 ## O que ficou de fora
 
 - Limite de taxa no envio de **texto** (a pendência cita, mas a tarefa pediu só as duas rotas de mídia).
-- Contar e inserir no limite não é atômico: duas chamadas no mesmo instante podem passar uma acima do teto. Está anotado na função; a saída é uma trava por usuário.
 - Mostrar as aberturas de mídia com rótulo próprio na tela do log de auditoria. A linha aparece com a ação `leitura` e a entidade `mensagem_midia`.
 - Log da leitura do texto da conversa (continua sem log, como registrado no C-59).
 - A contagem por extenso da seção 6 do ADR 0002 ("cento e trinta e três funções") já estava defasada antes desta sessão (a linha lista 152 depois desta) e não foi corrigida.
@@ -95,11 +96,52 @@ Roteiro manual em homologação, com a 0121 aplicada:
 -- Abertura: teto ausente ou inválido recusa (fail closed). Envio: teto ausente
 -- deixa passar, como o envio de texto, que não tem limite.
 --
+-- privado.relacao_limite (0027) ganha uma trava por chave (advisory lock até o
+-- fim da transação). Sem ela, contar e inserir não era atômico: chamadas
+-- paralelas da mesma chave não viam a linha ainda não confirmada umas das
+-- outras e todas passavam do teto. A função é a mesma das páginas públicas
+-- (captacao, portal_link, candidatura, site_lead), que ganham a trava junto.
+--
 -- Pode ser colada inteira no SQL Editor, mais de uma vez.
 
 alter table privado.limite_publico drop constraint if exists limite_publico_escopo_check;
 alter table privado.limite_publico add constraint limite_publico_escopo_check
   check (escopo in ('captacao', 'portal_link', 'candidatura', 'site_lead', 'midia_abrir', 'midia_enviar'));
+
+-- Corpo igual ao da 0027, mais a trava logo depois do HMAC.
+create or replace function privado.relacao_limite(escopo text, chave text, maximo integer, janela_minutos integer, registrar boolean default true)
+  returns boolean
+  language plpgsql
+  volatile
+  set search_path = ''
+  as $$
+declare
+  v_hmac  text;
+  v_desde timestamptz;
+begin
+  if relacao_limite.maximo is null or relacao_limite.janela_minutos is null then
+    return false;
+  end if;
+  v_hmac := privado.hmac_auditoria('publico:' || relacao_limite.escopo || ':'
+              || coalesce(nullif(pg_catalog.btrim(relacao_limite.chave), ''), 'sem-origem'));
+  -- Uma chamada por chave de cada vez: a seguinte espera esta transação
+  -- terminar e só então conta, já enxergando a linha confirmada.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_hmac, 0));
+  v_desde := pg_catalog.now() - pg_catalog.make_interval(mins => relacao_limite.janela_minutos);
+  delete from privado.limite_publico l
+   where l.escopo = relacao_limite.escopo
+     and l.criado_em < pg_catalog.now() - pg_catalog.make_interval(mins => relacao_limite.janela_minutos * 2);
+  if (select pg_catalog.count(*) from privado.limite_publico l
+      where l.escopo = relacao_limite.escopo and l.chave_hmac = v_hmac and l.criado_em >= v_desde) >= relacao_limite.maximo then
+    return true;
+  end if;
+  if relacao_limite.registrar then
+    insert into privado.limite_publico (escopo, chave_hmac) values (relacao_limite.escopo, v_hmac);
+  end if;
+  return false;
+end;
+$$;
+comment on function privado.relacao_limite(text, text, integer, integer, boolean) is '[P47/P49/P51, 0121] Verdadeiro quando a chave (origem, e-mail ou usuário, em HMAC) já fez o máximo de chamadas na janela; senão conta esta chamada. Trava por chave até o fim da transação, para o teto valer também com chamadas paralelas. Sem grant.';
 
 -- As chaves novas entram sem trocar o que já estiver configurado (o valor que
 -- existe ganha). Sem a linha da 0115, nasce completa.
@@ -140,8 +182,8 @@ begin
     raise exception 'api.abrir_midia_mensagem: parametro.conversa_midia.aberturas_por_minuto ausente ou inválido'
       using errcode = '55000';
   end if;
-  -- ponytail: contar e inserir não é atômico; duas chamadas no mesmo instante
-  -- podem passar uma acima do teto. Trava por usuário (advisory lock) se importar.
+  -- Chamadas paralelas do mesmo usuário passam uma de cada vez (trava por
+  -- chave em privado.relacao_limite), então o teto vale também em rajada.
   if privado.relacao_limite('midia_abrir', auth.uid()::text, v_max, 1, true) then
     return pg_catalog.jsonb_build_object('ok', false, 'motivo', 'limite');
   end if;

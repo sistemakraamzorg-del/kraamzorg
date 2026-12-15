@@ -20,11 +20,52 @@
 -- Abertura: teto ausente ou inválido recusa (fail closed). Envio: teto ausente
 -- deixa passar, como o envio de texto, que não tem limite.
 --
+-- privado.relacao_limite (0027) ganha uma trava por chave (advisory lock até o
+-- fim da transação). Sem ela, contar e inserir não era atômico: chamadas
+-- paralelas da mesma chave não viam a linha ainda não confirmada umas das
+-- outras e todas passavam do teto. A função é a mesma das páginas públicas
+-- (captacao, portal_link, candidatura, site_lead), que ganham a trava junto.
+--
 -- Pode ser colada inteira no SQL Editor, mais de uma vez.
 
 alter table privado.limite_publico drop constraint if exists limite_publico_escopo_check;
 alter table privado.limite_publico add constraint limite_publico_escopo_check
   check (escopo in ('captacao', 'portal_link', 'candidatura', 'site_lead', 'midia_abrir', 'midia_enviar'));
+
+-- Corpo igual ao da 0027, mais a trava logo depois do HMAC.
+create or replace function privado.relacao_limite(escopo text, chave text, maximo integer, janela_minutos integer, registrar boolean default true)
+  returns boolean
+  language plpgsql
+  volatile
+  set search_path = ''
+  as $$
+declare
+  v_hmac  text;
+  v_desde timestamptz;
+begin
+  if relacao_limite.maximo is null or relacao_limite.janela_minutos is null then
+    return false;
+  end if;
+  v_hmac := privado.hmac_auditoria('publico:' || relacao_limite.escopo || ':'
+              || coalesce(nullif(pg_catalog.btrim(relacao_limite.chave), ''), 'sem-origem'));
+  -- Uma chamada por chave de cada vez: a seguinte espera esta transação
+  -- terminar e só então conta, já enxergando a linha confirmada.
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_hmac, 0));
+  v_desde := pg_catalog.now() - pg_catalog.make_interval(mins => relacao_limite.janela_minutos);
+  delete from privado.limite_publico l
+   where l.escopo = relacao_limite.escopo
+     and l.criado_em < pg_catalog.now() - pg_catalog.make_interval(mins => relacao_limite.janela_minutos * 2);
+  if (select pg_catalog.count(*) from privado.limite_publico l
+      where l.escopo = relacao_limite.escopo and l.chave_hmac = v_hmac and l.criado_em >= v_desde) >= relacao_limite.maximo then
+    return true;
+  end if;
+  if relacao_limite.registrar then
+    insert into privado.limite_publico (escopo, chave_hmac) values (relacao_limite.escopo, v_hmac);
+  end if;
+  return false;
+end;
+$$;
+comment on function privado.relacao_limite(text, text, integer, integer, boolean) is '[P47/P49/P51, 0121] Verdadeiro quando a chave (origem, e-mail ou usuário, em HMAC) já fez o máximo de chamadas na janela; senão conta esta chamada. Trava por chave até o fim da transação, para o teto valer também com chamadas paralelas. Sem grant.';
 
 -- As chaves novas entram sem trocar o que já estiver configurado (o valor que
 -- existe ganha). Sem a linha da 0115, nasce completa.
@@ -65,8 +106,8 @@ begin
     raise exception 'api.abrir_midia_mensagem: parametro.conversa_midia.aberturas_por_minuto ausente ou inválido'
       using errcode = '55000';
   end if;
-  -- ponytail: contar e inserir não é atômico; duas chamadas no mesmo instante
-  -- podem passar uma acima do teto. Trava por usuário (advisory lock) se importar.
+  -- Chamadas paralelas do mesmo usuário passam uma de cada vez (trava por
+  -- chave em privado.relacao_limite), então o teto vale também em rajada.
   if privado.relacao_limite('midia_abrir', auth.uid()::text, v_max, 1, true) then
     return pg_catalog.jsonb_build_object('ok', false, 'motivo', 'limite');
   end if;

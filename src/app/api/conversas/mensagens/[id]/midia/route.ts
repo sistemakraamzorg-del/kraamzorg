@@ -66,8 +66,16 @@ export async function GET(
 
   const sessao = await obterSessao();
   if (!sessao) return falha("Sua sessão terminou. Entre de novo.", 401);
-  if (decidirAcesso("/conversas", sessao).tipo !== "seguir") {
-    return falha("Seu acesso não permite abrir este arquivo.", 403);
+  const acesso = decidirAcesso("/conversas", sessao);
+  if (acesso.tipo !== "seguir") {
+    // Tem o fator cadastrado e a sessão está em AAL1 (cadastrou em outra aba
+    // ou aparelho): a frase diz o que fazer, em vez da de papel.
+    return falha(
+      acesso.para.startsWith("/mfa/desafio")
+        ? "Entre de novo com o código do aplicativo autenticador e abra o arquivo outra vez."
+        : "Seu acesso não permite abrir este arquivo.",
+      403,
+    );
   }
   // A demonstração não tem provedor de onde baixar.
   if (modoDados() === "demonstracao") return falha("Arquivo indisponível.", 404);
@@ -92,7 +100,8 @@ export async function GET(
   }
   if (porta?.motivo === "exige_mfa") {
     // Quem já tem o fator cadastrado e está em AAL1 nem chega aqui: a regra
-    // de `/conversas` acima manda para o desafio. Sobra quem ainda não ativou.
+    // de `/conversas` acima responde com a frase do código. Sobra quem ainda
+    // não ativou.
     return NextResponse.json(
       {
         erro: "Para abrir fotos, áudios e documentos da família, é preciso entrar com a verificação em duas etapas. Ative a verificação pelo link abaixo e abra de novo.",

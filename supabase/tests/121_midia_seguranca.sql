@@ -7,13 +7,15 @@
 --   2. api.abrir_midia_mensagem: papel, AAL2 pelo parâmetro, limite por
 --      usuário, mensagem com arquivo, log sem conteúdo.
 --   3. api.conferir_envio_midia: papel e limite por usuário.
+--   4. privado.relacao_limite: trava por chave, para o teto valer também com
+--      chamadas paralelas (uma com pg_locks, outra com duas conexões de verdade).
 --
 -- Só dado sintético, criado aqui e desfeito no rollback.
 -- =============================================================================
 
 begin;
 
-select plan(22);
+select plan(24);
 
 insert into auth.users (id, email) values
   ('a1210000-0000-4000-8000-000000000001', 'comercial.p121@exemplo.invalid'),
@@ -154,6 +156,65 @@ insert into t_r select 'envio_sem_teto', api.conferir_envio_midia();
 select testes.encerrar();
 select is((select r from t_r where chave = 'envio_sem_teto'), '{"ok": true}'::jsonb,
   'sem o teto de envios a conferência deixa passar, como o envio de texto');
+
+-- 4. Chamadas paralelas ----------------------------------------------------------------
+-- Sem trava, contar e inserir não é atômico: cada transação paralela não vê a
+-- linha ainda não confirmada das outras e todas passam do teto.
+
+create temp table t_trava (antes int, depois int) on commit drop;
+insert into t_trava (antes)
+  select count(*) from pg_locks where locktype = 'advisory' and pid = pg_backend_pid() and granted;
+select privado.relacao_limite('midia_abrir', 'teste-trava-p121-a', 5, 1, true);
+select privado.relacao_limite('midia_abrir', 'teste-trava-p121-a', 5, 1, true);
+select privado.relacao_limite('midia_abrir', 'teste-trava-p121-b', 5, 1, true);
+update t_trava set depois =
+  (select count(*) from pg_locks where locktype = 'advisory' and pid = pg_backend_pid() and granted);
+select is((select depois - antes from t_trava), 2,
+  'cada chave do limite segura uma trava até o fim da transação (duas chaves, duas travas)');
+
+-- Duas conexões de verdade, por dblink: a segunda chama enquanto a primeira
+-- ainda não confirmou. Com teto 1, a segunda tem de esperar e ser recusada.
+-- A chave é só deste trecho (a transação do teste nunca a toca, senão as
+-- conexões esperariam por ela para sempre). Onde o dblink não conecta sem
+-- senha (Supabase real: postgres não é superusuário), o trecho é pulado e
+-- vale a conferência de cima.
+create temp table t_dblink (ok boolean, segunda boolean) on commit drop;
+do $do$
+declare
+  v_con text := pg_catalog.format('host=127.0.0.1 port=%s dbname=%s user=%s',
+                  current_setting('port'), current_database(), current_user);
+  v_chamada constant text :=
+    $$ select privado.relacao_limite('midia_abrir', 'teste-paralelo-p121', 1, 1, true) $$;
+  v_segunda boolean;
+begin
+  begin
+    create extension if not exists dblink with schema extensions;
+    perform extensions.dblink_connect('p121_a', v_con);
+    perform extensions.dblink_connect('p121_b', v_con);
+  exception when others then
+    insert into t_dblink values (false, null);
+    return;
+  end;
+  perform extensions.dblink_exec('p121_a', 'begin');
+  perform * from extensions.dblink('p121_a', v_chamada) as t(r boolean);
+  perform extensions.dblink_exec('p121_b', $$ set lock_timeout = '10s' $$);
+  perform extensions.dblink_send_query('p121_b', v_chamada);
+  perform pg_sleep(0.5);
+  perform extensions.dblink_exec('p121_a', 'commit');
+  select r into v_segunda from extensions.dblink_get_result('p121_b') as t(r boolean);
+  -- As linhas das duas conexões foram confirmadas fora do rollback do teste.
+  perform extensions.dblink_exec('p121_a',
+    $$ delete from privado.limite_publico
+        where chave_hmac = privado.hmac_auditoria('publico:midia_abrir:teste-paralelo-p121') $$);
+  perform extensions.dblink_disconnect('p121_a');
+  perform extensions.dblink_disconnect('p121_b');
+  insert into t_dblink values (true, v_segunda);
+end
+$do$;
+select case when (select ok from t_dblink)
+  then is((select segunda from t_dblink), true,
+         'duas conexões ao mesmo tempo, teto 1: a segunda espera a primeira confirmar e é recusada')
+  else skip('dblink não conecta neste ambiente; a trava foi conferida por pg_locks') end;
 
 select * from finish();
 rollback;

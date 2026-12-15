@@ -73,12 +73,19 @@ describe("GET /api/conversas/mensagens/[id]/midia (R11, D-41)", () => {
     expect(corpo.erro).toMatch(/verificação em duas etapas/);
     expect(corpo.erro).not.toMatch(/[—–]/);
     expect(corpo.mfa).toBe("/mfa/cadastro");
-    // Quem já tem o fator cadastrado e está em AAL1 é barrado antes, pela regra de /conversas.
+    // Quem já tem o fator cadastrado e está em AAL1 é barrado antes, pela regra
+    // de /conversas, com a frase do código (e não a de papel, sem o que fazer).
     m.sessao.mockResolvedValue({
       usuarioId: "u1", ativo: true, papeis: ["comercial"], aal: "aal1", aalPossivel: "aal2",
     });
     m.rpc.mockClear();
-    expect((await abrir()).status).toBe(403);
+    const desafio = await abrir();
+    expect(desafio.status).toBe(403);
+    const corpoDesafio = await desafio.json();
+    expect(corpoDesafio.erro).toBe(
+      "Entre de novo com o código do aplicativo autenticador e abra o arquivo outra vez.",
+    );
+    expect(corpoDesafio.mfa).toBeUndefined();
     expect(m.rpc).not.toHaveBeenCalled();
     expect(m.baixar).not.toHaveBeenCalled();
   });

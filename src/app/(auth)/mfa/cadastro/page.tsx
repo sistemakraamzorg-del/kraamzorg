@@ -33,8 +33,10 @@ export default async function PaginaCadastroMfa({
           Proteja o seu acesso
         </h1>
         <p className="text-corpo text-texto">
-          A sua função vê dados de saúde ou financeiros, então cada entrada pede
-          também um código que muda a cada 30 segundos.
+          {/* [R13] Quem chega pelo link de abrir mídia da conversa lê o motivo que viu lá. */}
+          {proximo === "/conversas" || proximo?.startsWith("/conversas/")
+            ? "Para abrir arquivos da família é preciso o código do aplicativo autenticador. Depois de ativar, cada entrada também vai pedir esse código."
+            : "A sua função vê dados de saúde ou financeiros, então cada entrada pede também um código que muda a cada 30 segundos."}
         </p>
       </div>
 

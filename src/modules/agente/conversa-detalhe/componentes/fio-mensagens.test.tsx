@@ -205,12 +205,16 @@ describe("FioMensagens: mídia aberta por toque (R11, D-41)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "é preciso entrar com a verificação em duas etapas",
     );
-    expect(
-      screen.getByRole("link", { name: "Ativar a verificação em duas etapas" }),
-    ).toHaveAttribute(
+    const link = screen.getByRole("link", {
+      name: "Ativar a verificação em duas etapas (abre em outra aba)",
+    });
+    expect(link).toHaveAttribute(
       "href",
       `/mfa/cadastro?proximo=${encodeURIComponent(window.location.pathname)}`,
     );
+    // Em outra aba: o texto que a pessoa já digitou na conversa não se perde.
+    expect(link).toHaveAttribute("target", "_blank");
+    expect(link).toHaveAttribute("rel", "noopener");
     vi.unstubAllGlobals();
   });
 });

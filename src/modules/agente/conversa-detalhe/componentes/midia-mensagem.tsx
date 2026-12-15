@@ -151,9 +151,12 @@ export function MidiaMensagem({
       {estado.fase === "erro" && estado.ativarMfa ? (
         <a
           href={`/mfa/cadastro?proximo=${encodeURIComponent(window.location.pathname)}`}
+          // Em outra aba: o rascunho do compositor vive só nesta e não se perde.
+          target="_blank"
+          rel="noopener"
           className={cn(classeBotao, "inline-flex items-center")}
         >
-          Ativar a verificação em duas etapas
+          Ativar a verificação em duas etapas (abre em outra aba)
         </a>
       ) : null}
     </span>
