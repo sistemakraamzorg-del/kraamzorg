@@ -142,3 +142,92 @@ describe("criarMensageiroUazapi", () => {
     expect(verificar).toHaveBeenCalledOnce();
   });
 });
+
+describe("[R11, D-41] mídia da equipe pelo /send/media", () => {
+  const verificar: VerificadorFreio = async () => ({ pode: true, motivo: "" });
+  const resposta = () =>
+    new Response(JSON.stringify({ id: "dono:m9", messageid: "m9" }), {
+      status: 200,
+    });
+
+  it("foto sai como image, com a legenda e sem docName", async () => {
+    const buscar = vi.fn(async () => resposta());
+    const resultado = await criarMensageiroUazapi(config(buscar)).enviar(
+      {
+        ...pedidoFamilia,
+        texto: "Olha só 😊",
+        midia: { tipo: "image", base64: "AAAA", mimetype: "image/jpeg" },
+      },
+      verificar,
+    );
+    expect(resultado).toMatchObject({ ok: true, idExterno: "m9" });
+    const [url, init] = buscar.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://uazapi.exemplo.com/send/media");
+    expect(JSON.parse(String(init.body))).toEqual({
+      number: "5511999998888",
+      type: "image",
+      file: "AAAA",
+      mimetype: "image/jpeg",
+      text: "Olha só 😊",
+      track_source: "kraamzorg-app",
+    });
+  });
+
+  it("documento leva o nome neutro; nota de voz sai como ptt, sem legenda", async () => {
+    const buscar = vi.fn(async () => resposta());
+    const mensageiro = criarMensageiroUazapi(config(buscar));
+    await mensageiro.enviar(
+      {
+        ...pedidoFamilia,
+        texto: "",
+        midia: {
+          tipo: "document",
+          base64: "JVBERi0=",
+          mimetype: "application/pdf",
+          nomeArquivo: "kraamzorg-documento.pdf",
+        },
+      },
+      verificar,
+    );
+    await mensageiro.enviar(
+      {
+        ...pedidoFamilia,
+        texto: "",
+        midia: { tipo: "ptt", base64: "T2dn", mimetype: "audio/webm" },
+      },
+      verificar,
+    );
+    const corpos = buscar.mock.calls.map((c) =>
+      JSON.parse(String((c as unknown as [string, RequestInit])[1].body)),
+    );
+    expect(corpos[0]).toEqual({
+      number: "5511999998888",
+      type: "document",
+      file: "JVBERi0=",
+      mimetype: "application/pdf",
+      docName: "kraamzorg-documento.pdf",
+      track_source: "kraamzorg-app",
+    });
+    expect(corpos[1]).toEqual({
+      number: "5511999998888",
+      type: "ptt",
+      file: "T2dn",
+      mimetype: "audio/webm",
+      track_source: "kraamzorg-app",
+    });
+  });
+
+  it("com o freio fechado a mídia não sai", async () => {
+    const buscar = vi.fn(async () => resposta());
+    const resultado = await criarMensageiroUazapi(config(buscar)).enviar(
+      {
+        ...pedidoFamilia,
+        texto: "",
+        midia: { tipo: "image", base64: "AAAA", mimetype: "image/png" },
+      },
+      async () => ({ pode: false, motivo: "Família com o freio ligado." }),
+    );
+    expect(resultado.ok).toBe(false);
+    expect(buscar).not.toHaveBeenCalled();
+  });
+});

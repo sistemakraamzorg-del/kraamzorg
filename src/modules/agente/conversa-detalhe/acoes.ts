@@ -9,13 +9,9 @@ import { modoDados } from "@/lib/dados/modo";
 import { criarMensageiro, type ResultadoEnvio } from "@/lib/messaging";
 import { criarMensageiroCloudApiDoApp } from "@/modules/mensageria/cloud-api";
 import { criarVerificadorFreio } from "@/modules/mensageria/tarefas/verificador-freio";
-import {
-  obterAtendimentoGeral,
-  obterDestinoResposta,
-  registrarIntencaoResposta,
-  transferirConversa,
-} from "../atendimento";
+import { registrarIntencaoResposta, transferirConversa } from "../atendimento";
 import type { CanalResposta } from "../tipos";
+import { conferirEnvioDaConversa } from "./porta-envio";
 import { registrarEnvioConversa } from "./registrar-envio";
 
 const ERRO_GENERICO =
@@ -103,43 +99,11 @@ export async function acaoEnviarMensagemConversa(
 
   let resultado: ResultadoEnvio;
   try {
-    const [destino, atendimento] = await Promise.all([
-      obterDestinoResposta(conversaId),
-      obterAtendimentoGeral(),
-    ]);
-    if (!destino) {
-      return {
-        erro: "Essa conversa não está mais disponível. Atualize a tela.",
-      };
-    }
-    if (!destino.telefoneE164) {
-      return { erro: "Esta conversa não tem telefone cadastrado." };
-    }
-    // Sem família ligada não há freio para conferir, então o app não envia:
-    // a resposta segue pelo WhatsApp do aparelho.
-    if (!destino.familiaId) {
-      return {
-        erro: "Esta conversa ainda não está ligada a uma família. Responda pelo botão Abrir no WhatsApp.",
-      };
-    }
-
-    const canal = atendimento.config.canal;
-    // A tela esconde o campo com `comercial_resposta_no_app` desligado; o
-    // servidor confere de novo, para a ação chamada direto não enviar pelo
-    // número da Kraamzorg. O canal manual só monta o link do aparelho.
-    if (canal !== "manual" && !atendimento.config.respostaNoApp) {
-      return {
-        erro: "A resposta pelo sistema está desligada. Responda pelo botão Abrir no WhatsApp.",
-      };
-    }
-    // Pelo número da Kraamzorg só responde quem já assumiu: o envio do app
-    // não pausa a Isadora (o n8n descarta o eco), e ela responderia junto.
-    // Conferido antes de enviar, não no registro, que roda depois.
-    if (canal !== "manual" && !destino.assumida) {
-      return {
-        erro: "Assuma a conversa antes de responder por aqui, para a Isadora não responder junto. O botão Assumir conversa fica no topo.",
-      };
-    }
+    // Conferências iguais às da mídia (`porta-envio.ts`): conversa, telefone,
+    // família, resposta pelo sistema ligada e conversa assumida.
+    const destino = await conferirEnvioDaConversa(conversaId);
+    if (destino.erro !== undefined) return { erro: destino.erro };
+    const canal = destino.canal;
     if (canal === "manual") {
       resultado = await criarMensageiro("manual").enviar(
         {

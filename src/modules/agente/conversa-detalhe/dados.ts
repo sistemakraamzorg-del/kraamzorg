@@ -33,6 +33,7 @@ import type {
 } from "../tipos";
 import { CHAVE_MENSAGEM_NAO_LEAD } from "../tipos";
 import { listarFilaTela } from "../transferencias/dados";
+import { obterLimiteMidiaBytes } from "./enviar-midia";
 
 export interface ConversaDetalheTela {
   conversa: ConversaComPausa;
@@ -58,6 +59,11 @@ export interface ConversaDetalheTela {
   minutosIntencaoResposta: number | null;
   /** Texto de encaminhamento de não lead (`mensagem_modelo.nao_lead_*`). */
   textoNaoLead: string | null;
+  /**
+   * [R11, D-41] Limite da mídia que a equipe envia, em bytes; null quando o
+   * canal da resposta não leva mídia (só a UAZAPI leva).
+   */
+  midiaMaxBytes: number | null;
 }
 
 /** [v4.8] D-27: lê fora dos repositórios e aplica a mesma regra do nome a exibir. */
@@ -132,6 +138,7 @@ export async function obterConversaTela(
     minutosIntencaoResposta,
     sessao,
     semResposta,
+    limiteMidia,
   ] = await Promise.all([
     obterConversaPorId(conversaId),
     agente.mensagensDaConversa(conversaId),
@@ -146,6 +153,7 @@ export async function obterConversaTela(
     obterSessao(),
     // [0103, item 9] A regra do banco sobre quem responde (null sem a função).
     obterSemRespostaDaConversa(conversaId),
+    obterLimiteMidiaBytes(),
   ]);
 
   if (!conversaBase) return null;
@@ -228,5 +236,7 @@ export async function obterConversaTela(
         parametroResposta?.valor === true),
     minutosIntencaoResposta,
     textoNaoLead: modeloNaoLead?.texto ?? null,
+    midiaMaxBytes:
+      atendimentoGeral.config.canal === "uazapi" ? limiteMidia : null,
   };
 }

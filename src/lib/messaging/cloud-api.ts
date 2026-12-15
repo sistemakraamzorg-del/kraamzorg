@@ -143,7 +143,7 @@ async function enviar(
   pedido: PedidoEnvio,
   verificar: VerificadorFreio,
 ): Promise<ResultadoEnvio> {
-  if (pedido.imagemBase64) {
+  if (pedido.imagemBase64 || pedido.midia) {
     return falha("midia_nao_suportada", "A Cloud API ainda não envia imagem por aqui.");
   }
   if (pedido.destinatario !== "familia") {

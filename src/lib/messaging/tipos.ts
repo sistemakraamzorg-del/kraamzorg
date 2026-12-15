@@ -43,6 +43,22 @@ export interface PedidoEnvio {
    * envia imagem; os outros recusam com `midia_nao_suportada`.
    */
   imagemBase64?: string;
+  /**
+   * [R11, D-41] Mídia que a equipe envia pela conversa: foto, documento ou
+   * nota de voz, com `texto` como legenda (pode ser vazio). Base64 sem o
+   * prefixo `data:`. `nomeArquivo` é o nome neutro gerado pelo sistema, nunca
+   * o nome original do arquivo. Só o canal `uazapi` envia; os outros recusam
+   * com `midia_nao_suportada`. O arquivo não é guardado em lugar nenhum.
+   */
+  midia?: MidiaEnvio;
+}
+
+export interface MidiaEnvio {
+  /** Tipo do `/send/media` da UAZAPI; `ptt` é a nota de voz. */
+  tipo: "image" | "document" | "ptt";
+  base64: string;
+  mimetype: string;
+  nomeArquivo?: string;
 }
 
 export interface VerificacaoFreio {

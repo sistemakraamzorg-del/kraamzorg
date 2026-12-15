@@ -255,6 +255,14 @@ export interface Mensagem {
   tipo: string;
   conteudo: string | null;
   enviadaEm: string;
+  /** Transcrição do áudio (`mensagem.transcricao`), quando existe. */
+  transcricao?: string | null;
+  /**
+   * [R11, D-41] A mensagem tem id no provedor: a mídia dela pode ser aberta
+   * sob demanda por `/api/conversas/mensagens/[id]/midia`. O id do provedor
+   * não vai para a tela.
+   */
+  temMidia?: boolean;
 }
 
 export interface FiltroTransferencias {

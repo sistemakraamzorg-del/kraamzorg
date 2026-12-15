@@ -26,6 +26,29 @@ export interface ConfigUazapi {
   fetchImpl?: typeof fetch;
 }
 
+// Subir um arquivo leva mais que um texto; o texto segue sem prazo, como antes.
+const PRAZO_MIDIA_MS = 45_000;
+
+/**
+ * [R11, D-41] Corpo do `/send/media` para a mídia da equipe. O `file` vai em
+ * base64 puro, como o cartão do R8. ponytail: se a UAZAPI recusar o base64
+ * puro (T-23), o formato `data:<mimetype>;base64,` se troca só aqui.
+ */
+function corpoDaMidia(pedido: PedidoEnvio): Record<string, unknown> {
+  const m = pedido.midia!;
+  return {
+    number: pedido.telefoneOuJid,
+    type: m.tipo,
+    file: m.base64,
+    mimetype: m.mimetype,
+    ...(pedido.texto ? { text: pedido.texto } : {}),
+    ...(m.tipo === "document" && m.nomeArquivo
+      ? { docName: m.nomeArquivo }
+      : {}),
+    track_source: "kraamzorg-app",
+  };
+}
+
 export function configUazapiDoAmbiente(): ConfigUazapi | null {
   const baseUrl = process.env.UAZAPI_BASE_URL;
   const token = process.env.UAZAPI_TOKEN;
@@ -69,7 +92,9 @@ export function criarMensageiroUazapi(
       let resposta: Response;
       try {
         // Imagem vai por /send/media com o texto como legenda (D-35).
-        const [caminho, corpo] = pedido.imagemBase64
+        const [caminho, corpo] = pedido.midia
+          ? ["/send/media", corpoDaMidia(pedido)]
+          : pedido.imagemBase64
           ? [
               "/send/media",
               {
@@ -92,6 +117,9 @@ export function criarMensageiroUazapi(
           method: "POST",
           headers: { "content-type": "application/json", token: config.token },
           body: JSON.stringify(corpo),
+          ...(pedido.midia
+            ? { signal: AbortSignal.timeout(PRAZO_MIDIA_MS) }
+            : {}),
         });
       } catch {
         return {
@@ -118,7 +146,9 @@ export function criarMensageiroUazapi(
         canal: "uazapi",
         modo: "enviado",
         texto: pedido.texto,
-        idExterno: corpo?.id ?? corpo?.messageid,
+        // `messageid` primeiro: é o id que o webhook grava e que o
+        // `/message/download` recebe (src/modules/isadora/uazapi.ts).
+        idExterno: corpo?.messageid ?? corpo?.id,
       };
     },
   };
