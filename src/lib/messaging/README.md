@@ -40,3 +40,11 @@ desenvolvimento e homologação o envio é capturado em memória (`captura.ts`, 
 
 `uazapi` lê `UAZAPI_BASE_URL` e `UAZAPI_TOKEN` do ambiente; sem as duas, `enviar()` devolve
 falha em vez de tentar a rede (as variáveis estão em `.env.example`).
+
+## Mídia da equipe (R11, D-41)
+
+`pedido.midia` (`tipo` `image`, `document` ou `ptt`, `base64`, `mimetype`, `nomeArquivo` neutro)
+sai só pelo canal `uazapi`, por `/send/media`, com `pedido.texto` como legenda e o freio
+conferido como no texto. `manual` e `cloud_api` recusam com `midia_nao_suportada`, para nunca
+sair só a legenda. O arquivo passa pela memória e não é guardado. O `file` vai em base64 puro;
+se a UAZAPI pedir o prefixo `data:`, troca-se só em `corpoDaMidia` (PRD T-23).
