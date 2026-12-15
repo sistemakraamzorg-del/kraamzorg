@@ -9,7 +9,7 @@ Nenhuma migration nova. `agente.followups_devidos` (corpo da 0094) não muda, e 
 ## Por que cada uma ficou fora
 
 **B, decisão do casal** (`cadencia_b_na_hora`, `_d1`, `_d3`, `_d7`)
-- O PRD só trata "vou falar com meu marido" no prompt (11.8, linha 12 da tabela de casos de teste; `n8n/prompts/isadora-system.md`, objeções): a Isadora responde na hora, na conversa. Não há regra de quando o D+1, D+3 e D+7 de B entram nem como se relacionam com a cadência A (D-34: no máximo quatro toques e nunca dois no mesmo dia).
+- O PRD só trata "vou falar com meu marido" no prompt (tabela de casos de teste, "Vou falar com meu marido"; `n8n/prompts/isadora-system.md`, objeções): a Isadora responde na hora, na conversa. Não há regra de quando o D+1, D+3 e D+7 de B entram nem como se relacionam com a cadência A (D-34: no máximo quatro toques e nunca dois no mesmo dia).
 - Não existe marco `decisao_casal`: `agente.atualizar_ficha` aceita só `parceiro_participa` (sobre a reunião) e `registrar_marco` não tem esse marco. Sem dado, o banco não sabe que a família está nessa situação.
 - `cadencia_b_d1` usa `{parceiro}`, e nenhuma coluna guarda o nome do parceiro. `privado.aplicar_texto` troca variável sem valor por vazio, e a mensagem sairia com buraco.
 - `cadencia_b_na_hora` usa `{opcao_1}` e `{opcao_2}`, que só existem depois de consultar a agenda (fluxo 4); é resposta de conversa, não retorno.
