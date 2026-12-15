@@ -26,11 +26,20 @@ export function emModoSensivel(estado: EstadoSensivel): boolean {
  * Em modo sensível ficam só o que não promete nada, porque estágio de venda e
  * semana da gestação não cabem ao lado de uma perda (DESIGN.md, 11.8 e 11.9).
  */
+// Campanha da Meta passa fácil de 50 caracteres e o contêiner dos selos tem
+// largura pelo conteúdo: sem corte o cabeçalho estoura em 390 px. O nome
+// inteiro fica no title.
+const MAX_CAMPANHA_SELO = 28;
+
 export function MetaFicha({ ficha }: { ficha: FichaTela }) {
   const sensivel = emModoSensivel(ficha.estadoSensivel);
   const dpp = ficha.datas.find((d) => d.rotulo === "DPP")?.valor ?? null;
   const origem = ficha.oportunidade?.origem;
   const campanha = ficha.oportunidade?.origemCampanha ?? null;
+  const campanhaCurta =
+    campanha && campanha.length > MAX_CAMPANHA_SELO
+      ? `${campanha.slice(0, MAX_CAMPANHA_SELO).trimEnd()}…`
+      : campanha;
   return (
     <>
       {!sensivel && origem && origem !== "desconhecida" ? (
@@ -45,7 +54,7 @@ export function MetaFicha({ ficha }: { ficha: FichaTela }) {
         >
           <span className="min-w-0 truncate">
             {rotuloOrigemLead(origem, ficha.oportunidade?.origemOutro)}
-            {campanha ? ` · ${campanha}` : ""}
+            {campanhaCurta ? ` · ${campanhaCurta}` : ""}
           </span>
         </Selo>
       ) : null}

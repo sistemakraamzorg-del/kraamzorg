@@ -24,7 +24,7 @@ Pedido da Kraamzorg (15/12): "muitas estão marcadas como vindo do site, mas com
    - Rótulo de `meta_ads` passou de "Anúncio (Meta)" para **Meta Ads**.
    - Cartão de Vendas: a etiqueta de origem já existia; agora a dica leva a campanha, e o painel de detalhes (toque no cartão) ganhou a linha "Campanha ou anúncio".
    - Ficha da família: etiqueta de origem no cabeçalho, com a campanha (`utm_campaign`) ou o título do anúncio ao lado.
-   - Linha do tempo: o evento de origem mostra título, código e link do anúncio e de quem é o clique (Meta ou Google), nunca o código do clique.
+   - Linha do tempo: o evento de origem mostra título, código e link do anúncio e de quem é o clique (Meta ou Google), nunca o código do clique. O evento "Formulário do site" segue mostrando as respostas como vieram: se o site mandar o endereço completo da página (campo `pagina`), o `fbclid` aparece ali. Não é dado pessoal e não foi filtrado.
    - A origem continua visível só para comercial e diretoria (`api.lead_origem`, PRD 13). Não houve mudança de SQL para a tela.
 4. **Documentos**: `docs/homologacao/tutorial-campanhas.md` e o contrato do formulário em `docs/sessoes/R9-webhook-site.md`.
 
@@ -55,7 +55,8 @@ Pedido da Kraamzorg (15/12): "muitas estão marcadas como vindo do site, mas com
 5. Agência: pôr UTM nos links dos anúncios que levam ao site. É a evidência mais firme.
 6. O ID `C-58` do capítulo 22 pode colidir com outro branch desta rodada. Renumerar na junção, se for o caso.
 7. A página de captação `/c/<canal>` continua lendo só os `utm_*`; `fbclid` e `gclid` no endereço dela ainda não contam (ali a origem já vem do canal do link).
-8. Tela não foi conferida com captura em 390 px e desktop nesta sessão (só testes de componente). Conferir na homologação.
+8. Tela não foi conferida com captura em 390 px e desktop nesta sessão (só testes de componente). Conferir na homologação, com uma campanha de nome longo: o selo da ficha corta a campanha em 28 caracteres (nome inteiro no `title`) para não estourar o cabeçalho.
+9. Em perda ou intercorrência (bloqueio total, encerrado sensível) a origem e a campanha também saem do cartão de Vendas e do painel de detalhes, como já saíam da ficha.
 
 ## Leads antigos: duas consultas para o Gabriel rodar à mão
 
@@ -63,7 +64,7 @@ Rodar no editor SQL, como `postgres`, **depois de aplicar a 0116** (usam `privad
 
 Para deixar o `fbclid` de fora, apague o bloco 3 de `evidencia` nas duas consultas.
 
-Os dados de anúncio que abre o WhatsApp (`anuncio_id`, `ctwa_clid`) ficam de fora de propósito. Família sem origem que escreve por um anúncio já vira Meta Ads na hora, pela 0116. Quem tem dado de anúncio guardado e continua como `site` é justamente o caso em que a D-42 manteve a origem (primeiro contato). Trocar esses leads depende da resposta à C-58.
+**Dado de anúncio que abre o WhatsApp fica de fora para família `site`.** O pedido falava em "dados de anúncio" como evidência; aqui eles (`anuncio_id`, `anuncio_fonte`, `ctwa_clid`, e o canal `METAWPP` que a 0116 dá à conversa) só reclassificam família `desconhecida`. Família `site` que também tocou num anúncio continua `site`, porque a D-42 manteve o primeiro contato, e o anúncio fica só guardado e na linha do tempo. Se a Kraamzorg quiser que o anúncio troque `site`, é a C-58: aí a consulta passa a ler essas chaves de `familia.utm` e `conversa_origem.utm` e a tirar o filtro `METAWPP`, e a regra da 0116 muda junto. Hoje não é assim, de propósito.
 
 Mensagem de anúncio no WhatsApp anterior a esta entrega não tem evidência guardada (o corpo do webhook não é gravado), então esses leads não entram.
 
@@ -119,10 +120,13 @@ evidencia as (
   select a.id as familia_id, 1 as ordem, 'código de canal na família' as fonte, k.origem as origem_nova, k.codigo as detalhe
   from alvo a join privado.canal_captacao k on k.codigo = a.codigo_origem
   union all
-  select coalesce(o.familia_id, c.familia_id), 1, 'canal da conversa', k.origem, k.codigo
+  -- METAWPP é o canal que a 0116 dá à conversa de anúncio: em família "site" ele não vale (D-42, C-58)
+  select a.id, 1, 'canal da conversa', k.origem, k.codigo
   from privado.conversa_origem o
   join public.conversa c on c.id = o.conversa_id
+  join alvo a on a.id = coalesce(o.familia_id, c.familia_id)
   join privado.canal_captacao k on k.id = o.canal_id
+  where k.codigo <> 'METAWPP' or a.origem = 'desconhecida'
   union all
   -- 2. UTM, pelo mesmo mapa que o formulário usa (parametro.site_lead.utm_origem)
   select g.familia_id, 2, g.fonte || ': UTM', privado.captacao_origem_por_utm(privado.captacao_utm(g.dados)),
@@ -148,10 +152,9 @@ order by criado_em;
 
 ### (b) Atualização
 
-Mesma seleção da prévia. Muda a origem e grava na linha do tempo o evento "Origem corrigida pela evidência guardada", com a origem anterior e a evidência. Abre uma transação: confira a lista devolvida e só então rode `commit;`.
+Mesma seleção da prévia, então rode a (a) antes e confira a lista. Esta consulta roda de uma vez só, sem `begin` nem `commit` (o editor do painel do Supabase abre uma conexão por execução, e um `commit` separado cairia em outra sessão). Ela muda a origem, grava na linha do tempo o evento "Origem corrigida pela evidência guardada", com a origem anterior e a evidência, e devolve as linhas alteradas. Fica gravado na hora; para desfazer há a consulta (c).
 
 ```sql
-begin;
 with alvo as (
   -- só família que hoje está como "site" ou sem origem
   select f.id, f.origem, f.codigo_origem, coalesce(f.utm, '{}'::jsonb) as utm, f.criado_em
@@ -201,10 +204,13 @@ evidencia as (
   select a.id as familia_id, 1 as ordem, 'código de canal na família' as fonte, k.origem as origem_nova, k.codigo as detalhe
   from alvo a join privado.canal_captacao k on k.codigo = a.codigo_origem
   union all
-  select coalesce(o.familia_id, c.familia_id), 1, 'canal da conversa', k.origem, k.codigo
+  -- METAWPP é o canal que a 0116 dá à conversa de anúncio: em família "site" ele não vale (D-42, C-58)
+  select a.id, 1, 'canal da conversa', k.origem, k.codigo
   from privado.conversa_origem o
   join public.conversa c on c.id = o.conversa_id
+  join alvo a on a.id = coalesce(o.familia_id, c.familia_id)
   join privado.canal_captacao k on k.id = o.canal_id
+  where k.codigo <> 'METAWPP' or a.origem = 'desconhecida'
   union all
   -- 2. UTM, pelo mesmo mapa que o formulário usa (parametro.site_lead.utm_origem)
   select g.familia_id, 2, g.fonte || ': UTM', privado.captacao_origem_por_utm(privado.captacao_utm(g.dados)),
@@ -235,7 +241,25 @@ select m.id, 'origem', 'Origem corrigida pela evidência guardada',
        jsonb_build_object('origem', m.origem_nova, 'origem_anterior', m.origem_atual, 'evidencia', m.fonte, 'detalhe', m.detalhe), false
 from mudou m
 returning familia_id, dados;
--- Confira a lista devolvida com a prévia. Se bater, rode: commit;  Se não, rode: rollback;
+```
+
+### (c) Desfazer a (b)
+
+Devolve a origem anterior, só das famílias que a (b) mexeu e que ainda estão com a origem que ela pôs, e marca o desfazer na linha do tempo.
+
+```sql
+with volta as (
+  update public.familia f
+     set origem = (e.dados ->> 'origem_anterior')::public.origem_lead
+    from public.evento_familia e
+   where e.familia_id = f.id and e.tipo = 'origem' and e.titulo = 'Origem corrigida pela evidência guardada'
+     and f.origem::text = e.dados ->> 'origem'
+  returning f.id, e.dados ->> 'origem' as de, e.dados ->> 'origem_anterior' as para
+)
+insert into public.evento_familia (familia_id, tipo, titulo, dados, restrito)
+select v.id, 'origem', 'Origem corrigida desfeita', jsonb_build_object('origem', v.para, 'origem_anterior', v.de), false
+from volta v
+returning familia_id, dados;
 ```
 
 ## Testes

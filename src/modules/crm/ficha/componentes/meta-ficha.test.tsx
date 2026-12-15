@@ -32,6 +32,13 @@ describe("MetaFicha: etiqueta de origem (0116, D-42)", () => {
     expect(screen.getByText("Meta Ads · Campanha de dezembro")).toBeInTheDocument();
   });
 
+  it("campanha longa é cortada no selo e fica inteira no title", () => {
+    const longa = "Campanha de captação de gestantes Natal 2026 remarketing";
+    render(<MetaFicha ficha={ficha({ origem: "meta_ads", origemCampanha: longa })} />);
+    expect(screen.getByText("Meta Ads · Campanha de captação de gest…")).toBeInTheDocument();
+    expect(screen.getByTitle(`De onde veio esta família. Campanha: ${longa}`)).toBeInTheDocument();
+  });
+
   it("origem sem campanha mostra só o rótulo; desconhecida ou ausente não mostra etiqueta", () => {
     const { unmount } = render(<MetaFicha ficha={ficha({ origem: "google" })} />);
     expect(screen.getByText("Google")).toBeInTheDocument();

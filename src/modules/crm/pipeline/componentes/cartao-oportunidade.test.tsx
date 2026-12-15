@@ -192,6 +192,11 @@ describe("CartaoOportunidadePipeline: etiqueta de origem (0116, D-42)", () => {
     render(<CartaoOportunidadePipeline cartao={c} pipeline={2} papeis={[]} />);
     expect(screen.getByText("Meta Ads")).toHaveAttribute("title", "De onde veio esta família. Campanha: dezembro_2026");
   });
+  it("em perda ou intercorrência a etiqueta de origem sai do cartão", () => {
+    const c = { ...base, origem: "meta_ads" as const, estadoSensivel: "encerrado_sensivel" as const };
+    render(<CartaoOportunidadePipeline cartao={c} pipeline={2} papeis={[]} />);
+    expect(screen.queryByTitle(/De onde veio/)).toBeNull();
+  });
   it("origem desconhecida fica sem etiqueta", () => {
     render(<CartaoOportunidadePipeline cartao={{ ...base, origem: "desconhecida" as const }} pipeline={2} papeis={[]} />);
     expect(screen.queryByTitle(/De onde veio/)).toBeNull();
