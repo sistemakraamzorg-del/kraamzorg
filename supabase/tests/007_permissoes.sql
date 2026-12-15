@@ -1133,7 +1133,9 @@ select set_eq(
             ('api.comentar_solicitacao_suporte'), ('api.mudar_estado_solicitacao_suporte'),
             -- 0090 (R6d): card da enfermeira
             ('api.card_enfermeira'), ('api.apresentacao_profissional'),
-            ('api.salvar_apresentacao_profissional'), ('api.trocar_foto_profissional') $$,
+            ('api.salvar_apresentacao_profissional'), ('api.trocar_foto_profissional'),
+            -- 0114 (R11, D-40): coluna Equipe e parceiros
+            ('api.marcar_equipe'), ('api.voltar_para_leads'), ('api.pipeline_equipe') $$,
   'authenticated executa exatamente a lista do ADR 0002 seção 6');
 
 select is_empty(
