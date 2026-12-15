@@ -1135,7 +1135,9 @@ select set_eq(
             ('api.card_enfermeira'), ('api.apresentacao_profissional'),
             ('api.salvar_apresentacao_profissional'), ('api.trocar_foto_profissional'),
             -- 0114 (R11, D-40): coluna Equipe e parceiros
-            ('api.marcar_equipe'), ('api.voltar_para_leads'), ('api.pipeline_equipe') $$,
+            ('api.marcar_equipe'), ('api.voltar_para_leads'), ('api.pipeline_equipe'),
+            -- 0115 (R11, D-41): chat da equipe com mídia
+            ('api.registrar_midia_conversa'), ('api.conversa_midia_limites') $$,
   'authenticated executa exatamente a lista do ADR 0002 seção 6');
 
 select is_empty(
