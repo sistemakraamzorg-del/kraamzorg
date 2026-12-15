@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { booleano, dataIso, nomeAceitavel, normalizarCampos, todasAsRespostas, utmDoFormulario } from "./site-lead";
+import { booleano, cliqueDoFormulario, dataIso, nomeAceitavel, normalizarCampos, todasAsRespostas, utmDoFormulario } from "./site-lead";
 
 describe("formulário do site (D-37)", () => {
   it("checkbox de HTML e variações viram booleano", () => {
@@ -27,6 +27,20 @@ describe("formulário do site (D-37)", () => {
     expect(utmDoFormulario(campos)).toEqual({ utm_source: "meta", utm_medium: "paid" });
     expect(normalizarCampos(campos).utm).toEqual({ utm_source: "meta", utm_medium: "paid" });
     expect(normalizarCampos({ nome: "Ana" }).utm).toEqual({});
+  });
+
+  it("[0116] identificador de clique: do campo próprio ou do endereço da página, só as chaves conhecidas", () => {
+    expect(cliqueDoFormulario({ nome: "Ana", fbclid: " IwAR0abc ", msclkid: "x" })).toEqual({ fbclid: "IwAR0abc" });
+    expect(normalizarCampos({ nome: "Ana", pagina: "https://site.invalid/contato?gclid=Cj0abc&x=1#topo" }).clique).toEqual({ gclid: "Cj0abc" });
+    expect(cliqueDoFormulario({ page_url: "/lp?fbclid=doEndereco", fbclid: "doCampo" })).toEqual({ fbclid: "doCampo" });
+    expect(cliqueDoFormulario({ referrer: "https://l.facebook.com/l.php?u=x&fbclid=doReferrer" })).toEqual({ fbclid: "doReferrer" });
+    expect(cliqueDoFormulario({ nome: "Ana", url: "isto não é endereço ? %%%", pagina: 12 })).toEqual({});
+    expect(normalizarCampos({ nome: "Ana" }).clique).toEqual({});
+  });
+
+  it("[0116] UTM do endereço da página vale quando o formulário não manda o campo próprio", () => {
+    const campos = { url: "https://site.invalid/lp?utm_source=meta&utm_medium=paid&utm_campaign=dezembro", utm_campaign: "do_campo" };
+    expect(utmDoFormulario(campos)).toEqual({ utm_source: "meta", utm_medium: "paid", utm_campaign: "do_campo" });
   });
 
   it("recusa nome com link, e-mail ou número e aceita nome comum", () => {

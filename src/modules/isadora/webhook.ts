@@ -10,6 +10,7 @@ import type { BancoAgente } from "./contratos";
 import { chamarNo } from "./no";
 import { processarConversa } from "./pipeline";
 import { avisarParada } from "./paradas";
+import { detectarAnuncio } from "./anuncio";
 import { extrairDadosMensagem } from "./regras";
 import type { DepMotor, EventoDeLog } from "./tipos";
 import { limitarTexto, mascararDocumentos } from "../../../n8n/src/code/mascarar-documentos.js";
@@ -264,6 +265,15 @@ export async function tratarMensagemUazapi(
     return { status: 500, corpo: { ok: false, erro: "registro_falhou" } };
   }
   if (registro.duplicada === true) return ignorado("duplicada");
+  // [0116, D-42] Mensagem que chegou por anúncio de clique para o WhatsApp: guarda os
+  // dados do anúncio na conversa (a origem da família sai daí). Só o id da conversa vai
+  // para o log; falha aqui nunca impede a resposta à família.
+  const anuncio = detectarAnuncio(c.message);
+  if (anuncio) {
+    const gravacao = await chamarNo(banco, "registrar_anuncio", [registro.conversa_id, anuncio]);
+    const gravado = "resultado" in gravacao && (gravacao.resultado as { ok?: unknown } | null)?.ok === true;
+    dep.log("anuncio_detectado", { conversa_id: registro.conversa_id, gravado, ...(gravado ? {} : { nivel: "erro" }) });
+  }
   if (!dados.telefone) {
     // Só LID, sem telefone: a conversa não casa com a equipe nem com a lista de teste. Sem
     // este rastro, a causa some; o número não entra no log.

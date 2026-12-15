@@ -97,6 +97,52 @@ describe("tratarMensagemUazapi", () => {
     expect(c.enviados.length).toBeGreaterThan(0);
   });
 
+  it("[0116] mensagem de anúncio de clique para o WhatsApp: guarda só os dados do anúncio, pela conversa do banco, sem texto no log", async () => {
+    const c = montar({ bancoFuncoes: { registrar_anuncio: () => ({ ok: true, repetido: false }) } });
+    const entrada = corpo({ texto: "Olá! Meu nome é Ana" }) as any;
+    entrada.message.content = {
+      text: "Olá! Meu nome é Ana",
+      contextInfo: { externalAdReply: { sourceType: "ad", sourceId: "120210000000000001", sourceUrl: "https://fb.me/abc123", ctwaClid: "clid-1", title: "Campanha de dezembro", body: "Fale com a equipe" } },
+    };
+    const r = await tratarMensagemUazapi(entrada, c.webhook);
+    expect(r.status).toBe(200);
+    expect(chamadasDe(c.chamadas, "registrar_anuncio")[0]?.args).toEqual([
+      CONVERSA,
+      { anuncio_id: "120210000000000001", anuncio_url: "https://fb.me/abc123", anuncio_titulo: "Campanha de dezembro", anuncio_fonte: "ad", ctwa_clid: "clid-1" },
+    ]);
+    // o anúncio entra depois de a mensagem estar gravada, e a resposta segue normal
+    expect(indice(c.eventos, "banco:registrar_mensagem")).toBeLessThan(indice(c.eventos, "banco:registrar_anuncio"));
+    expect(c.agendadas).toHaveLength(1);
+    const log = c.logs.find((l) => l.evento === "anuncio_detectado");
+    expect(log?.dados).toEqual({ conversa_id: CONVERSA, gravado: true });
+    expect(JSON.stringify(c.logs)).not.toMatch(/Ana|fb\.me|clid-1/);
+  });
+
+  it("[0116] mensagem comum, evento repetido e fala da equipe não registram anúncio; falha ao gravar não derruba a resposta", async () => {
+    const comum = montar();
+    await tratarMensagemUazapi(corpo(), comum.webhook);
+    expect(chamadasDe(comum.chamadas, "registrar_anuncio")).toHaveLength(0);
+
+    const anuncio = (extra: Record<string, any> = {}) => {
+      const e = corpo(extra) as any;
+      e.message.content = { contextInfo: { conversionSource: "FB_Ads", ctwaClid: "clid-2" } };
+      return e;
+    };
+    const repetida = montar({ bancoFuncoes: { registrar_mensagem: () => ({ ok: true, conversa_id: CONVERSA, mensagem_id: null, duplicada: true }) } });
+    await tratarMensagemUazapi(anuncio(), repetida.webhook);
+    expect(chamadasDe(repetida.chamadas, "registrar_anuncio")).toHaveLength(0);
+
+    const equipe = montar();
+    await tratarMensagemUazapi(anuncio({ fromMe: true }), equipe.webhook);
+    expect(chamadasDe(equipe.chamadas, "registrar_anuncio")).toHaveLength(0);
+
+    const falha = montar({ bancoFuncoes: { registrar_anuncio: () => { throw new Error("banco fora"); } } });
+    const r = await tratarMensagemUazapi(anuncio(), falha.webhook);
+    expect(r).toEqual({ status: 200, corpo: { ok: true, registrada: true } });
+    expect(falha.logs.find((l) => l.evento === "anuncio_detectado")?.dados).toEqual({ conversa_id: CONVERSA, gravado: false, nivel: "erro" });
+    expect(falha.agendadas).toHaveLength(1);
+  });
+
   it("eco do próprio envio (track_source do motor, ou enviado pela API) é ignorado, sem registrar nada", async () => {
     for (const extra of [{ trackSource: "kraamzorg-isadora" }, { wasSentByApi: true }, { trackSource: "kraamzorg-agente" }, { trackSource: "kraamzorg-app" }]) {
       const c = montar();

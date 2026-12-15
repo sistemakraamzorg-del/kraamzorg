@@ -76,7 +76,9 @@ export type FuncaoAgente =
   | "reabrir_para_refresh"
   // [0108, D-39] etapa por leitura da conversa
   | "conversas_para_leitura"
-  | "aplicar_leitura_etapa";
+  | "aplicar_leitura_etapa"
+  // [0116, D-42] anúncio de clique para o WhatsApp
+  | "registrar_anuncio";
 
 export interface BancoAgente {
   /** select agente.<funcao>($1..$n): devolve o jsonb da função. */

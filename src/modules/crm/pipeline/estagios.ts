@@ -577,7 +577,7 @@ export type OrigemLead = (typeof ORIGENS_LEAD)[number];
 export const ROTULO_ORIGEM_LEAD: Record<(typeof ORIGENS_LEAD)[number], string> =
   {
     instagram_organico: "Instagram (orgânico)",
-    meta_ads: "Anúncio (Meta)",
+    meta_ads: "Meta Ads",
     google: "Google",
     site: "Site",
     indicacao_medica: "Indicação médica",

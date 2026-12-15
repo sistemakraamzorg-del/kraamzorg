@@ -131,8 +131,9 @@ export function CartaoOportunidadePipeline({
             ? ({ texto: "Apresentação enviada", variante: "neutro" } as const)
             : null;
 
+  // Em perda ou intercorrência a origem sai, como na ficha (DESIGN.md, 11.8).
   const origemTexto =
-    cartao.origem && cartao.origem !== "desconhecida"
+    !sensivel && cartao.origem && cartao.origem !== "desconhecida"
       ? ROTULO_ORIGEM_LEAD[cartao.origem]
       : null;
 
@@ -221,7 +222,14 @@ export function CartaoOportunidadePipeline({
             </Selo>
           ) : null}
           {origemTexto ? (
-            <Selo title="De onde veio esta família" className={ETIQUETA_MIUDA}>
+            <Selo
+              title={
+                cartao.origemCampanha
+                  ? `De onde veio esta família. Campanha: ${cartao.origemCampanha}`
+                  : "De onde veio esta família"
+              }
+              className={ETIQUETA_MIUDA}
+            >
               {origemTexto}
             </Selo>
           ) : null}

@@ -125,9 +125,14 @@ export function DetalheOportunidade({
                 {localidade(cartao.bairro, cartao.cidade)}
               </Linha>
             ) : null}
-            {cartao.origem ? (
+            {!sensivel && cartao.origem ? (
               <Linha rotulo="Origem">
                 {rotuloOrigemLead(cartao.origem, cartao.origemOutro)}
+              </Linha>
+            ) : null}
+            {!sensivel && cartao.origemCampanha ? (
+              <Linha rotulo="Campanha ou anúncio">
+                <span className="break-words">{cartao.origemCampanha}</span>
               </Linha>
             ) : null}
             {!emFreio && cartao.pendencias ? (

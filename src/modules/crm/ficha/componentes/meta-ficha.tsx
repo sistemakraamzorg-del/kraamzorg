@@ -7,6 +7,7 @@ import {
   calcularIdadeGestacional,
   hojeBrasilia,
 } from "@/modules/crm/pipeline/idade-gestacional";
+import { rotuloOrigemLead } from "@/modules/crm/pipeline/estagios";
 import type { FichaTela } from "../tipos";
 
 /**
@@ -19,15 +20,44 @@ export function emModoSensivel(estado: EstadoSensivel): boolean {
 }
 
 /**
- * Selos do canto do cabeçalho da família (`.tag` do mockup): estágio e IG.
+ * Selos do canto do cabeçalho da família (`.tag` do mockup): estágio, IG e,
+ * [0116, D-42], a origem do lead com a campanha ou o anúncio (só chega para
+ * comercial e diretoria).
  * Em modo sensível ficam só o que não promete nada, porque estágio de venda e
  * semana da gestação não cabem ao lado de uma perda (DESIGN.md, 11.8 e 11.9).
  */
+// Campanha da Meta passa fácil de 50 caracteres e o contêiner dos selos tem
+// largura pelo conteúdo: sem corte o cabeçalho estoura em 390 px. O nome
+// inteiro fica no title.
+const MAX_CAMPANHA_SELO = 28;
+
 export function MetaFicha({ ficha }: { ficha: FichaTela }) {
   const sensivel = emModoSensivel(ficha.estadoSensivel);
   const dpp = ficha.datas.find((d) => d.rotulo === "DPP")?.valor ?? null;
+  const origem = ficha.oportunidade?.origem;
+  const campanha = ficha.oportunidade?.origemCampanha ?? null;
+  const campanhaCurta =
+    campanha && campanha.length > MAX_CAMPANHA_SELO
+      ? `${campanha.slice(0, MAX_CAMPANHA_SELO).trimEnd()}…`
+      : campanha;
   return (
     <>
+      {!sensivel && origem && origem !== "desconhecida" ? (
+        <Selo
+          variante="neutro"
+          title={
+            campanha
+              ? `De onde veio esta família. Campanha: ${campanha}`
+              : "De onde veio esta família"
+          }
+          className="max-w-full"
+        >
+          <span className="min-w-0 truncate">
+            {rotuloOrigemLead(origem, ficha.oportunidade?.origemOutro)}
+            {campanhaCurta ? ` · ${campanhaCurta}` : ""}
+          </span>
+        </Selo>
+      ) : null}
       {!sensivel && ficha.estagioRotulo ? (
         <Selo variante="neutro">{ficha.estagioRotulo}</Selo>
       ) : null}

@@ -139,6 +139,19 @@ const ROTULO_UTM: [chave: string, rotulo: string][] = [
   ["utm_campaign", "Campanha"],
   ["utm_content", "Anúncio"],
   ["utm_term", "Termo"],
+  // [0116, D-42] anúncio de clique para o WhatsApp
+  ["anuncio_titulo", "Título do anúncio"],
+  ["anuncio_id", "Código do anúncio"],
+  ["anuncio_url", "Link do anúncio"],
+];
+
+// [0116, D-42] Identificador de clique: mostra de quem é, nunca o código em si.
+const ROTULO_CLIQUE: [chave: string, rotulo: string][] = [
+  ["fbclid", "Meta (fbclid)"],
+  ["gclid", "Google (gclid)"],
+  ["gbraid", "Google (gbraid)"],
+  ["wbraid", "Google (wbraid)"],
+  ["ctwa_clid", "Anúncio que abre o WhatsApp"],
 ];
 
 /**
@@ -153,7 +166,8 @@ function OrigemCampanha({ evento }: { evento: EventoTela }) {
       ? (dados.utm as Record<string, unknown>)
       : {};
   const linhas = ROTULO_UTM.filter(([chave]) => typeof utm[chave] === "string");
-  if (typeof dados?.canal !== "string" && linhas.length === 0) return null;
+  const cliques = ROTULO_CLIQUE.filter(([chave]) => typeof utm[chave] === "string").map(([, rotulo]) => rotulo);
+  if (typeof dados?.canal !== "string" && linhas.length === 0 && cliques.length === 0) return null;
   return (
     <dl className="mt-1 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11.5px]">
       {typeof dados?.canal === "string" ? (
@@ -168,6 +182,12 @@ function OrigemCampanha({ evento }: { evento: EventoTela }) {
           <dd className="text-texto break-words">{utm[chave] as string}</dd>
         </div>
       ))}
+      {cliques.length > 0 ? (
+        <>
+          <dt className="text-tinta-50">Clique</dt>
+          <dd className="text-texto break-words">{cliques.join(", ")}</dd>
+        </>
+      ) : null}
     </dl>
   );
 }
