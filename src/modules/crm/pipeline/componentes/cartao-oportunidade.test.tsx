@@ -185,3 +185,15 @@ describe("CartaoOportunidadePipeline depois da Revisão 2 (R6, ações 7, 8 e 9)
     expect(screen.queryByTitle(/Idade gestacional/)).toBeNull();
   });
 });
+
+describe("CartaoOportunidadePipeline: etiqueta de origem (0116, D-42)", () => {
+  it("mostra Meta Ads como etiqueta, com a campanha na dica", () => {
+    const c = { ...base, origem: "meta_ads" as const, origemCampanha: "dezembro_2026" };
+    render(<CartaoOportunidadePipeline cartao={c} pipeline={2} papeis={[]} />);
+    expect(screen.getByText("Meta Ads")).toHaveAttribute("title", "De onde veio esta família. Campanha: dezembro_2026");
+  });
+  it("origem desconhecida fica sem etiqueta", () => {
+    render(<CartaoOportunidadePipeline cartao={{ ...base, origem: "desconhecida" as const }} pipeline={2} papeis={[]} />);
+    expect(screen.queryByTitle(/De onde veio/)).toBeNull();
+  });
+});

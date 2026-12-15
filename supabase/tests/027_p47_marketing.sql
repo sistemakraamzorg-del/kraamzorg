@@ -58,7 +58,8 @@ select is((select count(*)::integer from privado.canal_captacao where codigo in 
   'o seed traz os quatro canais de exemplo');
 
 select testes.autenticar_authenticated('a2700000-0000-4000-8000-000000000001', 'aal1');
-select is(pg_catalog.jsonb_array_length(api.marketing_canais() -> 'canais'), 4, 'marketing lista os canais (sem MFA)');
+-- [0116] quatro do seed mais o METAWPP (anúncio de clique para o WhatsApp), criado pela migration
+select is(pg_catalog.jsonb_array_length(api.marketing_canais() -> 'canais'), 5, 'marketing lista os canais (sem MFA)');
 select is(api.marketing_canais() #>> '{whatsapp,prefixo}', 'KZ', 'a lista traz o prefixo do código de origem');
 select ok((api.marketing_canais() #>> '{whatsapp,texto_modelo}') like '%{codigo}%', 'a lista traz o texto-modelo com {codigo}');
 

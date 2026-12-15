@@ -42,7 +42,12 @@ No Gerenciador de Anúncios, em um anúncio com destino WhatsApp:
 
 Quando a família manda a mensagem, o sistema lê o código no texto e grava no lead a origem do canal.
 
-Neste tipo de anúncio não há link, então não há UTM. A origem vem só do código.
+Neste tipo de anúncio não há link, então não há UTM. A origem vem do código.
+
+**Sem o código, o sistema ainda reconhece o anúncio** (D-42, migration 0116). A mensagem de quem tocou num anúncio que abre o WhatsApp chega com os dados do anúncio. O sistema lê esses dados (nunca o texto da conversa), põe a conversa no canal **METAWPP** (Anúncio da Meta que abre o WhatsApp) e marca o lead como **Meta Ads**, com o título e o código do anúncio na linha do tempo. Regras:
+
+- Se a mensagem trouxe o código de um canal, vale o canal do código. Os dados do anúncio ficam guardados junto.
+- Se a família já tinha outra origem, a origem fica. A linha do tempo ganha o evento **Mensagem veio de anúncio da Meta**.
 
 ## 3. Bio do Instagram e anúncio que leva a um link
 
@@ -78,14 +83,18 @@ O formulário do site também aceita os UTM (`utm_source`, `utm_medium`, `utm_ca
 A origem do lead do site segue esta ordem:
 
 1. Se o UTM bate com o mapa do parâmetro `site_lead` (chave `utm_origem`), vale a origem do mapa. Hoje: fonte meta, facebook, fb, instagram ou ig com meio pago (paid, paid_social, cpc, ppc, ads ou anuncio) vira **Meta Ads**; fonte google vira **Google**.
-2. Senão, vale o "como conheceu" do formulário.
-3. Sem nenhum dos dois, fica **site**.
+2. Senão, se o site mandou o identificador de clique do anúncio, vale o mapa da chave `clique_origem` do mesmo parâmetro. Hoje: `fbclid` vira **Meta Ads**; `gclid`, `gbraid` e `wbraid` viram **Google**. O site pode mandar o identificador num campo próprio ou mandar o endereço completo da página num campo `pagina` ou `url`; o sistema lê os dois.
+3. Senão, vale o "como conheceu" do formulário.
+4. Sem nenhum deles, fica **site**.
+
+Atenção: o `fbclid` também aparece quando a pessoa toca num link de publicação ou da bio, sem anúncio. Se a Kraamzorg não quiser contar esses como Meta Ads, basta tirar a regra do `fbclid` do mapa. Com UTM no link do anúncio (seção 4), a origem fica certa de qualquer jeito.
 
 O mapa pode mudar na tela de Configurações, aba Parâmetros, sem mexer no código.
 
 ## 6. Onde ver a origem no CRM
 
-- **Vendas**: o cartão do lead mostra a origem.
+- **Vendas**: o cartão do lead mostra a origem como etiqueta (Meta Ads, Google, Site, Instagram...). Ao abrir o cartão, aparece também a campanha ou o anúncio, quando houver.
+- **Ficha da família, cabeçalho**: a mesma etiqueta, com a campanha ou o anúncio ao lado. A etiqueta aparece para o comercial e a diretoria.
 - **Ficha da família, linha do tempo**: o evento **Origem registrada pelo link do canal** (ou **pelo formulário do site**) mostra o canal e as etiquetas da campanha (fonte, meio, campanha, anúncio e termo). O formulário do site aparece também no evento **Formulário do site**, com todas as respostas.
 - **Marketing**: o relatório soma leads, qualificados e contratos por origem e por canal.
 
@@ -95,4 +104,4 @@ O código vai no fim da mensagem pronta. Se a família apagar ou mudar o código
 
 ## Ainda não funciona
 
-- **Anúncio que abre o WhatsApp direto, sem o código**: a Meta manda junto da primeira mensagem uma informação do anúncio, mas ainda não temos um exemplo real dessa entrega pela UAZAPI para saber o nome do campo. Até lá, a origem desses leads vem só do código no texto pronto.
+- **Conferência com um anúncio real**: a leitura do anúncio que abre o WhatsApp foi feita pelo formato que o WhatsApp usa, mas ainda não foi conferida com uma mensagem real entregue pela UAZAPI. No primeiro teste com um anúncio no ar, confira se o lead aparece como Meta Ads. Se não aparecer, avise o Gabriel.

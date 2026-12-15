@@ -221,7 +221,14 @@ export function CartaoOportunidadePipeline({
             </Selo>
           ) : null}
           {origemTexto ? (
-            <Selo title="De onde veio esta família" className={ETIQUETA_MIUDA}>
+            <Selo
+              title={
+                cartao.origemCampanha
+                  ? `De onde veio esta família. Campanha: ${cartao.origemCampanha}`
+                  : "De onde veio esta família"
+              }
+              className={ETIQUETA_MIUDA}
+            >
               {origemTexto}
             </Selo>
           ) : null}

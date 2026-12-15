@@ -129,6 +129,11 @@ export function DetalheOportunidade({
                 {rotuloOrigemLead(cartao.origem, cartao.origemOutro)}
               </Linha>
             ) : null}
+            {cartao.origemCampanha ? (
+              <Linha rotulo="Campanha ou anúncio">
+                <span className="break-words">{cartao.origemCampanha}</span>
+              </Linha>
+            ) : null}
             {!emFreio && cartao.pendencias ? (
               <Linha rotulo="Assinatura e pagamento">
                 {etiquetasDePendencia(cartao.pendencias)

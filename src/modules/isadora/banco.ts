@@ -70,6 +70,7 @@ const FUNCOES = [
   "reabrir_para_refresh",
   "conversas_para_leitura",
   "aplicar_leitura_etapa",
+  "registrar_anuncio",
 ] as const satisfies readonly FuncaoAgente[];
 
 // Se alguém acrescentar uma função em `FuncaoAgente` e esquecer a lista acima,

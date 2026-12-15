@@ -11,6 +11,7 @@ import type {
   PedidoTransicao,
   ResumoFamilia,
 } from "../tipos";
+import { campanhaDaOrigem } from "../campanha";
 import { exigir, limparBusca, type ContextoSupabase } from "./comum";
 import { familiasPeloNomeDaPaciente } from "./nomes-de-clientes";
 
@@ -148,9 +149,12 @@ export async function familiasComTransferenciaAberta(
  * saíram do grant de `familia`, ADR 0002). Qualquer falha (papel sem acesso,
  * função fora do ar) devolve mapa vazio: o cartão só fica sem o selo.
  */
-type OrigemDoCartao = Pick<CartaoOportunidade, "origem" | "origemOutro">;
+type OrigemDoCartao = Pick<
+  CartaoOportunidade,
+  "origem" | "origemOutro" | "origemCampanha"
+>;
 
-async function origensDasFamilias(
+export async function origensDasFamilias(
   cliente: ContextoSupabase["cliente"],
   familiaIds: string[],
 ): Promise<Map<string, OrigemDoCartao>> {
@@ -166,6 +170,7 @@ async function origensDasFamilias(
       mapa.set(l.familia_id, {
         origem: l.origem,
         origemOutro: l.origem_outro ?? null,
+        origemCampanha: campanhaDaOrigem(l.utm),
       });
   } catch {
     // sem origem: cartão sem selo

@@ -148,7 +148,9 @@ select set_eq(
             -- 0104 (v5 7.6) refresh ao devolver
             ('reabrir_para_refresh'),
             -- 0108 (D-39) etapa por leitura da conversa
-            ('conversas_para_leitura'), ('aplicar_leitura_etapa') $$,
+            ('conversas_para_leitura'), ('aplicar_leitura_etapa'),
+            -- 0116 (D-42) anúncio de clique para o WhatsApp
+            ('registrar_anuncio') $$,
   'n8n_agente executa exatamente as funções do Apêndice A');
 select is_empty(
   $$ select p.oid::regprocedure::text from pg_proc p join pg_namespace n on n.oid = p.pronamespace

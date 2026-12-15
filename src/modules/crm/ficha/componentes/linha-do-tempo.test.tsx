@@ -28,4 +28,38 @@ describe("linha do tempo: origem do lead (0109, D-39)", () => {
     expect(screen.getByText("Anúncio").nextSibling).toHaveTextContent("video_parto");
     expect(screen.queryByText("Termo")).toBeNull();
   });
+
+  it("[0116] mostra o anúncio de clique para o WhatsApp e de quem é o clique, sem o código do clique", () => {
+    render(
+      <LinhaDoTempo
+        eventos={[
+          {
+            id: 2,
+            tipo: "origem",
+            titulo: "Origem registrada pelo anúncio que abre o WhatsApp",
+            criadoEm: "2026-12-15T12:00:00Z",
+            restrito: false,
+            dados: {
+              canal: "METAWPP",
+              origem: "meta_ads",
+              utm: { anuncio_id: "120210000000000001", anuncio_titulo: "Campanha de dezembro", anuncio_url: "https://fb.me/abc123", ctwa_clid: "clid-secreto" },
+            },
+          },
+          {
+            id: 3,
+            tipo: "origem",
+            titulo: "Origem registrada pelo formulário do site",
+            criadoEm: "2026-12-15T13:00:00Z",
+            restrito: false,
+            dados: { canal: "SITE", origem: "meta_ads", utm: { fbclid: "IwAR0-secreto" } },
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText("Título do anúncio").nextSibling).toHaveTextContent("Campanha de dezembro");
+    expect(screen.getByText("Código do anúncio").nextSibling).toHaveTextContent("120210000000000001");
+    expect(screen.getByText("Anúncio que abre o WhatsApp")).toBeInTheDocument();
+    expect(screen.getByText("Meta (fbclid)")).toBeInTheDocument();
+    expect(screen.queryByText(/secreto/)).toBeNull();
+  });
 });

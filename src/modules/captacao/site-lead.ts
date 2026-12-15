@@ -42,6 +42,7 @@ export function normalizarCampos(campos: Record<string, unknown>) {
     quer_reuniao: booleano(primeiro(campos, "quer_reuniao", "reuniao")),
     aceita_conteudo: booleano(primeiro(campos, "aceita_conteudo", "conteudos")),
     utm: utmDoFormulario(campos),
+    clique: cliqueDoFormulario(campos),
   };
 }
 
@@ -53,9 +54,45 @@ const CHAVES_UTM = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "
  * (privado.captacao_utm e parametro.site_lead.utm_origem).
  */
 export function utmDoFormulario(campos: Record<string, unknown>): Record<string, string> {
+  return juntar(campos, CHAVES_UTM, 200);
+}
+
+const CHAVES_CLIQUE = ["fbclid", "gclid", "gbraid", "wbraid"] as const;
+// Campos em que os formulários costumam mandar o endereço da página (ou de onde a pessoa veio).
+const CAMPOS_DE_ENDERECO = ["pagina", "pagina_url", "url", "page_url", "page", "landing_page", "href", "referrer", "referer"];
+
+/**
+ * [0116, D-42] Identificador de clique do anúncio (fbclid da Meta; gclid, gbraid
+ * e wbraid do Google), quando o site manda. Quem limpa e tira a origem é o banco
+ * (privado.captacao_clique e parametro.site_lead.clique_origem).
+ */
+export function cliqueDoFormulario(campos: Record<string, unknown>): Record<string, string> {
+  return juntar(campos, CHAVES_CLIQUE, 400);
+}
+
+/** Parâmetros do endereço da página, se o formulário mandou um endereço que dê para ler. */
+function parametrosDoEndereco(campos: Record<string, unknown>): URLSearchParams[] {
+  const saida: URLSearchParams[] = [];
+  for (const nome of CAMPOS_DE_ENDERECO) {
+    const valor = campos[nome];
+    if (typeof valor !== "string" || !valor.includes("?")) continue;
+    try {
+      saida.push(new URL(valor.trim(), "https://site.invalid").searchParams);
+    } catch {
+      // endereço que não dá para ler: fica sem
+    }
+  }
+  return saida;
+}
+
+/** Cada chave: primeiro o campo próprio do formulário; sem ele, o parâmetro do endereço da página. */
+function juntar(campos: Record<string, unknown>, chaves: readonly string[], max: number): Record<string, string> {
+  const enderecos = parametrosDoEndereco(campos);
   const saida: Record<string, string> = {};
-  for (const chave of CHAVES_UTM) {
-    const valor = textoOuNulo(campos[chave], 200);
+  for (const chave of chaves) {
+    const valor =
+      textoOuNulo(campos[chave], max) ??
+      enderecos.map((p) => textoOuNulo(p.get(chave), max)).find((v) => v !== null);
     if (valor) saida[chave] = valor;
   }
   return saida;

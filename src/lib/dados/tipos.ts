@@ -66,6 +66,8 @@ export interface CartaoOportunidade {
   origem?: Enums<"origem_lead"> | null;
   /** [v4.8] Texto livre de quando a origem é "outro" (D-26). */
   origemOutro?: string | null;
+  /** [0116, D-42] Campanha (utm_campaign) ou título do anúncio, quando há. */
+  origemCampanha?: string | null;
 }
 
 /** Cartão do pipeline 3 (acompanhamento em casa). Só leitura: o estado muda

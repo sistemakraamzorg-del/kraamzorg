@@ -6,6 +6,7 @@ import {
   cartaoDaLinha,
   COLUNAS_FAMILIA,
   familiasComTransferenciaAberta,
+  origensDasFamilias,
   resumoDaLinha,
   type LinhaFamilia,
 } from "./familias";
@@ -56,8 +57,11 @@ export function criarFichaSupabase(
 
       const linhasPessoas = exigir(pessoas, "ficha: pessoas");
       const linhasOportunidade = exigir(oportunidades, "ficha: oportunidade");
-      const abertas = await familiasComTransferenciaAberta(contexto, [
-        familiaId,
+      // [0116, D-42] A origem (etiqueta da ficha) vem de api.lead_origem, como
+      // no cartão: só comercial e diretoria recebem; os demais ficam sem a etiqueta.
+      const [abertas, origens] = await Promise.all([
+        familiasComTransferenciaAberta(contexto, [familiaId]),
+        origensDasFamilias(cliente, [familiaId]),
       ]);
       const oportunidade = linhasOportunidade[0];
 
@@ -78,7 +82,10 @@ export function criarFichaSupabase(
           contatoPrincipal: p.contato_principal,
         })),
         oportunidade: oportunidade
-          ? cartaoDaLinha({ ...oportunidade, familia }, abertas)
+          ? {
+              ...cartaoDaLinha({ ...oportunidade, familia }, abertas),
+              ...origens.get(familiaId),
+            }
           : null,
       };
       return ficha;
