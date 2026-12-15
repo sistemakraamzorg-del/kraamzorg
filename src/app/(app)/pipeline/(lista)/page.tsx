@@ -25,7 +25,10 @@ import { FiltrosPipeline } from "@/modules/crm/pipeline/componentes/filtros-pipe
 import { FormularioLead } from "@/modules/crm/pipeline/componentes/formulario-lead";
 import { QuadroPipeline } from "@/modules/crm/pipeline/componentes/quadro-pipeline";
 import { ColunaEquipe } from "@/modules/crm/pipeline/componentes/equipe";
-import { semFamiliasDaEquipe } from "@/modules/crm/pipeline/equipe";
+import {
+  avisoOcultosDaEquipe,
+  semFamiliasDaEquipe,
+} from "@/modules/crm/pipeline/equipe";
 import type { CartaoEquipe } from "@/modules/crm/pipeline/equipe";
 import { GraficosSomenteLeitura } from "@/modules/crm/pipeline/componentes/graficos-somente-leitura";
 import { FiltrosSomenteLeitura } from "@/modules/crm/pipeline/componentes/filtros-somente-leitura";
@@ -121,6 +124,8 @@ export default async function PaginaPipeline({
   let cartoes: CartaoPipelineTela[] = [];
   // [D-40] Enfermeiras, prestadores, fornecedores e parceiros: coluna própria no quadro 1.
   let equipe: CartaoEquipe[] = [];
+  // Quantos cartões saíram do quadro 1 por estarem na coluna da equipe.
+  let ocultosDaEquipe = 0;
   // Colunas de exibição dos quadros 1 e 2 (PRD 7.2 [v4.8, R6c]); a leitura nunca falha.
   let colunasQuadro: ColunaConfig[] | undefined;
   let regioes: Awaited<
@@ -151,11 +156,16 @@ export default async function PaginaPipeline({
           configuracoes.listarRegioes(),
           usuariosP,
           lerColunasPipeline(pipeline),
-          listarEquipeTela(),
+          // A coluna da equipe só existe no quadro 1: no 2 nem se consulta.
+          pipeline === 1 ? listarEquipeTela() : Promise.resolve([]),
         ]);
       // Quem está na coluna da equipe não aparece como lead (quadro, lista, tabela e gráficos).
-      // Só no quadro 1, onde a coluna existe e explica a ausência.
-      if (pipeline === 1) cartoes = semFamiliasDaEquipe(cartoes, equipe);
+      // Só no quadro 1. No kanban a coluna explica a ausência; na lista e na tabela, o aviso.
+      if (pipeline === 1) {
+        const antes = cartoes.length;
+        cartoes = semFamiliasDaEquipe(cartoes, equipe);
+        ocultosDaEquipe = antes - cartoes.length;
+      }
       if (visao !== "kanban") {
         for (const u of listaUsuarios) nomesResponsaveis.set(u.id, u.nome);
         if (sessao.usuarioId && !nomesResponsaveis.has(sessao.usuarioId))
@@ -322,15 +332,21 @@ export default async function PaginaPipeline({
               visao === "lista" ? "etapa" : ordem,
               visao === "lista" ? "asc" : direcao,
             );
-            return visao === "lista" ? (
-              <ListaPipeline linhas={linhas} />
-            ) : (
-              <TabelaPipeline
-                linhas={linhas}
-                ordem={ordem}
-                direcao={direcao}
-                pesquisa={pesquisa}
-              />
+            const aviso = avisoOcultosDaEquipe(ocultosDaEquipe);
+            return (
+              <>
+                {aviso ? <Nota className="mb-3">{aviso}</Nota> : null}
+                {visao === "lista" ? (
+                  <ListaPipeline linhas={linhas} />
+                ) : (
+                  <TabelaPipeline
+                    linhas={linhas}
+                    ordem={ordem}
+                    direcao={direcao}
+                    pesquisa={pesquisa}
+                  />
+                )}
+              </>
             );
           })()
         ) : (

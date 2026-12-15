@@ -25,7 +25,7 @@ import {
   transicionarEstagio,
   voltarParaLeads,
 } from "./dados";
-import { semFamiliasDaEquipe } from "./equipe";
+import { avisoOcultosDaEquipe, semFamiliasDaEquipe } from "./equipe";
 
 vi.mock("@/lib/auth/sessao", () => {
   let sessaoAtual: SessaoUsuario | null = null;
@@ -370,6 +370,16 @@ describe("[D-40] coluna Equipe e parceiros", () => {
       (await listarEquipeTela()).some((e) => e.conversaId === conversa.id),
     ).toBe(false);
     expect(conversa.classificacao).toBe("lead");
+  });
+
+  it("o aviso da lista e da tabela conta os cartões que saíram, no singular e no plural", () => {
+    expect(avisoOcultosDaEquipe(0)).toBeNull();
+    expect(avisoOcultosDaEquipe(1)).toMatch(
+      /^1 contato está em Equipe e parceiros/,
+    );
+    expect(avisoOcultosDaEquipe(3)).toMatch(
+      /^3 contatos estão em Equipe e parceiros/,
+    );
   });
 
   it("família sem conversa não tem o que marcar", async () => {

@@ -26,6 +26,8 @@ import {
 import { DESTINO_DO_PAPEL } from "@/modules/agente/tipos";
 import type { TransferenciaTela } from "@/modules/agente/tipos";
 import { ROTULO_ESTAGIO_P1, ORDEM_P1 } from "@/modules/crm/pipeline/estagios";
+import { listarEquipeTela } from "@/modules/crm/pipeline/dados";
+import { semFamiliasDaEquipe } from "@/modules/crm/pipeline/equipe";
 import { separarAgenda } from "@/modules/crm/sessao-venda/agenda";
 import { atalhosDePeriodo } from "@/modules/marketing/periodo";
 import { ListaTarefas } from "@/modules/mensageria/tarefas/componentes/lista-tarefas";
@@ -140,7 +142,7 @@ export async function InicioComercial({
   let tela: TarefasTela | null = null;
   let telefonePlantao: string | null = null;
   const repos = await obterRepositorios();
-  const [filaTarefas, sessoes, cartoes] = await Promise.all([
+  const [filaTarefas, sessoes, cartoesComEquipe, equipe] = await Promise.all([
     tentar(() =>
       Promise.all([
         listarFilaTela(),
@@ -150,7 +152,12 @@ export async function InicioComercial({
     ),
     tentar(() => repos.venda.listarSessoes()),
     tentar(() => repos.familias.listarPipeline({ pipeline: 1 })),
+    listarEquipeTela(),
   ]);
+  // [D-40] Contato marcado como equipe ou parceiro não conta como lead aberto.
+  const cartoes = cartoesComEquipe
+    ? semFamiliasDaEquipe(cartoesComEquipe, equipe)
+    : null;
   if (filaTarefas) [fila, tela, telefonePlantao] = filaTarefas;
 
   const gruposHoje =

@@ -41,10 +41,17 @@ function mensagemErro(erro: unknown, contexto: string): string {
 }
 
 /** Recusas de `api.marcar_equipe` e `api.voltar_para_leads` (0114), em frase para a tela. */
-function mensagemEquipe(erro: unknown, contexto: string): string {
+function mensagemEquipe(
+  erro: unknown,
+  contexto: string,
+  /** O sentido da troca muda a frase: ir para a coluna ou voltar dela. */
+  sentido: "marcar" | "voltar" = "marcar",
+): string {
   const detalhe = erro instanceof Error ? erro.message : "";
   if (detalhe.includes("equipe:conversa_de_cliente"))
-    return "Esta conversa é de uma família que já contratou. Ela continua no atendimento e não pode ir para Equipe e parceiros.";
+    return sentido === "voltar"
+      ? "Esta família já contratou e o contato não volta para a lista de leads por aqui. Fale com a coordenação."
+      : "Esta conversa é de uma família que já contratou. Ela continua no atendimento e não pode ir para Equipe e parceiros.";
   if (detalhe.includes("equipe:sem_conversa"))
     return "Esta família ainda não tem conversa no WhatsApp para marcar. Se não é uma família, mova o cartão para a etapa certa.";
   if (detalhe.includes("equipe:numero_de_profissional"))
@@ -100,7 +107,7 @@ export async function acaoVoltarParaLeads(
   try {
     await voltarParaLeads(conversaId.data);
   } catch (erro) {
-    return { erro: mensagemEquipe(erro, "devolver o contato") };
+    return { erro: mensagemEquipe(erro, "devolver o contato", "voltar") };
   }
   revalidarEquipe(conversaId.data);
   return { sucesso: "Contato devolvido para os leads." };

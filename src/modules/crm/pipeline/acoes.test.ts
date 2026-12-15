@@ -16,8 +16,26 @@ import type { SessaoUsuario } from "@/lib/auth/tipos";
 import { USUARIOS } from "@/lib/dados/demonstracao/fixtures";
 import { reiniciarLoja } from "@/lib/dados/demonstracao/loja";
 import { listarPipelineTela } from "./dados";
-import { acaoCriarLead, acaoMarcarPerdido, acaoTransicionar } from "./acoes";
+import {
+  acaoCriarLead,
+  acaoMarcarEquipe,
+  acaoMarcarPerdido,
+  acaoTransicionar,
+  acaoVoltarParaLeads,
+} from "./acoes";
 import { estadoInicialPipeline } from "./estado-acoes";
+
+// D-40: o banco recusa as duas trocas de uma família que já contratou; a tela
+// diz o contrário conforme o sentido.
+vi.mock("./dados", async (original) => ({
+  ...(await original<typeof import("./dados")>()),
+  marcarEquipe: async () => {
+    throw new Error("equipe:conversa_de_cliente");
+  },
+  voltarParaLeads: async () => {
+    throw new Error("equipe:conversa_de_cliente");
+  },
+}));
 
 vi.mock("@/lib/auth/sessao", () => {
   let sessaoAtual: SessaoUsuario | null = null;
@@ -214,5 +232,25 @@ describe("acaoCriarLead", () => {
       busca: "Ação de Cadastro",
     });
     expect(cartoes).toHaveLength(0);
+  });
+});
+
+describe("recusa de quem já contratou (D-40)", () => {
+  const CONVERSA = "0b7d3f8e-9d5c-4a0e-8f43-6f2f4f1d9a11";
+
+  it("ao marcar, diz que a conversa não pode ir para Equipe e parceiros", async () => {
+    const f = new FormData();
+    f.set("categoria", "prestador");
+    f.set("conversaId", CONVERSA);
+    const r = await acaoMarcarEquipe(estadoInicialPipeline, f);
+    expect(r.erro).toContain("não pode ir para Equipe e parceiros");
+  });
+
+  it("ao voltar, não diz que não pode ir para a Equipe", async () => {
+    const f = new FormData();
+    f.set("conversaId", CONVERSA);
+    const r = await acaoVoltarParaLeads(estadoInicialPipeline, f);
+    expect(r.erro).toContain("não volta para a lista de leads");
+    expect(r.erro).not.toContain("ir para Equipe");
   });
 });

@@ -53,3 +53,11 @@ export function semFamiliasDaEquipe<T extends { familiaId: string }>(
     ? cartoes
     : cartoes.filter((c) => !familias.has(c.familiaId));
 }
+
+/** Aviso das visões sem a coluna (lista e tabela): quantos cartões saíram por estarem em Equipe e parceiros. */
+export function avisoOcultosDaEquipe(ocultos: number): string | null {
+  if (ocultos <= 0) return null;
+  return ocultos === 1
+    ? `1 contato está em ${ROTULO_COLUNA_EQUIPE} e não aparece nesta visão. Para ver, abra o quadro.`
+    : `${ocultos} contatos estão em ${ROTULO_COLUNA_EQUIPE} e não aparecem nesta visão. Para ver, abra o quadro.`;
+}

@@ -23,7 +23,10 @@ import {
   acaoRetomarAgenteComercial,
   acaoRetomarPausaManual,
 } from "../../acoes";
-import { primeiroNome, textoVoltaDaPausa } from "../../formatacao";
+import {
+  primeiroNome,
+  textoVoltaDaPausa,
+} from "../../formatacao";
 import { ROTULO_MOTIVO_HANDOFF, ROTULO_NAO_LEAD } from "../../tipos";
 import type { ClassificacaoNaoLead, ConversaComPausa } from "../../tipos";
 import { VoltarParaLeads } from "@/modules/crm/pipeline/componentes/equipe";
@@ -127,7 +130,8 @@ const TITULO_SEM_RESPOSTA = {
 } as const;
 
 const TEXTO_SEM_RESPOSTA = {
-  silencio: "A Isadora não responde nesta conversa. Quem responde é a equipe.",
+  silencio:
+    "A Isadora não responde nesta conversa. Quem responde é a equipe.",
   desligada:
     "Nenhuma conversa recebe resposta automática enquanto ela estiver desligada.",
   fora_da_lista:
@@ -159,9 +163,9 @@ export function FaixaEstadoConversa({
         depois={ficha ? <QuatroDatas ficha={ficha} /> : null}
       >
         {textoFreioAtivo(estadoFreio, ficha?.estadoSensivelEm ?? null)} Nenhuma
-        mensagem automática sai para {primeiroNome(nome)}. Para religar, a
-        coordenação ou a diretoria toca em &ldquo;Freio ativo&rdquo;, no topo da
-        conversa, e reverte o freio com o motivo.
+        mensagem automática sai para {primeiroNome(nome)}.{" "}
+        Para religar, a coordenação ou a diretoria toca em &ldquo;Freio
+        ativo&rdquo;, no topo da conversa, e reverte o freio com o motivo.
       </BlocoConducao>
     );
   }
