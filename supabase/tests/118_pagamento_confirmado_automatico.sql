@@ -9,7 +9,8 @@
 --      não sai; aprovado sai com {semanas} calculado na hora e nunca gravado.
 --   3. Uma tentativa só; registro conclui a tarefa e grava a conversa.
 --   4. Freio entre a reserva e o envio; família sem conversa iniciada por ela;
---      texto que pede semanas sem gestação em curso.
+--      texto que pede semanas sem gestação em curso; marcador no texto fora da
+--      coluna variaveis; DPP vencida; bebê já nascido (0120); idade da tarefa.
 --   5. O link de pagamento (0095) continua igual.
 --
 -- Só dado sintético, criado aqui e desfeito no rollback.
@@ -17,7 +18,7 @@
 
 begin;
 
-select plan(33);
+select plan(40);
 
 insert into parametro (chave, valor) values
   ('cobranca', '{"vencimento_dias":3,"descricao_item":"Cuidado domiciliar pós-parto","prenatal_urgente_semanas":34}'),
@@ -84,6 +85,10 @@ begin
   perform testes.p118_familia(3, 'Família Teste Sem Conversa P118', testes.p118_hoje() + 120, false);
   perform testes.p118_familia(4, 'Família Teste Sem DPP P118', null);
   perform testes.p118_familia(5, 'Família Teste Link P118', testes.p118_hoje() + 120);
+  perform testes.p118_familia(6, 'Família Teste Marcador P118', null);
+  perform testes.p118_familia(7, 'Família Teste DPP Vencida P118', testes.p118_hoje() - 20);
+  perform testes.p118_familia(8, 'Família Teste Nascido P118', testes.p118_hoje() - 5);
+  update familia set data_nascimento = testes.p118_hoje() - 3 where id = testes.p118_id('c', 8);
 end $$;
 
 -- -----------------------------------------------------------------------------
@@ -178,6 +183,31 @@ select is(testes.p118_pagar(4) ->> 'mudou', 'true', 'sem DPP: pagamento confirma
 update tarefa set payload = payload || '{"mensagemChave": "pagamento_confirmado_34s"}' where id = testes.p118_tarefa(4);
 select is(public.envio_tarefa_preparar(testes.p118_tarefa(4)) ->> 'motivo', 'variavel_sem_valor',
   'texto que pede semanas, sem gestação em curso: nada sai com buraco');
+
+-- [0120] marcador que está no texto mas não na coluna variaveis (edição direta)
+select is(testes.p118_pagar(6) ->> 'mudou', 'true', 'marcador: pagamento confirmado, sem DPP');
+update mensagem_modelo set texto = 'Como você já está com {semanas} semanas, falamos em breve.', variaveis = array['nome']
+ where chave = 'pagamento_confirmado';
+select is(public.envio_tarefa_preparar(testes.p118_tarefa(6)) ->> 'motivo', 'variavel_sem_valor',
+  '{semanas} no texto e fora da coluna variaveis: nada sai com buraco');
+update mensagem_modelo set texto = 'Pagamento confirmado, {nome}.', variaveis = array['nome']
+ where chave = 'pagamento_confirmado';
+
+-- [0120] DPP vencida e nascimento não lançado: a DPP é estimativa, semanas não sai
+select is(testes.p118_pagar(7) ->> 'mudou', 'true', 'DPP vencida: pagamento confirmado');
+update tarefa set payload = payload || '{"mensagemChave": "pagamento_confirmado_34s"}' where id = testes.p118_tarefa(7);
+select is(public.envio_tarefa_preparar(testes.p118_tarefa(7)) ->> 'motivo', 'variavel_sem_valor',
+  'DPP vencida sem nascimento lançado: o texto das semanas não sai sozinho');
+
+-- [0120] bebê já nascido: o aviso promete o pré-natal online, então fica com a pessoa
+select is(testes.p118_pagar(8) ->> 'mudou', 'true', 'bebê nascido: pagamento confirmado');
+select is(public.envio_tarefa_preparar(testes.p118_tarefa(8)) ->> 'motivo', 'bebe_ja_nasceu',
+  'com o bebê já nascido o aviso não sai sozinho, e a tarefa humana segue aberta');
+
+-- [0120] idade da tarefa: passou do limite do parâmetro, a busca não devolve
+update tarefa set criado_em = now() - interval '100 hours' where id = testes.p118_tarefa(2);
+select is((select count(*)::integer from public.envio_tarefas_pagamento_confirmado(null, testes.p118_id('b', 2))), 0,
+  'tarefa mais velha que o parâmetro de idade não é devolvida');
 
 -- -----------------------------------------------------------------------------
 -- 5. O link de pagamento (0095) continua igual
