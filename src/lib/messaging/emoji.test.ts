@@ -16,7 +16,7 @@ describe("emoji de ponta a ponta", () => {
 
   it("o link do WhatsApp leva o texto inteiro", () => {
     const link = montarLinkWhatsApp("+5511900000000", EMOJIS);
-    expect(new URL(link).searchParams.get("text")).toBe(EMOJIS);
+    expect(new URL(link!).searchParams.get("text")).toBe(EMOJIS);
   });
 
   it("a UAZAPI recebe o texto igual ao digitado", async () => {

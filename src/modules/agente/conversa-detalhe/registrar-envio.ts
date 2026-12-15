@@ -6,6 +6,7 @@ import { modoDados } from "@/lib/dados/modo";
 import { rpcPendente } from "@/lib/dados/supabase/comum";
 import { obterLoja } from "@/lib/dados/demonstracao/loja";
 import { registrarAutorDemonstracao } from "../atendimento";
+import { FRASE_ENVIADA, type TipoMidiaRegistro } from "./midia";
 
 /**
  * Grava a resposta que uma pessoa da equipe enviou pela conversa do app,
@@ -54,4 +55,61 @@ export async function registrarEnvioConversa(
     texto,
     wa_message_id: idExterno ?? null,
   });
+}
+
+/**
+ * [R11, D-41] Grava a mídia que a equipe enviou: o tipo, a legenda e quem
+ * enviou. O arquivo não vem para cá nem vai a lugar nenhum. No banco,
+ * `api.registrar_midia_conversa` (0115). Enquanto a 0115 não estiver
+ * aplicada, o registro cai no caminho de texto (0076), com a frase do tipo
+ * na frente da legenda: a mensagem já saiu e precisa aparecer na conversa.
+ */
+export async function registrarEnvioMidiaConversa(
+  conversaId: string,
+  tipo: TipoMidiaRegistro,
+  legenda: string,
+  idExterno?: string | null,
+): Promise<void> {
+  if (modoDados() === "demonstracao") {
+    const sessao = await obterSessao();
+    if (!sessao) throw new ErroRepositorio("sem_permissao", "sem sessão");
+    const l = obterLoja();
+    const conversa = l.conversas.find((c) => c.id === conversaId);
+    if (!conversa) {
+      throw new ErroRepositorio("nao_encontrado", "demonstração: conversa");
+    }
+    const agora = new Date().toISOString();
+    const id = crypto.randomUUID();
+    l.mensagens.push({
+      id,
+      conversaId,
+      direcao: "saida",
+      enviadoPor: "humano",
+      tipo,
+      conteudo: legenda || null,
+      enviadaEm: agora,
+    });
+    conversa.ultimaSaidaEm = agora;
+    registrarAutorDemonstracao(id, sessao.usuarioId);
+    return;
+  }
+
+  const cliente = await criarClienteServidor();
+  try {
+    await rpcPendente(cliente, "registrar_midia_conversa", {
+      conversa_id: conversaId,
+      tipo,
+      legenda: legenda || null,
+      wa_message_id: idExterno ?? null,
+    });
+  } catch (erro) {
+    if (!(erro instanceof ErroRepositorio && erro.codigo === "funcao_pendente")) {
+      throw erro;
+    }
+    await registrarEnvioConversa(
+      conversaId,
+      legenda ? `${FRASE_ENVIADA[tipo]}: ${legenda}` : `${FRASE_ENVIADA[tipo]}.`,
+      idExterno,
+    );
+  }
 }

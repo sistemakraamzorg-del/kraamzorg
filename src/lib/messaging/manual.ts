@@ -31,7 +31,7 @@ export function criarMensageiroManual(): Mensageiro {
         };
       }
 
-      if (pedido.imagemBase64) {
+      if (pedido.imagemBase64 || pedido.midia) {
         return {
           ok: false,
           codigo: "midia_nao_suportada",

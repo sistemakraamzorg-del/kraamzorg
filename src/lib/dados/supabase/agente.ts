@@ -115,7 +115,9 @@ export function criarAgenteSupabase({
       const linhas = exigir(
         await cliente
           .from("mensagem")
-          .select("id, direcao, enviado_por, tipo, conteudo, enviada_em")
+          .select(
+            "id, direcao, enviado_por, tipo, conteudo, enviada_em, transcricao, wa_message_id",
+          )
           .eq("conversa_id", conversaId)
           .order("enviada_em"),
         "mensagens",
@@ -127,6 +129,8 @@ export function criarAgenteSupabase({
         tipo: m.tipo,
         conteudo: m.conteudo,
         enviadaEm: m.enviada_em,
+        transcricao: m.transcricao,
+        temMidia: Boolean(m.wa_message_id),
       }));
     },
 

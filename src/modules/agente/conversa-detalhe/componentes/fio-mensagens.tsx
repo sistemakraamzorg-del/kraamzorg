@@ -4,29 +4,55 @@ import type { ItemFio } from "../../tipos";
 import { cn } from "@/lib/utils";
 import { horaBrasilia } from "../../formatacao";
 import { rotuloDoDia } from "../../conversas/lista";
+import { MidiaMensagem } from "./midia-mensagem";
 
 /**
- * Mensagem sem texto (foto, áudio, vídeo, documento): a lista nunca mostra
- * prévia automática do arquivo, porque pode ser saúde (telas.md C2,
- * "mídia recebida": "Pode conter informação de saúde. Abra com cuidado.").
+ * Mensagem com arquivo (foto, áudio, vídeo, documento): nunca há prévia
+ * automática, porque pode ser saúde (telas.md C2, "mídia recebida"). [R11,
+ * D-41] Com o id do provedor, a equipe abre por toque dentro do sistema
+ * (`MidiaMensagem`); sem ele, só no WhatsApp. O que a equipe enviou diz
+ * "enviada", não "chegou".
  */
-const FRASE_MIDIA: Record<string, string> = {
-  imagem: "Chegou uma foto pelo WhatsApp",
-  audio: "Chegou um áudio pelo WhatsApp",
-  documento: "Chegou um documento pelo WhatsApp",
-  figurinha: "Chegou uma figurinha pelo WhatsApp",
-  video: "Chegou um vídeo pelo WhatsApp",
+const FRASE_MIDIA: Record<string, [recebida: string, enviada: string]> = {
+  imagem: ["Chegou uma foto pelo WhatsApp", "Foto enviada"],
+  audio: ["Chegou um áudio pelo WhatsApp", "Áudio enviado"],
+  documento: ["Chegou um documento pelo WhatsApp", "Documento enviado"],
+  figurinha: ["Chegou uma figurinha pelo WhatsApp", "Figurinha enviada"],
+  video: ["Chegou um vídeo pelo WhatsApp", "Vídeo enviado"],
 };
 
-function TextoMidia({ tipo }: { tipo: string }) {
+function TextoMidia({
+  mensagem,
+  sobreMarinho,
+}: {
+  mensagem: Mensagem;
+  sobreMarinho: boolean;
+}) {
+  const recebida = mensagem.direcao === "entrada";
+  const frase = FRASE_MIDIA[mensagem.tipo];
   return (
     <span className="flex flex-col gap-0.5">
       <span className="font-semibold">
-        {FRASE_MIDIA[tipo] ?? "Chegou um arquivo pelo WhatsApp"}
+        {frase
+          ? frase[recebida ? 0 : 1]
+          : recebida
+            ? "Chegou um arquivo pelo WhatsApp"
+            : "Arquivo enviado"}
       </span>
-      <span className="text-apoio">
-        Pode conter informação de saúde. Abra com cuidado no WhatsApp.
-      </span>
+      {recebida ? (
+        <span className="text-apoio">
+          {mensagem.temMidia
+            ? "Pode conter informação de saúde. Abra com cuidado."
+            : "Pode conter informação de saúde. Abra com cuidado no WhatsApp."}
+        </span>
+      ) : null}
+      {mensagem.temMidia ? (
+        <MidiaMensagem
+          mensagemId={mensagem.id}
+          tipo={mensagem.tipo}
+          sobreMarinho={sobreMarinho}
+        />
+      ) : null}
     </span>
   );
 }
@@ -81,7 +107,13 @@ function Bolha({
   const daEquipe = !daFamilia && !daIsadora && !daSistema;
   // Áudio que a Isadora transcreveu: o texto vem com o aviso de que é a
   // transcrição, não o que a família digitou.
-  const audioTranscrito = mensagem.tipo === "audio" && mensagem.conteudo;
+  const texto =
+    mensagem.conteudo ??
+    (mensagem.tipo === "audio" ? (mensagem.transcricao ?? null) : null);
+  const audioTranscrito = mensagem.tipo === "audio" && texto;
+  // Com arquivo: a frase do tipo e o botão de abrir vêm antes da legenda.
+  const comArquivo =
+    mensagem.tipo !== "texto" && (mensagem.temMidia || texto === null);
 
   return (
     <div
@@ -119,9 +151,14 @@ function Bolha({
           Áudio transcrito
         </span>
       ) : null}
-      <p className="text-corpo whitespace-pre-wrap">
-        {mensagem.conteudo ?? <TextoMidia tipo={mensagem.tipo} />}
-      </p>
+      {comArquivo ? (
+        <p className="text-corpo">
+          <TextoMidia mensagem={mensagem} sobreMarinho={daEquipe} />
+        </p>
+      ) : null}
+      {texto !== null ? (
+        <p className="text-corpo whitespace-pre-wrap">{texto}</p>
+      ) : null}
       <span
         className={cn(
           "text-mini self-end font-mono",

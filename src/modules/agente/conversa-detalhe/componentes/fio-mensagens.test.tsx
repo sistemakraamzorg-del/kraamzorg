@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import type { Mensagem } from "@/lib/dados/tipos";
 import type { ItemFio } from "../../tipos";
 import { FioMensagens } from "./fio-mensagens";
 
@@ -65,5 +66,107 @@ describe("FioMensagens: quem respondeu, para a equipe (D-29)", () => {
     expect(
       screen.getByText("Ainda não há mensagens registradas nesta conversa."),
     ).toBeInTheDocument();
+  });
+});
+
+describe("FioMensagens: mídia aberta por toque (R11, D-41)", () => {
+  function midia(extra: Partial<Mensagem>): ItemFio {
+    return {
+      tipo: "mensagem",
+      chave: `m:${extra.id}`,
+      em: "2026-11-16T13:00:00.000Z",
+      autorNome: null,
+      mensagem: {
+        id: "x",
+        direcao: "entrada",
+        enviadoPor: "cliente",
+        tipo: "imagem",
+        conteudo: null,
+        enviadaEm: "2026-11-16T13:00:00.000Z",
+        ...extra,
+      },
+    };
+  }
+
+  it("foto recebida: aviso de saúde, botão de ver e nenhuma imagem antes do toque", () => {
+    const { container } = render(
+      <FioMensagens
+        agora={AGORA}
+        fio={[midia({ id: "f1", temMidia: true, conteudo: "Legenda fictícia" })]}
+      />,
+    );
+    expect(screen.getByText("Chegou uma foto pelo WhatsApp")).toBeInTheDocument();
+    expect(
+      screen.getByText("Pode conter informação de saúde. Abra com cuidado."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Ver foto" })).toBeInTheDocument();
+    expect(screen.getByText("Legenda fictícia")).toBeInTheDocument();
+    expect(container.querySelector("img, audio, video")).toBeNull();
+  });
+
+  it("áudio recebido mostra a transcrição junto do botão de ouvir", () => {
+    render(
+      <FioMensagens
+        agora={AGORA}
+        fio={[
+          midia({
+            id: "a1",
+            tipo: "audio",
+            temMidia: true,
+            transcricao: "Transcrição fictícia",
+          }),
+        ]}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Ouvir áudio" })).toBeInTheDocument();
+    expect(screen.getByText("Áudio transcrito")).toBeInTheDocument();
+    expect(screen.getByText("Transcrição fictícia")).toBeInTheDocument();
+  });
+
+  it("o que a equipe enviou diz enviada, sem aviso de saúde; sem id do provedor, não há botão", () => {
+    render(
+      <FioMensagens
+        agora={AGORA}
+        fio={[
+          midia({ id: "d1", tipo: "documento", direcao: "saida", enviadoPor: "humano" }),
+          midia({ id: "f2" }),
+        ]}
+      />,
+    );
+    expect(screen.getByText("Documento enviado")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Pode conter informação de saúde. Abra com cuidado no WhatsApp.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("o toque busca o arquivo na rota da mensagem e mostra o áudio", async () => {
+    // O Blob do jsdom e o Response do Node não conversam: basta o que o componente lê.
+    const buscar = vi.fn(async () => ({
+      ok: true,
+      blob: async () => new Blob(["x"], { type: "audio/mpeg" }),
+    }));
+    vi.stubGlobal("fetch", buscar);
+    URL.createObjectURL = vi.fn(() => "blob:teste");
+    URL.revokeObjectURL = vi.fn();
+    const { container } = render(
+      <FioMensagens
+        agora={AGORA}
+        fio={[midia({ id: "a2", tipo: "audio", temMidia: true })]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Ouvir áudio" }));
+    await waitFor(() =>
+      expect(container.querySelector("audio")?.getAttribute("src")).toBe(
+        "blob:teste",
+      ),
+    );
+    expect(buscar).toHaveBeenCalledWith(
+      "/api/conversas/mensagens/a2/midia",
+      { cache: "no-store" },
+    );
+    vi.unstubAllGlobals();
   });
 });

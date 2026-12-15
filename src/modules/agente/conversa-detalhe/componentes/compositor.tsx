@@ -3,11 +3,16 @@
 import { estadoInicialEnvioConversa } from "../../estado-acoes";
 import * as React from "react";
 import { useActionState, useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   FileText,
   MessageCircle,
+  Mic,
+  Paperclip,
   SendHorizontal,
   Smile,
+  Square,
+  X,
 } from "lucide-react";
 import { Botao } from "@/components/ui/botao";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
@@ -17,6 +22,9 @@ import {
   acaoEnviarMensagemConversa,
   acaoRegistrarIntencaoResposta,
 } from "../acoes";
+import { ACEITA_ANEXO, conferirMidia, megas } from "../midia";
+import { tempoDeGravacao, useGravadorVoz } from "./gravador-voz";
+import { reduzirImagem } from "./reduzir-imagem";
 import { SeletorEmoji } from "./seletor-emoji";
 
 export interface CompositorProps {
@@ -42,6 +50,20 @@ export interface CompositorProps {
   freioAtivo: boolean;
   /** Falso em conversa de não lead: nenhum atalho de texto comercial. */
   ofereceTextoComercial?: boolean;
+  /**
+   * [R11, D-41] Limite, em bytes, da foto, do documento ou da nota de voz
+   * que sai pelo sistema. Null quando o canal não envia mídia (manual ou
+   * Cloud API): os botões de anexar e de gravar não aparecem.
+   */
+  midiaMaxBytes?: number | null;
+}
+
+/** O que está pronto para sair: a legenda é o texto do campo. */
+interface Anexo {
+  arquivo: Blob;
+  rotulo: string;
+  /** Só na nota de voz, para ouvir antes de enviar. */
+  urlAudio?: string;
 }
 
 /** Variáveis `{nome}`, `{link}`... que ainda estão no texto. */
@@ -58,7 +80,11 @@ function variaveisPendentes(texto: string): string[] {
  * Isadora; sem assumir, ela responderia junto). Ao tocar em "Abrir no
  * WhatsApp" com texto, grava a intenção de envio: a mensagem que voltar igual
  * pelo webhook leva o nome de quem tocou (D-29).
- * [R11, D-41] Emoji em qualquer saída (o seletor só escreve no campo).
+ * [R11, D-41] Emoji em qualquer saída (o seletor só escreve no campo). Anexo
+ * (foto, PDF, documento, com o texto do campo como legenda) e nota de voz só
+ * onde o "Enviar" pelo app aparece e o canal leva mídia: saem por
+ * `POST /api/conversas/[id]/midia`, com as mesmas conferências do texto. O
+ * arquivo fica na memória da aba até sair; o nome dele não é enviado.
  */
 export function Compositor({
   conversaId,
@@ -71,7 +97,9 @@ export function Compositor({
   assumida,
   freioAtivo,
   ofereceTextoComercial = true,
+  midiaMaxBytes = null,
 }: CompositorProps) {
+  const roteador = useRouter();
   const [texto, definirTexto] = useState("");
   const [emojiAberto, definirEmojiAberto] = useState(false);
   const campo = useRef<HTMLTextAreaElement>(null);
@@ -98,6 +126,92 @@ export function Compositor({
     });
   }
 
+  const [anexo, definirAnexo] = useState<Anexo | null>(null);
+  const [enviandoMidia, definirEnviandoMidia] = useState(false);
+  const [avisoMidia, definirAvisoMidia] = useState<{
+    erro?: string;
+    sucesso?: string;
+  }>({});
+  const seletorArquivo = useRef<HTMLInputElement>(null);
+
+  function trocarAnexo(novo: Anexo | null) {
+    if (anexo?.urlAudio) URL.revokeObjectURL(anexo.urlAudio);
+    definirAnexo(novo);
+  }
+
+  const limite = midiaMaxBytes ?? 0;
+  const voz = useGravadorVoz({
+    maxBytes: limite,
+    aoErro: (erro) => definirAvisoMidia({ erro }),
+    aoTerminar: (audio) =>
+      trocarAnexo({
+        arquivo: audio,
+        rotulo: "Nota de voz pronta para enviar",
+        urlAudio: URL.createObjectURL(audio),
+      }),
+  });
+
+  async function escolherArquivo(arquivo: File | undefined) {
+    if (!arquivo) return;
+    definirAvisoMidia({});
+    const ehFoto = arquivo.type.startsWith("image/");
+    // Foto acima do limite é reduzida no aparelho antes de conferir.
+    const pronto =
+      ehFoto && arquivo.size > limite ? await reduzirImagem(arquivo) : arquivo;
+    const conferencia = conferirMidia(
+      { tipo: pronto.type, tamanho: pronto.size },
+      limite,
+    );
+    if (!conferencia.ok) {
+      definirAvisoMidia({ erro: conferencia.erro });
+      return;
+    }
+    // O nome do arquivo não aparece nem é enviado: pode ter nome de paciente.
+    trocarAnexo({
+      arquivo: pronto,
+      rotulo: `${ehFoto ? "Foto pronta" : "Documento pronto"} para enviar (${megas(pronto.size)} MB)`,
+    });
+  }
+
+  async function enviarAnexo() {
+    if (!anexo || enviandoMidia) return;
+    definirEnviandoMidia(true);
+    definirAvisoMidia({});
+    const ehVoz = Boolean(anexo.urlAudio);
+    const dados = new FormData();
+    // Nome fixo: o servidor não lê o nome e gera o que a família vê.
+    dados.set("arquivo", anexo.arquivo, "arquivo");
+    if (!ehVoz) dados.set("legenda", texto);
+    try {
+      const resposta = await fetch(`/api/conversas/${conversaId}/midia`, {
+        method: "POST",
+        body: dados,
+      });
+      const corpo = (await resposta.json().catch(() => ({}))) as {
+        erro?: string;
+        sucesso?: string;
+      };
+      if (!resposta.ok) {
+        definirAvisoMidia({
+          erro:
+            corpo.erro ??
+            "Não foi possível enviar agora. Tente de novo em instantes.",
+        });
+        return;
+      }
+      trocarAnexo(null);
+      if (!ehVoz) definirTexto("");
+      definirAvisoMidia({ sucesso: corpo.sucesso ?? "Enviado." });
+      roteador.refresh();
+    } catch {
+      definirAvisoMidia({
+        erro: "Sem sinal agora. O arquivo não saiu. Tente de novo quando a conexão voltar.",
+      });
+    } finally {
+      definirEnviandoMidia(false);
+    }
+  }
+
   const pendentes = useMemo(() => variaveisPendentes(texto), [texto]);
   // Sem família ligada não há freio para conferir (`pode_enviar_mensagem`
   // é por família): nesse caso a resposta é só pelo WhatsApp do aparelho.
@@ -120,6 +234,7 @@ export function Compositor({
 
   const idCampo = `mensagem-${conversaId}`;
   const idEmojis = `emojis-${conversaId}`;
+  const enviaMidia = podeEnviarPeloApp && limite > 0;
 
   return (
     // O campo de resposta embaixo, como no WhatsApp: a barra branca que
@@ -127,6 +242,12 @@ export function Compositor({
     // saídas (app e WhatsApp do aparelho) ao lado do campo.
     <form
       action={acaoEnviar}
+      // Com anexo pronto, o "Enviar" manda o arquivo (e o texto como legenda).
+      onSubmit={(evento) => {
+        if (!anexo) return;
+        evento.preventDefault();
+        void enviarAnexo();
+      }}
       className="bg-superficie flex shrink-0 flex-col gap-2 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:px-4 lg:pb-4"
     >
       {/* Só o id: o telefone e a família são lidos no servidor. */}
@@ -181,7 +302,112 @@ export function Compositor({
         >
           <Smile aria-hidden="true" className="size-5" strokeWidth={1.75} />
         </Botao>
+        {enviaMidia && !voz.gravando ? (
+          <>
+            <input
+              ref={seletorArquivo}
+              type="file"
+              accept={ACEITA_ANEXO}
+              className="sr-only"
+              tabIndex={-1}
+              aria-hidden="true"
+              onChange={(evento) => {
+                void escolherArquivo(evento.target.files?.[0]);
+                evento.target.value = "";
+              }}
+            />
+            <Botao
+              type="button"
+              variante="icone"
+              aria-label="Anexar foto ou arquivo"
+              onClick={() => seletorArquivo.current?.click()}
+            >
+              <Paperclip
+                aria-hidden="true"
+                className="size-5"
+                strokeWidth={1.75}
+              />
+            </Botao>
+            <Botao
+              type="button"
+              variante="icone"
+              aria-label="Gravar áudio"
+              onClick={() => {
+                definirAvisoMidia({});
+                void voz.comecar();
+              }}
+            >
+              <Mic aria-hidden="true" className="size-5" strokeWidth={1.75} />
+            </Botao>
+          </>
+        ) : null}
+        {voz.gravando ? (
+          <div
+            role="status"
+            className="flex flex-1 flex-wrap items-center justify-end gap-2"
+          >
+            <span className="text-apoio text-texto flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="bg-dourado size-2.5 animate-pulse rounded-full"
+              />
+              Gravando
+              <span className="font-mono">
+                {tempoDeGravacao(voz.segundos)}
+              </span>
+            </span>
+            <Botao
+              type="button"
+              variante="fantasma"
+              tamanho="compacto"
+              onClick={voz.cancelar}
+            >
+              Cancelar
+            </Botao>
+            <Botao
+              type="button"
+              variante="secundario"
+              tamanho="compacto"
+              onClick={voz.parar}
+              iconeEsquerda={
+                <Square
+                  aria-hidden="true"
+                  className="size-4"
+                  strokeWidth={1.75}
+                />
+              }
+            >
+              Parar
+            </Botao>
+          </div>
+        ) : null}
       </div>
+      {anexo ? (
+        <div className="rounded-3 bg-areia-clara text-apoio text-texto flex flex-wrap items-center gap-2 px-3 py-1">
+          <span className="flex-1 font-semibold">{anexo.rotulo}</span>
+          {anexo.urlAudio ? (
+            <audio
+              controls
+              src={anexo.urlAudio}
+              aria-label="Ouvir a nota de voz antes de enviar"
+              className="h-10 max-w-full"
+            />
+          ) : null}
+          <Botao
+            type="button"
+            variante="icone"
+            aria-label="Tirar o anexo"
+            onClick={() => trocarAnexo(null)}
+          >
+            <X aria-hidden="true" className="size-5" strokeWidth={1.75} />
+          </Botao>
+          <span className="text-mini text-texto-2 w-full">
+            {anexo.urlAudio
+              ? "A nota de voz sai sem texto. O que estiver no campo fica para a próxima mensagem."
+              : "O texto do campo vai junto, como legenda."}
+          </span>
+        </div>
+      ) : null}
       {emojiAberto ? (
         <SeletorEmoji id={idEmojis} aoEscolher={inserirEmoji} />
       ) : null}
@@ -240,8 +466,12 @@ export function Compositor({
             <Botao
               type="submit"
               tamanho="compacto"
-              disabled={texto.trim().length === 0 || pendentes.length > 0}
-              carregando={enviando}
+              disabled={
+                anexo
+                  ? !anexo.urlAudio && pendentes.length > 0
+                  : texto.trim().length === 0 || pendentes.length > 0
+              }
+              carregando={enviando || enviandoMidia}
               rotuloCarregando="Enviando"
               iconeEsquerda={
                 <SendHorizontal
@@ -270,6 +500,16 @@ export function Compositor({
         <FaixaAlerta variante="erro" titulo="A mensagem não saiu">
           {estado.erro}
         </FaixaAlerta>
+      ) : null}
+      {avisoMidia.erro ? (
+        <FaixaAlerta variante="erro" titulo="O arquivo não saiu">
+          {avisoMidia.erro}
+        </FaixaAlerta>
+      ) : null}
+      {avisoMidia.sucesso ? (
+        <p className="text-sucesso text-apoio" role="status">
+          {avisoMidia.sucesso}
+        </p>
       ) : null}
       {estado.sucesso ? (
         <p className="text-sucesso text-apoio" role="status">

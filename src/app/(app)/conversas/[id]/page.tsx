@@ -55,6 +55,7 @@ export default async function PaginaConversa({
     comercialRespondeNoApp,
     minutosIntencaoResposta,
     textoNaoLead,
+    midiaMaxBytes,
   } = tela;
   const nome =
     conversa.nomeFamilia ??
@@ -162,6 +163,7 @@ export default async function PaginaConversa({
         comercialRespondeNoApp={comercialRespondeNoApp}
         minutosIntencaoResposta={minutosIntencaoResposta}
         assumida={Boolean(conversa.agenteEncerradoEm)}
+        midiaMaxBytes={midiaMaxBytes}
         freioAtivo={Boolean(ficha && ficha.estadoSensivel !== "normal")}
         ofereceTextoComercial={
           conversa.situacao !== "nao_lead" && conversa.situacao !== "freio"
