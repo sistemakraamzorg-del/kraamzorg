@@ -142,6 +142,19 @@ describe("FioMensagens: mídia aberta por toque (R11, D-41)", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
+  it("tipo que a UAZAPI não classifica ('outro') com texto e id do provedor é só texto", () => {
+    render(
+      <FioMensagens
+        agora={AGORA}
+        fio={[midia({ id: "o1", tipo: "outro", temMidia: true, conteudo: "Texto fictício" })]}
+      />,
+    );
+    expect(screen.getByText("Texto fictício")).toBeInTheDocument();
+    expect(screen.queryByText(/Chegou/)).toBeNull();
+    expect(screen.queryByText(/informação de saúde/)).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("o toque busca o arquivo na rota da mensagem e mostra o áudio", async () => {
     // O Blob do jsdom e o Response do Node não conversam: basta o que o componente lê.
     const buscar = vi.fn(async () => ({

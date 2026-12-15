@@ -17,6 +17,14 @@ export const maxDuration = 60;
  * o banco confere o papel de novo ao ler a conversa e ao registrar. O
  * arquivo não é guardado e o nome original não é lido.
  */
+function hostDe(origem: string): string | null {
+  try {
+    return new URL(origem).host;
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(
   request: Request,
   contexto: { params: Promise<{ id: string }> },
@@ -30,7 +38,7 @@ export async function POST(
   const origem = request.headers.get("origin");
   const host =
     request.headers.get("x-forwarded-host") ?? request.headers.get("host");
-  if (origem && host && URL.parse(origem)?.host !== host) {
+  if (origem && host && hostDe(origem) !== host) {
     return NextResponse.json({ erro: "Origem não permitida." }, { status: 403 });
   }
   const sessao = await obterSessao();

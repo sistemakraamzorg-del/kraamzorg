@@ -11,6 +11,19 @@
  */
 export const TETO_TECNICO_BYTES = 4_000_000;
 
+/**
+ * Tipos de `mensagem.tipo` que têm arquivo para abrir. A tela e a rota de
+ * abrir usam a mesma lista: "outro" e "reacao" chegam com id do provedor,
+ * mas não têm arquivo.
+ */
+export const TIPOS_COM_ARQUIVO: readonly string[] = [
+  "imagem",
+  "audio",
+  "documento",
+  "video",
+  "figurinha",
+];
+
 /** O que fica em `mensagem.tipo` (0003). */
 export type TipoMidiaRegistro = "imagem" | "audio" | "documento";
 

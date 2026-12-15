@@ -4,6 +4,7 @@ import type { ItemFio } from "../../tipos";
 import { cn } from "@/lib/utils";
 import { horaBrasilia } from "../../formatacao";
 import { rotuloDoDia } from "../../conversas/lista";
+import { TIPOS_COM_ARQUIVO } from "../midia";
 import { MidiaMensagem } from "./midia-mensagem";
 
 /**
@@ -23,9 +24,12 @@ const FRASE_MIDIA: Record<string, [recebida: string, enviada: string]> = {
 
 function TextoMidia({
   mensagem,
+  podeAbrir,
   sobreMarinho,
 }: {
   mensagem: Mensagem;
+  /** Tipo com arquivo e id do provedor: dá para abrir pelo sistema. */
+  podeAbrir: boolean;
   sobreMarinho: boolean;
 }) {
   const recebida = mensagem.direcao === "entrada";
@@ -41,12 +45,12 @@ function TextoMidia({
       </span>
       {recebida ? (
         <span className="text-apoio">
-          {mensagem.temMidia
+          {podeAbrir
             ? "Pode conter informação de saúde. Abra com cuidado."
             : "Pode conter informação de saúde. Abra com cuidado no WhatsApp."}
         </span>
       ) : null}
-      {mensagem.temMidia ? (
+      {podeAbrir ? (
         <MidiaMensagem
           mensagemId={mensagem.id}
           tipo={mensagem.tipo}
@@ -112,8 +116,9 @@ function Bolha({
     (mensagem.tipo === "audio" ? (mensagem.transcricao ?? null) : null);
   const audioTranscrito = mensagem.tipo === "audio" && texto;
   // Com arquivo: a frase do tipo e o botão de abrir vêm antes da legenda.
-  const comArquivo =
-    mensagem.tipo !== "texto" && (mensagem.temMidia || texto === null);
+  // Sem texto nenhum, a frase do arquivo é o que há para mostrar (como antes).
+  const temArquivo = TIPOS_COM_ARQUIVO.includes(mensagem.tipo);
+  const comArquivo = temArquivo || texto === null;
 
   return (
     <div
@@ -153,7 +158,11 @@ function Bolha({
       ) : null}
       {comArquivo ? (
         <p className="text-corpo">
-          <TextoMidia mensagem={mensagem} sobreMarinho={daEquipe} />
+          <TextoMidia
+            mensagem={mensagem}
+            podeAbrir={temArquivo && Boolean(mensagem.temMidia)}
+            sobreMarinho={daEquipe}
+          />
         </p>
       ) : null}
       {texto !== null ? (

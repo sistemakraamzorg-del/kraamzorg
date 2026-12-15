@@ -4,6 +4,7 @@ import { decidirAcesso } from "@/lib/auth/acesso";
 import { obterSessao } from "@/lib/auth/sessao";
 import { criarClienteServidor } from "@/lib/db/cliente-servidor";
 import { modoDados } from "@/lib/dados/modo";
+import { TIPOS_COM_ARQUIVO } from "@/modules/agente/conversa-detalhe/midia";
 import { envioWhatsApp } from "@/modules/isadora/uazapi";
 
 export const runtime = "nodejs";
@@ -23,7 +24,6 @@ export const maxDuration = 60;
  * resto, inclusive HTML e SVG que a família possa mandar, sai como arquivo
  * para baixar, com tipo genérico.
  */
-const TIPOS_COM_MIDIA = ["imagem", "audio", "documento", "video", "figurinha"];
 const EXTENSOES_INLINE: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -71,7 +71,7 @@ export async function GET(
     .maybeSingle();
   if (
     !mensagem?.wa_message_id ||
-    !TIPOS_COM_MIDIA.includes(mensagem.tipo)
+    !TIPOS_COM_ARQUIVO.includes(mensagem.tipo)
   ) {
     return falha("Arquivo indisponível.", 404);
   }
