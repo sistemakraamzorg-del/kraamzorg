@@ -132,6 +132,33 @@ describe("ordem de segurança do pipeline (a do fluxo 3)", () => {
     expect(pausado.eventos).not.toContain("ia:conversar");
   });
 
+  it("[D-40] contato da equipe ou parceiro (nao_lead): o filtro de saúde roda, depois ela para sem responder nem abrir ficha", async () => {
+    const c = criarCenario({
+      banco: { podeResponder: { ok: true, modo: "nao_lead", motivo: "enfermeira", agente_modo: "producao" } },
+    });
+    await processarConversa(c.dep, ENTRADA);
+    menor(c.eventos, "banco:pode_responder", "banco:checar_termos_alerta");
+    menor(c.eventos, "banco:checar_termos_alerta", "ia:classificar_mensagem");
+    expect(c.eventos).not.toContain("ia:conversar");
+    expect(c.eventos).not.toContain("banco:ficha_para_agente");
+    expect(chamadasDe(c.chamadas, "marcar_nao_lead")).toHaveLength(0);
+    expect(chamadasDe(c.chamadas, "atualizar_lead")).toHaveLength(0);
+    expect(paraFamilia(c.enviados)).toHaveLength(0);
+
+    // e o alerta de saúde continua valendo para esse contato
+    const alerta = criarCenario({
+      banco: {
+        podeResponder: { ok: true, modo: "nao_lead", motivo: "fornecedor", agente_modo: "producao" },
+        termos: [["sangramento", "handoff_saude", null]],
+        lote: [mensagem("Estou com sangramento")],
+      },
+    });
+    await processarConversa(alerta.dep, ENTRADA);
+    expect(chamadasDe(alerta.chamadas, "registrar_handoff")).toHaveLength(1);
+    expect(alerta.enviados.some((x) => x.numero === GRUPO)).toBe(true);
+    expect(alerta.eventos).not.toContain("ia:conversar");
+  });
+
   it("[D-39] alertas 7.4 e 7.5 ligados: sofrimento emocional pede alerta_emocional; alerta em estado sensível manda alerta_saude_sensivel à família", async () => {
     const ligados = { alerta_internacao_ativo: false, alerta_emocional_ativo: true, alerta_saude_sensivel_ativo: true };
     const emocional = criarCenario({

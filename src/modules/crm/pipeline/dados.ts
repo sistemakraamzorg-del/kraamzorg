@@ -26,6 +26,8 @@ import {
   validarColunas,
 } from "./colunas";
 import type { ColunaConfig, PendenciasVenda } from "./colunas";
+import { ROTULO_CATEGORIA_EQUIPE } from "./equipe";
+import type { CartaoEquipe, CategoriaEquipe } from "./equipe";
 import { ORDEM_P2, ROTULO_MOTIVO_PERDA } from "./estagios";
 import { estagioAntesDaPausa } from "./componentes/soltar";
 import { cartaoDeAcompanhamento, cartaoDePosVenda } from "./somente-leitura";
@@ -364,6 +366,97 @@ function paraCartaoTela(
     ),
     tempoNoEstagio: haQuantoTempo(cartao.atualizadoEm),
   };
+}
+
+/** Quem lê a conversa (RLS de `conversa`) lê e mexe na coluna da equipe (0114). */
+const PAPEIS_DA_EQUIPE: readonly Papel[] = [
+  "comercial",
+  "coordenacao",
+  "diretoria",
+];
+
+/**
+ * Cartões da coluna "Equipe e parceiros" (`api.pipeline_equipe`, D-40). Quem não
+ * lê conversa recebe a lista vazia, e falha de leitura também: o quadro de
+ * leads nunca deixa de abrir por causa desta coluna.
+ */
+export async function listarEquipeTela(): Promise<CartaoEquipe[]> {
+  try {
+    const sessao = await obterSessao();
+    if (!sessao?.papeis.some((p) => PAPEIS_DA_EQUIPE.includes(p))) return [];
+    if (modoDados() === "demonstracao") {
+      const { obterLoja } = await import("@/lib/dados/demonstracao/loja");
+      return obterLoja()
+        .conversas.filter((c) => c.classificacao in ROTULO_CATEGORIA_EQUIPE)
+        .map((c) => ({
+          conversaId: c.id,
+          nome: c.nomeContato ?? c.telefoneE164,
+          categoria: c.classificacao,
+          familiaId: c.familiaId,
+          ultimaAtividadeEm:
+            c.ultimaEntradaEm ?? c.ultimaSaidaEm ?? new Date().toISOString(),
+          automatico: false,
+        }));
+    }
+    const cliente = await criarClienteServidor();
+    const { data, error } = await cliente.schema("api").rpc("pipeline_equipe");
+    if (error || !data) return [];
+    return data.map((l) => ({
+      conversaId: l.conversa_id,
+      nome: l.nome,
+      categoria: l.categoria as CartaoEquipe["categoria"],
+      familiaId: l.familia_id,
+      ultimaAtividadeEm: l.ultima_atividade_em,
+      automatico: l.automatico,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+/** "É da equipe ou parceiro": pela conversa ou pela família do cartão (`api.marcar_equipe`). */
+export async function marcarEquipe(pedido: {
+  categoria: CategoriaEquipe;
+  conversaId?: string;
+  familiaId?: string;
+}): Promise<void> {
+  if (modoDados() === "demonstracao") {
+    const { obterLoja } = await import("@/lib/dados/demonstracao/loja");
+    const conversas = obterLoja().conversas.filter((c) =>
+      pedido.conversaId
+        ? c.id === pedido.conversaId
+        : c.familiaId === pedido.familiaId,
+    );
+    if (conversas.length === 0)
+      throw new ErroRepositorio("nao_encontrado", "equipe:sem_conversa");
+    for (const c of conversas) c.classificacao = pedido.categoria;
+    return;
+  }
+  const cliente = await criarClienteServidor();
+  const { error } = await cliente.schema("api").rpc("marcar_equipe", {
+    categoria: pedido.categoria,
+    ...(pedido.conversaId
+      ? { conversa_id: pedido.conversaId }
+      : { familia_id: pedido.familiaId }),
+  });
+  if (error) throw traduzirErroBanco(error, "marcar equipe");
+}
+
+/** "Voltar para leads" (`api.voltar_para_leads`). */
+export async function voltarParaLeads(conversaId: string): Promise<void> {
+  if (modoDados() === "demonstracao") {
+    const { obterLoja } = await import("@/lib/dados/demonstracao/loja");
+    const conversa = obterLoja().conversas.find((c) => c.id === conversaId);
+    if (!conversa)
+      throw new ErroRepositorio("nao_encontrado", "demonstração: conversa");
+    conversa.classificacao = conversa.familiaId ? "lead" : "nao_classificado";
+    return;
+  }
+  const cliente = await criarClienteServidor();
+  const { error } = await cliente
+    .schema("api")
+    .rpc("voltar_para_leads", { conversa_id: conversaId });
+  if (error) throw traduzirErroBanco(error, "voltar para leads");
 }
 
 /** Aba 3 (atendimento): acompanhamentos por estado, só leitura. */

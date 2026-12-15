@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { MarcarEquipe } from "./equipe";
 import { Clock, FileText, Hourglass, OctagonPause } from "lucide-react";
 import { Botao } from "@/components/ui/botao";
 import {
@@ -218,6 +219,12 @@ export function DetalheOportunidade({
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <MenuMover cartao={cartao} pipeline={pipeline} papeis={papeis} />
           </div>
+          {pipeline === 1 &&
+          papeis.some((p) =>
+            ["comercial", "coordenacao", "diretoria"].includes(p),
+          ) ? (
+            <MarcarEquipe key={cartao.familiaId} familiaId={cartao.familiaId} />
+          ) : null}
           <Botao asChild variante="fantasma" className="mt-3 w-full">
             <Link href={`/familias/${cartao.familiaId}`}>
               Abrir ficha completa

@@ -536,6 +536,10 @@ export type Database = {
         Args: { p_pos_venda_id: string };
         Returns: Json;
       };
+      marcar_equipe: {
+        Args: { categoria: string; conversa_id?: string; familia_id?: string };
+        Returns: Json;
+      };
       marketing_canais: {
         Args: never;
         Returns: Json;
@@ -686,6 +690,17 @@ export type Database = {
       };
       pipeline_colunas: { Args: never; Returns: Json };
       pipeline_colunas_p1: { Args: never; Returns: Json };
+      pipeline_equipe: {
+        Args: never;
+        Returns: {
+          automatico: boolean;
+          categoria: string;
+          conversa_id: string;
+          familia_id: string | null;
+          nome: string | null;
+          ultima_atividade_em: string;
+        }[];
+      };
       pipeline_pendencias: {
         Args: { familias: string[] };
         Returns: {
@@ -1333,6 +1348,7 @@ export type Database = {
         Args: never;
         Returns: Json;
       };
+      voltar_para_leads: { Args: { conversa_id: string }; Returns: Json };
       vincular_nova_gestacao: {
         Args: { familia_anterior_id: string; familia_id: string };
         Returns: Json;
@@ -4876,7 +4892,9 @@ export type Database = {
         | "parceiro_medico"
         | "fornecedor"
         | "consultorio"
-        | "outro";
+        | "outro"
+        | "enfermeira"
+        | "prestador";
       classificacao_lead: "quente" | "morno" | "frio";
       classificacao_nps: "promotor" | "neutro" | "detrator";
       direcao_mensagem: "entrada" | "saida";
@@ -5058,7 +5076,8 @@ export type Database = {
         "agendada" | "realizada" | "nao_compareceu" | "remarcada" | "cancelada";
       status_sync: "pendente" | "processado" | "conflito" | "erro";
       status_tarefa: "aberta" | "em_andamento" | "concluida" | "cancelada";
-      tipo_consulta_equipe: "area" | "duvida" | "horario_edilaine" | "mesmo_dia";
+      tipo_consulta_equipe:
+        "area" | "duvida" | "horario_edilaine" | "mesmo_dia";
       tipo_conteudo:
         | "institucional"
         | "faq"
@@ -5247,6 +5266,8 @@ export const Constants = {
         "fornecedor",
         "consultorio",
         "outro",
+        "enfermeira",
+        "prestador",
       ],
       classificacao_lead: ["quente", "morno", "frio"],
       classificacao_nps: ["promotor", "neutro", "detrator"],

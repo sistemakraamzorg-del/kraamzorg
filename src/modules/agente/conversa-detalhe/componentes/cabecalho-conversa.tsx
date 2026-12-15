@@ -26,6 +26,7 @@ import { FaixaJustificarFreio } from "@/modules/crm/ficha/componentes/faixa-just
 import { FolhaReverterFreio } from "@/modules/crm/ficha/componentes/folha-reverter-freio";
 import { estadoInicialFicha } from "@/modules/crm/ficha/estado-acoes";
 import { acaoMarcarNaoLead, acaoPausarConversa } from "../../acoes";
+import { MarcarEquipe } from "@/modules/crm/pipeline/componentes/equipe";
 import { estadoInicialAgente } from "../../estado-acoes";
 import { etiquetaVisivel } from "../../atendimento-regras";
 import { primeiroNome } from "../../formatacao";
@@ -190,6 +191,7 @@ export function CabecalhoConversa({
   // Menu da conversa: pausar a Isadora e a triagem de não lead.
   const formPausarRef = useRef<HTMLFormElement>(null);
   const [mostrarNaoLead, definirMostrarNaoLead] = useState(false);
+  const [mostrarEquipe, definirMostrarEquipe] = useState(false);
   const [estadoPausar, acaoPausar, pausando] = useActionState(
     acaoPausarConversa,
     estadoInicialAgente,
@@ -299,6 +301,14 @@ export function CabecalhoConversa({
                     {rotulo("marcarNaoLead")}
                   </DropdownMenu.Item>
                 ) : null}
+                {conversa?.podeTriar ? (
+                  <DropdownMenu.Item
+                    className={CLASSE_ITEM}
+                    onSelect={() => definirMostrarEquipe(true)}
+                  >
+                    É da equipe ou parceiro
+                  </DropdownMenu.Item>
+                ) : null}
               </DropdownMenu.Content>
             </DropdownMenu.Portal>
           </DropdownMenu.Root>
@@ -355,6 +365,11 @@ export function CabecalhoConversa({
         </div>
       ) : null}
 
+      {conversa && mostrarEquipe ? (
+        <div className="mx-3 mb-3 lg:mx-4">
+          <MarcarEquipe conversaId={conversa.id} inicioAberto />
+        </div>
+      ) : null}
       {conversa && mostrarNaoLead ? (
         <form
           action={acaoNaoLead}

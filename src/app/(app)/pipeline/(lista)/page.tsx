@@ -24,6 +24,9 @@ import { localidade } from "@/lib/formatacao";
 import { FiltrosPipeline } from "@/modules/crm/pipeline/componentes/filtros-pipeline";
 import { FormularioLead } from "@/modules/crm/pipeline/componentes/formulario-lead";
 import { QuadroPipeline } from "@/modules/crm/pipeline/componentes/quadro-pipeline";
+import { ColunaEquipe } from "@/modules/crm/pipeline/componentes/equipe";
+import { semFamiliasDaEquipe } from "@/modules/crm/pipeline/equipe";
+import type { CartaoEquipe } from "@/modules/crm/pipeline/equipe";
 import { GraficosSomenteLeitura } from "@/modules/crm/pipeline/componentes/graficos-somente-leitura";
 import { FiltrosSomenteLeitura } from "@/modules/crm/pipeline/componentes/filtros-somente-leitura";
 import { QuadroSomenteLeitura } from "@/modules/crm/pipeline/componentes/quadro-somente-leitura";
@@ -31,6 +34,7 @@ import type { ColunaConfig } from "@/modules/crm/pipeline/colunas";
 import {
   lerColunasPipeline,
   listarAtendimentoTela,
+  listarEquipeTela,
   listarPipelineTela,
   listarPosVendaTela,
 } from "@/modules/crm/pipeline/dados";
@@ -93,6 +97,10 @@ export default async function PaginaPipeline({
   const podeCadastrar =
     sessao.papeis.includes("comercial") || sessao.papeis.includes("diretoria");
 
+  const podeMarcarEquipe = sessao.papeis.some((p) =>
+    ["comercial", "coordenacao", "diretoria"].includes(p),
+  );
+
   const situacaoSessao =
     pipeline === 1
       ? situacaoSessaoValida(texto(pesquisa, "situacaoSessao"))
@@ -111,6 +119,8 @@ export default async function PaginaPipeline({
   };
 
   let cartoes: CartaoPipelineTela[] = [];
+  // [D-40] Enfermeiras, prestadores, fornecedores e parceiros: coluna própria no quadro 1.
+  let equipe: CartaoEquipe[] = [];
   // Colunas de exibição dos quadros 1 e 2 (PRD 7.2 [v4.8, R6c]); a leitura nunca falha.
   let colunasQuadro: ColunaConfig[] | undefined;
   let regioes: Awaited<
@@ -135,12 +145,16 @@ export default async function PaginaPipeline({
           ? usuarios.listarUsuarios().catch(() => [])
           : Promise.resolve([]);
       let listaUsuarios: Awaited<typeof usuariosP>;
-      [cartoes, regioes, listaUsuarios, colunasQuadro] = await Promise.all([
-        listarPipelineTela(filtro),
-        configuracoes.listarRegioes(),
-        usuariosP,
-        lerColunasPipeline(pipeline),
-      ]);
+      [cartoes, regioes, listaUsuarios, colunasQuadro, equipe] =
+        await Promise.all([
+          listarPipelineTela(filtro),
+          configuracoes.listarRegioes(),
+          usuariosP,
+          lerColunasPipeline(pipeline),
+          listarEquipeTela(),
+        ]);
+      // Quem está na coluna da equipe não aparece como lead (quadro, lista, tabela e gráficos).
+      cartoes = semFamiliasDaEquipe(cartoes, equipe);
       if (visao !== "kanban") {
         for (const u of listaUsuarios) nomesResponsaveis.set(u.id, u.nome);
         if (sessao.usuarioId && !nomesResponsaveis.has(sessao.usuarioId))
@@ -326,6 +340,11 @@ export default async function PaginaPipeline({
                 cartoes={cartoes}
                 papeis={sessao.papeis}
                 colunas={colunasQuadro}
+                colunaDepoisDaPrimeira={
+                  pipeline === 1 && podeMarcarEquipe ? (
+                    <ColunaEquipe cartoes={equipe} />
+                  ) : undefined
+                }
               />
             </div>
             <GraficosPipeline cartoes={cartoes} pipeline={pipeline} />

@@ -6,7 +6,14 @@ import { exigirSessao } from "@/lib/auth/sessao";
 import { ErroRepositorio } from "@/lib/dados/erros";
 import type { EstadoAcaoPipeline } from "./estado-acoes";
 import type { MotivoPerda, NumeroPipeline } from "@/lib/dados/tipos";
-import { criarLeadManual, marcarPerdido, transicionarEstagio } from "./dados";
+import {
+  criarLeadManual,
+  marcarEquipe,
+  marcarPerdido,
+  transicionarEstagio,
+  voltarParaLeads,
+} from "./dados";
+import { CATEGORIAS_EQUIPE } from "./equipe";
 import {
   MOTIVOS_PERDA,
   ORIGEM_OUTRO_MAXIMO,
@@ -31,6 +38,72 @@ function mensagemErro(erro: unknown, contexto: string): string {
     }
   }
   return `Não foi possível ${contexto} agora. Tente de novo em instantes.`;
+}
+
+/** Recusas de `api.marcar_equipe` e `api.voltar_para_leads` (0114), em frase para a tela. */
+function mensagemEquipe(erro: unknown, contexto: string): string {
+  const detalhe = erro instanceof Error ? erro.message : "";
+  if (detalhe.includes("equipe:conversa_de_cliente"))
+    return "Esta conversa é de uma família que já contratou. Ela continua no atendimento e não pode ir para Equipe e parceiros.";
+  if (detalhe.includes("equipe:sem_conversa"))
+    return "Esta família ainda não tem conversa no WhatsApp para marcar. Se não é uma família, mova o cartão para a etapa certa.";
+  if (detalhe.includes("equipe:numero_de_profissional"))
+    return "Este número é de uma profissional cadastrada. Para tirar da coluna, corrija o telefone no cadastro dela em Equipe.";
+  return mensagemErro(erro, contexto);
+}
+
+function revalidarEquipe(conversaId?: string) {
+  revalidatePath("/pipeline");
+  revalidatePath("/conversas");
+  if (conversaId) revalidatePath(`/conversas/${conversaId}`);
+}
+
+/** "É da equipe ou parceiro" (D-40): no cartão (família) ou na conversa. */
+export async function acaoMarcarEquipe(
+  _anterior: EstadoAcaoPipeline,
+  formulario: FormData,
+): Promise<EstadoAcaoPipeline> {
+  await exigirSessao("/pipeline");
+  const dados = z
+    .object({
+      categoria: z.enum(CATEGORIAS_EQUIPE),
+      conversaId: z.uuid().optional(),
+      familiaId: z.uuid().optional(),
+    })
+    .refine((d) => Boolean(d.conversaId) !== Boolean(d.familiaId))
+    .safeParse({
+      categoria: formulario.get("categoria"),
+      conversaId: formulario.get("conversaId") || undefined,
+      familiaId: formulario.get("familiaId") || undefined,
+    });
+  if (!dados.success) return { erro: "Escolha quem é este contato." };
+  try {
+    await marcarEquipe(dados.data);
+  } catch (erro) {
+    return { erro: mensagemEquipe(erro, "marcar o contato") };
+  }
+  revalidarEquipe(dados.data.conversaId);
+  return { sucesso: "Contato movido para Equipe e parceiros." };
+}
+
+/** "Voltar para leads" (D-40). */
+export async function acaoVoltarParaLeads(
+  _anterior: EstadoAcaoPipeline,
+  formulario: FormData,
+): Promise<EstadoAcaoPipeline> {
+  await exigirSessao("/pipeline");
+  const conversaId = z.uuid().safeParse(formulario.get("conversaId"));
+  if (!conversaId.success)
+    return {
+      erro: "Não deu para saber qual conversa devolver. Tente de novo.",
+    };
+  try {
+    await voltarParaLeads(conversaId.data);
+  } catch (erro) {
+    return { erro: mensagemEquipe(erro, "devolver o contato") };
+  }
+  revalidarEquipe(conversaId.data);
+  return { sucesso: "Contato devolvido para os leads." };
 }
 
 const pipelineSchema = z.union([z.literal("1"), z.literal("2")]);

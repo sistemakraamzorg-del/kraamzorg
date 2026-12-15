@@ -17,11 +17,15 @@ import { obterLoja, reiniciarLoja } from "@/lib/dados/demonstracao/loja";
 import {
   criarLeadManual,
   detalhePerdaDemo,
+  listarEquipeTela,
   listarPipelineTela,
+  marcarEquipe,
   marcarPerdido,
   reiniciarDetalhesPerdaDemoParaTestes,
   transicionarEstagio,
+  voltarParaLeads,
 } from "./dados";
+import { semFamiliasDaEquipe } from "./equipe";
 
 vi.mock("@/lib/auth/sessao", () => {
   let sessaoAtual: SessaoUsuario | null = null;
@@ -327,5 +331,56 @@ describe("colunas e etiquetas do quadro de vendas (R6, ações 8 e 10; PRD 7.2 [
       if (!comEtiqueta.includes(c.estagioP2 ?? ""))
         expect(c.pendencias).toBeNull();
     }
+  });
+});
+
+describe("[D-40] coluna Equipe e parceiros", () => {
+  it("o que a classificação já dizia que não é família aparece na coluna, com a categoria", async () => {
+    await logarComo("Perfil Teste Comercial", "aal1");
+    const equipe = await listarEquipeTela();
+    expect(equipe.map((e) => e.categoria)).toContain("candidata");
+    expect(equipe.every((e) => e.categoria !== "lead")).toBe(true);
+  });
+
+  it("marcar pelo cartão tira a família das colunas de lead sem mexer na etapa, e voltar devolve", async () => {
+    await logarComo("Perfil Teste Comercial", "aal1");
+    const conversa = obterLoja().conversas.find(
+      (c) => c.classificacao === "lead" && c.familiaId,
+    )!;
+    const familiaId = conversa.familiaId!;
+    const etapa = () =>
+      obterLoja().oportunidades.find((o) => o.familiaId === familiaId)
+        ?.estagioP1;
+    const antes = etapa();
+
+    await marcarEquipe({ categoria: "fornecedor", familiaId });
+    const equipe = await listarEquipeTela();
+    expect(equipe.find((e) => e.conversaId === conversa.id)?.categoria).toBe(
+      "fornecedor",
+    );
+    expect(etapa()).toBe(antes);
+    const leads = semFamiliasDaEquipe(
+      [{ familiaId }, { familiaId: "outra" }],
+      equipe,
+    );
+    expect(leads).toEqual([{ familiaId: "outra" }]);
+
+    await voltarParaLeads(conversa.id);
+    expect(
+      (await listarEquipeTela()).some((e) => e.conversaId === conversa.id),
+    ).toBe(false);
+    expect(conversa.classificacao).toBe("lead");
+  });
+
+  it("família sem conversa não tem o que marcar", async () => {
+    await logarComo("Perfil Teste Comercial", "aal1");
+    await expect(
+      marcarEquipe({ categoria: "enfermeira", familiaId: "sem-conversa" }),
+    ).rejects.toThrow("equipe:sem_conversa");
+  });
+
+  it("quem não lê conversa (financeiro) recebe a coluna vazia, sem erro", async () => {
+    await logarComo("Perfil Teste Financeiro");
+    expect(await listarEquipeTela()).toEqual([]);
   });
 });

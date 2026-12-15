@@ -23,12 +23,11 @@ import {
   acaoRetomarAgenteComercial,
   acaoRetomarPausaManual,
 } from "../../acoes";
-import {
-  primeiroNome,
-  textoVoltaDaPausa,
-} from "../../formatacao";
+import { primeiroNome, textoVoltaDaPausa } from "../../formatacao";
 import { ROTULO_MOTIVO_HANDOFF, ROTULO_NAO_LEAD } from "../../tipos";
 import type { ClassificacaoNaoLead, ConversaComPausa } from "../../tipos";
+import { VoltarParaLeads } from "@/modules/crm/pipeline/componentes/equipe";
+import { ROTULO_CATEGORIA_EQUIPE } from "@/modules/crm/pipeline/equipe";
 import type { MotivoHandoff } from "@/lib/dados/tipos";
 import type { FichaTela } from "@/modules/crm/ficha/tipos";
 import { ComSiglas, Sigla } from "@/components/ui/siglas";
@@ -128,8 +127,7 @@ const TITULO_SEM_RESPOSTA = {
 } as const;
 
 const TEXTO_SEM_RESPOSTA = {
-  silencio:
-    "A Isadora não responde nesta conversa. Quem responde é a equipe.",
+  silencio: "A Isadora não responde nesta conversa. Quem responde é a equipe.",
   desligada:
     "Nenhuma conversa recebe resposta automática enquanto ela estiver desligada.",
   fora_da_lista:
@@ -161,9 +159,9 @@ export function FaixaEstadoConversa({
         depois={ficha ? <QuatroDatas ficha={ficha} /> : null}
       >
         {textoFreioAtivo(estadoFreio, ficha?.estadoSensivelEm ?? null)} Nenhuma
-        mensagem automática sai para {primeiroNome(nome)}.{" "}
-        Para religar, a coordenação ou a diretoria toca em &ldquo;Freio
-        ativo&rdquo;, no topo da conversa, e reverte o freio com o motivo.
+        mensagem automática sai para {primeiroNome(nome)}. Para religar, a
+        coordenação ou a diretoria toca em &ldquo;Freio ativo&rdquo;, no topo da
+        conversa, e reverte o freio com o motivo.
       </BlocoConducao>
     );
   }
@@ -187,18 +185,28 @@ export function FaixaEstadoConversa({
             ? ROTULO_NAO_LEAD[
                 conversa.classificacao as ClassificacaoNaoLead
               ].toLowerCase()
-            : "fora do comercial"
+            : (ROTULO_CATEGORIA_EQUIPE[conversa.classificacao]?.toLowerCase() ??
+              "fora do comercial")
         }.`}
         depois={
-          textoNaoLead ? (
-            <p className="text-apoio text-texto-2 mt-1 italic">
-              &ldquo;{textoNaoLead}&rdquo;
-            </p>
-          ) : null
+          <>
+            {textoNaoLead ? (
+              <p className="text-apoio text-texto-2 mt-1 italic">
+                &ldquo;{textoNaoLead}&rdquo;
+              </p>
+            ) : null}
+            {/* [D-40] Quem está em Equipe e parceiros volta daqui também. */}
+            {conversa.classificacao in ROTULO_CATEGORIA_EQUIPE ? (
+              <div className="mt-2">
+                <VoltarParaLeads conversaId={conversa.id} />
+              </div>
+            ) : null}
+          </>
         }
       >
-        A Isadora manda uma resposta de encaminhamento e depois fica em silêncio
-        nesta conversa.
+        {conversa.classificacao in ROTULO_NAO_LEAD
+          ? "A Isadora manda uma resposta de encaminhamento e depois fica em silêncio nesta conversa."
+          : "A Isadora não responde nesta conversa como se fosse uma família. Quem responde é a equipe."}
       </BlocoConducao>
     );
   } else if (conversa.agenteEncerradoEm) {

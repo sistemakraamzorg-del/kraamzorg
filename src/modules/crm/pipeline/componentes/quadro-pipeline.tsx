@@ -50,12 +50,15 @@ export function QuadroPipeline({
   cartoes,
   papeis,
   colunas,
+  colunaDepoisDaPrimeira,
 }: {
   pipeline: NumeroPipeline;
   cartoes: CartaoPipelineTela[];
   papeis: readonly Papel[];
   /** Colunas de exibição do quadro (`parametro.pipeline_colunas` e `pipeline_colunas_p1`), já consertadas. */
   colunas?: readonly ColunaConfig[];
+  /** Coluna que não é estágio, logo depois da primeira ("Equipe e parceiros", D-40). */
+  colunaDepoisDaPrimeira?: React.ReactNode;
 }) {
   const campo = pipeline === 1 ? "estagioP1" : "estagioP2";
   // Estágio mostrado enquanto a ação ainda não voltou (otimista).
@@ -205,7 +208,7 @@ export function QuadroPipeline({
     });
   }
 
-  if (cartoes.length === 0) {
+  if (cartoes.length === 0 && !colunaDepoisDaPrimeira) {
     return (
       <EstadoVazio
         nivelTitulo="h2"
@@ -229,7 +232,7 @@ export function QuadroPipeline({
         aria-label={`Etapas ${pipeline === 1 ? "de entrada" : "da venda"}. Arraste um cartão para outra coluna ou use o botão Mover para.`}
         tabIndex={0}
       >
-        {grupos.map((grupo) => {
+        {grupos.map((grupo, indice) => {
           const virtual = grupo.estagio === CHAVE_SESSAO_NAO_REALIZADA;
           const daPropriaColuna =
             arrastando !== null && grupo.estagios.includes(arrastando.origem);
@@ -260,112 +263,114 @@ export function QuadroPipeline({
               : "");
           const destacado = alvo === grupo.estagio && permitido;
           return (
-            <section
-              key={grupo.estagio}
-              aria-labelledby={`titulo-${grupo.estagio}`}
-              onDragOver={(e) => {
-                if (!arrastando) return;
-                if (permitido) e.preventDefault();
-                if (alvo !== grupo.estagio) definirAlvo(grupo.estagio);
-              }}
-              onDragLeave={(e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node | null))
-                  definirAlvo((a) => (a === grupo.estagio ? null : a));
-              }}
-              onDrop={(e) => {
-                e.preventDefault();
-                if (!virtual) aoSoltar(grupo.estagios);
-                else if (arrastando) {
-                  definirArrastando(null);
-                  definirAlvo(null);
-                  definirAviso(
-                    "Sessão não realizada é só uma visão. Mova a família para um estágio.",
-                  );
-                }
-              }}
-              className={`${CLASSE_COLUNA} motion-safe:transition-[box-shadow,opacity] motion-safe:duration-140 ${
-                destacado ? "border-dourado bg-dourado-claro" : ""
-              } ${arrastando && !permitido && !daPropriaColuna ? "opacity-60" : ""}`}
-            >
-              <CabecalhoColuna
-                id={`titulo-${grupo.estagio}`}
-                estagio={grupo.estagio}
-                rotulo={grupo.rotulo}
-                contagem={n}
-                dica={dica}
-              />
-              {recolhida && n > 0 ? (
-                <div className="flex flex-col gap-1.5 px-1 pb-2 text-[11.5px]">
-                  <p className="text-tinta-50">
-                    {n === 1
-                      ? "1 família já segue no Atendimento."
-                      : `${n} famílias já seguem no Atendimento.`}
-                  </p>
-                  <Link
-                    href="/familias?fase=atendimento"
-                    className="min-h-toque font-semibold underline underline-offset-4 lg:min-h-6"
-                  >
-                    Ver no Atendimento
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => definirLiberadosAbertos(true)}
-                    className="min-h-toque text-left underline underline-offset-4 lg:min-h-6"
-                  >
-                    Mostrar os cartões aqui
-                  </button>
-                </div>
-              ) : null}
-              {grupo.cartoes.length === 0 ? (
-                <p className="text-tinta-50 px-1 pb-2 text-[11.5px]">
-                  {destacado
-                    ? "Solte aqui para mover."
-                    : "Nenhuma família neste estágio agora."}
-                </p>
-              ) : null}
-              <div className="flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain lg:max-h-[calc(100dvh-22rem)]">
-                {(recolhida ? [] : grupo.cartoes).map((cartao) => (
-                  <div
-                    key={cartao.oportunidadeId}
-                    draggable
-                    onDragStart={(e) => {
-                      e.dataTransfer.effectAllowed = "move";
-                      e.dataTransfer.setData(
-                        "text/plain",
-                        cartao.oportunidadeId,
-                      );
-                      definirAviso(null);
-                      definirArrastando({
-                        id: cartao.oportunidadeId,
-                        origem: cartao[campo] as Estagio,
-                        anterior: cartao.estagioAnterior ?? null,
-                      });
-                    }}
-                    onDragEnd={() => {
-                      definirArrastando(null);
-                      definirAlvo(null);
-                    }}
-                    className={`cursor-grab active:cursor-grabbing ${
-                      arrastando?.id === cartao.oportunidadeId
-                        ? "shadow-2 opacity-50 motion-safe:scale-[1.02]"
-                        : ""
-                    } motion-safe:transition-transform`}
-                  >
-                    <CartaoOportunidadePipeline
-                      cartao={cartao}
-                      pipeline={pipeline}
-                      papeis={papeis}
-                      etapaNaColuna={etapaDentroDaColuna(
-                        cartao[campo] as Estagio | null,
-                        grupo.estagios,
-                        grupo.rotulo,
-                      )}
-                      aoAbrir={() => definirDetalheId(cartao.oportunidadeId)}
-                    />
+            <React.Fragment key={grupo.estagio}>
+              <section
+                aria-labelledby={`titulo-${grupo.estagio}`}
+                onDragOver={(e) => {
+                  if (!arrastando) return;
+                  if (permitido) e.preventDefault();
+                  if (alvo !== grupo.estagio) definirAlvo(grupo.estagio);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+                    definirAlvo((a) => (a === grupo.estagio ? null : a));
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (!virtual) aoSoltar(grupo.estagios);
+                  else if (arrastando) {
+                    definirArrastando(null);
+                    definirAlvo(null);
+                    definirAviso(
+                      "Sessão não realizada é só uma visão. Mova a família para um estágio.",
+                    );
+                  }
+                }}
+                className={`${CLASSE_COLUNA} motion-safe:transition-[box-shadow,opacity] motion-safe:duration-140 ${
+                  destacado ? "border-dourado bg-dourado-claro" : ""
+                } ${arrastando && !permitido && !daPropriaColuna ? "opacity-60" : ""}`}
+              >
+                <CabecalhoColuna
+                  id={`titulo-${grupo.estagio}`}
+                  estagio={grupo.estagio}
+                  rotulo={grupo.rotulo}
+                  contagem={n}
+                  dica={dica}
+                />
+                {recolhida && n > 0 ? (
+                  <div className="flex flex-col gap-1.5 px-1 pb-2 text-[11.5px]">
+                    <p className="text-tinta-50">
+                      {n === 1
+                        ? "1 família já segue no Atendimento."
+                        : `${n} famílias já seguem no Atendimento.`}
+                    </p>
+                    <Link
+                      href="/familias?fase=atendimento"
+                      className="min-h-toque font-semibold underline underline-offset-4 lg:min-h-6"
+                    >
+                      Ver no Atendimento
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => definirLiberadosAbertos(true)}
+                      className="min-h-toque text-left underline underline-offset-4 lg:min-h-6"
+                    >
+                      Mostrar os cartões aqui
+                    </button>
                   </div>
-                ))}
-              </div>
-            </section>
+                ) : null}
+                {grupo.cartoes.length === 0 ? (
+                  <p className="text-tinta-50 px-1 pb-2 text-[11.5px]">
+                    {destacado
+                      ? "Solte aqui para mover."
+                      : "Nenhuma família neste estágio agora."}
+                  </p>
+                ) : null}
+                <div className="flex min-h-0 flex-col gap-2 overflow-y-auto overscroll-contain lg:max-h-[calc(100dvh-22rem)]">
+                  {(recolhida ? [] : grupo.cartoes).map((cartao) => (
+                    <div
+                      key={cartao.oportunidadeId}
+                      draggable
+                      onDragStart={(e) => {
+                        e.dataTransfer.effectAllowed = "move";
+                        e.dataTransfer.setData(
+                          "text/plain",
+                          cartao.oportunidadeId,
+                        );
+                        definirAviso(null);
+                        definirArrastando({
+                          id: cartao.oportunidadeId,
+                          origem: cartao[campo] as Estagio,
+                          anterior: cartao.estagioAnterior ?? null,
+                        });
+                      }}
+                      onDragEnd={() => {
+                        definirArrastando(null);
+                        definirAlvo(null);
+                      }}
+                      className={`cursor-grab active:cursor-grabbing ${
+                        arrastando?.id === cartao.oportunidadeId
+                          ? "shadow-2 opacity-50 motion-safe:scale-[1.02]"
+                          : ""
+                      } motion-safe:transition-transform`}
+                    >
+                      <CartaoOportunidadePipeline
+                        cartao={cartao}
+                        pipeline={pipeline}
+                        papeis={papeis}
+                        etapaNaColuna={etapaDentroDaColuna(
+                          cartao[campo] as Estagio | null,
+                          grupo.estagios,
+                          grupo.rotulo,
+                        )}
+                        aoAbrir={() => definirDetalheId(cartao.oportunidadeId)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </section>
+              {indice === 0 ? colunaDepoisDaPrimeira : null}
+            </React.Fragment>
           );
         })}
       </div>
