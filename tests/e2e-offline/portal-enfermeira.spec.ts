@@ -94,7 +94,7 @@ test("o dia funciona sem rede, a chegada sobe quando volta e a saída devolve o 
   await expect(page).toHaveURL(/\/portal-offline\?de=hoje/);
   const mareOffline = page.locator(`[data-visita="${ID_VISITA_MARE_D2}"]`);
   await expect(mareOffline).toBeVisible();
-  await expect(mareOffline).toContainText("Família Teste Maré");
+  await expect(mareOffline).toContainText("Isabela Teste Maré");
   await expect(mareOffline.locator('[data-marca="chegada"]')).toContainText(
     "Salvo no aparelho",
   );
@@ -108,7 +108,7 @@ test("o dia funciona sem rede, a chegada sobe quando volta e a saída devolve o 
   // As famílias guardadas também abrem sem rede.
   await page.getByRole("link", { name: "Famílias" }).click();
   await expect(
-    page.getByRole("heading", { name: "Família Teste Maré" }),
+    page.getByRole("heading", { name: "Isabela Teste Maré" }),
   ).toBeVisible();
   await page.getByRole("link", { name: "Hoje" }).click();
   await expect(
