@@ -1,5 +1,5 @@
 -- =============================================================================
--- 0115_equipe_fora_do_marketing.sql · PRD D-40 (item 4)
+-- 0117_equipe_fora_do_marketing.sql · PRD D-40 (item 4)
 --
 -- Depende da 0114. O contato marcado como equipe ou parceiro deixa de contar
 -- como lead nos relatórios de marketing:
@@ -29,7 +29,7 @@ create or replace view public.familia_elegivel_marketing with (security_invoker 
       select 1 from public.conversa c
       where c.familia_id = f.id
         and c.classificacao in ('enfermeira', 'prestador', 'fornecedor', 'parceiro_medico', 'candidata', 'consultorio'));
-comment on view public.familia_elegivel_marketing is '[v4.2] Toda exportação de marketing lê desta view, nunca da tabela familia (PRD 6.9, 13). Colunas explícitas: historico_sensivel, estado_sensivel_motivo, nao_contatar_motivo, endereco_atendimento e bairro ficam de fora de propósito. [0115, D-40] Família de contato marcado como equipe ou parceiro fica de fora.';
+comment on view public.familia_elegivel_marketing is '[v4.2] Toda exportação de marketing lê desta view, nunca da tabela familia (PRD 6.9, 13). Colunas explícitas: historico_sensivel, estado_sensivel_motivo, nao_contatar_motivo, endereco_atendimento e bairro ficam de fora de propósito. [0117, D-40] Família de contato marcado como equipe ou parceiro fica de fora.';
 
 -- --- 2. relatório de marketing -------------------------------------------------------
 CREATE OR REPLACE FUNCTION api.marketing_relatorio(desde date DEFAULT NULL::date, ate date DEFAULT NULL::date)
@@ -63,7 +63,7 @@ begin
       from public.oportunidade op where op.familia_id = f.id
     ) o on true
     where f.mesclada_em_id is null
-      -- [0115, D-40] contato marcado como equipe ou parceiro não é lead
+      -- [0117, D-40] contato marcado como equipe ou parceiro não é lead
       and not exists (select 1 from public.conversa c
                       where c.familia_id = f.id
                         and c.classificacao in ('enfermeira', 'prestador', 'fornecedor', 'parceiro_medico', 'candidata', 'consultorio'))

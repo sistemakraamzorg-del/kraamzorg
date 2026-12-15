@@ -40,7 +40,7 @@ Já estavam no ar desde 11/12: as correções da trava da Isadora e o refresh ao
 3. Rodar a lista de prévia da leitura dos leads antigos e mandar à equipe.
 4. Reconhecer a resposta automática do WhatsApp Business, que pausou a Isadora em 06/12 e 07/12. Depende de uma consulta no banco.
 5. Rodar os testes de conversa T1 a T13 da v5 com a IA de verdade, depois do OK do custo.
-6. Coluna "Equipe e parceiros" no funil: feita no branch `r11-coluna-equipe` (D-40). Falta revisar e aplicar as migrations 0113, 0114 e 0115 na homologação.
+6. Coluna "Equipe e parceiros" no funil: feita no branch `r11-coluna-equipe` (D-40). Falta revisar e aplicar as migrations 0113, 0114 e 0117 na homologação.
 7. Caixa do chat da equipe: emoji e foto/arquivo, depois gravar áudio.
 
 ## 3. Pontos para saber

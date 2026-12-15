@@ -13,7 +13,7 @@ Pedido da Kraamzorg: "Tb sugiro haver uma coluna EQUIPE para que todas as enferm
 - Marcação manual, por comercial, coordenação ou diretoria: "É da equipe ou parceiro" no painel do cartão do quadro 1 e no menu da conversa; "Voltar para leads" no cartão da coluna e no bloco de condução da conversa. Funções `api.marcar_equipe`, `api.voltar_para_leads` e `api.pipeline_equipe`, que conferem o papel e chamam `privado.classificar_contato`. Marcar não envia mensagem e não muda etapa.
 - Quadro: coluna "Equipe e parceiros" logo depois da primeira coluna do quadro 1, no celular e no computador, com a categoria no cartão. Não é estágio: não recebe cartão arrastado e não entra em `pipeline_colunas_p1`. A família ligada a uma conversa marcada some do Kanban, da Lista, da Tabela e dos gráficos do quadro 1. Na Lista e na Tabela, onde a coluna não existe, uma nota de uma linha diz quantos contatos estão em Equipe e parceiros. O quadro 2 não consulta a coluna.
 - Isadora (D-40): contato marcado fica no modo `nao_lead`. O filtro de saúde roda antes, depois ela para, sem responder, sem ficha e sem criar família. `src/modules/isadora/pipeline.ts` e o n8n não mudaram: a única linha que mudou foi a lista de não lead em `privado.agente_estado_conversa`. Sem ela, `enfermeira` e `prestador` cairiam no modo `vendas`.
-- Marketing e tela inicial (0115, revisão): a view `familia_elegivel_marketing` deixa de fora a família ligada a uma conversa das seis categorias, o que muda sozinho `api.marketing_leads_por_origem`, `api.marketing_funil` e `api.marketing_exportar`. `api.marketing_relatorio`, que lê `familia` direto, leva o mesmo filtro só na contagem de leads (a receita paga não muda). A contagem de leads abertos e quentes da tela inicial também tira a família marcada.
+- Marketing e tela inicial (0117, revisão): a view `familia_elegivel_marketing` deixa de fora a família ligada a uma conversa das seis categorias, o que muda sozinho `api.marketing_leads_por_origem`, `api.marketing_funil` e `api.marketing_exportar`. `api.marketing_relatorio`, que lê `familia` direto, leva o mesmo filtro só na contagem de leads (a receita paga não muda). A contagem de leads abertos e quentes da tela inicial também tira a família marcada.
 - Leitura de etapa (D-39), follow-ups, nutrição, agenda e métricas da Isadora: já filtravam por `classificacao`, então o contato marcado sai de todos sem outra mudança.
 
 ## Decisões
@@ -27,7 +27,7 @@ Pedido da Kraamzorg: "Tb sugiro haver uma coluna EQUIPE para que todas as enferm
 
 ## Pendências
 
-- Aplicar as migrations 0113, 0114 e 0115 na homologação, nessa ordem, depois da revisão. **Nenhuma das três foi aplicada em banco remoto.** Só rodaram no Postgres local de teste.
+- Aplicar as migrations 0113, 0114 e 0117 na homologação, nessa ordem, depois da revisão. **Nenhuma das três foi aplicada em banco remoto.** Só rodaram no Postgres local de teste.
 - Confirmar com a Kraamzorg a posição da coluna. Ficou depois da primeira coluna do quadro 1. O código não tem coluna chamada "Entrada do lead"; se esse nome é o da primeira coluna na homologação, está certo.
 - A ficha e a lista de famílias seguem lendo `familias.listarPipeline` sem filtro, de propósito: elas usam o cartão para mostrar a etapa da própria família, que continua cadastrada na etapa em que estava (D-40, item 4).
 - O financeiro não lê conversa: para ele a coluna não aparece e a família marcada continua no quadro dele.
@@ -324,13 +324,13 @@ revoke execute on function api.pipeline_equipe() from public, anon, service_role
 grant execute on function api.pipeline_equipe() to authenticated;
 ```
 
-## SQL da 0115 (não aplicada)
+## SQL da 0117 (não aplicada)
 
 Escrita na revisão, para que o contato marcado também saia das contas de marketing (D-40, item 4). A função `api.marketing_relatorio` é a definição viva do banco com um único trecho a mais.
 
 ```sql
 -- =============================================================================
--- 0115_equipe_fora_do_marketing.sql · PRD D-40 (item 4)
+-- 0117_equipe_fora_do_marketing.sql · PRD D-40 (item 4)
 --
 -- Depende da 0114. O contato marcado como equipe ou parceiro deixa de contar
 -- como lead nos relatórios de marketing:
@@ -360,7 +360,7 @@ create or replace view public.familia_elegivel_marketing with (security_invoker 
       select 1 from public.conversa c
       where c.familia_id = f.id
         and c.classificacao in ('enfermeira', 'prestador', 'fornecedor', 'parceiro_medico', 'candidata', 'consultorio'));
-comment on view public.familia_elegivel_marketing is '[v4.2] Toda exportação de marketing lê desta view, nunca da tabela familia (PRD 6.9, 13). Colunas explícitas: historico_sensivel, estado_sensivel_motivo, nao_contatar_motivo, endereco_atendimento e bairro ficam de fora de propósito. [0115, D-40] Família de contato marcado como equipe ou parceiro fica de fora.';
+comment on view public.familia_elegivel_marketing is '[v4.2] Toda exportação de marketing lê desta view, nunca da tabela familia (PRD 6.9, 13). Colunas explícitas: historico_sensivel, estado_sensivel_motivo, nao_contatar_motivo, endereco_atendimento e bairro ficam de fora de propósito. [0117, D-40] Família de contato marcado como equipe ou parceiro fica de fora.';
 
 -- --- 2. relatório de marketing -------------------------------------------------------
 CREATE OR REPLACE FUNCTION api.marketing_relatorio(desde date DEFAULT NULL::date, ate date DEFAULT NULL::date)
@@ -394,7 +394,7 @@ begin
       from public.oportunidade op where op.familia_id = f.id
     ) o on true
     where f.mesclada_em_id is null
-      -- [0115, D-40] contato marcado como equipe ou parceiro não é lead
+      -- [0117, D-40] contato marcado como equipe ou parceiro não é lead
       and not exists (select 1 from public.conversa c
                       where c.familia_id = f.id
                         and c.classificacao in ('enfermeira', 'prestador', 'fornecedor', 'parceiro_medico', 'candidata', 'consultorio'))

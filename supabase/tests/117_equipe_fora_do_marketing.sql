@@ -1,7 +1,7 @@
 -- =============================================================================
 -- supabase/tests/115_equipe_fora_do_marketing.sql
 --
--- Migration 0115 (PRD D-40, item 4): o contato marcado como equipe ou parceiro
+-- Migration 0117 (PRD D-40, item 4): o contato marcado como equipe ou parceiro
 -- não conta como lead nos relatórios de marketing.
 --   1. A view familia_elegivel_marketing deixa a família de fora (e a devolve
 --      quando a conversa volta a ser lead), com as mesmas colunas.
