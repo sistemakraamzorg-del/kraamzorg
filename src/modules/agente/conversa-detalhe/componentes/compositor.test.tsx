@@ -73,3 +73,20 @@ describe("Compositor: resposta manual com autor (D-29)", () => {
     expect(registrarIntencao).not.toHaveBeenCalled();
   });
 });
+
+describe("Compositor: emoji (R11, D-41)", () => {
+  it("o seletor escreve o emoji no campo e o link do WhatsApp leva o emoji inteiro", () => {
+    montar();
+    fireEvent.change(screen.getByLabelText(/Mensagem para/), {
+      target: { value: "Oi" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Abrir emojis" }));
+    fireEvent.click(screen.getByRole("button", { name: "coração vermelho" }));
+    const campo = screen.getByLabelText(/Mensagem para/) as HTMLTextAreaElement;
+    expect(campo.value).toBe("Oi❤️");
+    const link = screen.getByRole("link", { name: /WhatsApp/ });
+    expect(decodeURIComponent(link.getAttribute("href") ?? "")).toContain(
+      "Oi❤️",
+    );
+  });
+});

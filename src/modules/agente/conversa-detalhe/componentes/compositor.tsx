@@ -2,8 +2,13 @@
 
 import { estadoInicialEnvioConversa } from "../../estado-acoes";
 import * as React from "react";
-import { useActionState, useMemo, useState } from "react";
-import { FileText, MessageCircle, SendHorizontal } from "lucide-react";
+import { useActionState, useMemo, useRef, useState } from "react";
+import {
+  FileText,
+  MessageCircle,
+  SendHorizontal,
+  Smile,
+} from "lucide-react";
 import { Botao } from "@/components/ui/botao";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { montarLinkWhatsApp } from "@/lib/messaging";
@@ -12,6 +17,7 @@ import {
   acaoEnviarMensagemConversa,
   acaoRegistrarIntencaoResposta,
 } from "../acoes";
+import { SeletorEmoji } from "./seletor-emoji";
 
 export interface CompositorProps {
   conversaId: string;
@@ -52,6 +58,7 @@ function variaveisPendentes(texto: string): string[] {
  * Isadora; sem assumir, ela responderia junto). Ao tocar em "Abrir no
  * WhatsApp" com texto, grava a intenção de envio: a mensagem que voltar igual
  * pelo webhook leva o nome de quem tocou (D-29).
+ * [R11, D-41] Emoji em qualquer saída (o seletor só escreve no campo).
  */
 export function Compositor({
   conversaId,
@@ -66,10 +73,30 @@ export function Compositor({
   ofereceTextoComercial = true,
 }: CompositorProps) {
   const [texto, definirTexto] = useState("");
+  const [emojiAberto, definirEmojiAberto] = useState(false);
+  const campo = useRef<HTMLTextAreaElement>(null);
   const [estado, acaoEnviar, enviando] = useActionState(
-    acaoEnviarMensagemConversa,
+    async (anterior: typeof estadoInicialEnvioConversa, dados: FormData) => {
+      const novo = await acaoEnviarMensagemConversa(anterior, dados);
+      // Saiu pelo sistema: o campo esvazia, como no WhatsApp. No canal
+      // manual o texto fica, porque o link ainda vai ser aberto.
+      if (novo.sucesso && !novo.link) definirTexto("");
+      return novo;
+    },
     estadoInicialEnvioConversa,
   );
+
+  /** Escreve o emoji onde o cursor está e devolve o cursor para depois dele. */
+  function inserirEmoji(emoji: string) {
+    const el = campo.current;
+    const inicio = el?.selectionStart ?? texto.length;
+    const fim = el?.selectionEnd ?? texto.length;
+    definirTexto(texto.slice(0, inicio) + emoji + texto.slice(fim));
+    requestAnimationFrame(() => {
+      el?.focus();
+      el?.setSelectionRange(inicio + emoji.length, inicio + emoji.length);
+    });
+  }
 
   const pendentes = useMemo(() => variaveisPendentes(texto), [texto]);
   // Sem família ligada não há freio para conferir (`pode_enviar_mensagem`
@@ -92,6 +119,7 @@ export function Compositor({
   }
 
   const idCampo = `mensagem-${conversaId}`;
+  const idEmojis = `emojis-${conversaId}`;
 
   return (
     // O campo de resposta embaixo, como no WhatsApp: a barra branca que
@@ -141,9 +169,26 @@ export function Compositor({
       <label htmlFor={idCampo} className="text-mini text-texto-2 font-semibold">
         Mensagem para {primeiroNome(nomeContato)}
       </label>
+      {/* Ferramentas do campo, numa linha própria para caber em 390 px. */}
+      <div className="flex items-center gap-1">
+        <Botao
+          type="button"
+          variante="icone"
+          aria-label={emojiAberto ? "Fechar emojis" : "Abrir emojis"}
+          aria-expanded={emojiAberto}
+          aria-controls={idEmojis}
+          onClick={() => definirEmojiAberto((aberto) => !aberto)}
+        >
+          <Smile aria-hidden="true" className="size-5" strokeWidth={1.75} />
+        </Botao>
+      </div>
+      {emojiAberto ? (
+        <SeletorEmoji id={idEmojis} aoEscolher={inserirEmoji} />
+      ) : null}
       <div className="flex items-end gap-2">
         <textarea
           id={idCampo}
+          ref={campo}
           name="texto"
           rows={1}
           value={texto}
