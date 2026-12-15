@@ -3,8 +3,9 @@ import { z } from "zod";
 import { decidirAcesso } from "@/lib/auth/acesso";
 import { obterSessao } from "@/lib/auth/sessao";
 import { criarClienteServidor } from "@/lib/db/cliente-servidor";
+import { ErroRepositorio } from "@/lib/dados/erros";
 import { modoDados } from "@/lib/dados/modo";
-import { TIPOS_COM_ARQUIVO } from "@/modules/agente/conversa-detalhe/midia";
+import { rpcPendente } from "@/lib/dados/supabase/comum";
 import { envioWhatsApp } from "@/modules/isadora/uazapi";
 
 export const runtime = "nodejs";
@@ -16,9 +17,14 @@ export const maxDuration = 60;
  * Baixa da UAZAPI na hora (`/message/download`) e devolve os bytes, sem
  * guardar nada e sem cache; o link público da UAZAPI nunca chega ao navegador.
  *
- * Quem pode: quem abre `/conversas` e lê a mensagem pela RLS de `mensagem`
- * (a leitura usa o cliente da sessão, nunca `service_role`). O id na URL é o
- * da mensagem no sistema, sem nome de ninguém.
+ * Quem pode: quem abre `/conversas`, e depois o banco decide. [R13] O id da
+ * mensagem no provedor só chega por `api.abrir_midia_mensagem` (0121), que
+ * numa chamada só confere o papel, a verificação em duas etapas
+ * (`parametro.conversa_midia.abrir_exige_mfa`), o limite por usuário e grava
+ * a abertura em `log_auditoria`. A rota não lê `mensagem` direto, então não
+ * tem como baixar sem passar por essas etapas. Qualquer falha ao conferir
+ * recusa (fail closed). A chamada usa o cliente da sessão, nunca
+ * `service_role`. O id na URL é o da mensagem no sistema, sem nome de ninguém.
  *
  * Só sai `inline` o que o navegador mostra sem executar (lista abaixo). O
  * resto, inclusive HTML e SVG que a família possa mandar, sai como arquivo
@@ -40,6 +46,9 @@ const EXTENSOES_INLINE: Record<string, string> = {
 
 // Teto técnico: a Vercel não devolve resposta de função acima de cerca de 4,5 MB.
 const RESPOSTA_MAX_BYTES = 4_300_000;
+
+const ERRO_CONFERENCIA =
+  "Não foi possível conferir seu acesso agora. Tente de novo em instantes.";
 
 function falha(erro: string, status: number) {
   return NextResponse.json(
@@ -63,18 +72,48 @@ export async function GET(
   // A demonstração não tem provedor de onde baixar.
   if (modoDados() === "demonstracao") return falha("Arquivo indisponível.", 404);
 
-  const cliente = await criarClienteServidor();
-  const { data: mensagem } = await cliente
-    .from("mensagem")
-    .select("tipo, wa_message_id")
-    .eq("id", id)
-    .maybeSingle();
-  if (
-    !mensagem?.wa_message_id ||
-    !TIPOS_COM_ARQUIVO.includes(mensagem.tipo)
-  ) {
+  let porta: {
+    ok?: boolean;
+    motivo?: string;
+    tipo?: string;
+    wa_message_id?: string;
+  } | null;
+  try {
+    porta = (await rpcPendente(
+      await criarClienteServidor(),
+      "abrir_midia_mensagem",
+      { mensagem_id: id },
+    )) as typeof porta;
+  } catch (erro) {
+    if (erro instanceof ErroRepositorio && erro.codigo === "sem_permissao") {
+      return falha("Seu acesso não permite abrir este arquivo.", 403);
+    }
+    return falha(ERRO_CONFERENCIA, 503);
+  }
+  if (porta?.motivo === "exige_mfa") {
+    // Quem já tem o fator cadastrado e está em AAL1 nem chega aqui: a regra
+    // de `/conversas` acima manda para o desafio. Sobra quem ainda não ativou.
+    return NextResponse.json(
+      {
+        erro: "Para abrir fotos, áudios e documentos da família, é preciso entrar com a verificação em duas etapas. Ative a verificação pelo link abaixo e abra de novo.",
+        mfa: "/mfa/cadastro",
+      },
+      { status: 403, headers: { "Cache-Control": "no-store" } },
+    );
+  }
+  if (porta?.motivo === "limite") {
+    return falha(
+      "Muitos arquivos abertos em pouco tempo. Espere um pouco e tente de novo.",
+      429,
+    );
+  }
+  if (porta?.motivo === "indisponivel") {
     return falha("Arquivo indisponível.", 404);
   }
+  if (porta?.ok !== true || !porta.wa_message_id || !porta.tipo) {
+    return falha(ERRO_CONFERENCIA, 503);
+  }
+  const mensagem = { tipo: porta.tipo, wa_message_id: porta.wa_message_id };
 
   // MP3 no áudio: o OGG do WhatsApp não toca no Safari do iPhone.
   const midia = await envioWhatsApp().baixarMidia(mensagem.wa_message_id, {

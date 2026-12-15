@@ -1,8 +1,15 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const m = vi.hoisted(() => ({ sessao: vi.fn(), enviar: vi.fn() }));
+const m = vi.hoisted(() => ({ sessao: vi.fn(), enviar: vi.fn(), rpc: vi.fn() }));
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/sessao", () => ({ obterSessao: () => m.sessao() }));
+vi.mock("@/lib/dados/modo", () => ({ modoDados: () => "supabase" }));
+vi.mock("@/lib/db/cliente-servidor", () => ({
+  criarClienteServidor: async () => ({
+    schema: () => ({ rpc: async (...a: unknown[]) => m.rpc(...a) }),
+  }),
+}));
 vi.mock("@/modules/agente/conversa-detalhe/enviar-midia", () => ({
   enviarMidiaDaConversa: (...a: unknown[]) => m.enviar(...a),
 }));
@@ -29,6 +36,9 @@ function pedido(cabecalhos: Record<string, string> = {}, comArquivo = true) {
 beforeEach(() => {
   m.sessao.mockReset();
   m.enviar.mockReset();
+  m.rpc.mockReset();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  m.rpc.mockResolvedValue({ data: { ok: true }, error: null });
   m.sessao.mockResolvedValue({
     usuarioId: "u1",
     ativo: true,
@@ -48,6 +58,28 @@ describe("POST /api/conversas/[id]/midia (R11, D-41)", () => {
     expect((await pedido({ origin: "https://outro.exemplo.invalid" })).status).toBe(403);
     expect((await pedido({ origin: "isto não é url" })).status).toBe(403);
     expect(m.enviar).not.toHaveBeenCalled();
+  });
+
+  it("[R13] acima do limite de envios por minuto: 429 pedindo para esperar, e nada é enviado", async () => {
+    m.rpc.mockResolvedValue({ data: { ok: false, motivo: "limite" }, error: null });
+    const r = await pedido();
+    expect(m.rpc).toHaveBeenCalledWith("conferir_envio_midia", {});
+    expect(r.status).toBe(429);
+    expect((await r.json()).erro).toMatch(/Espere um pouco/);
+    expect(m.enviar).not.toHaveBeenCalled();
+  });
+
+  it("[R13] sem a 0121 no banco o envio segue; o banco recusa o papel 403; outra falha 500, como no texto", async () => {
+    m.rpc.mockResolvedValue({ data: null, error: { code: "PGRST202", message: "função não existe" } });
+    expect((await pedido()).status).toBe(200);
+    expect(m.enviar).toHaveBeenCalledTimes(1);
+    m.rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "acesso negado" } });
+    expect((await pedido()).status).toBe(403);
+    m.rpc.mockResolvedValue({ data: null, error: { code: "", message: "rede" } });
+    const r = await pedido();
+    expect(r.status).toBe(500);
+    expect((await r.json()).erro).toMatch(/Tente de novo/);
+    expect(m.enviar).toHaveBeenCalledTimes(1);
   });
 
   it("sem arquivo 400", async () => {

@@ -3,18 +3,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const m = vi.hoisted(() => ({
   sessao: vi.fn(),
-  mensagem: vi.fn(),
+  rpc: vi.fn(),
   baixar: vi.fn(),
 }));
+vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/sessao", () => ({ obterSessao: () => m.sessao() }));
 vi.mock("@/lib/dados/modo", () => ({ modoDados: () => "supabase" }));
+// Sem `from`: a rota não lê `mensagem` direto. O id do provedor só chega por
+// `api.abrir_midia_mensagem` (0121), que confere papel, MFA, limite e grava o log.
 vi.mock("@/lib/db/cliente-servidor", () => ({
   criarClienteServidor: async () => ({
-    from: () => ({
-      select: () => ({
-        eq: () => ({ maybeSingle: async () => ({ data: m.mensagem() }) }),
-      }),
-    }),
+    schema: () => ({ rpc: async (...a: unknown[]) => m.rpc(...a) }),
   }),
 }));
 vi.mock("@/modules/isadora/uazapi", () => ({
@@ -37,7 +36,11 @@ beforeEach(() => {
     papeis: ["comercial"],
     aal: "aal1",
   });
-  m.mensagem.mockReturnValue({ tipo: "audio", wa_message_id: "wa-9" });
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  m.rpc.mockResolvedValue({
+    data: { ok: true, tipo: "audio", wa_message_id: "wa-9" },
+    error: null,
+  });
   m.baixar.mockResolvedValue({
     base64: Buffer.from("som").toString("base64"),
     mimetype: "audio/mpeg",
@@ -53,17 +56,65 @@ describe("GET /api/conversas/mensagens/[id]/midia (R11, D-41)", () => {
     expect(m.baixar).not.toHaveBeenCalled();
   });
 
-  it("id que não é uuid 400; mensagem que a RLS não devolve, sem id do provedor ou de texto 404", async () => {
+  it("id que não é uuid 400; mensagem sem arquivo para abrir 404", async () => {
     expect((await abrir("../../etc")).status).toBe(400);
-    for (const linha of [null, { tipo: "audio", wa_message_id: null }, { tipo: "texto", wa_message_id: "wa-1" }]) {
-      m.mensagem.mockReturnValue(linha);
-      expect((await abrir()).status).toBe(404);
+    expect(m.rpc).not.toHaveBeenCalled();
+    m.rpc.mockResolvedValue({ data: { ok: false, motivo: "indisponivel" }, error: null });
+    expect((await abrir()).status).toBe(404);
+    expect(m.baixar).not.toHaveBeenCalled();
+  });
+
+  it("[R13] sem a verificação em duas etapas: 403 que diz o que fazer e onde, sem baixar", async () => {
+    m.rpc.mockResolvedValue({ data: { ok: false, motivo: "exige_mfa" }, error: null });
+    const r = await abrir();
+    expect(r.status).toBe(403);
+    const corpo = await r.json();
+    expect(corpo.erro).toMatch(/fotos, áudios e documentos da família/);
+    expect(corpo.erro).toMatch(/verificação em duas etapas/);
+    expect(corpo.erro).not.toMatch(/[—–]/);
+    expect(corpo.mfa).toBe("/mfa/cadastro");
+    // Quem já tem o fator cadastrado e está em AAL1 é barrado antes, pela regra de /conversas.
+    m.sessao.mockResolvedValue({
+      usuarioId: "u1", ativo: true, papeis: ["comercial"], aal: "aal1", aalPossivel: "aal2",
+    });
+    m.rpc.mockClear();
+    expect((await abrir()).status).toBe(403);
+    expect(m.rpc).not.toHaveBeenCalled();
+    expect(m.baixar).not.toHaveBeenCalled();
+  });
+
+  it("[R13] acima do limite por minuto: 429 pedindo para esperar, sem baixar", async () => {
+    m.rpc.mockResolvedValue({ data: { ok: false, motivo: "limite" }, error: null });
+    const r = await abrir();
+    expect(r.status).toBe(429);
+    expect((await r.json()).erro).toMatch(/Espere um pouco/);
+    expect(m.baixar).not.toHaveBeenCalled();
+  });
+
+  it("[R13] o banco recusa o papel: 403; falha ao conferir (função ausente, log, limite): recusa sem baixar", async () => {
+    m.rpc.mockResolvedValue({ data: null, error: { code: "42501", message: "acesso negado" } });
+    expect((await abrir()).status).toBe(403);
+    for (const resposta of [
+      { data: null, error: { code: "PGRST202", message: "função não existe" } },
+      { data: null, error: { code: "55000", message: "teto ausente" } },
+      { data: null, error: { code: "", message: "rede" } },
+      { data: null, error: null },
+      { data: { ok: true, tipo: "audio" }, error: null },
+      { data: { ok: false, motivo: "outro" }, error: null },
+    ]) {
+      m.rpc.mockResolvedValue(resposta);
+      const r = await abrir();
+      expect(r.status).toBe(503);
+      expect((await r.json()).erro).toMatch(/Tente de novo/);
     }
+    m.rpc.mockRejectedValue(new Error("rede caiu"));
+    expect((await abrir()).status).toBe(503);
     expect(m.baixar).not.toHaveBeenCalled();
   });
 
   it("áudio: pede MP3 pelo id do provedor e devolve os bytes sem cache", async () => {
     const r = await abrir();
+    expect(m.rpc).toHaveBeenCalledWith("abrir_midia_mensagem", { mensagem_id: ID });
     expect(m.baixar).toHaveBeenCalledWith("wa-9", { mp3: true });
     expect(r.status).toBe(200);
     expect(r.headers.get("content-type")).toBe("audio/mpeg");
@@ -73,7 +124,10 @@ describe("GET /api/conversas/mensagens/[id]/midia (R11, D-41)", () => {
   });
 
   it("HTML ou SVG mandado pela família nunca abre no navegador: sai como arquivo genérico", async () => {
-    m.mensagem.mockReturnValue({ tipo: "documento", wa_message_id: "wa-9" });
+    m.rpc.mockResolvedValue({
+      data: { ok: true, tipo: "documento", wa_message_id: "wa-9" },
+      error: null,
+    });
     for (const mimetype of ["text/html", "image/svg+xml"]) {
       m.baixar.mockResolvedValue({ base64: "PGI+", mimetype });
       const r = await abrir();

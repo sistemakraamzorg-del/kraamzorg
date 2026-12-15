@@ -3,6 +3,9 @@ import { z } from "zod";
 import { decidirAcesso } from "@/lib/auth/acesso";
 import { obterSessao } from "@/lib/auth/sessao";
 import { ErroRepositorio } from "@/lib/dados/erros";
+import { criarClienteServidor } from "@/lib/db/cliente-servidor";
+import { modoDados } from "@/lib/dados/modo";
+import { rpcPendente } from "@/lib/dados/supabase/comum";
 import { enviarMidiaDaConversa } from "@/modules/agente/conversa-detalhe/enviar-midia";
 
 export const runtime = "nodejs";
@@ -16,6 +19,12 @@ export const maxDuration = 60;
  * pode é quem abre `/conversas` (mesma regra do proxy, com o AAL do perfil);
  * o banco confere o papel de novo ao ler a conversa e ao registrar. O
  * arquivo não é guardado e o nome original não é lido.
+ *
+ * [R13] Limite de taxa por usuário, conferido no banco antes de ler o corpo
+ * (`api.conferir_envio_midia`, 0121; teto em `parametro.conversa_midia`).
+ * Sem a 0121 aplicada o envio segue sem limite, como o texto e como o
+ * registro sem a 0115. Qualquer outra falha ao conferir não envia, como o
+ * texto faz quando o banco falha.
  */
 function hostDe(origem: string): string | null {
   try {
@@ -53,6 +62,38 @@ export async function POST(
       { erro: "Seu acesso não permite enviar por esta conversa." },
       { status: 403 },
     );
+  }
+
+  if (modoDados() !== "demonstracao") {
+    try {
+      const limite = (await rpcPendente(
+        await criarClienteServidor(),
+        "conferir_envio_midia",
+        {},
+      )) as { ok?: boolean } | null;
+      if (limite?.ok !== true) {
+        return NextResponse.json(
+          {
+            erro: "Muitos envios em pouco tempo. Espere um pouco e tente de novo.",
+          },
+          { status: 429 },
+        );
+      }
+    } catch (erro) {
+      const codigo = erro instanceof ErroRepositorio ? erro.codigo : null;
+      if (codigo === "sem_permissao") {
+        return NextResponse.json(
+          { erro: "Seu acesso não permite enviar por esta conversa." },
+          { status: 403 },
+        );
+      }
+      if (codigo !== "funcao_pendente") {
+        return NextResponse.json(
+          { erro: "Não foi possível enviar agora. Tente de novo em instantes." },
+          { status: 500 },
+        );
+      }
+    }
   }
 
   let formulario: FormData;

@@ -182,4 +182,35 @@ describe("FioMensagens: mídia aberta por toque (R11, D-41)", () => {
     );
     vi.unstubAllGlobals();
   });
+
+  it("[R13] sem a verificação em duas etapas, mostra a frase da rota e o caminho para ativar", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => ({
+        ok: false,
+        status: 403,
+        json: async () => ({
+          erro: "Para abrir fotos, áudios e documentos da família, é preciso entrar com a verificação em duas etapas.",
+          mfa: "/mfa/cadastro",
+        }),
+      })),
+    );
+    render(
+      <FioMensagens
+        agora={AGORA}
+        fio={[midia({ id: "f9", tipo: "imagem", temMidia: true })]}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Ver foto" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "é preciso entrar com a verificação em duas etapas",
+    );
+    expect(
+      screen.getByRole("link", { name: "Ativar a verificação em duas etapas" }),
+    ).toHaveAttribute(
+      "href",
+      `/mfa/cadastro?proximo=${encodeURIComponent(window.location.pathname)}`,
+    );
+    vi.unstubAllGlobals();
+  });
 });

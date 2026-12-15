@@ -14,7 +14,7 @@ const ROTULO_ABRIR: Record<string, string> = {
 type Estado =
   | { fase: "fechada" | "abrindo" }
   | { fase: "aberta"; url: string; tipo: string }
-  | { fase: "erro"; texto: string };
+  | { fase: "erro"; texto: string; ativarMfa?: boolean };
 
 /**
  * [R11, D-41] Mídia de uma mensagem, aberta por toque. Nunca há prévia
@@ -50,11 +50,14 @@ export function MidiaMensagem({
       if (!resposta.ok) {
         const corpo = (await resposta.json().catch(() => ({}))) as {
           erro?: string;
+          mfa?: string;
         };
         definirEstado({
           fase: "erro",
           texto:
             corpo.erro ?? "Não deu para abrir o arquivo agora. Tente de novo.",
+          // [R13] O link é fixo daqui; o que a resposta traz só liga ou desliga.
+          ativarMfa: corpo.mfa === "/mfa/cadastro",
         });
         return;
       }
@@ -144,6 +147,14 @@ export function MidiaMensagem({
         <span role="alert" className="text-apoio">
           {estado.texto}
         </span>
+      ) : null}
+      {estado.fase === "erro" && estado.ativarMfa ? (
+        <a
+          href={`/mfa/cadastro?proximo=${encodeURIComponent(window.location.pathname)}`}
+          className={cn(classeBotao, "inline-flex items-center")}
+        >
+          Ativar a verificação em duas etapas
+        </a>
       ) : null}
     </span>
   );
