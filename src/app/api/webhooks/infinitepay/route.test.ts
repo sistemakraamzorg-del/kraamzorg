@@ -136,7 +136,16 @@ describe("webhook da InfinitePay", () => {
     );
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ ok: true });
-    expect(funcoes()).toEqual(["cobranca_do_pedido", "cobranca_baixar"]);
+    // [0118] depois da baixa, procura a tarefa do aviso de pagamento confirmado
+    expect(funcoes()).toEqual([
+      "cobranca_do_pedido",
+      "cobranca_baixar",
+      "envio_tarefas_pagamento_confirmado",
+    ]);
+    expect(estado.chamadas[2]?.args).toEqual({
+      p_contrato_id: null,
+      p_cobranca_id: COBRANCA,
+    });
     // só a chamada processada de verdade conta como acerto na saúde (P14)
     expect(saude()).toEqual([{ p_origem: "infinitepay", p_ok: true }]);
     expect(estado.chamadas[1]?.args).toEqual({
@@ -148,6 +157,30 @@ describe("webhook da InfinitePay", () => {
       p_invoice_slug: "inv1",
       p_recibo_url: "https://recibo.exemplo.invalid/1",
     });
+  });
+
+  it("[0118] baixa mudou: a tarefa do aviso segue o envio automático, e a recusa do banco não muda a resposta", async () => {
+    estado.respostas.envio_tarefas_pagamento_confirmado = ["tarefa-1"];
+    estado.respostas.envio_tarefa_preparar = {
+      enviar: false,
+      motivo: "texto_nao_aprovado",
+    };
+    const r = await POST(pedido({ order_nsu: COBRANCA }));
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ ok: true });
+    expect(funcoes()).toEqual([
+      "cobranca_do_pedido",
+      "cobranca_baixar",
+      "envio_tarefas_pagamento_confirmado",
+      "envio_tarefa_preparar",
+    ]);
+    expect(estado.chamadas[3]?.args).toEqual({ p_tarefa_id: "tarefa-1" });
+  });
+
+  it("[0118] baixa repetida: nenhum aviso é procurado", async () => {
+    estado.respostas.cobranca_baixar = { mudou: false, motivo: "ja_paga" };
+    await POST(pedido({ order_nsu: COBRANCA }));
+    expect(funcoes()).toEqual(["cobranca_do_pedido", "cobranca_baixar"]);
   });
 
   it("valor confirmado abaixo do da cobrança: não baixa (fica para a baixa manual)", async () => {

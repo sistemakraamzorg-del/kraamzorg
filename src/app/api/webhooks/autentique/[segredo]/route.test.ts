@@ -34,6 +34,7 @@ vi.mock("@/lib/db/cliente-servico", () => ({
 
 vi.mock("@/modules/mensageria/envio-automatico", () => ({
   enviarLinksPagamentoAutomaticos: vi.fn(async () => []),
+  enviarPagamentoConfirmadoAutomatico: vi.fn(async () => []),
 }));
 vi.mock("@/lib/armazenamento/supabase", () => ({
   criarArmazenamentoSupabase: () => ({
@@ -44,6 +45,7 @@ vi.mock("@/lib/armazenamento/supabase", () => ({
 }));
 
 import { POST } from "./route";
+import { enviarPagamentoConfirmadoAutomatico } from "@/modules/mensageria/envio-automatico";
 
 /**
  * P31, aceite: "webhook forjado não muda nada". O corpo do POST nunca
@@ -252,6 +254,10 @@ describe("webhook da Autentique", () => {
     expect([...estado.arquivos.keys()]).toEqual([
       `contratos/${CONTRATO}-assinado.pdf`,
     ]);
+    // [0118] pagou antes de assinar: o aviso de pagamento confirmado nasce aqui
+    expect(enviarPagamentoConfirmadoAutomatico).toHaveBeenCalledWith({
+      contratoId: CONTRATO,
+    });
     expect(funcoes()).toEqual([
       "contrato_do_documento",
       "contrato_registrar_assinatura",

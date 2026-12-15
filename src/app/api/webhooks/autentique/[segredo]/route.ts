@@ -16,7 +16,10 @@ import {
   registrarSaudeWebhook,
   type ClienteRpc,
 } from "@/lib/integracoes/servico-webhooks";
-import { enviarLinksPagamentoAutomaticos } from "@/modules/mensageria/envio-automatico";
+import {
+  enviarLinksPagamentoAutomaticos,
+  enviarPagamentoConfirmadoAutomatico,
+} from "@/modules/mensageria/envio-automatico";
 
 /**
  * Webhook "documento finalizado" da Autentique (PRD 14, P31 item 3).
@@ -116,6 +119,9 @@ export async function POST(
       const id = contratoId;
       const enviar = async () => {
         await enviarLinksPagamentoAutomaticos({ contratoId: id });
+        // [R12, 0118] Pagou antes de assinar: a venda se realiza aqui, e o
+        // aviso de pagamento confirmado nasce nesta assinatura.
+        await enviarPagamentoConfirmadoAutomatico({ contratoId: id });
       };
       // Fora de uma requisição (teste), roda na hora; nunca derruba a resposta.
       try {

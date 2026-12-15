@@ -4,6 +4,7 @@ vi.mock("server-only", () => ({}));
 
 import {
   enviarLinksPagamentoAutomaticos,
+  enviarPagamentoConfirmadoAutomatico,
   enviarTarefaAutomatica,
   type PortaEnvioTarefa,
   type PreparoEnvioTarefa,
@@ -39,6 +40,7 @@ function porta(
       return true;
     }),
     tarefasLinkPagamento: vi.fn(async () => ["t1", "t2"]),
+    tarefasPagamentoConfirmado: vi.fn(async () => ["t3"]),
   };
 }
 
@@ -123,5 +125,51 @@ describe("enviarLinksPagamentoAutomaticos", () => {
     expect(p.tarefasLinkPagamento).toHaveBeenCalledWith({ contratoId: "k1" });
     expect(p.preparar).toHaveBeenCalledTimes(2);
     expect(r).toHaveLength(2);
+  });
+});
+
+describe("enviarPagamentoConfirmadoAutomatico", () => {
+  it("envia o aviso da cobrança com as semanas que o banco calculou", async () => {
+    const p = porta({
+      ...PRONTO,
+      mensagemChave: "pagamento_confirmado_34s",
+      texto: "Pagamento confirmado, Ana. Você está com 35 semanas.",
+      variaveis: { semanas: "35" },
+    });
+    const m = mensageiro();
+    const r = await enviarTarefaAutomatica("t3", {
+      porta: p,
+      mensageiro: () => m,
+    });
+    expect(r).toEqual({ enviado: true });
+    expect(m.pedidos[0]?.texto).toBe(
+      "Pagamento confirmado, Ana. Você está com 35 semanas.",
+    );
+    // o modelo da Meta (Cloud API) recebe as semanas, sem link
+    expect(m.pedidos[0]?.modelo).toEqual({
+      mensagemChave: "pagamento_confirmado_34s",
+      variaveis: { semanas: "35", nome: "Ana" },
+    });
+    expect(p.registros).toEqual([["exec-1", true, null]]);
+  });
+
+  it("procura as tarefas pela cobrança e tenta cada uma", async () => {
+    const p = porta({ enviar: false, motivo: "texto_nao_aprovado" });
+    const r = await enviarPagamentoConfirmadoAutomatico({ cobrancaId: "c1" }, p);
+    expect(p.tarefasPagamentoConfirmado).toHaveBeenCalledWith({
+      cobrancaId: "c1",
+    });
+    expect(p.preparar).toHaveBeenCalledWith("t3");
+    expect(r).toEqual([{ enviado: false, motivo: "texto_nao_aprovado" }]);
+  });
+
+  it("erro na busca nunca lança para o webhook", async () => {
+    const p = porta(PRONTO);
+    p.tarefasPagamentoConfirmado = vi.fn(async () => {
+      throw new Error("fora do ar");
+    });
+    await expect(
+      enviarPagamentoConfirmadoAutomatico({ cobrancaId: "c1" }, p),
+    ).resolves.toEqual([{ enviado: false, motivo: "erro_interno" }]);
   });
 });

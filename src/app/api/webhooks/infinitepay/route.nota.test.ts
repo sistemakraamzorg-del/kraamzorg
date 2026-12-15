@@ -136,7 +136,8 @@ describe("webhook da InfinitePay e a nota automática", () => {
       "cobranca_baixar",
       "saude_registrar_webhook",
     ]);
-    expect(estado.depois).toHaveLength(1);
+    // a nota e, depois dela, o aviso de pagamento confirmado (0118)
+    expect(estado.depois).toHaveLength(2);
 
     await estado.depois[0]!();
     expect(funcoes()).toEqual([

@@ -37,6 +37,8 @@ export type PreparoEnvioTarefa =
       categoria: CategoriaAutomacao;
       mensagemChave: string;
       nome: string;
+      /** Demais variáveis do texto, calculadas pelo banco na hora (`semanas`). */
+      variaveis?: Record<string, string>;
       /** Com `@@LINK@@` quando o link só existe na memória do servidor. */
       texto: string;
       ultimaEntradaEm: string | null;
@@ -54,6 +56,11 @@ export interface PortaEnvioTarefa {
   ): Promise<boolean>;
   /** Tarefas abertas do link de pagamento de um contrato ou de uma cobrança. */
   tarefasLinkPagamento(alvo: {
+    contratoId?: string;
+    cobrancaId?: string;
+  }): Promise<string[]>;
+  /** Tarefas abertas do aviso de pagamento confirmado (0118). */
+  tarefasPagamentoConfirmado(alvo: {
     contratoId?: string;
     cobrancaId?: string;
   }): Promise<string[]>;
@@ -115,9 +122,11 @@ export async function enviarTarefaAutomatica(
           ultimaMensagemFamiliaEm: preparo.ultimaEntradaEm,
           modelo: {
             mensagemChave: preparo.mensagemChave,
-            variaveis: link
-              ? { nome: preparo.nome, link }
-              : { nome: preparo.nome },
+            variaveis: {
+              ...preparo.variaveis,
+              nome: preparo.nome,
+              ...(link ? { link } : {}),
+            },
           },
         },
         // O freio de novo, no instante de sair (invariante 3).
@@ -161,9 +170,28 @@ export async function enviarLinksPagamentoAutomaticos(
   alvo: { contratoId?: string; cobrancaId?: string },
   porta: PortaEnvioTarefa = obterPortaEnvioTarefa(),
 ): Promise<ResultadoEnvioTarefa[]> {
+  return enviarTarefas(() => porta.tarefasLinkPagamento(alvo), porta);
+}
+
+/**
+ * [R12, 0118] Aviso de pagamento confirmado de uma cobrança (webhook da
+ * InfinitePay) ou de um contrato (webhook da assinatura, quando a família
+ * pagou antes de assinar). O banco calcula `{semanas}` na hora do envio.
+ */
+export async function enviarPagamentoConfirmadoAutomatico(
+  alvo: { contratoId?: string; cobrancaId?: string },
+  porta: PortaEnvioTarefa = obterPortaEnvioTarefa(),
+): Promise<ResultadoEnvioTarefa[]> {
+  return enviarTarefas(() => porta.tarefasPagamentoConfirmado(alvo), porta);
+}
+
+async function enviarTarefas(
+  buscar: () => Promise<string[]>,
+  porta: PortaEnvioTarefa,
+): Promise<ResultadoEnvioTarefa[]> {
   let tarefas: string[];
   try {
-    tarefas = await porta.tarefasLinkPagamento(alvo);
+    tarefas = await buscar();
   } catch {
     return [{ enviado: false, motivo: "erro_interno" }];
   }
@@ -199,6 +227,8 @@ function portaSupabase(): PortaEnvioTarefa {
   const obj = (v: unknown) =>
     v && typeof v === "object" ? (v as Record<string, unknown>) : {};
   const texto = (v: unknown) => (typeof v === "string" ? v : "");
+  const lista = (v: unknown) =>
+    Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
   return {
     async preparar(tarefaId) {
       const r = obj(
@@ -216,6 +246,11 @@ function portaSupabase(): PortaEnvioTarefa {
         categoria: (texto(r.categoria) || "operacional") as CategoriaAutomacao,
         mensagemChave: texto(r.mensagem_chave),
         nome: texto(r.nome),
+        variaveis: Object.fromEntries(
+          Object.entries(obj(r.variaveis)).filter(
+            (par): par is [string, string] => typeof par[1] === "string",
+          ),
+        ),
         texto: texto(r.texto),
         ultimaEntradaEm: texto(r.ultima_entrada_em) || null,
         janelaHoras:
@@ -242,13 +277,20 @@ function portaSupabase(): PortaEnvioTarefa {
       return r.ok === true;
     },
     async tarefasLinkPagamento({ contratoId, cobrancaId }) {
-      const r = await chamar("envio_tarefas_link_pagamento", {
-        p_contrato_id: contratoId ?? null,
-        p_cobranca_id: cobrancaId ?? null,
-      });
-      return Array.isArray(r)
-        ? r.filter((x): x is string => typeof x === "string")
-        : [];
+      return lista(
+        await chamar("envio_tarefas_link_pagamento", {
+          p_contrato_id: contratoId ?? null,
+          p_cobranca_id: cobrancaId ?? null,
+        }),
+      );
+    },
+    async tarefasPagamentoConfirmado({ contratoId, cobrancaId }) {
+      return lista(
+        await chamar("envio_tarefas_pagamento_confirmado", {
+          p_contrato_id: contratoId ?? null,
+          p_cobranca_id: cobrancaId ?? null,
+        }),
+      );
     },
   };
 }
@@ -267,6 +309,9 @@ function portaDemonstracao(): PortaEnvioTarefa {
       return false;
     },
     async tarefasLinkPagamento() {
+      return [];
+    },
+    async tarefasPagamentoConfirmado() {
       return [];
     },
   };
