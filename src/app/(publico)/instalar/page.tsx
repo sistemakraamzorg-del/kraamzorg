@@ -3,13 +3,22 @@ import { TelaInstalar } from "@/modules/operacao/instalacao/tela-instalar";
 
 // Sem dado nenhum e sem nome de família. A página liga o manifesto e o ícone
 // da tela inicial: é dela que o navegador reconhece o app como instalável.
-export const metadata: Metadata = {
-  title: "Instalar o aplicativo · Kraamzorg",
-  robots: { index: false, follow: false },
-  manifest: "/manifest.webmanifest",
-  icons: { apple: "/icones/apple-touch-icon.png" },
-  appleWebApp: { capable: true, title: "Kraamzorg", statusBarStyle: "default" },
-};
+// O atalho do painel da equipe chega com ?app=equipe: o app instalado dali abre
+// no painel (/inicio), não no portal da enfermeira (/hoje). Só esse valor é lido.
+export async function generateMetadata({
+  searchParams,
+}: {
+  searchParams: Promise<{ app?: string | string[] }>;
+}): Promise<Metadata> {
+  const equipe = (await searchParams).app === "equipe";
+  return {
+    title: "Instalar o aplicativo · Kraamzorg",
+    robots: { index: false, follow: false },
+    manifest: equipe ? "/manifest-equipe.webmanifest" : "/manifest.webmanifest",
+    icons: { apple: "/icones/apple-touch-icon.png" },
+    appleWebApp: { capable: true, title: "Kraamzorg", statusBarStyle: "default" },
+  };
+}
 
 export const viewport: Viewport = { viewportFit: "cover" };
 

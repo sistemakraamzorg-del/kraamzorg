@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { semRolagemLateral, semViolacaoGrave } from "../apoio/entrar";
 import { dubleTurnstile, entrarEmAal2 } from "../p29-p30-venda/apoio";
+import { buscarEmClientes } from "../apoio/buscar";
 
 /**
  * P31 e P32 · Contrato, assinatura eletrônica e cobrança, modo demonstração.
@@ -22,7 +23,7 @@ let familiaId = "";
 let cobrancaUrl = "";
 
 async function abrirFamilia(page: Page, nome: string): Promise<string> {
-  await page.goto(`/familias?busca=${nome}`);
+  await buscarEmClientes(page, nome);
   await page
     .getByRole("link", { name: new RegExp(`Família Teste ${nome}`) })
     .click();

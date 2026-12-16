@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { entrarComo, semViolacaoGrave } from "../apoio/entrar";
 import { porProjeto } from "./apoio";
+import { buscarEmClientes } from "../apoio/buscar";
 
 /**
  * P16 item 2 e PRD 8.3: freio em um toque, sem pergunta antes, direto para
@@ -13,7 +14,7 @@ test("comercial aciona o freio em um toque no celular e no computador, e o cabe�
 }, info) => {
   const familia = porProjeto(info, "Flor", "Gruta");
   await entrarComo(page, "Comercial");
-  await page.goto(`/familias?busca=${encodeURIComponent(familia)}`);
+  await buscarEmClientes(page, familia);
   await page
     .getByRole("link", { name: new RegExp(`Teste ${familia}`) })
     .click();
@@ -42,7 +43,7 @@ test("quem acionou pode desfazer dentro do prazo, e o estado volta ao normal", a
   page,
 }) => {
   await entrarComo(page, "Comercial");
-  await page.goto("/familias?busca=Jade");
+  await buscarEmClientes(page, "Jade");
   await page.getByRole("link", { name: /Camila Teste Jade/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
 
@@ -60,7 +61,7 @@ test("comercial não vê a ação de reverter; coordenação reverte com justifi
   page,
 }) => {
   await entrarComo(page, "Comercial");
-  await page.goto("/familias?busca=Lua");
+  await buscarEmClientes(page, "Lua");
   await page.getByRole("link", { name: /Larissa Teste Lua/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
   await page.getByRole("button", { name: /^Freio: pausa na hora/ }).click();
@@ -77,7 +78,7 @@ test("comercial não vê a ação de reverter; coordenação reverte com justifi
   // demonstração diz "Coordenação", com cedilha e til.
   await page.context().clearCookies();
   await entrarComo(page, /^Coordenação Perfil Teste/);
-  await page.goto("/familias?busca=Lua");
+  await buscarEmClientes(page, "Lua");
   await page.getByRole("link", { name: /Larissa Teste Lua/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
 

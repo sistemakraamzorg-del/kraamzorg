@@ -97,7 +97,7 @@ export function NavegacaoLateral({
           <BotaoFazerTour variante="lateral" className="self-start" />
           {/* Atalho para a tela de instalação (/instalar, pública), também no painel. */}
           <Link
-            href="/instalar"
+            href="/instalar?app=equipe"
             className="text-texto-inverso hover:bg-lateral-hover -ml-2 inline-flex min-h-toque items-center gap-2 self-start rounded-[7px] px-2 text-[12.5px] font-medium no-underline"
           >
             <Smartphone

@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { Botao } from "@/components/ui/botao";
 import type { Regiao } from "@/lib/dados/tipos";
+import { filtrarPipeline } from "../acoes-busca";
 import { BuscaCompacta, SelecaoCompacta } from "./campos-filtro";
 
 /**
  * Filtros das abas 3 e 4 na mesma barra compacta de uma linha do pipeline:
  * busca por nome e, no atendimento, a região. O pós-venda não traz região
- * (a função do banco não devolve), então só busca. Formulário GET.
+ * (a função do banco não devolve), então só busca. Envia por POST
+ * (`filtrarPipeline`): o termo da busca não vai para a URL (LGPD-03).
  */
 export function FiltrosSomenteLeitura({
   pipeline,
@@ -21,8 +23,7 @@ export function FiltrosSomenteLeitura({
 }) {
   return (
     <form
-      method="get"
-      action="/pipeline"
+      action={filtrarPipeline}
       className="rounded-3 bg-areia-clara flex flex-wrap items-center gap-2 p-1.5"
     >
       <input type="hidden" name="pipeline" value={pipeline} />

@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { obterAutenticacao } from "@/lib/auth/sessao";
+import { COOKIE_BUSCA_PIPELINE } from "@/modules/crm/pipeline/busca-fora-da-url";
 
 /**
  * Sair. POST vem do botão "Sair" da casca. GET só existe para o proxy
@@ -15,10 +16,14 @@ async function sair(aviso: string) {
   // redirecionar o formulário para outro host, e o host que o Next monta em
   // `request.url` pode não ser o que a pessoa digitou (localhost no lugar de
   // 127.0.0.1, ou o nome interno atrás de um proxy).
-  return new NextResponse(null, {
+  const resposta = new NextResponse(null, {
     status: 303,
     headers: { Location: `/entrar?aviso=${aviso}` },
   });
+  // LGPD-03: o termo da última busca de Vendas não fica no aparelho depois
+  // de sair.
+  resposta.cookies.delete({ name: COOKIE_BUSCA_PIPELINE, path: "/pipeline" });
+  return resposta;
 }
 
 export async function POST() {

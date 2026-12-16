@@ -135,6 +135,11 @@ describe("proxy (src/proxy.ts)", () => {
     expect(regex.test("/brand/logo-vertical-marinho.png")).toBe(false);
     expect(regex.test("/api/webhook")).toBe(false);
     expect(regex.test("/favicon.ico")).toBe(false);
+    // Os dois manifestos (enfermeira e painel da equipe) abrem sem sessão:
+    // o navegador busca o manifesto sem cookie.
+    expect(regex.test("/manifest.webmanifest")).toBe(false);
+    expect(regex.test("/manifest-equipe.webmanifest")).toBe(false);
+    expect(regex.test("/manifest-outro.webmanifest")).toBe(true);
     // Extensão no fim não tira a rota do proxy (rota dinâmica /familias/[id]).
     expect(regex.test("/familias/x.png")).toBe(true);
     expect(regex.test("/financeiro.svg")).toBe(true);

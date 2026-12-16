@@ -78,7 +78,7 @@ export default async function PaginaMais() {
         </Link>
 
         <Link
-          href="/instalar"
+          href="/instalar?app=equipe"
           className="rounded-3 bg-superficie shadow-1 hover:shadow-2 ease-estado min-h-toque-campo text-corpo text-texto flex items-center gap-3 px-5 py-3 font-semibold no-underline transition-shadow duration-140"
         >
           <Smartphone

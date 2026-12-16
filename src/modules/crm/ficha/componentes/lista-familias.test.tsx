@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { faseDaFamilia } from "../lista-familias";
 import type { FamiliaListaTela } from "../tipos";
+import { buscarFamilias } from "../acoes-busca";
 import { ListaFamilias } from "./lista-familias";
+
+vi.mock("../acoes-busca", () => ({ buscarFamilias: vi.fn() }));
 
 function familia(parcial: Partial<FamiliaListaTela>): FamiliaListaTela {
   const base: FamiliaListaTela = {
@@ -142,24 +145,34 @@ describe("ListaFamilias", () => {
     expect(link(/Família Teste Aurora/)).toBeInTheDocument();
   });
 
-  it("telefone vai ao servidor: a busca digitada mostra o botão, e o resultado do servidor vale para a busca da URL", async () => {
+  it("telefone vai ao servidor por ação, sem gravar o termo na URL (LGPD-03)", async () => {
+    vi.mocked(buscarFamilias).mockResolvedValue([FAMILIAS[1]!]);
     const usuario = userEvent.setup();
-    const { rerender } = render(<ListaFamilias familias={FAMILIAS} />);
+    const { container } = render(<ListaFamilias familias={FAMILIAS} />);
+    expect(container.querySelector('form[method="get"]')).toBeNull();
     await usuario.type(screen.getByRole("searchbox"), "90000");
-    expect(
+    await usuario.click(
       screen.getByRole("button", { name: "Buscar pelo telefone" }),
-    ).toBeInTheDocument();
-
-    rerender(
-      <ListaFamilias
-        key="servidor"
-        familias={FAMILIAS}
-        buscaInicial="90000"
-        resultadoBusca={[FAMILIAS[1]!]}
-      />,
     );
-    expect(link(/Família Teste Dália/)).toBeInTheDocument();
+
+    expect(vi.mocked(buscarFamilias).mock.calls.at(-1)![0].get("busca")).toBe(
+      "90000",
+    );
+    expect(await screen.findByRole("link", { name: /Dália/ })).toBeVisible();
     expect(link(/Família Teste Aurora/)).not.toBeInTheDocument();
+    expect(window.location.search).toBe("");
+    // O termo continua no campo: o filtro não se perde dentro da tela.
+    expect(screen.getByRole("searchbox")).toHaveValue("90000");
+  });
+
+  it("se a busca no servidor falha, a tela diz o que fazer", async () => {
+    vi.mocked(buscarFamilias).mockResolvedValue(null);
+    const usuario = userEvent.setup();
+    render(<ListaFamilias familias={FAMILIAS} />);
+    await usuario.type(screen.getByRole("searchbox"), "90000{Enter}");
+    expect(
+      await screen.findByText(/Não foi possível buscar agora/),
+    ).toBeVisible();
   });
 
   it("ordena por semanas sem sair do grupo", async () => {

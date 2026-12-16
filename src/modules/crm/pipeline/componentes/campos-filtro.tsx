@@ -15,6 +15,8 @@ export interface ValoresFiltro {
   /** Visão da tela (Lista ou Tabela); o filtro a mantém. Ausente = Kanban. */
   visao?: "lista" | "tabela";
   busca?: string;
+  /** A chave opaca da busca no endereço (`?b=`); o termo não vai na URL. */
+  chaveBusca?: string;
   regiaoId?: string;
   classificacao?: string;
   minhas?: boolean;

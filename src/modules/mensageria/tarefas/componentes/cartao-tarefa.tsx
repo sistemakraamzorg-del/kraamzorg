@@ -257,6 +257,24 @@ export function CartaoTarefa({
                 </Link>
               </Botao>
             </div>
+          ) : tarefa.tipo === "responder_consulta_isadora" ? (
+            // Concluir aqui não grava resposta: a consulta ficaria aberta e a
+            // família sem retorno. A resposta vai pela tela das perguntas,
+            // que grava e conclui esta tarefa.
+            <div className="flex flex-col gap-2">
+              <p className="text-apoio text-texto-2">
+                A Isadora espera a sua resposta para voltar a falar com a
+                família. Responda na tela das perguntas.
+              </p>
+              <Botao
+                asChild
+                tamanho="compacto"
+                variante="secundario"
+                className="self-start"
+              >
+                <Link href="/perguntas-isadora">Responder à Isadora</Link>
+              </Botao>
+            </div>
           ) : !tarefa.temAcaoWhatsApp ? (
             <form action={acaoConcluir} className="flex flex-col gap-2">
               <input type="hidden" name="tarefaId" value={tarefa.id} />

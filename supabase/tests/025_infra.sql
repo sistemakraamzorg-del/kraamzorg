@@ -328,6 +328,9 @@ select testes.encerrar();
 -- 6. inscricao_push
 -- -----------------------------------------------------------------------------
 
+-- [0124, REV-03] O host sintético destes testes entra na lista de serviços de
+-- push aceitos. Sem a 0124 aplicada, o parâmetro não existe e nada muda.
+update parametro set valor = valor || '["exemplo.invalid"]' where chave = 'push_hosts_aceitos';
 select testes.autenticar_authenticated('a2500000-0000-4000-8000-000000000004', 'aal2');
 select lives_ok(
   $s$ select api.registrar_inscricao_push('https://push.exemplo.invalid/abc123', '{"p256dh":"chave-publica-teste","auth":"segredo-teste"}') $s$,

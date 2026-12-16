@@ -423,6 +423,9 @@ select throws_ok($s$ select api.pagar_equipe('e2601000-0000-4000-8000-0000000000
 select testes.encerrar();
 
 -- Push: a inscrição é do aparelho da pessoa logada
+-- [0124, REV-03] O host sintético destes testes entra na lista de serviços de
+-- push aceitos. Sem a 0124 aplicada, o parâmetro não existe e nada muda.
+update parametro set valor = valor || '["exemplo.invalid"]' where chave = 'push_hosts_aceitos';
 select testes.autenticar_authenticated('a2601000-0000-4000-8000-000000000002', 'aal2');
 select lives_ok($s$ select api.registrar_inscricao_push('https://push.exemplo.invalid/seg26-a', '{"p256dh":"x","auth":"y"}'::jsonb) $s$,
   'a enfermeira A inscreve o aparelho dela');

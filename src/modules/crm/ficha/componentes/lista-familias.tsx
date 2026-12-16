@@ -39,6 +39,7 @@ import {
   type FiltroFase,
   type OrdemFamilias,
 } from "../lista-familias";
+import { buscarFamilias } from "../acoes-busca";
 import type { FamiliaListaTela } from "../tipos";
 
 /**
@@ -49,7 +50,8 @@ import type { FamiliaListaTela } from "../tipos";
  *
  * A busca por nome, bairro e cidade acontece aqui, sem ir ao servidor e
  * sem gravar o texto na URL. Telefone vai ao servidor (o número não está
- * na lista): o formulário envia `?busca=` como antes.
+ * na lista), e Enter com um nome também (acha além do limite da lista):
+ * pela ação `buscarFamilias`, nunca por `?busca=` (LGPD-03).
  */
 
 /** O título da coluna do tempo muda com a fase. */
@@ -326,35 +328,43 @@ function GrupoFase({
 
 export function ListaFamilias({
   familias,
-  buscaInicial = "",
-  resultadoBusca,
   ordemInicial = "nome",
   filtroInicial = "todas",
   truncada = false,
 }: {
   /** Todas as famílias que o papel vê (até o limite da lista). */
   familias: FamiliaListaTela[];
-  /** O `?busca=` com que a página abriu. */
-  buscaInicial?: string;
-  /**
-   * O que o servidor achou para `buscaInicial` (nome ou telefone, além do
-   * limite da lista). Vale enquanto a busca digitada for a mesma.
-   */
-  resultadoBusca?: FamiliaListaTela[];
   ordemInicial?: OrdemFamilias;
   /** K-01: `?fase=atendimento` vindo do pipeline já abre filtrado. */
   filtroInicial?: FiltroFase;
   /** A lista chegou no limite: nem toda família está aqui sem busca. */
   truncada?: boolean;
 }) {
-  const [consulta, definirConsulta] = React.useState(buscaInicial);
+  const [consulta, definirConsulta] = React.useState("");
+  // O que o servidor achou para um termo (nome ou telefone, além do limite
+  // da lista). Vale enquanto a busca digitada for a mesma.
+  const [doServidor, definirDoServidor] = React.useState<{
+    termo: string;
+    familias: FamiliaListaTela[];
+  } | null>(null);
+  const [buscaFalhou, definirBuscaFalhou] = React.useState(false);
   const [filtro, definirFiltro] = React.useState<FiltroFase>(filtroInicial);
   const [ordem, definirOrdem] = React.useState<OrdemFamilias>(ordemInicial);
-  const idFormulario = React.useId();
 
   const comPipeline = familias.some((f) => f.estagio !== null);
-  const buscaDoServidor =
-    resultadoBusca && consulta.trim() === buscaInicial.trim();
+  const resultadoBusca =
+    doServidor && consulta.trim() === doServidor.termo
+      ? doServidor.familias
+      : undefined;
+  const buscaDoServidor = resultadoBusca !== undefined;
+
+  async function buscarNoServidor(formulario: FormData) {
+    const termo = String(formulario.get("busca") ?? "").trim();
+    if (!termo) return;
+    const achadas = await buscarFamilias(formulario);
+    definirBuscaFalhou(achadas === null);
+    if (achadas) definirDoServidor({ termo, familias: achadas });
+  }
 
   const achadas = React.useMemo(() => {
     const porTexto = pareceTelefone(consulta)
@@ -362,7 +372,7 @@ export function ListaFamilias({
       : familias.filter((f) => combinaComBusca(f, consulta));
     if (!buscaDoServidor) return porTexto;
     const ids = new Set(porTexto.map((f) => f.id));
-    return [...porTexto, ...resultadoBusca!.filter((f) => !ids.has(f.id))];
+    return [...porTexto, ...resultadoBusca.filter((f) => !ids.has(f.id))];
   }, [familias, consulta, buscaDoServidor, resultadoBusca]);
 
   const contagem = contarPorFiltro(achadas);
@@ -401,10 +411,8 @@ export function ListaFamilias({
       </div>
 
       <form
-        id={idFormulario}
         role="search"
-        method="get"
-        action="/familias"
+        action={buscarNoServidor}
         data-tour="/familias:busca"
         className="tablet:flex-row tablet:items-end flex flex-col gap-3"
       >
@@ -413,7 +421,10 @@ export function ListaFamilias({
           name="busca"
           type="search"
           value={consulta}
-          onChange={(evento) => definirConsulta(evento.target.value)}
+          onChange={(evento) => {
+            definirConsulta(evento.target.value);
+            definirBuscaFalhou(false);
+          }}
           placeholder="Nome da paciente, bairro, cidade ou telefone"
           autoComplete="off"
           containerClassName="min-w-0 flex-1"
@@ -463,13 +474,10 @@ export function ListaFamilias({
             );
           })}
         </div>
-        {/* A ordem vai junto quando o formulário busca pelo telefone. */}
         <label className="text-tinta-70 ml-auto inline-flex items-center gap-2 text-[12.5px]">
           Ordenar por
           <span className="relative inline-flex">
             <select
-              name="ordem"
-              form={idFormulario}
               value={ordem}
               onChange={(evento) =>
                 definirOrdem(evento.target.value as OrdemFamilias)
@@ -495,11 +503,13 @@ export function ListaFamilias({
       </div>
 
       <p role="status" className="text-tinta-50 max-w-[62ch] text-[11.5px]">
-        {telefonePendente
-          ? "Para achar pelo telefone, toque em Buscar pelo telefone."
-          : visiveis.length === total
-            ? `${total} ${total === 1 ? "família" : "famílias"}.`
-            : `Mostrando ${visiveis.length} de ${total} famílias.`}
+        {buscaFalhou
+          ? "Não foi possível buscar agora. Confira a conexão e tente de novo."
+          : telefonePendente
+            ? "Para achar pelo telefone, toque em Buscar pelo telefone."
+            : visiveis.length === total
+              ? `${total} ${total === 1 ? "família" : "famílias"}.`
+              : `Mostrando ${visiveis.length} de ${total} famílias.`}
         {truncada && !algumFiltro
           ? " A lista mostra as primeiras em ordem de nome; busque pelo nome ou pelo telefone para achar as outras."
           : ""}

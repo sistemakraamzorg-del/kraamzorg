@@ -98,6 +98,7 @@ describe("barra lateral agrupada (PRD 20.4)", () => {
     const sistema = gruposDe(["diretoria"]).find((g) => g.titulo === "Sistema");
     expect(rotulos(sistema!.itens)).toEqual([
       "Isadora",
+      "Perguntas da Isadora",
       "Configurações",
       "Acessos ao sistema",
       "Registro de auditoria",
@@ -190,6 +191,7 @@ describe("Mais, início e acesso", () => {
       "medicos",
       "portalFamilia",
       "agente",
+      "perguntasIsadora",
       "manuais",
       "solicitacoes",
     ]);
@@ -217,6 +219,22 @@ describe("Mais, início e acesso", () => {
     expect(podeAbrir(["enfermeira"], "/mais")).toBe(false);
     // a tela de notificações continua dentro de Mais, aberta como antes
     expect(podeAbrir(["comercial"], "/mais/notificacoes")).toBe(true);
+  });
+
+  it("Perguntas da Isadora aparece para quem pode responder (comercial, coordenação e diretoria)", () => {
+    for (const papel of ["comercial", "coordenacao", "diretoria"] as const) {
+      const ids = gruposDe([papel]).flatMap((g) => g.itens.map((i) => i.id));
+      expect(ids, papel).toContain("perguntasIsadora");
+      expect(podeAbrir([papel], "/perguntas-isadora"), papel).toBe(true);
+    }
+    for (const papel of [
+      "financeiro",
+      "marketing",
+      "contadora",
+      "enfermeira",
+    ] as const) {
+      expect(podeAbrir([papel], "/perguntas-isadora"), papel).toBe(false);
+    }
   });
 
   it("Transferências saiu da navegação, mas a rota continua aberta para quem já abria (leva às conversas)", () => {

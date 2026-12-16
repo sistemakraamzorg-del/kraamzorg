@@ -9,6 +9,7 @@ import {
   SelecaoCompacta,
   type ValoresFiltro,
 } from "./campos-filtro";
+import { filtrarPipeline } from "../acoes-busca";
 import { FiltrosPipelineCelular } from "./filtros-pipeline-celular";
 import {
   ROTULO_SITUACAO_SESSAO,
@@ -18,8 +19,9 @@ import {
 /**
  * Filtros do pipeline: barra compacta de uma linha (busca, região,
  * classificação) e, atrás de "Mais filtros", semanas de/até e "só as
- * minhas famílias". Formulário GET sem JavaScript (o `details` nativo
- * recolhe o painel dentro do mesmo formulário): o link fica compartilhável.
+ * minhas famílias". O formulário funciona sem JavaScript (o `details`
+ * nativo recolhe o painel dentro dele) e envia por POST (`filtrarPipeline`):
+ * o termo da busca nunca vai para a URL (LGPD-03).
  *
  * Abaixo de 600 px (DESIGN.md, 11.5 "Filtro recolhido"): só a busca e um
  * botão "Filtros" com a contagem dos ligados, que abre a folha inferior.
@@ -40,8 +42,7 @@ export function FiltrosPipeline({
   return (
     <>
       <form
-        method="get"
-        action="/pipeline"
+        action={filtrarPipeline}
         className="rounded-3 bg-areia-clara tablet:flex hidden items-center gap-2 p-1.5"
       >
         <input type="hidden" name="pipeline" value={pipeline} />

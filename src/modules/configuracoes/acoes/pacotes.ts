@@ -103,7 +103,7 @@ const esquemaNovoPacote = z.object({
 export async function criarPacoteAction(
   _anterior: EstadoFormulario,
   formulario: FormData,
-): Promise<EstadoFormulario> {
+): Promise<EstadoFormulario & { pacoteId?: string }> {
   await exigirSessao("/configuracoes");
   const entrada = esquemaNovoPacote.safeParse({
     nome: formulario.get("nome"),
@@ -123,21 +123,25 @@ export async function criarPacoteAction(
     };
   }
 
+  let pacoteId: string;
   try {
     const repositorio = await obterRepositorioModulo();
-    await repositorio.criarPacote({
+    const pacote = await repositorio.criarPacote({
       ...entrada.data,
       linha: null,
       paginaPdf: null,
       inclui: [],
       naoInclui: [],
     });
+    pacoteId = pacote.id;
   } catch (erro) {
     return { erro: traduzirErroPadrao(erro) };
   }
 
   revalidatePath("/configuracoes");
   return {
+    // A proposta usa o id para marcar o pacote recém-criado sem sair da tela.
+    pacoteId,
     sucesso: entrada.data.sobMedida
       ? "Pacote sob medida criado. Ele já aparece na proposta."
       : "Pacote criado.",

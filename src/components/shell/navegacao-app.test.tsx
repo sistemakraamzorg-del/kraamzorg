@@ -18,7 +18,7 @@ describe("NavegacaoLateral", () => {
     );
 
     const instalar = screen.getByRole("link", { name: "Instalar no celular" });
-    expect(instalar).toHaveAttribute("href", "/instalar");
+    expect(instalar).toHaveAttribute("href", "/instalar?app=equipe");
     expect(instalar).toHaveClass("min-h-toque");
   });
 });

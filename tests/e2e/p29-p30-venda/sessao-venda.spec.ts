@@ -5,6 +5,7 @@ import {
   semViolacaoGrave,
 } from "../apoio/entrar";
 import { daquiDias, entrarEmAal2 } from "./apoio";
+import { buscarEmClientes } from "../apoio/buscar";
 
 /**
  * P29 · Sessão de venda, modo demonstração. Aceite: e2e com a sessão
@@ -72,7 +73,7 @@ test("marcar a partir do pedido de conversa move o P1 para Sessão agendada", as
   ).toBeVisible();
 
   // O P1 mudou de verdade: a ficha mostra o estágio novo.
-  await page.goto("/familias?busca=Cedro");
+  await buscarEmClientes(page, "Cedro");
   await page.getByRole("link", { name: /Família Teste Cedro/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
   await expect(

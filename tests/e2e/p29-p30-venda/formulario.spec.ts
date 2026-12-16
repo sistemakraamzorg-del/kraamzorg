@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { semRolagemLateral, semViolacaoGrave } from "../apoio/entrar";
 import { dubleTurnstile, entrarEmAal2 } from "./apoio";
+import { buscarEmClientes } from "../apoio/buscar";
 
 /**
  * P30 · Proposta e formulário seguro, modo demonstração. Aceite: o token
@@ -17,7 +18,7 @@ const CPF_DIGITOS = "11144477735";
 
 async function abrirPropostaDaGruta(page: Page) {
   await entrarEmAal2(page, "Comercial");
-  await page.goto("/familias?busca=Gruta");
+  await buscarEmClientes(page, "Gruta");
   await page.getByRole("link", { name: /Família Teste Gruta/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
   const familiaId = new URL(page.url()).pathname.split("/")[2]!;

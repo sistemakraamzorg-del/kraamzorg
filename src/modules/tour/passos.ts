@@ -431,6 +431,20 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
     dica: "Pausar, assumir ou devolver uma conversa à Isadora se faz dentro da própria conversa, nos botões do alto.",
   },
 
+  "/perguntas-isadora": {
+    titulo: "Perguntas da Isadora",
+    serve:
+      "Quando a Isadora não sabe responder algo a uma família, ela pergunta à equipe e segue a conversa. Aqui ficam as perguntas que ainda esperam resposta.",
+    fazer: [
+      "Leia a pergunta e, se precisar, abra a conversa",
+      "Escreva a resposta em poucas palavras",
+      "Toque em Responder à Isadora",
+    ],
+    ondeFica:
+      "Cada pergunta vem em um cartão, com o assunto, a família e o campo da resposta logo abaixo.",
+    dica: "A Isadora leva a resposta à família com as palavras dela. A conversa não é transferida para você.",
+  },
+
   "/tarefas": {
     titulo: "Tarefas",
     serve:

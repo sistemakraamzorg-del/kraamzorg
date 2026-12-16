@@ -286,6 +286,24 @@ describe("CartaoTarefa", () => {
     expect(screen.queryByLabelText("Texto sugerido")).not.toBeInTheDocument();
   });
 
+  it("consulta da Isadora leva à tela das perguntas, sem Concluir (a resposta é gravada lá)", () => {
+    render(
+      <CartaoTarefa
+        tarefa={tarefaComWhatsApp({
+          tipo: "responder_consulta_isadora",
+          temAcaoWhatsApp: false,
+          mensagem: {},
+        })}
+      />,
+    );
+    expect(
+      screen.getByRole("link", { name: "Responder à Isadora" }),
+    ).toHaveAttribute("href", "/perguntas-isadora");
+    expect(
+      screen.queryByRole("button", { name: "Concluir" }),
+    ).not.toBeInTheDocument();
+  });
+
   it("tarefa interna (sem WhatsApp) mostra só o botão Concluir", async () => {
     const loja = obterLoja();
     loja.tarefas.push({

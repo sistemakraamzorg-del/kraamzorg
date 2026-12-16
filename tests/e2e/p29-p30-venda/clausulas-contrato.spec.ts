@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { semRolagemLateral, semViolacaoGrave } from "../apoio/entrar";
 import { dubleTurnstile, entrarEmAal2 } from "./apoio";
+import { buscarEmClientes } from "../apoio/buscar";
 
 /**
  * Auditoria 2, item 9 (migration 0065): a diretoria troca o texto de uma
@@ -23,7 +24,7 @@ test("o comercial gera o link da ficha e a família preenche", async ({
   browser,
 }) => {
   await entrarEmAal2(page, "Comercial");
-  await page.goto("/familias?busca=Estrela");
+  await buscarEmClientes(page, "Estrela");
   await page.getByRole("link", { name: /Família Teste Estrela/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
   familiaId = new URL(page.url()).pathname.split("/")[2]!;

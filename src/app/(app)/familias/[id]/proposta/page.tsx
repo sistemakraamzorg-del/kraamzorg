@@ -150,17 +150,6 @@ export default async function PaginaProposta({
   const ehDiretoria = usuario.papeis.includes("diretoria");
   const paineis = (
     <>
-      {ehDiretoria && propostaAberta ? (
-        <p className="text-apoio text-texto-2">
-          Precisa de uma duração fora do padrão?{" "}
-          <Link
-            href={`/configuracoes?aba=pacotes&voltar=${encodeURIComponent(`/familias/${id}/proposta`)}`}
-            className="text-texto min-h-toque inline-flex items-center font-semibold underline underline-offset-4"
-          >
-            Criar pacote sob medida
-          </Link>
-        </p>
-      ) : null}
       {oportunidade.precisaAprovacao ? (
         <PainelAprovacao
           familiaId={familia.id}
@@ -236,6 +225,8 @@ export default async function PaginaProposta({
             proposta={proposta}
             temContrato={Boolean(contrato)}
             fechada={!propostaAberta && Boolean(contrato)}
+            // Só a diretoria cria pacote (RLS de public.pacote, 0007).
+            podeCriarPacote={ehDiretoria && propostaAberta}
             lateral={paineis}
           />
         )}

@@ -19,6 +19,13 @@ describe("/sair", () => {
     expect(r.headers.get("location")).toBe("/entrar?aviso=saiu");
   });
 
+  it("sair apaga o termo da última busca de Vendas (LGPD-03)", async () => {
+    const r = await POST();
+    const cookie = r.headers.get("set-cookie") ?? "";
+    expect(cookie).toContain("kz_busca_pipeline=;");
+    expect(cookie).toContain("Path=/pipeline");
+  });
+
   it("GET com motivo conhecido mostra o aviso dele; motivo desconhecido vira sessão encerrada", async () => {
     const pedir = (q: string) =>
       GET(new NextRequest(`http://localhost:3000/sair${q}`));

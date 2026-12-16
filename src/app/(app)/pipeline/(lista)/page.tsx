@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { Users } from "lucide-react";
 import { CabecalhoTela } from "@/components/shell/cabecalho-tela";
@@ -21,6 +22,11 @@ import {
   visaoValida,
 } from "@/modules/crm/pipeline/visoes";
 import { localidade } from "@/lib/formatacao";
+import {
+  buscaDoCookie,
+  COOKIE_BUSCA_PIPELINE,
+  PARAMETRO_CHAVE_BUSCA,
+} from "@/modules/crm/pipeline/busca-fora-da-url";
 import { FiltrosPipeline } from "@/modules/crm/pipeline/componentes/filtros-pipeline";
 import { FormularioLead } from "@/modules/crm/pipeline/componentes/formulario-lead";
 import { QuadroPipeline } from "@/modules/crm/pipeline/componentes/quadro-pipeline";
@@ -109,12 +115,20 @@ export default async function PaginaPipeline({
       ? situacaoSessaoValida(texto(pesquisa, "situacaoSessao"))
       : undefined;
 
+  // LGPD-03: o termo da busca vem do cookie, nunca da URL; o endereço traz
+  // só a chave que diz que a busca guardada é a desta navegação.
+  const chaveBusca = texto(pesquisa, PARAMETRO_CHAVE_BUSCA);
+  const busca = buscaDoCookie(
+    (await cookies()).get(COOKIE_BUSCA_PIPELINE)?.value,
+    chaveBusca,
+  );
+
   const filtro: FiltroPipelineTela = {
     pipeline,
     regiaoId: texto(pesquisa, "regiaoId"),
     classificacao: texto(pesquisa, "classificacao") as
       ClassificacaoLead | undefined,
-    busca: texto(pesquisa, "busca"),
+    busca,
     minhas: texto(pesquisa, "minhas") === "1",
     semanasMin: numero(pesquisa, "semanasMin"),
     semanasMax: numero(pesquisa, "semanasMax"),
@@ -270,6 +284,7 @@ export default async function PaginaPipeline({
             regioes={regioes}
             valores={{
               busca: filtro.busca,
+              chaveBusca,
               regiaoId: filtro.regiaoId,
               classificacao: filtro.classificacao,
               minhas: filtro.minhas,

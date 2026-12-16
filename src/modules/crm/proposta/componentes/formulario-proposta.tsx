@@ -2,7 +2,13 @@
 
 import * as React from "react";
 import { useActionState } from "react";
-import { CreditCard, HandHeart, Package, ReceiptText } from "lucide-react";
+import {
+  CirclePlus,
+  CreditCard,
+  HandHeart,
+  Package,
+  ReceiptText,
+} from "lucide-react";
 import { Botao } from "@/components/ui/botao";
 import { CampoTexto } from "@/components/ui/campo-texto";
 import { EscolhaUnica } from "@/components/ui/escolha-unica";
@@ -20,6 +26,7 @@ import {
   type EscolhaProposta,
 } from "../calculo";
 import { estadoInicialProposta } from "../estado-acoes";
+import { PacoteSobMedida } from "./pacote-sob-medida";
 import { ReciboConta, ReguaFina } from "./recibo-conta";
 
 /**
@@ -43,6 +50,7 @@ export function FormularioProposta({
   proposta,
   temContrato,
   fechada = false,
+  podeCriarPacote = false,
   lateral,
 }: {
   proposta: Proposta;
@@ -55,6 +63,11 @@ export function FormularioProposta({
    * quando a página se atualiza depois de gerar.
    */
   fechada?: boolean;
+  /**
+   * Quem pode criar pacote (a diretoria, pela regra do banco) vê o atalho
+   * do pacote sob medida, sem sair da proposta.
+   */
+  podeCriarPacote?: boolean;
   /** Aprovação e formulário, abaixo do resumo. */
   lateral?: React.ReactNode;
 }) {
@@ -94,6 +107,20 @@ export function FormularioProposta({
     oportunidade.pagadorPessoaId ?? "",
   );
   const [pagadorNome, definirPagadorNome] = React.useState("");
+  const [criandoPacote, definirCriandoPacote] = React.useState(false);
+  const botaoCriarPacote = React.useRef<HTMLButtonElement>(null);
+  // Pacote sob medida recém-criado: fica marcado assim que a lista volta do
+  // servidor com ele (a proposta escolhe pela versão, que só a lista traz).
+  const [pacoteCriadoId, definirPacoteCriadoId] = React.useState<string | null>(
+    null,
+  );
+  const versaoCriada = pacoteCriadoId
+    ? pacotes.find((p) => p.pacoteId === pacoteCriadoId)
+    : undefined;
+  if (versaoCriada) {
+    definirPacoteCriadoId(null);
+    definirPacoteId(versaoCriada.pacoteVersaoId);
+  }
 
   const pacote = pacotes.find((p) => p.pacoteVersaoId === pacoteId) ?? null;
   const condicao = proposta.condicoes.find((c) => c.id === condicaoId) ?? null;
@@ -203,6 +230,19 @@ export function FormularioProposta({
                 </label>
               );
             })}
+            {podeCriarPacote ? (
+              <Botao
+                ref={botaoCriarPacote}
+                variante="secundario"
+                className="self-start"
+                iconeEsquerda={
+                  <CirclePlus aria-hidden="true" className="size-4" />
+                }
+                onClick={() => definirCriandoPacote(true)}
+              >
+                Criar pacote sob medida
+              </Botao>
+            ) : null}
           </fieldset>
 
           <div className="rounded-3 bg-superficie shadow-1 flex flex-col gap-5 p-5 lg:p-6">
@@ -347,6 +387,17 @@ export function FormularioProposta({
           </Botao>
         </form>
       )}
+      {/* Fora do <form> da proposta: o diálogo tem o formulário dele. */}
+      {podeCriarPacote && !fechada ? (
+        <PacoteSobMedida
+          aberto={criandoPacote}
+          aoMudarAberto={definirCriandoPacote}
+          gemelar={familia.gemelar}
+          base={pacote ?? pacotes[0] ?? null}
+          aoCriar={definirPacoteCriadoId}
+          gatilho={botaoCriarPacote}
+        />
+      ) : null}
 
       <aside
         className="flex min-w-0 flex-col gap-4"

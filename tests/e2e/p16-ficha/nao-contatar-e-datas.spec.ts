@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { entrarComo, semViolacaoGrave } from "../apoio/entrar";
 import { abas, porProjeto } from "./apoio";
+import { buscarEmClientes } from "../apoio/buscar";
 
 /**
  * P16 itens 3 e 4: marcar "não contatar" com motivo, e registrar as datas
@@ -11,7 +12,7 @@ test("comercial marca não contatar com motivo, e a linha do tempo mostra o even
 }, info) => {
   const familia = porProjeto(info, "Maré", "Estrela");
   await entrarComo(page, "Comercial");
-  await page.goto(`/familias?busca=${encodeURIComponent(familia)}`);
+  await buscarEmClientes(page, familia);
   await page
     .getByRole("link", { name: new RegExp(`Teste ${familia}`) })
     .click();
@@ -45,7 +46,7 @@ test("comercial registra uma data de fato, que aparece no cabeçalho", async ({
     { rotulo: "Alta", valor: "2026-09-23", formatado: "23/09/2026" },
   );
   await entrarComo(page, "Comercial");
-  await page.goto("/familias?busca=Horizonte");
+  await buscarEmClientes(page, "Horizonte");
   await page.getByRole("link", { name: /Vanessa Teste Horizonte/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
 
@@ -70,7 +71,7 @@ test("financeiro não vê os botões de não contatar nem de registrar data (só
   page,
 }) => {
   await entrarComo(page, "Financeiro");
-  await page.goto("/familias?busca=Horizonte");
+  await buscarEmClientes(page, "Horizonte");
   const link = page.getByRole("link", {
     name: /Vanessa Teste Horizonte/,
   });
@@ -95,7 +96,7 @@ test("coordenação lê a aba Comercial sem os dados de contrato nem os controle
   page,
 }) => {
   await entrarComo(page, /^Coordenação Perfil Teste/);
-  await page.goto("/familias?busca=D%C3%A1lia");
+  await buscarEmClientes(page, "Dália");
   await page.getByRole("link", { name: /Fernanda Teste Dália/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
 
@@ -112,7 +113,7 @@ test("data de nascimento no futuro é recusada com a explicação", async ({
   page,
 }) => {
   await entrarComo(page, "Comercial");
-  await page.goto("/familias?busca=Cedro");
+  await buscarEmClientes(page, "Cedro");
   await page.getByRole("link", { name: /Beatriz Teste Cedro/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
 

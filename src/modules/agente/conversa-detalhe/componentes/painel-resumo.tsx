@@ -23,10 +23,7 @@ import {
   acaoRetomarAgenteComercial,
   acaoRetomarPausaManual,
 } from "../../acoes";
-import {
-  primeiroNome,
-  textoVoltaDaPausa,
-} from "../../formatacao";
+import { primeiroNome, textoVoltaDaPausa } from "../../formatacao";
 import { ROTULO_MOTIVO_HANDOFF, ROTULO_NAO_LEAD } from "../../tipos";
 import type { ClassificacaoNaoLead, ConversaComPausa } from "../../tipos";
 import { textoMotivoPausa } from "../../motivo-pausa";
@@ -131,8 +128,7 @@ const TITULO_SEM_RESPOSTA = {
 } as const;
 
 const TEXTO_SEM_RESPOSTA = {
-  silencio:
-    "A Isadora não responde nesta conversa. Quem responde é a equipe.",
+  silencio: "A Isadora não responde nesta conversa. Quem responde é a equipe.",
   desligada:
     "Nenhuma conversa recebe resposta automática enquanto ela estiver desligada.",
   fora_da_lista:
@@ -164,9 +160,9 @@ export function FaixaEstadoConversa({
         depois={ficha ? <QuatroDatas ficha={ficha} /> : null}
       >
         {textoFreioAtivo(estadoFreio, ficha?.estadoSensivelEm ?? null)} Nenhuma
-        mensagem automática sai para {primeiroNome(nome)}.{" "}
-        Para religar, a coordenação ou a diretoria toca em &ldquo;Freio
-        ativo&rdquo;, no topo da conversa, e reverte o freio com o motivo.
+        mensagem automática sai para {primeiroNome(nome)}. Para religar, a
+        coordenação ou a diretoria toca em &ldquo;Freio ativo&rdquo;, no topo da
+        conversa, e reverte o freio com o motivo.
       </BlocoConducao>
     );
   }
@@ -209,9 +205,13 @@ export function FaixaEstadoConversa({
           </>
         }
       >
-        {conversa.classificacao in ROTULO_NAO_LEAD
-          ? "A Isadora manda uma resposta de encaminhamento e depois fica em silêncio nesta conversa."
-          : "A Isadora não responde nesta conversa como se fosse uma família. Quem responde é a equipe."}
+        {/* [D-40] Fornecedor também é marcado pela equipe, e a tela não sabe
+            quem classificou: a frase precisa valer para os dois casos. */}
+        {conversa.classificacao === "fornecedor"
+          ? "A Isadora só manda a resposta de encaminhamento quando é ela quem identifica o fornecedor. Marcado pela equipe, nenhuma mensagem sai. Nos dois casos, ela fica em silêncio nesta conversa."
+          : conversa.classificacao in ROTULO_NAO_LEAD
+            ? "A Isadora manda uma resposta de encaminhamento e depois fica em silêncio nesta conversa."
+            : "A Isadora não responde nesta conversa como se fosse uma família. Quem responde é a equipe."}
       </BlocoConducao>
     );
   } else if (conversa.agenteEncerradoEm) {

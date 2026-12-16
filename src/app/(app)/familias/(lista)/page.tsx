@@ -34,8 +34,9 @@ function texto(pesquisa: Pesquisa, chave: string): string | undefined {
  * Lista de famílias (P16), porta de entrada da ficha 360 para quem não vem
  * de um cartão do pipeline (coordenação, financeiro, diretoria). A lista
  * inteira vem do servidor e a tela filtra, agrupa e ordena na hora
- * (`ListaFamilias`). `?busca=` continua valendo: o servidor procura pelo
- * nome ou pelo telefone, inclusive além do limite da lista.
+ * (`ListaFamilias`). A busca no servidor (nome ou telefone, além do limite
+ * da lista) sai da própria tela por ação: o termo nunca vai para a URL
+ * (LGPD-03), e `?busca=` não é mais lido.
  */
 export default async function PaginaFamilias({
   searchParams,
@@ -44,7 +45,6 @@ export default async function PaginaFamilias({
 }) {
   await exigirSessao("/familias");
   const pesquisa = await searchParams;
-  const busca = texto(pesquisa, "busca");
   const ordemPedida = texto(pesquisa, "ordem");
   const ordem = ORDENS.some((o) => o.valor === ordemPedida)
     ? (ordemPedida as OrdemFamilias)
@@ -55,13 +55,9 @@ export default async function PaginaFamilias({
     : "todas";
 
   let familias: FamiliaListaTela[] = [];
-  let resultadoBusca: FamiliaListaTela[] | undefined;
   let falhou = false;
   try {
-    [familias, resultadoBusca] = await Promise.all([
-      listarFamiliasTela(),
-      busca ? listarFamiliasTela({ busca }) : Promise.resolve(undefined),
-    ]);
+    familias = await listarFamiliasTela();
   } catch {
     falhou = true;
   }
@@ -92,7 +88,7 @@ export default async function PaginaFamilias({
             Confira a conexão e recarregue a página. Se continuar, avise a
             equipe técnica.
           </FaixaAlerta>
-        ) : familias.length === 0 && !resultadoBusca?.length ? (
+        ) : familias.length === 0 ? (
           <EstadoVazio
             nivelTitulo="h2"
             ilustracao={<ChaveDeCasa tamanho={104} />}
@@ -102,8 +98,6 @@ export default async function PaginaFamilias({
         ) : (
           <ListaFamilias
             familias={familias}
-            buscaInicial={busca ?? ""}
-            resultadoBusca={resultadoBusca}
             ordemInicial={ordem}
             filtroInicial={filtro}
             truncada={familias.length >= LIMITE_LISTA}

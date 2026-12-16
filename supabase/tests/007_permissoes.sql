@@ -1139,7 +1139,11 @@ select set_eq(
             -- 0115 (R11, D-41): chat da equipe com mídia
             ('api.registrar_midia_conversa'), ('api.conversa_midia_limites'),
             -- 0121 (R13, D-41 e C-59): MFA, log e limite de taxa da mídia
-            ('api.abrir_midia_mensagem'), ('api.conferir_envio_midia') $$,
+            ('api.abrir_midia_mensagem'), ('api.conferir_envio_midia'),
+            -- 0122 (R14, D-41): limite de taxa do texto da conversa
+            ('api.conferir_envio_texto'),
+            -- 0123 (R14, PRD 10): tela de automações da diretoria
+            ('api.automacoes_listar'), ('api.automacao_definir_ativa'), ('api.automacao_execucoes') $$,
   'authenticated executa exatamente a lista do ADR 0002 seção 6');
 
 select is_empty(

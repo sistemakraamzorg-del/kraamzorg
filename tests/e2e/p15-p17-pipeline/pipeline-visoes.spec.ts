@@ -4,6 +4,7 @@ import {
   semRolagemLateral,
   semViolacaoGrave,
 } from "../apoio/entrar";
+import { buscarEmVendas } from "../apoio/buscar";
 
 /**
  * Auditoria 2, item 49: o pipeline de Vendas em Kanban, Lista e Tabela. A
@@ -28,7 +29,7 @@ test.describe("Vendas: Kanban, Lista e Tabela", () => {
 
   test("a busca vale na Lista", async ({ page }) => {
     await entrarComo(page, "Comercial");
-    await page.goto("/pipeline?pipeline=1&visao=lista&busca=Aurora");
+    await buscarEmVendas(page, "/pipeline?pipeline=1&visao=lista", "Aurora");
     await expect(
       page.getByRole("link", { name: /Aurora/ }).first(),
     ).toBeVisible();

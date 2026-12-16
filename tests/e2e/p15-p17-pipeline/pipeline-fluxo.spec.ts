@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { entrarComo, semViolacaoGrave } from "../apoio/entrar";
+import { buscarEmVendas } from "../apoio/buscar";
 
 /**
  * P15 · Pipeline 1 (entrada e qualificação): leva um lead de "novo" a
@@ -18,7 +19,7 @@ test.describe.serial("Pipeline 1: mudança de estágio", () => {
   }) => {
     await entrarComo(page, "Comercial");
     // Família Teste Aurora nasce em "novo".
-    await page.goto("/pipeline?pipeline=1&busca=Aurora");
+    await buscarEmVendas(page, "/pipeline?pipeline=1", "Aurora");
     await expect(
       page.getByRole("heading", { level: 1, name: "Vendas" }),
     ).toBeVisible();
@@ -48,7 +49,7 @@ test.describe.serial("Pipeline 1: mudança de estágio", () => {
     page,
   }) => {
     await entrarComo(page, "Comercial");
-    await page.goto("/pipeline?pipeline=1&busca=Aurora");
+    await buscarEmVendas(page, "/pipeline?pipeline=1", "Aurora");
     await expect(
       page.getByText("Família Teste Aurora").filter({ visible: true }),
     ).toBeVisible();
@@ -82,7 +83,7 @@ test("perda exige motivo: sem escolher, mostra o aviso e não sai do estágio", 
   await entrarComo(page, "Comercial");
   // Família Teste Cedro nasce "qualificado", que tem desvio para perdido.
   // Independente do describe acima: não toca na Aurora.
-  await page.goto("/pipeline?pipeline=1&busca=Cedro");
+  await buscarEmVendas(page, "/pipeline?pipeline=1", "Cedro");
   await page
     .getByRole("button", { name: /^Mover .* para outro estágio$/ })
     .click();

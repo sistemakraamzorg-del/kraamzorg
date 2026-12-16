@@ -52,3 +52,36 @@ describe("manifesto do app instalável (P38)", () => {
     expect(sw).toMatch(/Response\.redirect/);
   });
 });
+
+/**
+ * Manifesto do painel da equipe: o mesmo app (nome, cores, ícones), mas
+ * abre no Início do painel e tem identidade própria, para não ser tratado
+ * pelo navegador como o app da enfermeira.
+ */
+describe("manifesto do painel da equipe", () => {
+  const equipe = JSON.parse(
+    readFileSync(join(RAIZ, "public", "manifest-equipe.webmanifest"), "utf8"),
+  ) as typeof manifesto & { id: string; name: string };
+
+  it("abre no Início do painel, com identidade própria", () => {
+    expect(equipe.start_url).toBe("/inicio");
+    expect(equipe.id).toBe("/inicio");
+  });
+
+  it("no resto é igual ao da enfermeira", () => {
+    const { id: _a, start_url: _b, ...restoEquipe } = equipe;
+    const {
+      id: _c,
+      start_url: _d,
+      ...restoEnfermeira
+    } = manifesto as typeof equipe;
+    expect(restoEquipe).toEqual(restoEnfermeira);
+  });
+
+  it("o layout do painel aponta para ele, e o da enfermeira não mudou", () => {
+    const ler = (grupo: string) =>
+      readFileSync(join(RAIZ, "src", "app", grupo, "layout.tsx"), "utf8");
+    expect(ler("(app)")).toContain('manifest: "/manifest-equipe.webmanifest"');
+    expect(ler("(enfermeira)")).toContain('manifest: "/manifest.webmanifest"');
+  });
+});

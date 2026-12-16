@@ -125,6 +125,15 @@ export const ROTAS = {
     dono: "P27",
     casca: "app",
   },
+  // Consultas da Isadora à equipe sem transferir a conversa (PRD 11.14):
+  // quem responde é comercial, coordenação ou diretoria (api.consultas_equipe).
+  perguntasIsadora: {
+    caminho: "/perguntas-isadora",
+    rotulo: "Perguntas da Isadora",
+    icone: "agente",
+    dono: "P25b e R14",
+    casca: "app",
+  },
   tarefas: {
     caminho: "/tarefas",
     rotulo: "Tarefas",
@@ -427,7 +436,10 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
           "portalFamilia",
         ],
       },
-      { titulo: "Sistema", itens: ["agente", "manuais", "solicitacoes"] },
+      {
+        titulo: "Sistema",
+        itens: ["agente", "perguntasIsadora", "manuais", "solicitacoes"],
+      },
     ],
     ocultas: TRANSFERENCIAS_DENTRO_DAS_CONVERSAS,
     inicio: "inicio",
@@ -458,7 +470,13 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
       },
       {
         titulo: "Experiência",
-        itens: ["familias", "conversas", "posVenda", "portalFamilia"],
+        itens: [
+          "familias",
+          "conversas",
+          "perguntasIsadora",
+          "posVenda",
+          "portalFamilia",
+        ],
       },
       {
         titulo: "Sistema",
@@ -540,6 +558,7 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
         titulo: "Sistema",
         itens: [
           "agente",
+          "perguntasIsadora",
           "configuracoes",
           "sessoes",
           "auditoria",

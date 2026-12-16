@@ -5,6 +5,7 @@ import {
   semViolacaoGrave,
 } from "../apoio/entrar";
 import { abas } from "./apoio";
+import { buscarEmClientes } from "../apoio/buscar";
 
 /**
  * P16 item 1: resumo com as quatro datas (estimativa e fato), linha do
@@ -15,7 +16,7 @@ test("comercial abre a ficha pela lista de famílias e vê o resumo, a linha do 
   page,
 }) => {
   await entrarComo(page, "Comercial");
-  await page.goto("/familias?busca=D%C3%A1lia");
+  await buscarEmClientes(page, "Dália");
   await page.getByRole("link", { name: /Fernanda Teste Dália/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
 
@@ -51,7 +52,7 @@ test("aba Comercial mostra os dados do contrato mascarados, e Mostrar exige o c�
   page,
 }) => {
   await entrarComo(page, "Comercial");
-  await page.goto("/familias?busca=D%C3%A1lia");
+  await buscarEmClientes(page, "Dália");
   await page.getByRole("link", { name: /Fernanda Teste Dália/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
 
@@ -74,7 +75,7 @@ test("aba Conversas está em leitura, sem campo de enviar mensagem", async ({
   page,
 }) => {
   await entrarComo(page, "Comercial");
-  await page.goto("/familias?busca=D%C3%A1lia");
+  await buscarEmClientes(page, "Dália");
   await page.getByRole("link", { name: /Fernanda Teste Dália/ }).click();
   await page.waitForURL(/\/familias\/[0-9a-f-]+$/);
 

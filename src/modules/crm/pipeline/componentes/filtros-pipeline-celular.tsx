@@ -12,6 +12,7 @@ import {
   DialogoRodape,
 } from "@/components/ui/dialogo";
 import type { NumeroPipeline, Regiao } from "@/lib/dados/tipos";
+import { filtrarPipeline } from "../acoes-busca";
 import {
   CamposFiltroPipeline,
   contarFiltrosLigados,
@@ -21,9 +22,10 @@ import {
 /**
  * Filtros do pipeline no celular (abaixo de 600 px; DESIGN.md, 11.5): a
  * busca continua visível e o resto fica atrás de "Filtros", com a contagem
- * dos ligados, numa folha inferior. Dois formulários GET: o da busca leva
- * os filtros ligados em campos ocultos, e o da folha leva a busca, para um
- * não apagar o outro.
+ * dos ligados, numa folha inferior. Dois formulários, para um não apagar o
+ * outro: o da busca envia por POST (`filtrarPipeline`, LGPD-03) com os
+ * filtros ligados em campos ocultos; o da folha é GET, sem texto livre, e
+ * leva só a chave da busca (`b`), nunca o termo.
  */
 export function FiltrosPipelineCelular({
   pipeline,
@@ -72,7 +74,7 @@ export function FiltrosPipelineCelular({
 
   return (
     <div className="tablet:hidden flex items-end gap-2">
-      <form method="get" action="/pipeline" className="min-w-0 flex-1">
+      <form action={filtrarPipeline} className="min-w-0 flex-1">
         {ocultosDosFiltros}
         <CampoTexto
           rotulo="Buscar"
@@ -125,8 +127,8 @@ export function FiltrosPipelineCelular({
             {valores.visao ? (
               <input type="hidden" name="visao" value={valores.visao} />
             ) : null}
-            {valores.busca ? (
-              <input type="hidden" name="busca" value={valores.busca} />
+            {valores.busca && valores.chaveBusca ? (
+              <input type="hidden" name="b" value={valores.chaveBusca} />
             ) : null}
             <CamposFiltroPipeline
               pipeline={pipeline}

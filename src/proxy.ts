@@ -49,7 +49,9 @@ export const config = {
     // dinâmica /familias/[id] sem passar pelo proxy. Arquivo novo em
     // public/ que precise abrir sem sessão entra aqui pelo caminho exato.
     // O app instalável da enfermeira (P38) abre sem sessão o manifesto, o
-    // service worker e os ícones, que não têm dado nenhum.
-    "/((?!_next/|__nextjs|favicon\\.ico$|sw\\.js$|manifest\\.webmanifest$|icones/|brand/|api/).*)",
+    // service worker e os ícones, que não têm dado nenhum. O manifesto do
+    // painel da equipe (manifest-equipe) abre igual: o navegador o busca
+    // sem cookie.
+    "/((?!_next/|__nextjs|favicon\\.ico$|sw\\.js$|manifest(?:-equipe)?\\.webmanifest$|icones/|brand/|api/).*)",
   ],
 };

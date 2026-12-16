@@ -3,9 +3,13 @@ import type { ReactNode } from "react";
 import { CascaApp } from "@/components/shell/casca-app";
 import { exigirSessao } from "@/lib/auth/sessao";
 
-/** Mesmo app instalável do portal da enfermeira: a equipe do painel também instala. */
+/**
+ * A equipe do painel também instala o app. Manifesto próprio (mesmos nome,
+ * cores e ícones do portal da enfermeira) para abrir no Início do painel,
+ * e não no Hoje da enfermeira.
+ */
 export const metadata: Metadata = {
-  manifest: "/manifest.webmanifest",
+  manifest: "/manifest-equipe.webmanifest",
   icons: { apple: "/icones/apple-touch-icon.png" },
 };
 
