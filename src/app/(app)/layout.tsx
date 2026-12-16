@@ -1,6 +1,13 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { CascaApp } from "@/components/shell/casca-app";
 import { exigirSessao } from "@/lib/auth/sessao";
+
+/** Mesmo app instalável do portal da enfermeira: a equipe do painel também instala. */
+export const metadata: Metadata = {
+  manifest: "/manifest.webmanifest",
+  icons: { apple: "/icones/apple-touch-icon.png" },
+};
 
 /**
  * Painel de diretoria, comercial, coordenação, financeiro e marketing. O

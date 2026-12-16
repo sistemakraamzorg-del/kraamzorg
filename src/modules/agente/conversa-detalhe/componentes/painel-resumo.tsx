@@ -29,6 +29,7 @@ import {
 } from "../../formatacao";
 import { ROTULO_MOTIVO_HANDOFF, ROTULO_NAO_LEAD } from "../../tipos";
 import type { ClassificacaoNaoLead, ConversaComPausa } from "../../tipos";
+import { textoMotivoPausa } from "../../motivo-pausa";
 import { VoltarParaLeads } from "@/modules/crm/pipeline/componentes/equipe";
 import { ROTULO_CATEGORIA_EQUIPE } from "@/modules/crm/pipeline/equipe";
 import type { MotivoHandoff } from "@/lib/dados/tipos";
@@ -289,7 +290,9 @@ export function LinhaPausa({
         <strong className="text-texto font-semibold">
           Isadora pausada nesta conversa.
         </strong>{" "}
-        {pausaMotivo ?? "Pausada pela transferência aberta."}
+        {pausaMotivo
+          ? textoMotivoPausa(pausaMotivo)
+          : "Pausada pela transferência aberta."}
         {volta ? ` A Isadora ${volta}.` : null}
       </span>
     </p>
@@ -522,10 +525,11 @@ function BlocoPausa({
         </form>
       }
     >
-      {pausaMotivo ??
-        (comTransferencia
+      {pausaMotivo
+        ? textoMotivoPausa(pausaMotivo)
+        : comTransferencia
           ? "Pausada pela transferência aberta."
-          : "Pausada por alguém da equipe.")}
+          : "Pausada por alguém da equipe."}
       {volta ? ` A Isadora ${volta}.` : null}
       {comTransferencia
         ? " Devolver à Isadora religa as respostas; a transferência continua aberta para a equipe."

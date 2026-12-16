@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Bell, LogOut } from "lucide-react";
+import { Bell, LogOut, Smartphone } from "lucide-react";
 import { AbasInferiores } from "@/components/ui/abas-inferiores";
 import { BarraLateral } from "@/components/ui/barra-lateral";
 import { ativo, type GrupoLateral, type ItemNavegacao } from "@/lib/navegacao";
@@ -95,6 +95,18 @@ export function NavegacaoLateral({
             </div>
           </div>
           <BotaoFazerTour variante="lateral" className="self-start" />
+          {/* Atalho para a tela de instalação (/instalar, pública), também no painel. */}
+          <Link
+            href="/instalar"
+            className="text-texto-inverso hover:bg-lateral-hover -ml-2 inline-flex min-h-toque items-center gap-2 self-start rounded-[7px] px-2 text-[12.5px] font-medium no-underline"
+          >
+            <Smartphone
+              aria-hidden="true"
+              className="text-dourado-2 size-[15px]"
+              strokeWidth={1.75}
+            />
+            Instalar no celular
+          </Link>
           {/* [v4.8] Preferências de notificação por área (PRD 6.7). */}
           {comNotificacoes ? (
             <Link
