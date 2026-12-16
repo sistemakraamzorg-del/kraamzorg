@@ -11,6 +11,7 @@ import {
   LifeBuoy,
   Smartphone,
   UserRound,
+  Wallet,
 } from "lucide-react";
 import { CabecalhoTela } from "@/components/shell/cabecalho-tela";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
@@ -335,6 +336,13 @@ export default async function PaginaPerfil() {
               tom="areia"
               titulo="Ver as minhas avaliações"
               apoio="A média e o que as famílias escreveram na pesquisa, sem o nome delas."
+            />
+            <ItemBloco
+              href="/perfil/pagamentos"
+              icone={<Wallet />}
+              tom="areia"
+              titulo="Ver os meus pagamentos"
+              apoio="O que você tem a receber e o que já recebeu, sem o nome da família."
             />
             <ItemBloco
               href="/treinamentos"
