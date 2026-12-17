@@ -11,7 +11,7 @@ import { minutosDoTour, montarTour, rotasDoTour } from "./montar";
 import { TELAS_EM_DETALHE, tituloDoTour } from "./passos";
 
 const ROTAS_DO_PAINEL = (Object.keys(ROTAS) as IdRota[]).filter(
-  (id) => ROTAS[id].casca === "app",
+  (id) => ROTAS[id].casca === "app" && id !== "portalFamilia",
 );
 const ROTAS_DO_PORTAL = [...rotasPermitidas(["enfermeira"])];
 
@@ -154,10 +154,9 @@ describe("portal da enfermeira", () => {
     expect(passos.at(-1)!.ondeFica).toMatch(/Perfil/);
   });
 
-  it("ofertas, treinamentos e manuais moram no Perfil", () => {
-    for (const id of ["ofertas", "treinamentos", "manuais"] as const) {
-      expect(passos.find((p) => p.rota === id)?.alvoDoMenu).toBe("/perfil");
-    }
+  it("somente ofertas fica no Perfil entre estes atalhos", () => {
+    expect(passos.find((p) => p.rota === "ofertas")?.alvoDoMenu).toBe("/perfil");
+    expect(passos.some((p) => p.rota === "manuais" || p.rota === "treinamentos")).toBe(false);
   });
 });
 

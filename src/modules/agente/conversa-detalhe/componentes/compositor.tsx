@@ -116,6 +116,7 @@ export function Compositor({
 
   /** Escreve o emoji onde o cursor está e devolve o cursor para depois dele. */
   function inserirEmoji(emoji: string) {
+    definirEmojiAberto(false);
     const el = campo.current;
     const inicio = el?.selectionStart ?? texto.length;
     const fim = el?.selectionEnd ?? texto.length;
@@ -248,7 +249,7 @@ export function Compositor({
         evento.preventDefault();
         void enviarAnexo();
       }}
-      className="bg-superficie flex shrink-0 flex-col gap-2 px-3 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:px-4 lg:pb-4"
+      className="bg-superficie flex max-h-[70%] shrink-0 flex-col gap-2 overflow-y-auto px-3 pt-3 [&>*]:shrink-0 pb-[calc(0.75rem+env(safe-area-inset-bottom))] lg:px-4 lg:pb-4"
     >
       {/* Só o id: o telefone e a família são lidos no servidor. */}
       <input type="hidden" name="conversaId" value={conversaId} />
@@ -411,7 +412,7 @@ export function Compositor({
       {emojiAberto ? (
         <SeletorEmoji id={idEmojis} aoEscolher={inserirEmoji} />
       ) : null}
-      <div className="flex items-end gap-2">
+      <div className="flex items-end gap-2 max-[390px]:flex-col">
         <textarea
           id={idCampo}
           ref={campo}
@@ -424,7 +425,7 @@ export function Compositor({
               ? "Escreva você, pelo nome"
               : `Escreva para ${primeiroNome(nomeContato)}`
           }
-          className="rounded-3 border-borda-campo bg-superficie text-corpo text-texto placeholder:text-texto-3 min-h-toque hover:border-marinho-72 field-sizing-content max-h-40 w-full flex-1 resize-none border-[1.5px] px-4 py-2.5"
+          className="rounded-3 border-borda-campo bg-superficie text-corpo text-texto placeholder:text-texto-3 min-h-toque hover:border-marinho-72 field-sizing-content max-h-40 w-full flex-1 max-[390px]:flex-none resize-none border-[1.5px] px-4 py-2.5"
         />
         <div className="flex shrink-0 items-center gap-2">
           {linkWhatsApp ? (

@@ -433,12 +433,11 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
           "copiloto",
           "parceiros",
           "medicos",
-          "portalFamilia",
         ],
       },
       {
         titulo: "Sistema",
-        itens: ["agente", "perguntasIsadora", "manuais", "solicitacoes"],
+        itens: ["agente", "perguntasIsadora", "solicitacoes"],
       },
     ],
     ocultas: TRANSFERENCIAS_DENTRO_DAS_CONVERSAS,
@@ -475,12 +474,11 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
           "conversas",
           "perguntasIsadora",
           "posVenda",
-          "portalFamilia",
         ],
       },
       {
         titulo: "Sistema",
-        itens: ["configuracoes", "manuais", "solicitacoes"],
+        itens: ["configuracoes", "solicitacoes"],
       },
     ],
     ocultas: TRANSFERENCIAS_DENTRO_DAS_CONVERSAS,
@@ -501,7 +499,7 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
           "marketing",
         ],
       },
-      { titulo: "Sistema", itens: ["manuais", "solicitacoes"] },
+      { titulo: "Sistema", itens: ["solicitacoes"] },
     ],
     inicio: "inicio",
   },
@@ -509,7 +507,7 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
     abas: ["inicio", "mais"],
     grupos: [
       { titulo: "Gestão", itens: ["inicio", "marketing"] },
-      { titulo: "Sistema", itens: ["manuais", "solicitacoes"] },
+      { titulo: "Sistema", itens: ["solicitacoes"] },
     ],
     inicio: "inicio",
   },
@@ -528,7 +526,6 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
           "copiloto",
           "parceiros",
           "medicos",
-          "portalFamilia",
         ],
       },
       {
@@ -588,8 +585,6 @@ export const NAVEGACAO: Record<Papel, NavegacaoPapel> = {
       "ofertas",
       "minhasEvolucoes",
       "minhasAvaliacoes",
-      "treinamentos",
-      "manuais",
       "solicitacoes",
     ],
     inicio: "hoje",
@@ -735,6 +730,7 @@ export function podeAbrir(
   papeis: readonly Papel[],
   caminho: string,
 ): boolean | null {
+  if (caminho === "/perfil/pagamentos" || caminho.startsWith("/perfil/pagamentos/")) return false;
   const id = rotaDoCaminho(caminho);
   if (!id) return null;
   return rotasPermitidas(papeis).has(id);

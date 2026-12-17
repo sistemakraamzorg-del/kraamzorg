@@ -1,3 +1,4 @@
+import { telefoneInstitucional } from "@/lib/institucional";
 import { CabecalhoTela } from "@/components/shell/cabecalho-tela";
 import { Kpi } from "@/components/mockup";
 import { AbasPilula } from "@/components/ui/abas-pilula";
@@ -41,7 +42,7 @@ export async function PaginaDeAlertas({
     // O telefone só liga o botão de ligar: a falha dele não esconde a lista.
     [alertas, telefone] = await Promise.all([
       assistencial.listarAlertas(situacao),
-      assistencial.telefoneCoordenacao().catch(() => ""),
+      telefoneInstitucional(),
     ]);
   } catch (erro) {
     console.error(

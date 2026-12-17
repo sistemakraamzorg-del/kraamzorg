@@ -27,7 +27,8 @@ const semAssinatura = () => () => undefined;
  * A plataforma vem do navegador depois de montar, para o HTML do servidor e o
  * da primeira pintura serem iguais.
  */
-export function TelaInstalar() {
+export function TelaInstalar({ equipe = false }: { equipe?: boolean }) {
+  const caminho = equipe ? "/instalar?app=equipe" : "/instalar";
   const plataforma = useSyncExternalStore(
     semAssinatura,
     plataformaDoNavegador,
@@ -71,12 +72,14 @@ export function TelaInstalar() {
 
   const copiar = useCallback(async () => {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/instalar`);
+      await navigator.clipboard.writeText(
+        `${window.location.origin}${caminho}`,
+      );
       definirCopiado("sim");
     } catch {
       definirCopiado("nao");
     }
-  }, []);
+  }, [caminho]);
 
   if (!plataforma) {
     return (
@@ -87,6 +90,8 @@ export function TelaInstalar() {
   }
 
   const conteudo = CONTEUDO[plataforma];
+  const instalado = plataforma === "instalado";
+  const destino = equipe ? "/inicio" : "/hoje";
 
   return (
     <div className="flex flex-col gap-6">
@@ -95,7 +100,9 @@ export function TelaInstalar() {
           {TEXTOS_INSTALAR.titulo}
         </h1>
         <p className="text-3 text-texto max-w-[52ch]">
-          {TEXTOS_INSTALAR.abertura}
+          {equipe
+            ? "Instale o atalho para abrir o painel da equipe pela tela inicial."
+            : TEXTOS_INSTALAR.abertura}
         </p>
       </header>
 
@@ -115,7 +122,11 @@ export function TelaInstalar() {
             {conteudo.titulo}
           </h2>
         </div>
-        <p className="text-corpo text-texto-2 max-w-[52ch]">{conteudo.texto}</p>
+        <p className="text-corpo text-texto-2 max-w-[52ch]">
+          {equipe && instalado
+            ? "Abra o painel pelo ícone da tela inicial."
+            : conteudo.texto}
+        </p>
 
         {instaladoAgora ? (
           <p
@@ -167,7 +178,7 @@ export function TelaInstalar() {
               <p className="text-apoio text-texto font-mono break-all">
                 {typeof window === "undefined"
                   ? ""
-                  : `${window.location.origin}/instalar`}
+                  : `${window.location.origin}${caminho}`}
               </p>
             ) : null}
           </div>
@@ -213,9 +224,11 @@ export function TelaInstalar() {
           asChild
           variante={plataforma === "instalado" ? "primario" : "secundario"}
         >
-          <Link href={plataforma === "instalado" ? "/hoje" : "/entrar"}>
+          <Link href={instalado ? destino : "/entrar"}>
             {plataforma === "instalado"
-              ? TEXTOS_INSTALAR.abrirHoje
+              ? equipe
+                ? "Abrir o painel"
+                : TEXTOS_INSTALAR.abrirHoje
               : TEXTOS_INSTALAR.irParaEntrar}
           </Link>
         </Botao>

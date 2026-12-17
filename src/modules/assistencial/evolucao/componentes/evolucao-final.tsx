@@ -1,5 +1,6 @@
 "use client";
 
+import {podeAprovar} from "../conferencias";
 import * as React from "react";
 import { useActionState } from "react";
 import { Copy, FileText, Send, Share2 } from "lucide-react";
@@ -29,6 +30,7 @@ import {
  */
 
 interface Props {
+ restrito?:boolean;
   acompanhamentoId: string;
   documento: string;
   rotulo: string;
@@ -202,7 +204,18 @@ function Compartilhar({ relatorioId }: { relatorioId: string }) {
   );
 }
 
+function SomenteDesignada({id,children}:{id:string;children:React.ReactNode}){
+  const [permitida,definir]=React.useState<boolean|null>(null);
+  React.useEffect(()=>{
+    let atual=true;
+    podeAprovar(id).then(ok=>{if(atual)definir(ok)}).catch(()=>{if(atual)definir(false)});
+    return ()=>{atual=false};
+  },[id]);
+  return permitida ? children : <p role="status">{permitida===null?"Conferindo permissão…":"Aprovação restrita à responsável designada com segundo fator."}</p>;
+}
+
 export function EvolucaoFinal({
+ restrito=false,
   acompanhamentoId,
   documento,
   rotulo,
@@ -293,7 +306,7 @@ export function EvolucaoFinal({
 
         {detalhe?.podeAprovar ? (
           <div className="flex flex-col gap-3">
-            <Botao
+<Permissao restrito={restrito} key={detalhe.id+":"+detalhe.versao} id={detalhe.id}>            <Botao
               largaTotal
               disabled={aprovando}
               onClick={() =>
@@ -304,7 +317,7 @@ export function EvolucaoFinal({
             >
               Aprovar
             </Botao>
-            <form action={devolver} className="flex flex-col gap-2">
+</Permissao>            <form action={devolver} className="flex flex-col gap-2">
               <input type="hidden" name="relatorioId" value={detalhe.id} />
               <label htmlFor="motivo-devolver" className="text-corpo text-texto font-semibold">
                 Recado para a enfermeira, se for devolver
@@ -322,7 +335,7 @@ export function EvolucaoFinal({
           </div>
         ) : null}
 
-        {status === "em_revisao" && !ehCoordenacao ? (
+        {status === "em_revisao" && !restrito && !ehCoordenacao ? (
           <p className="text-corpo text-texto-2">
             Entregue para a aprovação da coordenação. Quando ela aprovar, o
             documento aparece como aprovado na sua lista e o botão Compartilhar
@@ -337,7 +350,7 @@ export function EvolucaoFinal({
           </p>
         ) : null}
 
-        {detalhe && pronto ? <Compartilhar relatorioId={detalhe.id} /> : null}
+        {detalhe && pronto && !restrito ? <Compartilhar relatorioId={detalhe.id} /> : null}
 
         {detalhe && pronto ? (
           <a
@@ -355,4 +368,7 @@ export function EvolucaoFinal({
       <PainelDoPeriodo painel={painel} />
     </div>
   );
+}
+function Permissao({restrito,id,children}:{restrito:boolean;id:string;children:React.ReactNode}){
+ return restrito?<SomenteDesignada id={id}>{children}</SomenteDesignada>:children;
 }

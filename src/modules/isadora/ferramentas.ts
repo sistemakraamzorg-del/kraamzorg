@@ -46,6 +46,7 @@ export interface RegistroDeFerramentas {
 }
 
 export interface ContextoDasFerramentas {
+  bloquearContratacao?: boolean;
   /** Chave de tudo: nunca do modelo. */
   conversaId: string;
   banco: BancoAgente;
@@ -179,7 +180,15 @@ export function criarFerramentas(ctx: ContextoDasFerramentas): {
         dados: z.record(z.string(), z.unknown()).describe("objeto só com os campos novos que a família contou"),
       }),
       run: (entrada) =>
-        executar("atualizar_ficha", entrada, () => chamarBanco("atualizar_lead", [ctx.conversaId, entrada.dados])),
+        executar("atualizar_ficha", entrada, async () => {
+          if (ctx.bloquearContratacao && Object.hasOwn(entrada.dados, "quer_contratar")) {
+            const dados = { ...entrada.dados };
+            delete dados.quer_contratar;
+            if (Object.keys(dados).length) await chamarBanco("atualizar_lead", [ctx.conversaId, dados]);
+            return { ok: false, erro: "contratacao_indisponivel_confirmar_semanas" };
+          }
+          return chamarBanco("atualizar_lead", [ctx.conversaId, entrada.dados]);
+        }),
     }),
     betaZodTool({
       name: "registrar_retorno",

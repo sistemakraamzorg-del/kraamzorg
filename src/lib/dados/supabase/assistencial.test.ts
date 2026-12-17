@@ -117,7 +117,7 @@ describe("mapeamento do checklist", () => {
     expect(c.parametros).toMatchObject({
       seletorSinaisAtivo: false,
       transcricaoAudioAtiva: false,
-      coordenacaoTelefone: "+5511900000098",
+      coordenacaoTelefone: "",
       audioUrlAssinadaSegundos: 60,
     });
     expect(c.parametros.audio.tipos).toEqual(["audio/webm"]);

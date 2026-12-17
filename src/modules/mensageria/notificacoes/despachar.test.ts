@@ -143,3 +143,14 @@ describe("despacharNotificacao", () => {
     expect(await despacharNotificacao({ titulo: "x", canais: [] })).toEqual([]);
   });
 });
+
+it("recibo interno opcional conserva o identificador, sem afirmar entrega",async()=>{
+ vi.stubGlobal("fetch",vi.fn(async()=>new Response(JSON.stringify({messageid:"externo-1"}),{status:200})));
+ try {
+ for(const ativo of ["","1"]){
+ vi.stubEnv("KZ_RECIBO_130",ativo);
+ const [r]=await despacharNotificacao({titulo:"Teste",canais:["whatsapp_interno"],whatsappInterno:[{telefoneOuJid:"12036@g.us"}]});
+ expect(r).toEqual({canal:"whatsapp_interno",destino:"12036@g.us",ok:true,...(ativo?{idExterno:"externo-1"}:{})});
+ }
+ } finally {vi.unstubAllEnvs();vi.unstubAllGlobals()}
+});

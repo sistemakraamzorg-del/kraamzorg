@@ -1,3 +1,4 @@
+import {bloquearLegado} from "./modo130";
 import "server-only";
 import { caminhoEvolucao } from "@/lib/armazenamento/caminhos";
 import type { ArmazenamentoPrivado } from "@/lib/armazenamento/tipos";
@@ -131,6 +132,7 @@ export async function enviarEvolucao(
   relatorioId: string,
   deps: DependenciasEnvioEvolucao,
 ): Promise<ResultadoEnvioEvolucao> {
+  bloquearLegado();
   const dados: DadosEnvioEvolucao =
     await deps.evolucoes.dadosEnvio(relatorioId);
 
@@ -192,6 +194,7 @@ export async function enviarEvolucao(
     });
     if (!corpo) return falhar(deps, relatorioId, "sem_texto_email");
     try {
+      bloquearLegado();
       await deps.email.enviar({
         para: [destinatario.email],
         assunto,

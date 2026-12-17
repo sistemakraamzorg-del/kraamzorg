@@ -75,7 +75,6 @@ describe("barra lateral agrupada (PRD 20.4)", () => {
       "Parceiros médicos",
       // Auditoria 2 (0064): a base única de médicos, ao lado dos parceiros.
       "Médicos",
-      "Portal da família",
     ]);
   });
 
@@ -189,10 +188,8 @@ describe("Mais, início e acesso", () => {
       "copiloto",
       "parceiros",
       "medicos",
-      "portalFamilia",
       "agente",
       "perguntasIsadora",
-      "manuais",
       "solicitacoes",
     ]);
   });

@@ -2,16 +2,13 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import {
   Bell,
-  BookOpen,
   CalendarDays,
   CalendarOff,
   FileCheck,
-  GraduationCap,
   House,
   LifeBuoy,
   Smartphone,
   UserRound,
-  Wallet,
 } from "lucide-react";
 import { CabecalhoTela } from "@/components/shell/cabecalho-tela";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
@@ -336,27 +333,6 @@ export default async function PaginaPerfil() {
               tom="areia"
               titulo="Ver as minhas avaliações"
               apoio="A média e o que as famílias escreveram na pesquisa, sem o nome delas."
-            />
-            <ItemBloco
-              href="/perfil/pagamentos"
-              icone={<Wallet />}
-              tom="areia"
-              titulo="Ver os meus pagamentos"
-              apoio="O que você tem a receber e o que já recebeu, sem o nome da família."
-            />
-            <ItemBloco
-              href="/treinamentos"
-              icone={<GraduationCap />}
-              tom="areia"
-              titulo="Ver os treinamentos"
-              apoio="A trilha de leitura que a coordenação montou para a sua função."
-            />
-            <ItemBloco
-              href="/manuais"
-              icone={<BookOpen />}
-              tom="areia"
-              titulo="Ver os manuais"
-              apoio="Os manuais e protocolos da sua função."
             />
             <ItemBloco
               href="/mais/solicitacoes"

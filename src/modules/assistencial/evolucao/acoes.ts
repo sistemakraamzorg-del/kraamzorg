@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import {restrito} from "./modo130";
 import { z } from "zod";
 import { obterArmazenamento } from "@/lib/armazenamento";
 import { exigirSessao } from "@/lib/auth/sessao";
@@ -228,6 +229,7 @@ export async function acaoAprovarEEnviar(
   versao: number,
 ): Promise<EstadoAcaoEvolucao> {
   await exigirSessao();
+ if(restrito())return {erro:"Envio sem autorização de destino desativado."};
   const id = esquemaId.safeParse(relatorioId);
   if (!id.success) return { erro: FRASE_TELA_VELHA };
   try {
@@ -258,6 +260,7 @@ export async function acaoReenviarEvolucao(
   relatorioId: string,
 ): Promise<EstadoAcaoEvolucao> {
   await exigirSessao();
+ if(restrito())return {erro:"Envio sem autorização de destino desativado."};
   const id = esquemaId.safeParse(relatorioId);
   if (!id.success) return { erro: FRASE_TELA_VELHA };
   let resultado;

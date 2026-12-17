@@ -1293,7 +1293,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
     fazer: [
       "Confira a semana antes de sair de casa",
       "Veja os documentos perto de vencer",
-      "Abra ofertas, treinamentos e manuais pelos atalhos",
+      "Abra ofertas pelos atalhos",
     ],
     ondeFica:
       "A sua situação fica no alto; a semana e os documentos, no meio; os atalhos, o botão do tour e o de sair, no fim.",
@@ -1315,7 +1315,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
         nome: "atalhos",
         titulo: "Para o seu dia a dia",
         texto:
-          "Atalhos para os avisos, ofertas, treinamentos, manuais, como instalar o aplicativo e este tour.",
+          "Atalhos para os avisos, ofertas, como instalar o aplicativo e este tour.",
       },
     ],
   },
@@ -1513,7 +1513,7 @@ export const TELAS_EM_DETALHE: Record<Papel, readonly CaminhoRota[]> = {
   ],
   coordenacao: ["/inicio", "/radar", "/agenda", "/equipe", "/prenatal"],
   financeiro: ["/inicio", "/familias", "/financeiro", "/cobrancas", "/notas"],
-  marketing: ["/inicio", "/marketing", "/manuais"],
+  marketing: ["/inicio", "/marketing"],
   diretoria: [
     "/inicio",
     "/pipeline",

@@ -1,3 +1,4 @@
+import { telefoneInstitucional } from "@/lib/institucional";
 import "server-only";
 import type { Json } from "@/lib/db/types";
 import { lerDefinicao } from "@/lib/instrumentos/schema";
@@ -87,7 +88,7 @@ function parametrosDoBanco(valor: Json | undefined): ParametrosChecklist {
   return {
     transcricaoAudioAtiva: booleano(p.transcricao_audio_ativa, false),
     seletorSinaisAtivo: booleano(p.seletor_sinais_doc3_ativo, false),
-    coordenacaoTelefone: texto(p.coordenacao_clinica_telefone) ?? "",
+    coordenacaoTelefone: telefoneInstitucional(),
     audioUrlAssinadaSegundos: numero(p.audio_url_assinada_segundos) ?? 60,
     audio: {
       duracaoMaxSeg: numero(audio.duracao_max_seg) ?? 0,

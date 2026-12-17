@@ -208,7 +208,7 @@ describe("Calendar", () => {
     });
   });
 
-  it("[R8] criar evento liga a transcrição automática na sala do Meet (acha o id pelo código e faz o patch)", async () => {
+  it("[R8] sem consentimento, conserva o link sem consultar ou alterar a sala", async () => {
     const { cliente, chamadas } = clienteComCalendario((url) => {
       if (url.toString().startsWith("https://meet.googleapis.com/v2/spaces/abc-defg-hij")) return json({ name: "spaces/Xy12_ab" });
       if (url.toString().startsWith("https://meet.googleapis.com/v2/spaces/Xy12_ab")) return json({ name: "spaces/Xy12_ab" });
@@ -216,19 +216,17 @@ describe("Calendar", () => {
     });
     const evento = await cliente.criarEvento("c", { evento_id: "kraam1", titulo: "t", descricao: "d", inicio_local: "x", fim_local: "y", convidados: [] });
     expect(evento.hangoutLink).toBe("https://meet.google.com/abc-defg-hij");
-    const patch = chamadas.find((c) => c.url.includes("/spaces/Xy12_ab"))!;
-    expect(patch).toBeDefined();
-    expect(new URL(patch.url).searchParams.get("updateMask")).toBe("config.artifactConfig.transcriptionConfig.autoTranscriptionGeneration");
-    expect(JSON.parse(patch.corpo)).toEqual({ config: { artifactConfig: { transcriptionConfig: { autoTranscriptionGeneration: "ON" } } } });
+    expect(chamadas.filter(c => c.url.includes("meet.googleapis.com"))).toHaveLength(0);
   });
 
-  it("[R8] transcrição recusada pelo Meet não derruba o evento criado", async () => {
-    const { cliente } = clienteComCalendario((url) =>
+  it("[R8] link sem conferenceId também não autoriza transcrição", async () => {
+    const { cliente, chamadas } = clienteComCalendario((url) =>
       url.toString().includes("meet.googleapis.com")
         ? json({ error: { code: 403, status: "PERMISSION_DENIED" } }, 403)
         : json({ id: "kraam1", hangoutLink: "https://meet.google.com/abc-defg-hij" }),
     );
     const evento = await cliente.criarEvento("c", { evento_id: "kraam1", titulo: "t", descricao: "d", inicio_local: "x", fim_local: "y", convidados: [] });
+    expect(chamadas.filter(c => c.url.includes("meet.googleapis.com"))).toHaveLength(0);
     expect(evento).toMatchObject({ id: "kraam1" });
   });
 

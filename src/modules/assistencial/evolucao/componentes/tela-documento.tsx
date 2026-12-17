@@ -1,3 +1,6 @@
+import {restrito} from "../modo130";
+import {Conferencia as Autorizacoes} from "./autorizacoes";
+import { Conferencia } from "./conferencia";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
@@ -91,7 +94,7 @@ export function TelaDocumentoEvolucao({
           </FaixaAlerta>
         ) : null}
 
-        <EvolucaoFinal
+        <EvolucaoFinal restrito={restrito()}
           acompanhamentoId={acompanhamentoId}
           documento={slug}
           rotulo={documento.rotulo}
@@ -102,6 +105,7 @@ export function TelaDocumentoEvolucao({
           caminhoPdf={`${base}/${acompanhamentoId}/${slug}/pdf`}
         />
 
+        {ehCoordenacao && detalhe && (restrito()?<Autorizacoes id={detalhe.id} versao={detalhe.versao} aprovado={detalhe.status==="aprovado"}/>:<Conferencia key={detalhe.id} id={detalhe.id} />)}
         <DiaADia base={tela.base} />
         {tela.audios ? (
           <AudiosDoAtendimento

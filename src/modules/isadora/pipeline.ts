@@ -1,3 +1,4 @@
+import { agenda as agenda1712 } from "./ata1712";
 /* eslint-disable @typescript-eslint/no-explicit-any --
    O estado de uma execução é o mesmo objeto que as funções puras do n8n
    (`regras.ts`) passam de um passo ao outro: campos soltos, de forma livre. */
@@ -798,9 +799,21 @@ async function executarReivindicada(
   }
 
   // --- Nó 25: ficha ---
+  const respostaFicha = await chamarNo(dep.banco, "ficha_para_agente", [conversaId]);
+  const fichaAtual = "resultado" in respostaFicha
+    ? (respostaFicha.resultado as { semanas?: unknown; ficha?: string } | null)
+    : null;
+  const ig = typeof fichaAtual?.semanas === "string" ? /^(\d{1,2})s[0-6]d$/.exec(fichaAtual.semanas) : null;
+  const reserva = agenda1712(ig ? Number(ig[1]) : null);
+  const nasceu = /^Semanas hoje: bebê já nasceu$/m.test(fichaAtual?.ficha ?? "");
+  const regraReserva = nasceu ? "PÓS-PARTO. Preserve o fluxo de alta."
+    : !reserva ? "CONFIRMAR semanas ou DPP antes de avançar. Sem venda nem pré-reserva."
+    : reserva.bloquearVenda ? "BLOQUEADA a venda e a pré-reserva até completar 20 semanas."
+    : reserva.ideal ? "IDEAL para pré-reserva, sujeita à disponibilidade."
+    : "PRÉ-RESERVA sujeita à disponibilidade.";
   estado = prepararEntradaAgente(
     estado,
-    await chamarNo(dep.banco, "ficha_para_agente", [conversaId]),
+    respostaFicha,
     {
       linhaMidia: config.textos.linhaMidia,
       nomesMidia: config.textos.nomesMidia,
@@ -843,12 +856,13 @@ async function executarReivindicada(
     desdeDoLote(mensagens),
   );
   const historico = turnosDoHistorico(anteriores, config.textos.prefixoEquipe);
-  const contexto = contextoDaConversa(
+  const contexto = "Reserva na gestação: " + regraReserva + "\n" + contextoDaConversa(
     estado.prompt,
     config.textos.contextoTitulo,
     linhasDeTempo(anteriores, dep.agora()),
   );
   const { ferramentas, registro } = criarFerramentas({
+    bloquearContratacao: !nasceu && !reserva?.preReserva,
     conversaId,
     banco: dep.banco,
     agenda: dep.agenda,

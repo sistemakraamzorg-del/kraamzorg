@@ -1,3 +1,6 @@
+import {FichaPrivada} from "@/modules/privada/Ficha";
+import {lerFicha,salvarFicha} from "@/modules/privada/acoes";
+import "@/modules/privada/paineis.css";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -70,7 +73,7 @@ export default async function PaginaProfissional({
   params: Promise<{ id: string }>;
   searchParams: Promise<Pesquisa>;
 }) {
-  await exigirSessao("/equipe");
+  const sessaoPrivada = await exigirSessao("/equipe");
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
   const pesquisa = await searchParams;
@@ -220,6 +223,9 @@ export default async function PaginaProfissional({
             <SecaoApresentacao profissionalId={p.id} card={apresentacao} />
           </Secao>
         ) : null}
+        {sessaoPrivada.papeis.includes("diretoria") && sessaoPrivada.aal === "aal2" &&
+        ["enfermeira_obstetrica","enfermeira_neonatal"].includes(p.funcao) &&
+        <FichaPrivada id={p.id} funcao={p.funcao} diretoria mfa ler={lerFicha} salvar={salvarFicha} />}
         <Secao id="cadastro" titulo="Cadastro">
           <FormularioProfissional
             profissional={p}

@@ -56,6 +56,7 @@ export interface PedidoDespacho {
 }
 
 export interface ResultadoCanal {
+  idExterno?: string;
   canal: CanalNotificacao;
   destino: string;
   ok: boolean;
@@ -133,6 +134,8 @@ export async function despacharNotificacao(
       );
       resultados.push({
         canal: "whatsapp_interno",
+        ...(process.env.KZ_RECIBO_130==="1" && resultado.ok && resultado.canal==="uazapi" && resultado.modo==="enviado" && !resultado.capturado && typeof resultado.idExterno==="string" && resultado.idExterno.trim()
+          ? {idExterno:resultado.idExterno} : {}),
         destino: destino.telefoneOuJid,
         ok: resultado.ok,
         motivo: resultado.ok ? undefined : resultado.motivo,

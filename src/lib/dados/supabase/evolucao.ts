@@ -1,3 +1,4 @@
+import {bloquearLegado} from "@/modules/assistencial/evolucao/modo130";
 import "server-only";
 import type { Json } from "@/lib/db/types";
 import { lerDefinicao, type DefinicaoInstrumento } from "@/lib/instrumentos/schema";
@@ -363,6 +364,7 @@ export function criarEvolucaoSupabase(
       await chamar("devolver_evolucao", { p_relatorio_id: relatorioId, p_motivo: motivo });
     },
     async aprovar(relatorioId, versaoBase) {
+      bloquearLegado();
       return avisoDoBanco(
         await chamar("aprovar_evolucao", {
           p_relatorio_id: relatorioId,
@@ -395,11 +397,13 @@ export function criarEvolucaoSupabase(
       });
     },
     async dadosEnvio(relatorioId) {
+      bloquearLegado();
       return envioDoBanco(
         await chamar("dados_envio_evolucao", { p_relatorio_id: relatorioId }),
       );
     },
     async registrarEnvio(pedido) {
+      bloquearLegado();
       await chamar("registrar_envio_evolucao", {
         p_relatorio_id: pedido.relatorioId,
         p_pdf_path: pedido.pdfPath,
@@ -416,6 +420,7 @@ export function criarEvolucaoSupabase(
       return String(r.pdf_path);
     },
     async compartilhar(relatorioId, pdfPath) {
+      bloquearLegado();
       const r = objeto(
         await chamar("compartilhar_evolucao", {
           p_relatorio_id: relatorioId,

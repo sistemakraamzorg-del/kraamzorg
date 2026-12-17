@@ -1,6 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import {restrito} from "./modo130";
+import {criarClienteServidor} from "@/lib/db/cliente-servidor";
 import { z } from "zod";
 import { obterArmazenamento, caminhoEvolucao } from "@/lib/armazenamento";
 import { exigirSessao } from "@/lib/auth/sessao";
@@ -107,7 +109,7 @@ export async function acaoSalvarEvolucaoFinal(
       );
       revalidar();
       return {
-        sucesso: `Salvo e entregue. ${avisou ? FRASES_AVISO.entregaAvisada : FRASES_AVISO.entregaSemAviso} Quando ela aprovar, o botão Compartilhar relatório aparece aqui.`,
+        sucesso: restrito()?"Salvo e entregue para revisão.":`Salvo e entregue. ${avisou ? FRASES_AVISO.entregaAvisada : FRASES_AVISO.entregaSemAviso} Quando ela aprovar, o botão Compartilhar relatório aparece aqui.`,
       };
     }
     revalidar();
@@ -125,6 +127,15 @@ export async function acaoAprovarEvolucaoFinal(
   await exigirSessao();
   const id = z.uuid().safeParse(relatorioId);
   if (!id.success) return { erro: FRASE_TELA_VELHA };
+  if(restrito()){
+   try{
+    const db=(await criarClienteServidor()).schema("api") as unknown as {rpc:(n:string,a:Record<string,unknown>)=>Promise<{data:unknown,error:unknown}>};
+    const {data,error}=await db.rpc("kz_aprovar130",{p_relatorio_id:id.data,p_versao_base:z.number().int().parse(versao)});
+    if(error||!z.object({id:z.literal(id.data),status:z.literal("aprovado")}).safeParse(data).success)return {erro:"Confira a versão, a designação e o segundo fator."};
+    revalidar();
+    return {sucesso:"Aprovação registrada. Envio desativado."};
+   }catch{return {erro:"Recarregue para conferir a aprovação."}}
+  }
   let avisou: boolean;
   try {
     const { evolucoes } = await obterRepositorios();
@@ -151,6 +162,7 @@ export type ResultadoCompartilhar =
 export async function acaoCompartilharEvolucao(
   relatorioId: string,
 ): Promise<ResultadoCompartilhar> {
+ if(restrito())return {erro:"Compartilhamento sem destino desativado."};
   const sessao = await exigirSessao();
   // Mesma regra do banco (api.compartilhar_evolucao), conferida antes de o
   // PDF ir para o storage: diretoria só lê, e rascunho não vira PDF.
