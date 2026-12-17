@@ -151,11 +151,11 @@ delete from notificacao where titulo = 'Uma família chegou às 34 semanas';
 select lives_ok($$ select privado.recalculo_alerta_34s() $$, 'a etapa das 34 semanas roda');
 select is((select count(*)::integer from notificacao n
             where n.titulo = 'Uma família chegou às 34 semanas'
-              and (not ('whatsapp_interno' = any(n.canais))
-                   or exists (select 1 from familia f where n.corpo like '%' || f.nome_exibicao || '%'))),
-  0, 'o aviso das 34 semanas vai pelo WhatsApp interno e sem nome de família');
+              and exists (select 1 from familia f where n.corpo like '%' || f.nome_exibicao || '%')),
+  0, 'o aviso das 34 semanas sai sem nome de família');
+-- [0133] O WhatsApp interno sai direto por privado.whatsapp_interno_enviar (0130), não por notificacao.canais.
 select results_eq(
-  $$ select corpo like 'Gestação com %', 'whatsapp_interno' = any(canais) from notificacao
+  $$ select corpo like 'Gestação com %', papel = 'coordenacao' from notificacao
      where titulo = 'Uma família chegou às 34 semanas' and link = '/familias/c6000000-0000-4000-8000-000000000003' $$,
   $$ values (true, true) $$,
   'a família com 35 semanas e contrato recebe o aviso, com as semanas e sem o nome');
