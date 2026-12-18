@@ -82,6 +82,15 @@ describe("fraseErroEquipe", () => {
     ).toBe("Registre a chegada antes da saída.");
   });
 
+  it("[0141] chegada sem contrato pago: pede para aguardar a coordenação", () => {
+    expect(
+      fraseErroEquipe(
+        new Error("equipe:aguardando_liberacao "),
+        "registrar a chegada",
+      ),
+    ).toMatch(/^Aguarde liberação da coordenação/);
+  });
+
   it("sem permissão e sem conexão têm frase própria", () => {
     expect(
       fraseErroEquipe(new ErroRepositorio("sem_permissao", "x"), "gravar"),

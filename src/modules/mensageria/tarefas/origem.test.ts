@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Constants } from "@/lib/db/types";
 import type { TipoTarefa } from "@/lib/dados/tipos";
 import { explicarTarefa } from "./origem";
+import { ROTULO_TIPO_TAREFA } from "./tipos";
 
 const TIPOS = Constants.public.Enums.tipo_tarefa as readonly TipoTarefa[];
 
@@ -12,6 +13,13 @@ describe("explicarTarefa", () => {
       expect(origem.length, tipo).toBeGreaterThan(10);
       expect(oQueFazer.length, tipo).toBeGreaterThan(10);
     }
+  });
+
+  // Ata 17/12 item 8: o guia de alta não existe mais.
+  it("a tarefa da alta não fala em guia", () => {
+    const { oQueFazer } = explicarTarefa({ tipo: "enviar_guia", payload: {} });
+    expect(oQueFazer).not.toMatch(/guia/i);
+    expect(ROTULO_TIPO_TAREFA.enviar_guia).not.toMatch(/guia/i);
   });
 
   it("a ação gravada pela automação tem precedência sobre o tipo", () => {

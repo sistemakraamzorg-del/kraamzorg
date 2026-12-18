@@ -11,6 +11,7 @@ import { estadoInicialOperacao } from "../../comum/estado-acoes";
 import { armarParabens } from "@/modules/crm/card-enfermeira/sinal-parabens";
 import { useAcao } from "../../comum/use-acao";
 import {
+  acaoLiberarChegada,
   acaoRegistrarAlta,
   acaoRegistrarNascimento,
   acaoRegistrarPrevisaoAlta,
@@ -284,6 +285,56 @@ export function FormularioAlta({
         className="self-start"
       >
         Registrar a alta
+      </Botao>
+    </form>
+  );
+}
+
+/**
+ * [0141] Liberação manual da chegada (ata 17/12 item 21): sem contrato
+ * assinado e pagamento confirmados no sistema, a chegada da enfermeira é
+ * recusada. A coordenação ou a diretoria libera aqui, com justificativa.
+ */
+export function FormularioLiberarChegada({
+  familiaId,
+  acompanhamentoId,
+}: {
+  familiaId: string;
+  acompanhamentoId: string;
+}) {
+  const {
+    estado,
+    enviar: acao,
+    pendente: enviando,
+  } = useAcao(acaoLiberarChegada, estadoInicialOperacao);
+  return (
+    <form
+      onSubmit={acao}
+      noValidate
+      className="flex flex-col gap-4"
+      data-form="liberar-chegada"
+    >
+      <input type="hidden" name="familiaId" value={familiaId} />
+      <input type="hidden" name="acompanhamentoId" value={acompanhamentoId} />
+      <CampoTexto
+        rotulo="Justificativa"
+        name="justificativa"
+        multilinha
+        linhas={3}
+        maxLength={500}
+        required
+        descricao="Fica registrada com o seu nome. Ex.: pagamento conferido no extrato, contrato assinado em papel."
+        erro={estado.campos?.justificativa}
+      />
+      <Retorno estado={estado} />
+      <Botao
+        type="submit"
+        variante="secundario"
+        carregando={enviando}
+        rotuloCarregando="Liberando"
+        className="self-start"
+      >
+        Liberar a chegada
       </Botao>
     </form>
   );

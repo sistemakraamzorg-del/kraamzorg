@@ -580,7 +580,7 @@ insert into mensagem_modelo (chave, canal, destinatario, texto, variaveis, statu
    'Que alegria, parabéns pela chegada de {bebe}! 🤍 A {enfermeira} vai entrar em contato com vocês para combinar o início do atendimento.',
    array['bebe','enfermeira'], 'rascunho'),
   ('alta_boas_vindas', 'whatsapp', 'familia',
-   'Bem-vindos em casa! 🤍 A {enfermeira} chega {dia}, às {hora}. Te mandei o guia de início do acompanhamento para vocês olharem com calma.',
+   'Bem-vindos em casa! 🤍 A {enfermeira} chega {dia}, às {hora}.',
    array['enfermeira','dia','hora'], 'rascunho'),
   ('pesquisa_convite', 'whatsapp', 'familia',
    'Oi, {nome}! A gente gostou muito de acompanhar vocês nesses dias 🤍 Quer contar como foi? São poucas perguntas e a sua resposta ajuda a cuidar melhor das próximas famílias: {link}',

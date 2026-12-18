@@ -144,7 +144,7 @@ const POR_TIPO: Record<TipoTarefa, ExplicacaoTarefa> = {
   },
   enviar_guia: {
     origem: "A alta foi registrada e o acompanhamento começou.",
-    oQueFazer: "Envie o guia para a família, com o texto sugerido.",
+    oQueFazer: "Envie à família a mensagem sugerida, com quem chega, o dia e a hora.",
   },
   cobranca_atraso: {
     origem: "Uma cobrança da família passou do vencimento.",

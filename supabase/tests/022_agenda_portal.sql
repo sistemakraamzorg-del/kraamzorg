@@ -118,6 +118,13 @@ insert into contrato (id, familia_id, pacote_versao_id, valor_centavos, template
 select ('c2210000-0000-4000-8000-00000000000' || g)::uuid, ('c2200000-0000-4000-8000-00000000000' || g)::uuid,
        (select id from pacote_versao order by id limit 1), 100, 'teste'
 from generate_series(1, 9) g;
+-- [0141] a chegada só inicia com contrato assinado e cobrança paga da família:
+-- A1 e A2 (as visitas em que a enfermeira chega) estão pagas
+update contrato set status = 'assinado'
+ where id in ('c2210000-0000-4000-8000-000000000001', 'c2210000-0000-4000-8000-000000000002');
+insert into cobranca (contrato_id, parcela, valor_centavos, vencimento, external_id, status, pago_em) values
+  ('c2210000-0000-4000-8000-000000000001', 1, 100, current_date, 'p37-1', 'paga', now()),
+  ('c2210000-0000-4000-8000-000000000002', 1, 100, current_date, 'p37-2', 'paga', now());
 
 insert into acompanhamento (id, contrato_id, familia_id, dias_contratados, horas_por_visita, periodo, estado) values
   ('e2200000-0000-4000-8000-000000000001', 'c2210000-0000-4000-8000-000000000001', 'c2200000-0000-4000-8000-000000000001', 6, 3.0, 'manha', 'ativo'),

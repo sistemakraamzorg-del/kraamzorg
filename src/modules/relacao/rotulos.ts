@@ -76,7 +76,7 @@ export const ROTULO_ORIGEM_TAREFA: Record<string, string> = {
   emitir_evolucao: "Emitir a evolução do atendimento",
   escuta_neutro: "Escuta atenta, sem oferta, em um momento delicado",
   enviar_pesquisa: "Enviar a pesquisa de satisfação",
-  enviar_guia: "Enviar o guia para a família",
+  enviar_guia: "Avisar a família",
   cobranca_atraso: "Cobrança em atraso",
   documento_vencendo: "Documento perto de vencer",
   registrar_desfecho_sessao: "Registrar como terminou a sessão de venda",

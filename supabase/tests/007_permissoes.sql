@@ -382,6 +382,8 @@ insert into matriz values
   -- 0086 (R6c, ação 12): intenção de envio da resposta manual, só por função
   ('privado.conversa_resposta_intencao',    '{}', 'nega'),
   ('privado.acesso_familia',                '{}', 'nega'),
+  -- 0141 (ata 17/12 item 21): liberação manual da chegada, só por função
+  ('privado.chegada_liberacao',             '{}', 'nega'),
   ('privado.profissional_portal',           '{}', 'nega'),
   ('privado.parceiro_medico',               '{}', 'nega'),
   ('privado.indicacao',                     '{}', 'nega'),
@@ -1058,7 +1060,7 @@ select set_eq(
             ('api.reagendar_cascata'), ('api.salvar_profissional'), ('api.salvar_documento_profissional'),
             ('api.usuarios_para_vincular_profissional'), ('api.definir_papeis'),
             ('api.salvar_bloqueio_agenda'), ('api.remover_bloqueio_agenda'), ('api.portal_hoje'),
-            ('api.portal_familias'), ('api.portal_perfil'), ('api.registrar_chegada'), ('api.registrar_saida'),
+            ('api.portal_familias'), ('api.portal_perfil'), ('api.registrar_chegada'), ('api.registrar_saida'), ('api.liberar_chegada'),
             ('api.sincronizacao_item'), ('api.sincronizacao_registrar'),
             ('api.checklist_visita'), ('api.registrar_atendimento'), ('api.registrar_adendo'),
             ('api.registrar_alerta_clinico'), ('api.alertas_clinicos'),

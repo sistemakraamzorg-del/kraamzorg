@@ -604,7 +604,7 @@ export function criarOperacaoDemonstracao(
       l,
       f.id,
       "enviar_guia",
-      "Enviar o guia de início do acompanhamento",
+      "Avisar a família da primeira visita",
       "alta",
     );
     aviso(l, {

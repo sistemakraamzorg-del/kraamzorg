@@ -206,6 +206,11 @@ const FRASES_RECUSA: Record<string, string> = {
     "Esta hora não é do dia da visita. Fale com a coordenação para ajustar o dia.",
   estado_nao_permite_chegada:
     "Esta visita não está em um estado que aceite a chegada. Fale com a coordenação.",
+  // [0141] ata 17/12 item 21: sem contrato assinado e pagamento confirmados
+  aguardando_liberacao:
+    "Aguarde liberação da coordenação. O contrato assinado e o pagamento desta família ainda não estão confirmados no sistema.",
+  justificativa_obrigatoria:
+    "Escreva a justificativa da liberação (de 10 a 500 caracteres).",
   saida_sem_chegada: "Registre a chegada antes da saída.",
   saida_antes_da_chegada: "A saída não pode ser antes da chegada.",
 };

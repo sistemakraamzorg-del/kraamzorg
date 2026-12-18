@@ -141,7 +141,7 @@ export const ROTULO_TIPO_TAREFA: Record<TipoTarefa, string> = {
   emitir_evolucao: "Emitir evolução",
   escuta_neutro: "Escuta neutra",
   enviar_pesquisa: "Enviar pesquisa de satisfação",
-  enviar_guia: "Enviar guia",
+  enviar_guia: "Avisar a família",
   cobranca_atraso: "Cobrança em atraso",
   documento_vencendo: "Documento vencendo",
   outro: "Outra tarefa",

@@ -4,6 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { obterRepositorios } from "@/lib/dados/fabrica";
+import { criarClienteServidor } from "@/lib/db/cliente-servidor";
+import { fraseErroEquipe } from "@/modules/operacao/equipe/textos";
 import type { BebeNascimento } from "@/lib/dados/tipos-operacao";
 import type { EstadoAcaoOperacao } from "../comum/estado-acoes";
 import {
@@ -242,7 +244,7 @@ export async function acaoRegistrarPrevisaoAlta(
 
 /**
  * Registra a alta (P36 item 4): ativa o acompanhamento, gera as visitas de
- * D1 a D6 ou D12 no mesmo período, cria a tarefa do guia e avisa a
+ * D1 a D6 ou D12 no mesmo período, cria o aviso da primeira visita e avisa a
  * profissional. D1 é o dia seguinte à alta, a menos que a coordenação
  * escolha outro primeiro dia.
  */
@@ -284,4 +286,61 @@ export async function acaoRegistrarAlta(
   } catch (erro) {
     return { erro: fraseErroOperacao(erro, "registrar a alta") };
   }
+}
+
+/**
+ * [0141] ata 17/12 item 21: a chegada da enfermeira só inicia a visita com
+ * contrato assinado e cobrança paga da família. Quando o sistema ainda não
+ * mostra isso, a coordenação ou a diretoria (segundo fator) libera à mão, com
+ * justificativa. Quem confere papel, AAL2 e tamanho do texto é o banco.
+ */
+export async function acaoLiberarChegada(
+  _anterior: EstadoAcaoOperacao,
+  formulario: FormData,
+): Promise<EstadoAcaoOperacao> {
+  const sessao = await exigirSessao("/radar");
+  const familiaId = textoDoCampo(formulario, "familiaId");
+  const acompanhamentoId = textoDoCampo(formulario, "acompanhamentoId");
+  const justificativa = textoDoCampo(formulario, "justificativa");
+  if (
+    !z.uuid().safeParse(familiaId).success ||
+    !z.uuid().safeParse(acompanhamentoId).success
+  ) {
+    return { erro: "Não achei esse acompanhamento. Atualize a tela." };
+  }
+  if (justificativa.trim().length < 10) {
+    return {
+      erro: "Confira os campos marcados.",
+      campos: { justificativa: "Escreva por que a chegada pode ser liberada." },
+    };
+  }
+  if (sessao.aal !== "aal2") {
+    return { erro: "Confirme o segundo fator para liberar a chegada." };
+  }
+  const db = (await criarClienteServidor()).schema("api") as unknown as {
+    rpc: (
+      nome: string,
+      args: Record<string, unknown>,
+    ) => Promise<{ data: unknown; error: { message: string } | null }>;
+  };
+  const { data, error } = await db.rpc("liberar_chegada", {
+    acompanhamento_id: acompanhamentoId,
+    justificativa,
+  });
+  if (error) {
+    return {
+      erro: fraseErroEquipe(new Error(error.message), "liberar a chegada"),
+    };
+  }
+  revalidarRadar(familiaId);
+  const jaLiberada =
+    typeof data === "object" &&
+    data !== null &&
+    "ja_liberada" in data &&
+    data.ja_liberada === true;
+  return {
+    sucesso: jaLiberada
+      ? "Esta chegada já estava liberada. A justificativa anterior continua registrada."
+      : "Chegada liberada. A enfermeira já pode registrar a chegada.",
+  };
 }

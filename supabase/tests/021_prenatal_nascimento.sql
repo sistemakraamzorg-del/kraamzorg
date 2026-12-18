@@ -908,11 +908,12 @@ select results_eq(
 select is((select estagio_p2::text from oportunidade where id = testes.p21_id('e', 1)), 'atendimento_liberado',
   'a alta leva o P2 a atendimento_liberado');
 select results_eq(
-  $$ select papel_responsavel::text, prioridade::text,
+  $$ select papel_responsavel::text, prioridade::text, titulo,
             payload ->> 'textoSugerido' like '%Ana%' and payload ->> 'textoSugerido' like '%09:00%' and payload ->> 'textoSugerido' like '%chega%'
+            and payload ->> 'textoSugerido' not ilike '%guia%'
        from tarefa where familia_id = testes.p21_id('c', 1) and tipo = 'enviar_guia' $$,
-  $$ values ('coordenacao'::text, 'alta'::text, true) $$,
-  'tarefa do guia, com o texto alta_boas_vindas (enfermeira, dia e hora)');
+  $$ values ('coordenacao'::text, 'alta'::text, 'Avisar a família da primeira visita'::text, true) $$,
+  '[0140] sem guia de alta: a tarefa só avisa a primeira visita (enfermeira, dia e hora), sem falar de guia');
 select is((select count(*)::integer from notificacao where usuario_id = testes.p21_user(11)
              and titulo = 'Um acompanhamento seu foi liberado'), 1, 'a profissional é avisada da alta');
 select is((testes.p21_alta(1, testes.p21_hoje(), null, 'manha') ->> 'visitas')::integer, 6, 'repetir a mesma alta é seguro');

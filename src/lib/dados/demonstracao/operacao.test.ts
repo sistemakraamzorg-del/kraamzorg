@@ -805,12 +805,15 @@ describe("radar, nascimento e alta (P36)", () => {
       expect(v.profissionalId).toBe(SUL_2); // a titular da Orquídea
     });
     expect(aloc.familia.dataInicioEfetivo).toBe(diaBrasilia(1));
-    // A tarefa do guia e o aviso à profissional saem da alta.
+    // Ata 17/12 item 8: não existe guia de alta. A alta cria só o aviso da
+    // primeira visita e o aviso à profissional.
+    const daFamilia = obterLojaOperacao().tarefas.filter(
+      (t) => t.familiaId === familiaId,
+    );
     expect(
-      obterLojaOperacao().tarefas.some(
-        (t) => t.familiaId === familiaId && /guia/i.test(t.titulo),
-      ),
+      daFamilia.some((t) => t.titulo === "Avisar a família da primeira visita"),
     ).toBe(true);
+    expect(daFamilia.some((t) => /guia/i.test(t.titulo))).toBe(false);
     expect(avisosDaOperacaoDemo().some((a) => a.papel === "enfermeira")).toBe(
       true,
     );

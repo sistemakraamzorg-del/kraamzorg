@@ -49,6 +49,7 @@ import {
 } from "@/modules/operacao/radar/componentes/designar";
 import {
   FormularioAlta,
+  FormularioLiberarChegada,
   FormularioNascimento,
   FormularioPrevisaoAlta,
 } from "@/modules/operacao/radar/componentes/nascimento-alta";
@@ -536,7 +537,7 @@ export default async function PaginaAlocacao({
               titulo="Registrar a alta"
               icone={<Hospital />}
               tom="dourado"
-              texto="A alta ativa o acompanhamento, marca as visitas de D1 até o último dia do pacote, cria a tarefa do guia e avisa a profissional."
+              texto="A alta ativa o acompanhamento, marca as visitas de D1 até o último dia do pacote, cria a tarefa de avisar a família da primeira visita e avisa a profissional."
             >
               <FormularioAlta
                 familiaId={familiaId}
@@ -547,6 +548,21 @@ export default async function PaginaAlocacao({
               />
             </Secao>
           </>
+        ) : null}
+
+        {a && (a.estado === "ativo" || a.estado === "aguardando") ? (
+          <Secao
+            id="liberar-chegada"
+            titulo="Liberar a chegada"
+            icone={<Hospital />}
+            tom="dourado"
+            texto="A enfermeira só inicia a visita com contrato assinado e pagamento confirmados no sistema. Se isso já foi conferido por fora, libere aqui com a justificativa."
+          >
+            <FormularioLiberarChegada
+              familiaId={familiaId}
+              acompanhamentoId={a.id}
+            />
+          </Secao>
         ) : null}
 
         {a && a.listaVisitas.length > 0 ? (
