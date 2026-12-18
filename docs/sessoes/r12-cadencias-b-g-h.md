@@ -56,7 +56,8 @@ G, menos de 20 semanas
 
 H, presente (`oportunidade.para_quem = 'presente'`)
 - Abertura só na conversa (`cadencia_h_abertura`, prompt).
-- Retornos em D+2 (`cadencia_h_followup`) e D+5, no máximo 2. H não tem segundo texto: o D+5 usa o encerramento sem data da A (`cadencia_a_d14_sem_data`, ou `followup_d14` enquanto aquele estiver em rascunho). Texto próprio para o D+5 fica para o Gabriel, se quiser.
+- Retornos em D+2 (`cadencia_h_followup`) e D+5, no máximo 2. H não tem segundo texto: o D+5 usa só o encerramento sem data da A (`cadencia_a_d14_sem_data`), que hoje está em rascunho; enquanto não for aprovado, o D+5 não sai. O legado `followup_d14` não serve: fala da "sua DPP", e quem lê não é a gestante. Pendente para o Gabriel: aprovar `cadencia_a_d14_sem_data` ou escrever um D+5 próprio da H.
+- O D+2 (`cadencia_h_followup`) pergunta a data mesmo quando a DPP já está na ficha. Pendente para o Gabriel: manter assim ou ter um texto para quem já deu a data.
 - A Isadora pede e grava o nome da gestante (`nome_gestante` na `atualizar_ficha`, em `qualificacao.gestante_nome`, dado comercial). Sem o nome, sai `cadencia_h_followup_sem_gestante` (o texto aprovado sem o nome).
 
 Textos aprovados na 0134: `cadencia_b_na_hora`, `cadencia_b_d1`, `cadencia_b_d3`, `cadencia_b_d7`, `cadencia_h_abertura` e os novos `cadencia_b_d1_sem_parceiro`, `cadencia_h_followup_sem_gestante` e `cadencia_g_20_semanas`. Nenhum tem travessão. Os testes 008 e 094, que contavam os aprovados, passaram a incluir esses oito.

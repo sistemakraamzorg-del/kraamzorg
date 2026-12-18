@@ -166,8 +166,23 @@ begin
 end $$;
 select is((select item ->> 'chave_texto' from t_itens where n = 3 and etapa = 1), 'cadencia_h_followup', 'H: primeiro toque é o follow-up do presente');
 select ok((select item ->> 'texto_base' like '%data da Marina?%' from t_itens where n = 3 and etapa = 1), 'H: leva o nome da gestante');
-select is((select item ->> 'motivo' from t_itens where n = 3 and etapa = 2), 'respeitar_o_tempo', 'H: segundo toque é o encerramento');
-select is((select count(*)::integer from t_itens where n = 3 and item is null), 1, 'H: nenhum terceiro toque');
+select ok((select item is null from t_itens where n = 3 and etapa = 2)
+          and exists (select 1 from automacao_execucao where familia_id = testes.p134_fam(3) and status = 'cancelada'
+                         and motivo_aborto = 'texto_nao_aprovado' and (payload ->> 'etapa')::integer = 2),
+  'H: D+5 nunca usa o legado followup_d14 ("sua DPP"); sem o encerramento sem data aprovado, não sai');
+update mensagem_modelo set status = 'aprovado' where chave = 'cadencia_a_d14_sem_data';
+update conversa set ultima_entrada_em = now() - interval '19 days 23 hours' where id = testes.p134_conv(3);
+do $$
+declare v jsonb; e integer;
+begin
+  for e in 1 .. 3 loop
+    v := testes.p134_item(3);
+    insert into t_itens values (30, e, v);
+    if v is not null then perform testes.p134_enviar(v); end if;
+  end loop;
+end $$;
+select is(array(select item ->> 'chave_texto' from t_itens where n = 30 and item is not null order by etapa),
+          array['cadencia_h_followup', 'cadencia_a_d14_sem_data'], 'H com o encerramento aprovado: D+2 e D+5, nenhum terceiro toque');
 
 insert into t_itens select 4, 1, testes.p134_item(4);
 select is((select item ->> 'chave_texto' from t_itens where n = 4), 'cadencia_h_followup_sem_gestante', 'H sem nome: texto sem o nome');
