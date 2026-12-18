@@ -11,7 +11,7 @@
 -- =============================================================================
 
 begin;
-select plan(18);
+select plan(29);
 
 insert into auth.users (id, email) values
   ('a1410000-0000-4000-8000-000000000001', 'coord.p141@exemplo.invalid'),
@@ -82,6 +82,16 @@ create function testes.p141_estado(n integer) returns text language sql stable s
   select estado::text from public.visita where acompanhamento_id = ('e1410000-0000-4000-8000-00000000000' || n)::uuid and dia_numero = 1
 $$;
 
+-- família 7: acompanhamento já encerrado (não pode ser liberado)
+insert into familia (id, nome_exibicao, dpp, estado_sensivel) values
+  ('c1410000-0000-4000-8000-000000000007', 'Família P141 7', (now() at time zone 'America/Sao_Paulo')::date, 'normal');
+insert into contrato (id, familia_id, pacote_versao_id, valor_centavos, template_versao, status) values
+  ('c1420000-0000-4000-8000-000000000007', 'c1410000-0000-4000-8000-000000000007',
+   (select id from pacote_versao order by id limit 1), 100, 'teste', 'rascunho');
+insert into acompanhamento (id, contrato_id, familia_id, dias_contratados, horas_por_visita, periodo, estado) values
+  ('e1410000-0000-4000-8000-000000000007', 'c1420000-0000-4000-8000-000000000007',
+   'c1410000-0000-4000-8000-000000000007', 6, 3.0, 'manha', 'encerrado');
+
 -- recusas
 select testes.autenticar_authenticated('a1410000-0000-4000-8000-000000000003', 'aal2');
 select matches(testes.p141_erro(format($$ select api.registrar_chegada(%L) $$, testes.p141_visita(1))),
@@ -102,6 +112,17 @@ select testes.autenticar_authenticated('a1410000-0000-4000-8000-000000000003', '
 select is(api.registrar_chegada(testes.p141_visita(5)) ->> 'estado', 'iniciada',
   'contrato assinado e cobrança paga da mesma família: a visita inicia');
 
+-- [revisão] o mesmo bloqueio vale para api.transicionar('visita', id, 'iniciada')
+select lives_ok(format($$ select api.transicionar('visita', %L, 'confirmada') $$, testes.p141_visita(2)),
+  'sem liberação a enfermeira ainda confirma a visita pela máquina');
+select lives_ok(format($$ select api.transicionar('visita', %L, 'a_caminho') $$, testes.p141_visita(2)),
+  'sem liberação a enfermeira ainda sai a caminho pela máquina');
+select matches(testes.p141_erro(format($$ select api.transicionar('visita', %L, 'iniciada') $$, testes.p141_visita(2))),
+  '^equipe:aguardando_liberacao', 'api.transicionar para iniciada sem contrato pago: recusado');
+select testes.encerrar();
+select is(testes.p141_estado(2), 'a_caminho', 'a visita recusada pela máquina continua a caminho');
+select testes.autenticar_authenticated('a1410000-0000-4000-8000-000000000003', 'aal2');
+
 -- liberação manual
 select throws_ok($$ select api.liberar_chegada('e1410000-0000-4000-8000-000000000006', 'Pagamento conferido no banco pela diretoria') $$,
   '42501', null, 'a enfermeira não libera a chegada');
@@ -119,9 +140,23 @@ select testes.autenticar_authenticated('a1410000-0000-4000-8000-000000000002', '
 select is(api.liberar_chegada('e1410000-0000-4000-8000-000000000003', 'Contrato assinado em papel, anexar amanhã') ->> 'ok', 'true',
   'diretoria em AAL2 também libera');
 
+select matches(testes.p141_erro($$ select api.liberar_chegada('e1410000-0000-4000-8000-000000000007', 'Pagamento conferido no banco pela diretoria') $$),
+  '^equipe:acompanhamento_inexistente', 'acompanhamento encerrado não recebe liberação');
+select matches(testes.p141_erro($$ select api.liberar_chegada('e1410000-0000-4000-8000-0000000000ff', 'Pagamento conferido no banco pela diretoria') $$),
+  '^equipe:acompanhamento_inexistente', 'acompanhamento que não existe não recebe liberação');
+select testes.autenticar_authenticated('a1410000-0000-4000-8000-000000000001', 'aal2');
+select lives_ok(format($$ select api.transicionar('visita', %L, s) from unnest(array['confirmada', 'a_caminho', 'iniciada']) s $$, testes.p141_visita(4)),
+  'coordenação inicia pela máquina mesmo sem contrato pago (fica com ela a decisão)');
+
 select testes.autenticar_authenticated('a1410000-0000-4000-8000-000000000003', 'aal2');
+select lives_ok(format($$ select api.transicionar('visita', %L, s) from unnest(array['confirmada', 'a_caminho', 'iniciada']) s $$, testes.p141_visita(3)),
+  'depois da liberação a enfermeira inicia pela máquina');
 select is(api.registrar_chegada(testes.p141_visita(6)) ->> 'estado', 'iniciada', 'depois da liberação a chegada inicia');
 select testes.encerrar();
+select is(testes.p141_estado(3), 'iniciada', 'a visita liberada ficou iniciada');
+select is(testes.p141_estado(4), 'iniciada', 'a visita da coordenação ficou iniciada');
+select ok(not exists (select 1 from privado.chegada_liberacao where acompanhamento_id = 'e1410000-0000-4000-8000-000000000007'),
+  'nada fica gravado para o acompanhamento encerrado');
 
 select results_eq(
   $$ select autor, justificativa from privado.chegada_liberacao where acompanhamento_id = 'e1410000-0000-4000-8000-000000000006' $$,

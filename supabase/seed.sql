@@ -175,20 +175,19 @@ join seed_pacote p on p.chave = v.chave;
 
 -- Versão vigente desde 01/03/2026 (PRD 3.2), com o cartão em até 4x sem juros
 -- da Revisão 1 (15/10; em produção a 0050 abre uma versão nova, aqui o seed
--- já nasce com 4x). destaque fica nulo nos cinco
--- pacotes: o texto extraído do PDF é ambíguo sobre qual cartão leva "mais
--- escolhido" ou "recomendado" (PRD 3.2, [confirmar: Leonardo ou Drop]) e o
--- padrão adotado até a confirmação é não citar selo nenhum.
+-- já nasce com 4x). Selos conforme o PDF de apresentação (0150, OK de 17/12):
+-- "mais escolhido" no Continuado e "recomendado" no Gemelar Continuado; os
+-- outros três sem selo.
 insert into pacote_versao (pacote_id, valor_centavos, horas_por_visita, parcelas_max_sem_juros,
                            destaque, vigencia_inicio, vigencia_fim)
-select p.id, v.valor, v.horas, 4, null, date '2026-03-01', null
+select p.id, v.valor, v.horas, 4, v.destaque, date '2026-03-01', null
 from (values
-  ('essencial',          420000, 3.0),
-  ('imersao',             780000, 6.0),
-  ('continuado',          810000, 3.0),
-  ('gemelar_essencial',   540000, 4.0),
-  ('gemelar_continuado', 1030000, 4.0)
-) as v(chave, valor, horas)
+  ('essencial',          420000, 3.0, null),
+  ('imersao',             780000, 6.0, null),
+  ('continuado',          810000, 3.0, 'mais escolhido'),
+  ('gemelar_essencial',   540000, 4.0, null),
+  ('gemelar_continuado', 1030000, 4.0, 'recomendado')
+) as v(chave, valor, horas, destaque)
 join seed_pacote p on p.chave = v.chave;
 
 -- Versão anterior fictícia, encerrada antes da vigente (valores claramente

@@ -6,13 +6,34 @@
 --   2. Selos do PDF de apresentação: "mais escolhido" no Continuado e
 --      "recomendado" no Gemelar Continuado, só na versão vigente.
 --
--- Em banco novo o seed cria os pacotes depois das migrations, então o teste
--- aplica a 0150 de novo sobre o seed (estado igual ao de produção). Ela é
+-- Em banco novo o seed cria os pacotes depois das migrations (e já com os
+-- selos), então o teste zera os selos para ficar igual a produção e aplica a
+-- 0150 sobre o seed. Antes, um plano inativo e um com a versão aberta ainda
+-- no futuro provam o filtro (vigencia_inicio <= hoje e pacote ativo). Ela é
 -- idempotente. Tudo desfeito no rollback.
 -- =============================================================================
 
 begin;
-select plan(6);
+select plan(9);
+
+update pacote_versao set destaque = null;
+
+-- filtro: Gemelar Continuado inativo e Continuado com a versão aberta só no futuro
+update pacote set ativo = false where nome = 'Gemelar Continuado';
+update pacote_versao pv set vigencia_inicio = current_date + 1
+  from pacote p where p.id = pv.pacote_id and p.nome = 'Continuado' and pv.vigencia_fim is null;
+\ir ../migrations/0150_aprovacoes_18_12.sql
+select is((select pv.destaque from pacote_versao pv join pacote p on p.id = pv.pacote_id
+            where p.nome = 'Gemelar Continuado' and pv.vigencia_fim is null),
+  null, 'plano inativo não ganha selo');
+select is((select pv.destaque from pacote_versao pv join pacote p on p.id = pv.pacote_id
+            where p.nome = 'Continuado' and pv.vigencia_fim is null),
+  null, 'versão aberta que ainda não começou não ganha selo');
+select is((select count(*)::integer from pacote_versao where destaque is not null), 0,
+  'com o filtro de fora, nenhuma linha muda');
+update pacote set ativo = true where nome = 'Gemelar Continuado';
+update pacote_versao pv set vigencia_inicio = date '2026-03-01'
+  from pacote p where p.id = pv.pacote_id and p.nome = 'Continuado' and pv.vigencia_fim is null;
 
 \ir ../migrations/0150_aprovacoes_18_12.sql
 

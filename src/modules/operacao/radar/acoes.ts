@@ -5,6 +5,7 @@ import { z } from "zod";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import { criarClienteServidor } from "@/lib/db/cliente-servidor";
+import { codigoEquipe } from "@/lib/dados/erros";
 import { fraseErroEquipe } from "@/modules/operacao/equipe/textos";
 import type { BebeNascimento } from "@/lib/dados/tipos-operacao";
 import type { EstadoAcaoOperacao } from "../comum/estado-acoes";
@@ -294,53 +295,88 @@ export async function acaoRegistrarAlta(
  * mostra isso, a coordenação ou a diretoria (segundo fator) libera à mão, com
  * justificativa. Quem confere papel, AAL2 e tamanho do texto é o banco.
  */
+const esquemaLiberarChegada = z.object({
+  familiaId: z.uuid(),
+  acompanhamentoId: z.uuid(),
+  justificativa: z
+    .string()
+    .trim()
+    .min(
+      10,
+      "Escreva por que a chegada pode ser liberada (pelo menos 10 caracteres).",
+    )
+    .max(500, "A justificativa passou de 500 caracteres. Encurte o texto."),
+});
+
+const FRASE_SEM_SEGUNDO_FATOR =
+  "Você não tem permissão. Confirme o segundo fator.";
+function fraseErroLiberarChegada(erro: unknown): string {
+  const mensagem =
+    typeof erro === "object" && erro !== null && "message" in erro
+      ? String((erro as { message?: unknown }).message ?? "")
+      : String(erro ?? "");
+  const codigo =
+    typeof erro === "object" && erro !== null && "code" in erro
+      ? String((erro as { code?: unknown }).code ?? "")
+      : "";
+  // recusa de negócio (equipe:<código>, frase em FRASES_RECUSA) primeiro;
+  // 42501 só depois
+  const recusa = codigoEquipe(new Error(mensagem));
+  if (recusa) return fraseErroEquipe(new Error(mensagem), "liberar a chegada");
+  if (codigo === "42501") return FRASE_SEM_SEGUNDO_FATOR;
+  return fraseErroEquipe(new Error(mensagem), "liberar a chegada");
+}
+
 export async function acaoLiberarChegada(
   _anterior: EstadoAcaoOperacao,
   formulario: FormData,
 ): Promise<EstadoAcaoOperacao> {
   const sessao = await exigirSessao("/radar");
-  const familiaId = textoDoCampo(formulario, "familiaId");
-  const acompanhamentoId = textoDoCampo(formulario, "acompanhamentoId");
-  const justificativa = textoDoCampo(formulario, "justificativa");
-  if (
-    !z.uuid().safeParse(familiaId).success ||
-    !z.uuid().safeParse(acompanhamentoId).success
-  ) {
-    return { erro: "Não achei esse acompanhamento. Atualize a tela." };
+  const lido = esquemaLiberarChegada.safeParse({
+    familiaId: textoDoCampo(formulario, "familiaId"),
+    acompanhamentoId: textoDoCampo(formulario, "acompanhamentoId"),
+    justificativa: textoDoCampo(formulario, "justificativa"),
+  });
+  if (!lido.success) {
+    const campos = camposComErro(lido.error);
+    if (campos.familiaId || campos.acompanhamentoId) {
+      return { erro: "Não achei esse acompanhamento. Atualize a tela." };
+    }
+    return { erro: "Confira os campos marcados.", campos };
   }
-  if (justificativa.trim().length < 10) {
-    return {
-      erro: "Confira os campos marcados.",
-      campos: { justificativa: "Escreva por que a chegada pode ser liberada." },
-    };
-  }
+  const { familiaId, acompanhamentoId, justificativa } = lido.data;
   if (sessao.aal !== "aal2") {
     return { erro: "Confirme o segundo fator para liberar a chegada." };
   }
-  const db = (await criarClienteServidor()).schema("api") as unknown as {
-    rpc: (
-      nome: string,
-      args: Record<string, unknown>,
-    ) => Promise<{ data: unknown; error: { message: string } | null }>;
-  };
-  const { data, error } = await db.rpc("liberar_chegada", {
-    acompanhamento_id: acompanhamentoId,
-    justificativa,
-  });
-  if (error) {
-    return {
-      erro: fraseErroEquipe(new Error(error.message), "liberar a chegada"),
+  try {
+    const db = (await criarClienteServidor()).schema("api") as unknown as {
+      rpc: (
+        nome: string,
+        args: Record<string, unknown>,
+      ) => Promise<{
+        data: unknown;
+        error: { message: string; code?: string } | null;
+      }>;
     };
+    const { data, error } = await db.rpc("liberar_chegada", {
+      acompanhamento_id: acompanhamentoId,
+      justificativa,
+    });
+    if (error) {
+      return { erro: fraseErroLiberarChegada(error) };
+    }
+    revalidarRadar(familiaId);
+    const jaLiberada =
+      typeof data === "object" &&
+      data !== null &&
+      "ja_liberada" in data &&
+      data.ja_liberada === true;
+    return {
+      sucesso: jaLiberada
+        ? "Esta chegada já estava liberada. A justificativa anterior continua registrada."
+        : "Chegada liberada. A enfermeira já pode registrar a chegada.",
+    };
+  } catch (erro) {
+    return { erro: fraseErroLiberarChegada(erro) };
   }
-  revalidarRadar(familiaId);
-  const jaLiberada =
-    typeof data === "object" &&
-    data !== null &&
-    "ja_liberada" in data &&
-    data.ja_liberada === true;
-  return {
-    sucesso: jaLiberada
-      ? "Esta chegada já estava liberada. A justificativa anterior continua registrada."
-      : "Chegada liberada. A enfermeira já pode registrar a chegada.",
-  };
 }

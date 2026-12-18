@@ -82,8 +82,10 @@ select is(
      where (select count(*) from pacote_versao pv where pv.pacote_id = p.id and pv.vigencia_fim is not null) <> 1),
   0, 'todo pacote tem exatamente uma versão anterior encerrada');
 select is(
-  (select count(*)::integer from pacote_versao where destaque is not null), 0,
-  'destaque nulo nos cinco pacotes até a confirmação visual do PDF (PRD 3.2)');
+  (select string_agg(p.nome || '=' || pv.destaque, ', ' order by p.nome) from pacote_versao pv join pacote p on p.id = pv.pacote_id
+    where pv.destaque is not null),
+  'Continuado=mais escolhido, Gemelar Continuado=recomendado',
+  'selos do PDF de apresentação (0150): só Continuado e Gemelar Continuado, na versão vigente');
 select is(
   (select valor_centavos from pacote_versao pv join pacote p on p.id = pv.pacote_id
      where p.nome = 'Essencial' and pv.vigencia_fim is null),

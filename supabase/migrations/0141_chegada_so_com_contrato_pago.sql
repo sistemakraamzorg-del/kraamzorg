@@ -9,11 +9,17 @@
 --   2. api.registrar_chegada recusa "equipe:aguardando_liberacao" antes de
 --      qualquer transição (a visita fica como estava; a chegada já registrada
 --      continua idempotente). Vale também para a fila do aparelho.
---   3. api.liberar_chegada(acompanhamento, justificativa): coordenação ou
+--   3. api.transicionar('visita', id, 'iniciada') pela enfermeira passa pela
+--      mesma trava (sem isso ela pulava o registrar_chegada). Coordenação e
+--      diretoria seguem iniciando pela máquina sem a trava.
+--   4. api.liberar_chegada(acompanhamento, justificativa): coordenação ou
 --      diretoria em AAL2, justificativa de 10 a 500 caracteres, guardada em
---      privado.chegada_liberacao com autor e hora. Uma por acompanhamento;
---      repetir não duplica. O log de auditoria registra o fato sem o texto.
--- O corpo de registrar_chegada é o da 0022 (única definição) com a trava.
+--      privado.chegada_liberacao com autor e hora. Só acompanhamento
+--      aguardando ou ativo. Uma por acompanhamento; repetir não duplica. O log
+--      de auditoria registra o fato sem o texto.
+-- O corpo de registrar_chegada é o da 0022 (única definição) com a trava; o de
+-- api.transicionar é o da 0019 (última definição; md5 do prosrc conferido com
+-- produção em 17/12) com a trava.
 -- Volta: supabase/voltas/0141_volta.sql.
 -- =============================================================================
 begin;
@@ -102,6 +108,85 @@ end;
 $$;
 comment on function api.registrar_chegada(uuid, timestamptz, boolean) is '[P38 item 1; 0141] Grava a chegada da enfermeira na visita (hora do aparelho quando sem sinal) e leva o estado a iniciada, passo a passo pela máquina do PRD 7.3. Só a própria visita de família atribuída, no dia dela. [0141] Só com contrato assinado e cobrança paga da mesma família, ou liberação manual (api.liberar_chegada); senão equipe:aguardando_liberacao. Idempotente. AAL2.';
 
+-- --- api.transicionar: corpo da 0019 com a trava para iniciada -----------------
+create or replace function api.transicionar(maquina text, entidade_id uuid, para text, motivo text default null)
+  returns jsonb
+  language plpgsql
+  volatile
+  security definer
+  set search_path = ''
+  as $$
+declare
+  v_maquina privado.maquina_estado;
+  v_familia uuid;
+  v_propria boolean;
+  v_acompanhamento uuid;
+begin
+  begin
+    v_maquina := transicionar.maquina::privado.maquina_estado;
+  exception
+    when invalid_text_representation then
+      raise exception 'api.transicionar: máquina desconhecida: %', transicionar.maquina
+        using errcode = '22023';
+  end;
+
+  if v_maquina = 'p2' and transicionar.para in ('contrato_gerado', 'aguardando_assinatura', 'assinado',
+                                                 'cobranca_gerada', 'pagamento_confirmado') then
+    -- [0019] esses estágios andam junto com o documento e o pagamento de
+    -- verdade (funções de contrato e cobrança), nunca por clique.
+    raise exception 'venda:estagio_so_pelo_fluxo o estágio % só muda junto com o contrato e o pagamento', transicionar.para
+      using errcode = '42501';
+  end if;
+
+  case v_maquina
+    when 'p1' then
+      perform privado.autorizar(array['comercial', 'diretoria']::public.papel_usuario[], false);
+    when 'p2' then
+      perform privado.autorizar(array['comercial', 'financeiro', 'coordenacao', 'diretoria']::public.papel_usuario[], true);
+    when 'p4' then
+      perform privado.autorizar(array['comercial', 'coordenacao', 'diretoria']::public.papel_usuario[], true);
+    else
+      perform privado.autorizar(array['enfermeira', 'coordenacao', 'diretoria']::public.papel_usuario[], true);
+      if not (privado.tem_papel('coordenacao') or privado.tem_papel('diretoria')) then
+        if v_maquina = 'acompanhamento' then
+          select a.familia_id, true
+            into v_familia, v_propria
+          from public.acompanhamento a
+          where a.id = transicionar.entidade_id;
+        else
+          select a.familia_id,
+                 exists (select 1 from public.profissional pr
+                         where pr.id = v.profissional_id and pr.usuario_id = auth.uid() and pr.ativa),
+                 a.id
+            into v_familia, v_propria, v_acompanhamento
+          from public.visita v
+          join public.acompanhamento a on a.id = v.acompanhamento_id
+          where v.id = transicionar.entidade_id;
+        end if;
+
+        if v_familia is null
+           or not coalesce(v_propria, false)
+           or not exists (select 1 from privado.familias_atribuidas() as f(id) where f.id = v_familia) then
+          raise exception 'api.transicionar: família ou visita não atribuída a esta profissional (PRD 13)'
+            using errcode = '42501';
+        end if;
+        -- [0141] iniciar a visita pela máquina tem a mesma trava da chegada
+        if v_maquina = 'visita' and transicionar.para = 'iniciada'
+           and not privado.chegada_liberada(v_acompanhamento) then
+          perform privado.equipe_recusar('aguardando_liberacao');
+        end if;
+      end if;
+  end case;
+
+  if privado.origem_atual() is null then
+    perform pg_catalog.set_config('app.origem', 'app', true);
+  end if;
+
+  return privado.transicionar(v_maquina, transicionar.entidade_id, transicionar.para, transicionar.motivo);
+end;
+$$;
+comment on function api.transicionar(text, uuid, text, text) is 'Wrapper do app para privado.transicionar (PRD 7): confere papel, AAL e, para a enfermeira, família atribuída e visita própria; a transição e o papel_minimo são conferidos por privado.transicionar. [0019] Recusa mover o P2 para contrato_gerado, aguardando_assinatura, assinado, cobranca_gerada e pagamento_confirmado: esses estágios só andam pelas funções de contrato e cobrança. [0141] A enfermeira só leva a visita a iniciada com contrato assinado e cobrança paga da mesma família ou liberação manual; senão equipe:aguardando_liberacao. ADR 0002 seção 5.';
+
 create function api.liberar_chegada(acompanhamento_id uuid, justificativa text) returns jsonb
   language plpgsql
   volatile
@@ -116,7 +201,9 @@ begin
   if pg_catalog.length(v_texto) not between 10 and 500 then
     perform privado.equipe_recusar('justificativa_obrigatoria');
   end if;
-  perform 1 from public.acompanhamento a where a.id = liberar_chegada.acompanhamento_id;
+  perform 1 from public.acompanhamento a
+   where a.id = liberar_chegada.acompanhamento_id
+     and a.estado in ('aguardando', 'ativo');
   if not found then
     perform privado.equipe_recusar('acompanhamento_inexistente');
   end if;
@@ -133,6 +220,6 @@ end;
 $$;
 revoke execute on function api.liberar_chegada(uuid, text) from public, anon, service_role;
 grant execute on function api.liberar_chegada(uuid, text) to authenticated;
-comment on function api.liberar_chegada(uuid, text) is '[0141, ata 17/12 item 21] Libera a chegada de um acompanhamento sem contrato assinado e pagamento conferidos. Coordenação ou diretoria, AAL2, justificativa de 10 a 500 caracteres (guardada em privado.chegada_liberacao; o log não copia o texto). Idempotente.';
+comment on function api.liberar_chegada(uuid, text) is '[0141, ata 17/12 item 21] Libera a chegada de um acompanhamento (aguardando ou ativo) sem contrato assinado e pagamento conferidos. Coordenação ou diretoria, AAL2, justificativa de 10 a 500 caracteres (guardada em privado.chegada_liberacao; o log não copia o texto). Idempotente.';
 
 commit;
