@@ -37,3 +37,22 @@ describe("ata 17/12 no prompt da Isadora", () => {
     );
   });
 });
+
+describe("ata 17/12, item 14: emoji e tópicos", () => {
+  it("sem lista fixa de emoji, no máximo um por mensagem e nunca em assunto clínico, intercorrência ou luto", () => {
+    expect(sistema).not.toContain("Emoji com parcimônia: 🤍, 😊 ou 👶");
+    expect(sistema).toContain("Emoji não é obrigatório nem vem de uma lista fixa");
+    expect(sistema).toMatch(/No máximo um por mensagem[^\n]*Nunca em mensagem sobre saúde, assunto clínico, intercorrência, perda ou luto/);
+  });
+
+  it("tópicos sem traço nem bolinha", () => {
+    expect(sistema).toContain("sem traço, sem bolinha e sem número");
+  });
+
+  it("o envio não põe bolinha nos tópicos e tira a que o modelo escrever", async () => {
+    const { formatarTopicos } = await import("../../../n8n/src/code/preparar-envio.js");
+    expect(formatarTopicos("Os planos:\n• Essencial: 6 dias\n- Imersão: 6 dias")).toBe(
+      "Os planos:\n\nEssencial: 6 dias\n\nImersão: 6 dias",
+    );
+  });
+});

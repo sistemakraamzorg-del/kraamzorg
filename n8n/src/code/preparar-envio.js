@@ -111,8 +111,9 @@ export function montarBlocos(texto, { tamanhoAlvo = TAMANHO_ALVO, maxBlocos = MA
 
 // Tópicos (prompt 1.4): o modelo escreve "Nome: essencial", um por linha, sem
 // marcador (o validador tira hífen e número). Num parágrafo com duas linhas ou
-// mais nesse formato, o sistema põe "• " em cada uma e uma linha em branco entre
-// as linhas, para a família bater o olho no WhatsApp (pedido da agência em 12/12).
+// mais nesse formato, o sistema põe uma linha em branco entre as linhas, para a
+// família bater o olho no WhatsApp (pedido da agência em 12/12). [Ata 17/12, item
+// 14] Sem traço nem bolinha: marcador que vier do modelo sai.
 // ponytail: o "Nome:" é heurístico (até 60 letras antes dos dois pontos, sem
 // ponto final); se pegar linha errada, apertar aqui.
 const MARCADOR = /^[•*-]\s+/;
@@ -160,7 +161,7 @@ export function formatarTopicos(texto, { lista = false } = {}) {
             .split('\n')
             .map((linha) => linha.trim())
             .filter(Boolean)
-            .map((linha) => (ehTopico(linha) ? `• ${linha.replace(MARCADOR, '')}` : linha))
+            .map((linha) => (ehTopico(linha) ? linha.replace(MARCADOR, '') : linha))
             .join('\n\n')
         : paragrafo.trim(),
     )
