@@ -31,3 +31,33 @@ Nenhuma migration nova. `agente.followups_devidos` (corpo da 0094) não muda, e 
 3. Depois disso: uma migration que estende a escolha de texto em `agente.followups_devidos` (a escolha por `v_etapa` e `v_o`, antes do `v_unica`/`v_etapa = 1`), com pgTAP, e a aprovação dos textos `cadencia_b_*`, `cadencia_g_*` e `cadencia_h_abertura` (hoje rascunho; só `cadencia_h_followup` está aprovado).
 
 Nenhum texto foi criado, alterado ou aprovado nesta sessão.
+
+## Decisão Gabriel 17/12
+
+"Define de forma recomendada." Ligado na migration 0134 (`supabase/migrations/0134_cadencias_b_g_h.sql`, volta em `supabase/voltas/0134_cadencias_b_g_h.volta.sql`, teste `supabase/tests/134_cadencias_b_g_h.sql`).
+
+Regras gerais
+- B ou H substitui a A naquele silêncio da família, nunca as duas. H vence B. Quem escolhe é `privado.agente_cadencia_tipo`; os dias vêm de `privado.agente_cadencia_conversa`.
+- Nunca dois toques no mesmo dia e janela de envio de hoje: continuam valendo `pode_enviar_mensagem` (janela, uma mensagem de conteúdo por dia) e o motor de uma etapa por vez.
+- Qualquer resposta da família para a cadência (o motor já cancelava). O marco `decisao_casal` vale só para o silêncio em que foi gravado: se a família responder depois, o próximo silêncio volta para a A, a não ser que ela diga de novo que vai conversar com o parceiro.
+- Sem `agente_cadencia_dias` configurado, nenhuma das três sai (mesmo interruptor da A). Nunca mais toques que `agente_cadencia_max_toques`.
+
+B, decisão do casal
+- Marco novo `decisao_casal` em `agente.registrar_marco`, gravado pela Isadora com `atualizar_ficha` (`decisao_casal: true`) quando a família diz que vai conversar com o parceiro. Grava `oportunidade.qualificacao.decisao_casal_em`.
+- Retornos em D+1 (`cadencia_b_d1`), D+3 (`cadencia_b_d3`) e D+7 (`cadencia_b_d7`), no máximo 3.
+- `{parceiro}` vem de `qualificacao.parceiro_nome` (`nome_parceiro` na `atualizar_ficha`, dado comercial, nunca a ficha clínica). Sem o nome, sai `cadencia_b_d1_sem_parceiro` (o texto aprovado sem o nome).
+- `cadencia_b_na_hora` continua só resposta de conversa (prompt), nunca retorno.
+
+G, menos de 20 semanas
+- Nunca vender antes da 20ª semana (ata); a pré-reserva abre na 20ª; ideal de 26 a 34.
+- Sem automação pela DPP: o retorno às 20 semanas continua a tarefa humana `retorno_combinado`.
+- Texto de 20 semanas aprovado na chave nova `cadencia_g_20_semanas`. A chave antiga `cadencia_g_26_semanas` fica em rascunho, sem uso.
+- `cadencia_g_toque_1` NÃO foi aprovado: diz "já dá para garantir a data com antecedência", o que contradiz "nunca vender antes da 20ª". Precisa de texto novo, para o Gabriel decidir.
+
+H, presente (`oportunidade.para_quem = 'presente'`)
+- Abertura só na conversa (`cadencia_h_abertura`, prompt).
+- Retornos em D+2 (`cadencia_h_followup`) e D+5, no máximo 2. H não tem segundo texto: o D+5 usa só o encerramento sem data da A (`cadencia_a_d14_sem_data`), que hoje está em rascunho; enquanto não for aprovado, o D+5 não sai. O legado `followup_d14` não serve: fala da "sua DPP", e quem lê não é a gestante. Pendente para o Gabriel: aprovar `cadencia_a_d14_sem_data` ou escrever um D+5 próprio da H.
+- O D+2 (`cadencia_h_followup`) pergunta a data mesmo quando a DPP já está na ficha. Pendente para o Gabriel: manter assim ou ter um texto para quem já deu a data.
+- A Isadora pede e grava o nome da gestante (`nome_gestante` na `atualizar_ficha`, em `qualificacao.gestante_nome`, dado comercial). Sem o nome, sai `cadencia_h_followup_sem_gestante` (o texto aprovado sem o nome).
+
+Textos aprovados na 0134: `cadencia_b_na_hora`, `cadencia_b_d1`, `cadencia_b_d3`, `cadencia_b_d7`, `cadencia_h_abertura` e os novos `cadencia_b_d1_sem_parceiro`, `cadencia_h_followup_sem_gestante` e `cadencia_g_20_semanas`. Nenhum tem travessão. Os testes 008 e 094, que contavam os aprovados, passaram a incluir esses oito.

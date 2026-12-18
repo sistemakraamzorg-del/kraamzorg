@@ -693,25 +693,25 @@ describe('fluxo 3 · validarResposta (11.11 itens 3 a 8 e 5a)', () => {
 });
 
 describe('fluxo 3 · prepararEnvio (função pura)', () => {
-  test('marcador: só dentro do mesmo parágrafo, sem "• •", e nome de tópico de até 60 letras', () => {
+  test('tópicos: só dentro do mesmo parágrafo, sem traço nem bolinha, e nome de tópico de até 60 letras', () => {
     // Dois parágrafos de uma linha cada não são lista.
     assert.equal(formatarTopicos('Atenção: chegou o horário\n\nDúvida: fica bom para você'), 'Atenção: chegou o horário\n\nDúvida: fica bom para você');
-    // Linha que já tem marcador não ganha outro.
-    assert.equal(formatarTopicos('• Com a mãe: recuperação\n- Com o bebê: peso'), '• Com a mãe: recuperação\n\n• Com o bebê: peso');
+    // Marcador que vier do modelo (bolinha ou traço) sai.
+    assert.equal(formatarTopicos('• Com a mãe: recuperação\n- Com o bebê: peso'), 'Com a mãe: recuperação\n\nCom o bebê: peso');
     // Lista seguida de convite no mesmo bloco: o convite fica como está.
     assert.equal(
       formatarTopicos('Essencial: 6 dias\nImersão: 6 dias\n\nQuer que eu veja os horários?'),
-      '• Essencial: 6 dias\n\n• Imersão: 6 dias\n\nQuer que eu veja os horários?',
+      'Essencial: 6 dias\n\nImersão: 6 dias\n\nQuer que eu veja os horários?',
     );
     // Nome com destaque, mais longo que 40 letras.
     const longo = 'Gemelar Continuado, o mais escolhido pelas famílias: 12 dias\nGemelar Essencial: 6 dias';
-    assert.equal(formatarTopicos(longo), '• Gemelar Continuado, o mais escolhido pelas famílias: 12 dias\n\n• Gemelar Essencial: 6 dias');
+    assert.equal(formatarTopicos(longo), 'Gemelar Continuado, o mais escolhido pelas famílias: 12 dias\n\nGemelar Essencial: 6 dias');
   });
 
   test('com limite de 2 mensagens, a introdução junta com a lista e o convite fica à parte', () => {
     const texto = 'Os planos:\n\nEssencial: 6 dias\nImersão: 6 dias\n\nQuer que eu veja os horários?';
     const r = prepararEnvio({ texto, agora: '2026-12-12T12:00:00Z', tamanhoAlvo: 220, maxBlocos: 2 });
-    assert.deepEqual(r.envios.map((e) => e.texto), ['Os planos:\n\n• Essencial: 6 dias\n\n• Imersão: 6 dias', 'Quer que eu veja os horários?']);
+    assert.deepEqual(r.envios.map((e) => e.texto), ['Os planos:\n\nEssencial: 6 dias\n\nImersão: 6 dias', 'Quer que eu veja os horários?']);
   });
 
   test('com mais partes que o limite, a lista de tópicos fica sozinha e o convite sai em mensagem própria', () => {
@@ -730,7 +730,7 @@ describe('fluxo 3 · prepararEnvio (função pura)', () => {
         'Que bom ter esse apoio. Muitas famílias combinam as duas.',
         'PDF',
         'Te enviei a nossa apresentação. Os planos estão na página 7:',
-        '• Essencial: 6 dias, R$ 4.200 ou 4x de R$ 1.050',
+        'Essencial: 6 dias, R$ 4.200 ou 4x de R$ 1.050',
         'Se quiser, a Edilaine explica tudo numa reunião online. Quer que eu veja os horários dela?',
       ],
     );
@@ -759,9 +759,9 @@ describe('fluxo 3 · prepararEnvio (função pura)', () => {
     const r = prepararEnvio({ texto, agora: '2026-12-12T12:00:00Z', tamanhoAlvo: 220, maxBlocos: 6 });
     const textos = r.envios.filter((e) => e.tipo === 'texto').map((e) => e.texto);
     assert.equal(textos.length, 6);
-    assert.ok(textos[0].startsWith('Funciona em poucos passos, Camila:\n\n• Reunião:'));
-    assert.ok(textos[1].startsWith('• Reserva:') && textos[1].includes('\n\n• Vagas:'));
-    assert.ok(textos[2].startsWith('• Contratação:'));
+    assert.ok(textos[0].startsWith('Funciona em poucos passos, Camila:\n\nReunião:'));
+    assert.ok(textos[1].startsWith('Reserva:') && textos[1].includes('\n\nVagas:'));
+    assert.ok(textos[2].startsWith('Contratação:'));
     assert.ok(textos.every((t) => t.length <= 260), 'nenhuma bolha vira bloco');
     assert.equal(textos[3], 'Primeira ideia curta.\n\nSegunda ideia curta.');
   });
@@ -779,7 +779,7 @@ describe('fluxo 3 · prepararEnvio (função pura)', () => {
     const textos = r.envios.filter((e) => e.tipo === 'texto').map((e) => e.texto);
     assert.equal(textos.length, 6);
     assert.ok(textos.every((t) => t.length <= 230), `bolha grande: ${textos.map((t) => t.length)}`);
-    const lista = textos.findIndex((t) => t.startsWith('• Essencial'));
+    const lista = textos.findIndex((t) => t.startsWith('Essencial'));
     assert.ok(!textos[lista].includes('reunião'), 'o convite sai à parte');
     assert.equal(r.envios[r.envios.findIndex((e) => e.tipo === 'documento') + 1].texto.slice(0, 9), 'Te enviei');
   });
@@ -800,22 +800,22 @@ describe('fluxo 3 · prepararEnvio (função pura)', () => {
     const textos = r.envios.map((e) => e.texto);
     assert.equal(textos.length, 6);
     assert.equal(textos[0], 'Claro, Carla. Do primeiro passo até o atendimento em casa, funciona assim:');
-    assert.ok(textos.slice(1, 5).every((t) => t.startsWith('• ')));
-    assert.ok(textos[3].includes('\n\n• Pré-natal online:'), 'dois tópicos curtos dividem a bolha');
+    assert.ok(textos.slice(1, 5).every((t) => !/^[•*-] /m.test(t)));
+    assert.ok(textos[3].includes('\n\nPré-natal online:'), 'dois tópicos curtos dividem a bolha');
     assert.equal(textos[5], 'Vou conferir a agenda da Edilaine e já te respondo por aqui com os horários.');
   });
 
-  test('tópicos "Nome: essencial" saem com marcador e linha em branco entre eles', () => {
+  test('tópicos "Nome: essencial" saem sem marcador (ata 17/12, item 14) e com linha em branco entre eles', () => {
     const topicos = 'Em cada visita ela cuida de quatro frentes:\nCom a mãe: recuperação do parto 🤍\nCom o bebê: peso e sono\nNa amamentação: pega e posição';
     assert.equal(
       formatarTopicos(topicos),
-      'Em cada visita ela cuida de quatro frentes:\n\n• Com a mãe: recuperação do parto 🤍\n\n• Com o bebê: peso e sono\n\n• Na amamentação: pega e posição',
+      'Em cada visita ela cuida de quatro frentes:\n\nCom a mãe: recuperação do parto 🤍\n\nCom o bebê: peso e sono\n\nNa amamentação: pega e posição',
     );
     // Uma linha só, ou linhas sem "Nome:", ficam como estão.
     assert.equal(formatarTopicos('Prazer, Camila! Hoje atendemos três cidades.'), 'Prazer, Camila! Hoje atendemos três cidades.');
     assert.equal(formatarTopicos('Horário: 10h\nFica bom para você?'), 'Horário: 10h\nFica bom para você?');
     const r = prepararEnvio({ texto: topicos, agora: '2026-12-12T12:00:00Z', tamanhoAlvo: 220, maxBlocos: 4 });
-    assert.ok(r.envios.some((e) => e.tipo === 'texto' && e.texto.includes('\n\n• Com o bebê')));
+    assert.ok(r.envios.some((e) => e.tipo === 'texto' && e.texto.includes('\n\nCom o bebê')));
   });
 
   const pdf = FICHA.pdf;
@@ -850,7 +850,7 @@ describe('fluxo 3 · prepararEnvio (função pura)', () => {
       'Tudo bem não',
       'PDF',
       'Te mandei a ',
-      '• Essencial:',
+      'Essencial: 6',
       'Quer que eu ',
     ]);
   });
