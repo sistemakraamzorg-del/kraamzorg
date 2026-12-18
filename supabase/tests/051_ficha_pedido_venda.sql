@@ -98,8 +98,8 @@ select is((select count(*)::integer from privado.transicao_permitida
            where maquina = 'p2' and para = 'ganho' and not automatica and papel_minimo = 'comercial'
              and de in ('novo', 'em_conversa_ia', 'qualificado', 'sessao_venda_agendada', 'sessao_venda_realizada', 'nutricao')),
   6, 'seis estágios do P1 levam direto ao pedido de venda (ganho), manual e comercial');
-select is((select valor ->> 'aprovado' from parametro where chave = 'contrato_modelo'), 'false',
-  'modelo de contrato adaptado entra sem aprovação');
+select is((select valor ->> 'aprovado' from parametro where chave = 'contrato_modelo'), 'true',
+  'modelo de contrato aprovado pela Kraamzorg (0150)');
 select ok((select valor::text !~ '[—–]' from parametro where chave = 'contrato_modelo'),
   'modelo de contrato sem travessão nem meia-risca');
 select ok((select valor::text !~ '[0-9]{3}\.[0-9]{3}\.[0-9]{3}-[0-9]{2}' from parametro where chave = 'contrato_modelo'),
