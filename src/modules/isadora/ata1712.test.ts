@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { validarResposta } from "../../../n8n/src/code/validar-resposta.js";
 import { intercorrencia } from "./ata1712";
-import { promptDeSistemaDaIsadora } from "./prompts";
+import { lerPrompt, promptDeSistemaDaIsadora } from "./prompts";
 import { CONFIG } from "./testes/duble";
 
 // Ata 17/12 no caminho real: o motor nativo lê n8n/prompts/isadora-system.md.
@@ -43,6 +43,10 @@ describe("ata 17/12, item 14: emoji e tópicos", () => {
     expect(sistema).not.toContain("Emoji com parcimônia: 🤍, 😊 ou 👶");
     expect(sistema).toContain("Emoji não é obrigatório nem vem de uma lista fixa");
     expect(sistema).toMatch(/No máximo um por mensagem[^\n]*Nunca em mensagem sobre saúde, assunto clínico, intercorrência, perda ou luto/);
+  });
+
+  it("o retorno proativo também não fixa emoji", () => {
+    expect(lerPrompt("isadora-followup.md")).not.toContain("(🤍 ou 😊)");
   });
 
   it("tópicos sem traço nem bolinha", () => {
