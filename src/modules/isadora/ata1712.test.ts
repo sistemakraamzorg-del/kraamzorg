@@ -60,3 +60,16 @@ describe("ata 17/12, item 14: emoji e tópicos", () => {
     );
   });
 });
+
+describe("cadências B e H (decisão Gabriel 17/12): a Isadora grava o que o banco precisa", () => {
+  it("vai conversar com o parceiro: decisao_casal e nome_parceiro pela atualizar_ficha", async () => {
+    const { DESCRICOES } = await import("../../../n8n/src/lib/descricoes-ferramentas.mjs");
+    expect(DESCRICOES.atualizar_ficha).toMatch(/decisao_casal[^]*nome_parceiro[^]*nome_gestante/);
+    expect(sistema).toContain("Registre com `atualizar_ficha` `decisao_casal` e, se ela disse o nome do parceiro, `nome_parceiro`");
+  });
+
+  it("presente: o nome da gestante vai em nome_gestante", () => {
+    expect(sistema).toContain("no presente, vai em `nome_gestante`");
+    expect(sistema).toContain("registre em `nome_gestante` com `atualizar_ficha`");
+  });
+});

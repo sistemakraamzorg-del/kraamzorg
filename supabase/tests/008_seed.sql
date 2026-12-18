@@ -158,13 +158,15 @@ select ok((select count(*)::integer from mensagem_modelo) >= 80,
   'mensagem_modelo cobre o capítulo 23 inteiro e os textos padrão da evolução');
 select is(
   (select count(*)::integer from mensagem_modelo
-     where status = 'aprovado' and chave not like 'arte\_boas\_vindas\_%'), 9,
-  'só alerta_saude, perda e fallback_confirmar (prompt v4.0) e os seis textos palavra por palavra do documento v5 (0105) vêm aprovados; os textos da arte (0054, C-38) entram aprovados à parte');
+     where status = 'aprovado' and chave not like 'arte\_boas\_vindas\_%'), 17,
+  'só alerta_saude, perda e fallback_confirmar (prompt v4.0), os seis textos palavra por palavra do documento v5 (0105) e os oito da 0134 (cadências B, H e G, Gabriel 17/12) vêm aprovados; os textos da arte (0054, C-38) entram aprovados à parte');
 select is_empty(
   $$ select chave from mensagem_modelo where status = 'aprovado' and chave not like 'arte\_boas\_vindas\_%'
        except select unnest(array['alerta_saude','perda','fallback_confirmar',
                                   'alerta_saude_sensivel','alerta_emocional','audio_nao_transcrito','nao_lead_candidata',
-                                  'cadencia_h_followup','cadencia_j_fora_area']) $$,
+                                  'cadencia_h_followup','cadencia_j_fora_area',
+                                  -- [0134] B, H e G de 20 semanas, aprovados pelo Gabriel em 17/12
+                                  'cadencia_b_na_hora','cadencia_b_d1','cadencia_b_d3','cadencia_b_d7','cadencia_h_abertura','cadencia_b_d1_sem_parceiro','cadencia_h_followup_sem_gestante','cadencia_g_20_semanas']) $$,
   'os aprovados são os do prompt v4.0 e os do documento v5 (7.3 a 7.5, 1.2, 4.3, 5.2 e 5.3)');
 select ok((select count(*)::integer from mensagem_modelo where chave like 'evo\_%') >= 25,
   'textos padrão da evolução com prefixo evo_ (docs/analise-evolucoes.md seção 3)');
