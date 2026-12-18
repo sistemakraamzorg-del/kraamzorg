@@ -68,6 +68,18 @@ export function BotaoProximoPasso({
             </Link>
           </Botao>
         </>
+      ) : passo.tipo === "contrato" ? (
+        <>
+          <p className="text-apoio text-texto">
+            Contrato, assinatura e cobrança andam pela tela do contrato, não
+            por este botão.
+          </p>
+          <Botao asChild className="w-full">
+            <Link href={`/familias/${cartao.familiaId}/contrato`}>
+              {passo.rotuloBotao}
+            </Link>
+          </Botao>
+        </>
       ) : papelProvavelmenteConfirma(papeis, passo.papelMinimo, estagio) ? (
         <>
           <Botao

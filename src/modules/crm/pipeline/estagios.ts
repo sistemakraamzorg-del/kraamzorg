@@ -431,6 +431,19 @@ const TRANSICOES_P2: readonly Transicao[] = [
   },
 ];
 
+/**
+ * Estágios do P2 que o banco só deixa mudar junto com o contrato e o
+ * pagamento de verdade (0019, api.transicionar: venda:estagio_so_pelo_fluxo).
+ * Mover por clique dá erro 42501, que a tela lê como "sem permissão".
+ */
+export const ESTAGIOS_P2_SO_PELO_FLUXO: readonly string[] = [
+  "contrato_gerado",
+  "aguardando_assinatura",
+  "assinado",
+  "cobranca_gerada",
+  "pagamento_confirmado",
+];
+
 export interface DestinoTransicao {
   estagio: EstagioP1 | EstagioP2;
   rotulo: string;
@@ -451,7 +464,11 @@ export function destinosPermitidos(
   if (!de) return [];
   const tabela = pipeline === 1 ? TRANSICOES_P1 : TRANSICOES_P2;
   return tabela
-    .filter((t) => t.de === de)
+    .filter(
+      (t) =>
+        t.de === de &&
+        !(pipeline === 2 && ESTAGIOS_P2_SO_PELO_FLUXO.includes(t.para)),
+    )
     .map((t) => ({
       estagio: t.para as EstagioP1 | EstagioP2,
       rotulo: rotuloEstagio(pipeline, t.para as EstagioP1 | EstagioP2),
@@ -545,7 +562,8 @@ export type ProximoPasso =
       /** Papel mínimo que confirma essa passagem. */
       papelMinimo: Papel | null;
     }
-  | { tipo: "proposta"; rotuloBotao: string };
+  | { tipo: "proposta"; rotuloBotao: string }
+  | { tipo: "contrato"; rotuloBotao: string };
 
 const BOTAO_P1: Partial<Record<EstagioP1, { para: EstagioP1; botao: string }>> =
   {
@@ -592,6 +610,9 @@ export function proximoPasso(
       t.para !== "intercorrencia",
   );
   if (!regra) return null;
+  if (ESTAGIOS_P2_SO_PELO_FLUXO.includes(regra.para)) {
+    return { tipo: "contrato", rotuloBotao: "Abrir o contrato" };
+  }
   return {
     tipo: "mover",
     estagio: regra.para as EstagioP2,
