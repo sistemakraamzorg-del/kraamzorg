@@ -329,8 +329,7 @@ select vault.create_secret('segredo-de-teste-073', 'interno_notificar_segredo')
 select isnt(privado.whatsapp_interno_enviar('+5511900073099', 'Título de teste', null), null,
   'com telefone, rota e segredo, a chamada sai pelo pg_net');
 delete from automacao_execucao where automacao_id = 'alerta_34s' and familia_id = testes.p73_id('c', 5);
--- [0133] Pela 0130, as famílias que ficaram sem envio por falta de telefone também saem agora.
-select ok((privado.recalculo_alerta_34s() ->> 'whatsapp_coordenadora')::integer >= 1,
+select is((privado.recalculo_alerta_34s() ->> 'whatsapp_coordenadora')::integer, 1,
   'com o telefone preenchido, o aviso das 34 semanas vai também ao WhatsApp interno da coordenadora');
 update parametro set valor = '""' where chave = 'coordenacao_clinica_telefone';
 
