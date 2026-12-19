@@ -9,6 +9,7 @@ import { exigirSessao } from "@/lib/auth/sessao";
 import { resolverPeriodo, type BuscaPeriodo } from "@/lib/periodo";
 import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import {
+  LIMITE_COBRANCAS,
   obterTelaListaCobrancas,
   situacaoDaBusca,
   type TelaListaCobrancas,
@@ -96,13 +97,24 @@ export default async function PaginaCobrancas({
             situação de cada uma no contrato da família.
           </FaixaAlerta>
         ) : (
-          <ListaCobrancasTela
-            lista={tela.lista}
-            todas={tela.todas}
-            anterior={tela.anterior}
-            situacao={situacao}
-            periodo={periodo}
-          />
+          <>
+            {tela.truncada ? (
+              <FaixaAlerta
+                variante="info"
+                titulo={`Mostrando as ${LIMITE_COBRANCAS} cobranças mais recentes`}
+              >
+                As pagas mais antigas ficaram de fora, então o resumo e a
+                comparação com o período anterior podem estar incompletos.
+              </FaixaAlerta>
+            ) : null}
+            <ListaCobrancasTela
+              lista={tela.lista}
+              todas={tela.todas}
+              anterior={tela.anterior}
+              situacao={situacao}
+              periodo={periodo}
+            />
+          </>
         )}
       </div>
     </>

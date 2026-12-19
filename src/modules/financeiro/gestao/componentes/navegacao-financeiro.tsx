@@ -6,12 +6,12 @@ import { somarMeses } from "@/lib/gestao/financeiro";
 import { rotuloMes, mesParaBusca } from "@/lib/gestao/formato";
 
 /**
- * As quatro telas do financeiro da Fase 3 (P46): visão do mês, despesas,
+ * As quatro telas do financeiro da Fase 3 (P46): visão do período, despesas,
  * pagamento da equipe e conferência do extrato. Mesmo desenho dos filtros de
  * cobranças: trilha em pílula, a tela atual em branco [v4.4].
  */
 const TELAS = [
-  { href: "/financeiro", rotulo: "Visão do mês" },
+  { href: "/financeiro", rotulo: "Visão do período" },
   { href: "/financeiro/despesas", rotulo: "Despesas" },
   { href: "/financeiro/equipe", rotulo: "Pagamento da equipe" },
   { href: "/financeiro/extrato", rotulo: "Extrato do banco" },

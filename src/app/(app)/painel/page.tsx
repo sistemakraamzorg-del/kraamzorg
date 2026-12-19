@@ -49,6 +49,7 @@ export default async function PaginaPainel({
             ? fraseDoPainel(
                 tela.dados.atual,
                 rotuloDoRecorte(tela.dados.recorte.atual),
+                tela.dados.recorte.metaProporcional,
               )
             : "Vendas, marketing, operação, experiência e financeiro do período, com as metas da Kraamzorg."
         }

@@ -48,11 +48,12 @@ export function rotuloDoRecorte(i: Intervalo): string {
 export function fraseDoPainel(
   p: PainelExecutivo,
   rotulo = maiuscula(rotuloMes(p.mes)),
+  metaProporcional = false,
 ): string {
   const c = p.comercial;
   const meta = p.metas;
   const partes = [
-    `${rotulo}: ${plural(c.contratosAssinados, "contrato assinado", "contratos assinados")} de ${meta.contratosMes} e ${formatarMoeda(c.faturamentoCentavos)} de faturamento, para uma meta de ${formatarMoeda(meta.faturamentoMesCentavos)}.`,
+    `${rotulo}: ${plural(c.contratosAssinados, "contrato assinado", "contratos assinados")} de ${meta.contratosMes} e ${formatarMoeda(c.faturamentoCentavos)} de faturamento, para uma meta de ${formatarMoeda(meta.faturamentoMesCentavos)}${metaProporcional ? " (meta proporcional ao período)" : ""}.`,
   ];
   // O congelamento fica só no cartão das metas: repetido na abertura, a
   // frase do mês perdia o foco (passe visual final).

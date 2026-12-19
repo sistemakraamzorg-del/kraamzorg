@@ -58,7 +58,10 @@ export function BarraPeriodo({
   );
 
   return (
-    <div className="flex w-full max-w-full min-w-0 flex-col gap-1 lg:w-auto lg:items-end">
+    <div
+      data-barra-periodo
+      className="flex w-full max-w-full min-w-0 flex-col gap-1 lg:w-auto lg:items-end"
+    >
       <div ref={nav} className="w-full max-w-full min-w-0 lg:w-auto">
         <FiltroPilula
           rotulo="Período"

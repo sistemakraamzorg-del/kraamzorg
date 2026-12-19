@@ -859,7 +859,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
         nome: "abas",
         titulo: "Abas e período",
         texto:
-          "Troque entre Visão do mês, Despesas, Pagamento da equipe e Extrato do banco, e escolha o período: 7, 30 ou 90 dias, este mês, mês passado, este ano ou duas datas.",
+          "Troque entre Visão do período, Despesas, Pagamento da equipe e Extrato do banco, e escolha o período: 7, 30 ou 90 dias, este mês, mês passado, este ano ou duas datas.",
       },
       {
         nome: "numeros",

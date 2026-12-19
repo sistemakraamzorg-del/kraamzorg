@@ -9,7 +9,8 @@ import type { OrigemLead, PainelExecutivo } from "@/lib/dados/tipos-gestao";
  * capacidade, inadimplência, previsão, congelamento) vem do mês mais recente.
  * As metas são mensais (`parametro.metas_kraamzorg`): no recorte de N meses,
  * a meta de contratos, famílias e faturamento vale N vezes a mensal; a de NPS
- * não muda.
+ * não muda. Quando os números cobrem só parte dos meses (o mês aberto até
+ * hoje), `metasProporcionais` reduz a meta aos dias cobertos.
  */
 export function combinarPaineis(paineis: PainelExecutivo[]): PainelExecutivo {
   const [primeiro] = paineis;
@@ -131,4 +132,27 @@ function somarPorChave<T>(
   for (const x of itens)
     total.set(chave(x), (total.get(chave(x)) ?? 0) + valor(x));
   return [...total.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+/**
+ * Meta proporcional aos dias que os números cobrem (`cobertos`) sobre os dias
+ * dos meses do recorte (`total`): 18 contratos no mês, 19 de 31 dias → 11.
+ * Contagens arredondam para o inteiro mais próximo, no mínimo 1 quando a meta
+ * existe; o faturamento, para o real inteiro. A meta de NPS é uma nota, não soma.
+ */
+export function metasProporcionais(
+  metas: PainelExecutivo["metas"],
+  cobertos: number,
+  total: number,
+): PainelExecutivo["metas"] {
+  if (total <= 0 || cobertos >= total) return metas;
+  const f = cobertos / total;
+  const contagem = (m: number) => (m > 0 ? Math.max(1, Math.round(m * f)) : m);
+  return {
+    contratosMes: contagem(metas.contratosMes),
+    familiasMes: contagem(metas.familiasMes),
+    faturamentoMesCentavos:
+      Math.round((metas.faturamentoMesCentavos * f) / 100) * 100,
+    nps: metas.nps,
+  };
 }

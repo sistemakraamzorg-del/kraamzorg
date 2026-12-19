@@ -431,7 +431,7 @@ export function Colunas({
                       <span
                         className={
                           i.valorTexto
-                            ? "text-apoio text-texto-2 absolute bottom-full left-1/2 w-14 -translate-x-1/2 pb-1 text-center leading-tight"
+                            ? "text-apoio max-sm:text-mini text-texto-2 absolute bottom-full left-1/2 w-min -translate-x-1/2 pb-1 text-center leading-tight"
                             : `text-apoio text-texto absolute -top-5 left-1/2 -translate-x-1/2 font-mono whitespace-nowrap tabular-nums ${dupla ? "max-sm:hidden" : ""}`
                         }
                       >

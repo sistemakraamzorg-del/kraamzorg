@@ -3,13 +3,13 @@ import type { SessaoUsuario } from "@/lib/auth/tipos";
 import { ErroRepositorio } from "@/lib/dados/erros";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import type { PainelExecutivo } from "@/lib/dados/tipos-gestao";
-import { somarDias } from "@/lib/agenda/datas";
+import { diferencaEmDias, somarDias } from "@/lib/agenda/datas";
 import { somarMeses } from "@/lib/gestao/financeiro";
 import { serieNpsMensal, type SerieNps } from "@/lib/gestao/nps-mensal";
 import type { Intervalo } from "@/lib/periodo";
 import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import { mesesDoIntervalo } from "@/modules/financeiro/gestao/periodo";
-import { combinarPaineis } from "./combinar";
+import { combinarPaineis, metasProporcionais } from "./combinar";
 
 /** Quantos meses o gráfico de NPS mostra, contando o mês aberto. */
 const MESES_DO_NPS = 6;
@@ -30,8 +30,17 @@ export interface DadosPainel {
   anterior: PainelExecutivo | null;
   /** Nulo quando as respostas da pesquisa não puderam ser lidas agora. */
   npsMensal: SerieNps | null;
-  /** Datas que os números cobrem (meses inteiros, o atual até hoje). */
-  recorte: { atual: Intervalo; anterior: Intervalo; meses: number };
+  /**
+   * Datas que os números cobrem (meses inteiros, o atual até hoje).
+   * `metaProporcional`: o recorte não fecha os meses, e as metas de `atual`
+   * já vêm reduzidas aos dias cobertos (`metasProporcionais`).
+   */
+  recorte: {
+    atual: Intervalo;
+    anterior: Intervalo;
+    meses: number;
+    metaProporcional: boolean;
+  };
 }
 
 export type TelaPainel =
@@ -96,16 +105,24 @@ export async function obterTelaPainel(
       npsMensal = null;
     }
     const hoje = hojeBrasilia();
+    const ateAtual = fimDoMes(ultimoMes) < hoje ? fimDoMes(ultimoMes) : hoje;
+    const cobertos = diferencaEmDias(mesesAtual[0]!, ateAtual) + 1;
+    const total = diferencaEmDias(mesesAtual[0]!, fimDoMes(ultimoMes)) + 1;
+    const metaProporcional = cobertos < total;
+    if (metaProporcional) {
+      atual = {
+        ...atual,
+        metas: metasProporcionais(atual.metas, cobertos, total),
+      };
+    }
     const recorte = {
-      atual: {
-        desde: mesesAtual[0]!,
-        ate: fimDoMes(ultimoMes) < hoje ? fimDoMes(ultimoMes) : hoje,
-      },
+      atual: { desde: mesesAtual[0]!, ate: ateAtual },
       anterior: {
         desde: somarMeses(mesesAtual[0]!, -k),
         ate: fimDoMes(somarMeses(ultimoMes, -k)),
       },
       meses: k,
+      metaProporcional,
     };
     return {
       situacao: "ok",
