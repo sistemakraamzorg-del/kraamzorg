@@ -18,6 +18,7 @@ import { rotuloEstagio, rotuloOrigemLead } from "../estagios";
 import { calcularIdadeGestacional, hojeBrasilia } from "../idade-gestacional";
 import type { CartaoPipelineTela } from "../tipos";
 import { BotaoProximoPasso } from "./botao-proximo-passo";
+import { BotaoMarcarFechado, podeMarcarFechado } from "./botao-marcar-fechado";
 import { MenuMover } from "./menu-mover";
 
 export const ROTULO_CLASSIFICACAO = {
@@ -221,6 +222,14 @@ export function DetalheOportunidade({
             pipeline={pipeline}
             papeis={papeis}
           />
+          {cartao.estadoSensivel === "normal" &&
+          podeMarcarFechado(pipeline, estagio, papeis) ? (
+            <BotaoMarcarFechado
+              oportunidadeId={cartao.oportunidadeId}
+              familiaId={cartao.familiaId}
+              nomeFamilia={cartao.nomeFamilia}
+            />
+          ) : null}
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <MenuMover cartao={cartao} pipeline={pipeline} papeis={papeis} />
           </div>

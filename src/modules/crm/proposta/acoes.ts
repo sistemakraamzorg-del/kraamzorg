@@ -10,6 +10,7 @@ import { obterTarefaAberta } from "@/modules/mensageria/tarefas/dados";
 import { prepararEnvioTarefa } from "@/modules/mensageria/tarefas/enviar-tarefa";
 import { enviarTarefaAutomatica } from "@/modules/mensageria/envio-automatico";
 import { registrarEnvioTarefa } from "@/modules/mensageria/tarefas/registrar-envio";
+import { transicionarEstagio } from "@/modules/crm/pipeline/dados";
 import type {
   EstadoAcaoProposta,
   ResultadoLinkFormulario,
@@ -233,6 +234,63 @@ export async function acaoGerarLinkFormulario(
   } catch (erro) {
     return { ok: false, erro: fraseErroProposta(erro, "gerar o link") };
   }
+}
+
+/** Estágios do P1 de onde o P2 começa em Proposta enviada (0006, máquina p2). */
+const ENTRADAS_P2 = ["qualificado", "nutricao", "sessao_venda_realizada"];
+
+/**
+ * "Marcar como fechado" do pipeline (respostas Camila 18/12, item 2). Usa
+ * só caminhos que já existem: em qualificado ou nutrição, a transição
+ * permitida para Proposta enviada; depois api.gerar_link_formulario_contrato,
+ * que leva o P2 até Ganho e abre a tarefa do formulário. Antes de mover
+ * qualquer coisa confere o que o banco recusaria (proposta salva, aprovação
+ * do desconto), para a família nunca ficar no meio do caminho.
+ */
+export async function acaoMarcarFechado(
+  oportunidadeId: string,
+  familiaId: string,
+): Promise<ResultadoLinkFormulario> {
+  await exigirSessao("/pipeline");
+  const ids = esquemaIds.safeParse({ oportunidadeId, familiaId });
+  if (!ids.success)
+    return { ok: false, erro: "Atualize a tela e tente de novo." };
+
+  try {
+    const { venda } = await obterRepositorios();
+    const { oportunidade, contrato } =
+      await venda.obterProposta(oportunidadeId);
+    if (
+      !contrato ||
+      !["rascunho", "aguardando_dados"].includes(contrato.status)
+    ) {
+      return {
+        ok: false,
+        erro: "Para marcar como fechado, monte e salve a proposta da família primeiro. Nada foi alterado.",
+      };
+    }
+    if (oportunidade.precisaAprovacao && !oportunidade.descontoAprovado) {
+      return {
+        ok: false,
+        erro: "Esta proposta tem desconto ou condição que pede a aprovação da diretoria. Peça a aprovação e marque como fechado depois. Nada foi alterado.",
+      };
+    }
+    if (
+      !oportunidade.estagioP2 &&
+      oportunidade.estagioP1 &&
+      ENTRADAS_P2.includes(oportunidade.estagioP1)
+    ) {
+      await transicionarEstagio({
+        oportunidadeId,
+        pipeline: 2,
+        para: "proposta_enviada",
+        motivo: "Marcado como fechado no pipeline",
+      });
+    }
+  } catch (erro) {
+    return { ok: false, erro: fraseErroProposta(erro, "marcar como fechado") };
+  }
+  return acaoGerarLinkFormulario(oportunidadeId, familiaId);
 }
 
 /**

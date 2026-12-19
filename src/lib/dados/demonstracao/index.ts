@@ -330,10 +330,12 @@ export function criarRepositoriosDemonstracao(
           "demonstração: oportunidade inexistente",
         );
       }
+      // p2 sem estágio ainda: entra a partir do P1 (0006, mesma regra de
+      // privado.transicionar e de demonstracao/venda.ts)
       const de =
         pedido.maquina === "p1"
           ? oportunidade.estagioP1
-          : oportunidade.estagioP2;
+          : (oportunidade.estagioP2 ?? oportunidade.estagioP1);
       const permitida = TRANSICOES.some(
         (t) =>
           t.maquina === pedido.maquina && t.de === de && t.para === pedido.para,
@@ -346,7 +348,10 @@ export function criarRepositoriosDemonstracao(
       }
       if (pedido.maquina === "p1")
         oportunidade.estagioP1 = pedido.para as EstagioP1;
-      else oportunidade.estagioP2 = pedido.para as EstagioP2;
+      else {
+        oportunidade.estagioP2 = pedido.para as EstagioP2;
+        oportunidade.pipeline = 2;
+      }
       registrarEvento(
         l,
         oportunidade.familiaId,
