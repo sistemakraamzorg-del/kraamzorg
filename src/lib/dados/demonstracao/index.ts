@@ -19,6 +19,7 @@ import type {
   ResultadoFreio,
   ResumoFamilia,
 } from "../tipos";
+import { ultimaMensagemEm } from "../tipos";
 import { criarEquipeDemonstracao, criarPortalDemonstracao } from "./equipe";
 import { consultarLogDemonstracao } from "./log";
 import { PACOTES, REGIOES, TRANSICOES, VERSOES_PACOTE } from "./fixtures";
@@ -736,12 +737,12 @@ export function criarRepositoriosDemonstracao(
       const pausada = (c: (typeof l.conversas)[number]) =>
         Boolean(
           c.agentePausadoAte &&
-            (c.agentePausadoAte > agora ||
-              l.transferencias.some(
-                (t) =>
-                  t.conversaId === c.id &&
-                  (t.status === "aberto" || t.status === "assumido"),
-              )),
+          (c.agentePausadoAte > agora ||
+            l.transferencias.some(
+              (t) =>
+                t.conversaId === c.id &&
+                (t.status === "aberto" || t.status === "assumido"),
+            )),
         );
       return l.conversas
         .filter((c) => !filtro.familiaId || c.familiaId === filtro.familiaId)
@@ -760,7 +761,7 @@ export function criarRepositoriosDemonstracao(
           }
         })
         .sort((a, b) =>
-          (b.ultimaEntradaEm ?? "").localeCompare(a.ultimaEntradaEm ?? ""),
+          (ultimaMensagemEm(b) ?? "").localeCompare(ultimaMensagemEm(a) ?? ""),
         )
         .slice(0, filtro.limite ?? 100)
         .map((c) => ({

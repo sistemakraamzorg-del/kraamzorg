@@ -250,6 +250,19 @@ export interface ResumoConversa {
   transferenciaAbertaId: string | null;
 }
 
+/**
+ * Última mensagem da conversa, entrada ou saída: a ordem da lista (mesma
+ * regra de conversa.ultima_mensagem_em, migration 0160).
+ */
+export function ultimaMensagemEm(c: {
+  ultimaEntradaEm: string | null;
+  ultimaSaidaEm: string | null;
+}): string | null {
+  const { ultimaEntradaEm: e, ultimaSaidaEm: s } = c;
+  if (!e || !s) return e ?? s;
+  return new Date(e) >= new Date(s) ? e : s;
+}
+
 export interface Mensagem {
   id: string;
   direcao: DirecaoMensagem;

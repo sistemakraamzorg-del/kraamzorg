@@ -24,7 +24,7 @@ export function criarAgenteSupabase({
         .select(
           "id, familia_id, nome_whatsapp, nome_contato_salvo, telefone_e164, classificacao, agente_pausado_ate, agente_encerrado_em, agente_encerrado_motivo, ultima_entrada_em, ultima_saida_em, familia:familia_id ( nome_exibicao )",
         )
-        .order("ultima_entrada_em", { ascending: false, nullsFirst: false })
+        .order("ultima_mensagem_em", { ascending: false, nullsFirst: false })
         .limit(filtro.limite ?? 100);
 
       if (filtro.familiaId)

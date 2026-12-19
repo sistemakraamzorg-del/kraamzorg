@@ -21,6 +21,7 @@ import {
   obterMetricasTela,
   periodoPadrao,
 } from "@/modules/agente/metricas/dados";
+import { ultimaMensagemEm } from "@/lib/dados/tipos";
 import { obterRegraRetomadaTela } from "@/modules/agente/regras-retomada/dados";
 import { PainelRegraRetomada } from "@/modules/agente/regras-retomada/componentes/painel-regra-retomada";
 import { Cartao } from "@/components/ui/cartao";
@@ -112,9 +113,7 @@ export default async function PaginaAgente({
   const recentes = (conversas ?? [])
     .filter((c) => c.situacao !== "nao_lead")
     .sort((a, b) =>
-      (b.ultimaEntradaEm ?? b.ultimaSaidaEm ?? "").localeCompare(
-        a.ultimaEntradaEm ?? a.ultimaSaidaEm ?? "",
-      ),
+      (ultimaMensagemEm(b) ?? "").localeCompare(ultimaMensagemEm(a) ?? ""),
     )
     .slice(0, 12);
 

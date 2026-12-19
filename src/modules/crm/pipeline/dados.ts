@@ -704,6 +704,11 @@ async function criarLeadManualDemonstracao(
     dados: {},
   });
 
+  const conversa = loja.conversas.find(
+    (c) => c.id === pedido.conversaId && !c.familiaId,
+  );
+  if (conversa) conversa.familiaId = familiaId;
+
   return { familiaId, oportunidadeId };
 }
 
@@ -759,6 +764,18 @@ async function criarLeadManualSupabase(
     .single();
   if (oportunidade.error) {
     throw traduzirErroBanco(oportunidade.error, "criar oportunidade");
+  }
+
+  // Conversa sem família que virou lead: liga à família nova (o grant de
+  // update em conversa.familia_id e pessoa_id é do comercial, 0007). Só
+  // quando ainda não tem família, para nunca trocar um vínculo existente.
+  if (pedido.conversaId) {
+    const ligacao = await cliente
+      .from("conversa")
+      .update({ familia_id: familiaId, pessoa_id: pessoa.data.id })
+      .eq("id", pedido.conversaId)
+      .is("familia_id", null);
+    if (ligacao.error) throw traduzirErroBanco(ligacao.error, "ligar conversa");
   }
 
   return { familiaId, oportunidadeId: oportunidade.data.id };

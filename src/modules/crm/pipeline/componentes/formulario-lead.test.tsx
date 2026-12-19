@@ -214,4 +214,49 @@ describe("FormularioLead: cadastro manual de lead (P15 item 4)", () => {
     await usuario.selectOptions(origem, "indicacao_obstetra");
     expect(screen.queryByLabelText(/Qual foi a origem/)).toBeNull();
   });
+
+  it("na conversa sem família (respostas Camila 18/12): 'Criar lead' já vem com o telefone e liga a conversa", async () => {
+    const usuario = userEvent.setup();
+    const l = obterLoja();
+    l.conversas.push({
+      id: "c1812-sem-familia",
+      familiaId: null,
+      nomeContato: "Contato Teste Leo",
+      telefoneE164: "+5511900001601",
+      classificacao: "nao_classificado",
+      agentePausadoAte: null,
+      agenteEncerradoEm: null,
+      agenteEncerradoMotivo: null,
+      ultimaEntradaEm: null,
+      ultimaSaidaEm: new Date().toISOString(),
+    });
+    render(
+      <FormularioLead
+        conversaId="c1812-sem-familia"
+        telefoneInicial="+5511900001601"
+        nomeContatoInicial="Contato Teste Leo"
+      />,
+    );
+
+    await usuario.click(screen.getByRole("button", { name: "Criar lead" }));
+    expect(screen.getByLabelText("Telefone do contato")).toHaveValue(
+      "+5511900001601",
+    );
+    await usuario.type(
+      screen.getByLabelText("Nome da família"),
+      "Família Teste Conversa",
+    );
+    await usuario.click(screen.getByRole("button", { name: "Cadastrar" }));
+
+    await waitFor(() => {
+      const familia = obterLoja().familias.find(
+        (f) => f.nome === "Família Teste Conversa",
+      );
+      expect(familia).toBeTruthy();
+      expect(
+        obterLoja().conversas.find((c) => c.id === "c1812-sem-familia")
+          ?.familiaId,
+      ).toBe(familia!.id);
+    });
+  });
 });

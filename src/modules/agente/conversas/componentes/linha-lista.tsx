@@ -1,5 +1,6 @@
 import * as React from "react";
 import Link from "next/link";
+import { ultimaMensagemEm } from "@/lib/dados/tipos";
 import {
   ArrowRightLeft,
   AtSign,
@@ -189,7 +190,7 @@ export function LinhaLista({
   } else {
     const c = linha.conversa;
     nome = nomeDaConversa(c);
-    quando = quandoNaLista(c.ultimaEntradaEm ?? c.ultimaSaidaEm, agora);
+    quando = quandoNaLista(ultimaMensagemEm(c), agora);
     familiaSensivel = c.situacao === "freio";
     jeito =
       familiaSensivel || sensivelT

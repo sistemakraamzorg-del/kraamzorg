@@ -2330,6 +2330,7 @@ export type Database = {
           primeira_msg_em: string | null;
           telefone_e164: string | null;
           ultima_entrada_em: string | null;
+          ultima_mensagem_em: string | null;
           ultima_saida_em: string | null;
           wa_jid: string | null;
           wa_lid: string | null;
@@ -2353,6 +2354,7 @@ export type Database = {
           primeira_msg_em?: string | null;
           telefone_e164?: string | null;
           ultima_entrada_em?: string | null;
+          ultima_mensagem_em?: never;
           ultima_saida_em?: string | null;
           wa_jid?: string | null;
           wa_lid?: string | null;
@@ -2376,6 +2378,7 @@ export type Database = {
           primeira_msg_em?: string | null;
           telefone_e164?: string | null;
           ultima_entrada_em?: string | null;
+          ultima_mensagem_em?: never;
           ultima_saida_em?: string | null;
           wa_jid?: string | null;
           wa_lid?: string | null;

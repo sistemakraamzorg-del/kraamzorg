@@ -64,6 +64,8 @@ export interface PedidoLeadManual {
   nomeContato: string;
   papelContato: PapelPessoa;
   telefoneE164: string;
+  /** Conversa sem família que vira lead (respostas Camila 18/12): fica ligada à família nova. */
+  conversaId?: string;
 }
 
 export interface PedidoPerda {

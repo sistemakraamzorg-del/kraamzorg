@@ -226,6 +226,7 @@ export async function acaoCriarLead(
       nomeContato: z.string().trim().min(2, "Escreva o nome do contato."),
       papelContato: z.enum(PAPEIS_PESSOA),
       telefoneE164: z.string().trim().min(8, "Escreva o telefone de contato."),
+      conversaId: z.string().trim().min(1).optional(),
     })
     .safeParse({
       nomeFamilia: formulario.get("nomeFamilia"),
@@ -237,6 +238,7 @@ export async function acaoCriarLead(
       nomeContato: formulario.get("nomeContato"),
       papelContato: formulario.get("papelContato"),
       telefoneE164: formulario.get("telefoneE164"),
+      conversaId: formulario.get("conversaId") || undefined,
     });
   if (!dados.success) {
     const primeiro = dados.error.issues[0]?.message;
@@ -259,6 +261,7 @@ export async function acaoCriarLead(
       nomeContato: dados.data.nomeContato,
       papelContato: dados.data.papelContato,
       telefoneE164: dados.data.telefoneE164,
+      conversaId: dados.data.conversaId,
     });
   } catch (erro) {
     if (erro instanceof ErroRepositorio && erro.codigo === "recusado") {
@@ -270,5 +273,6 @@ export async function acaoCriarLead(
   }
 
   revalidatePath("/pipeline");
+  if (dados.data.conversaId) revalidatePath("/conversas", "layout");
   return { sucesso: "Família cadastrada em Novo, na etapa de entrada." };
 }

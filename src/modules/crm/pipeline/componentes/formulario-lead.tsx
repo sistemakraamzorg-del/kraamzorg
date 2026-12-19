@@ -30,7 +30,17 @@ import {
  * oportunidade com origem. A oportunidade nasce em Novo, no pipeline de
  * entrada; a semana gestacional e a cidade se ajustam depois, na ficha.
  */
-export function FormularioLead() {
+export function FormularioLead({
+  conversaId,
+  telefoneInicial,
+  nomeContatoInicial,
+}: {
+  /** Conversa sem família (respostas Camila 18/12): o botão vira "Criar lead" e a conversa fica ligada. */
+  conversaId?: string;
+  telefoneInicial?: string;
+  nomeContatoInicial?: string;
+} = {}) {
+  const rotulo = conversaId ? "Criar lead" : "Cadastrar família";
   const [aberto, definirAberto] = React.useState(false);
   // [v4.8] D-26: "Outro" abre a caixa de texto livre.
   const [origem, definirOrigem] = React.useState<OrigemLead>("desconhecida");
@@ -54,19 +64,23 @@ export function FormularioLead() {
           tamanho="compacto"
           iconeEsquerda={<UserPlus aria-hidden="true" className="size-4" />}
         >
-          Cadastrar família
+          {rotulo}
         </Botao>
       </DialogoGatilho>
       <DialogoConteudo
-        titulo="Cadastrar família"
+        titulo={rotulo}
         descricao="Família, contato e origem. A oportunidade nasce em Novo."
         rotuloFechar="Fechar sem cadastrar"
       >
         <form action={acao} className="flex flex-col gap-4">
+          {conversaId ? (
+            <input type="hidden" name="conversaId" value={conversaId} />
+          ) : null}
           <CampoTexto rotulo="Nome da família" name="nomeFamilia" required />
           <CampoTexto
             rotulo="Nome do contato"
             name="nomeContato"
+            defaultValue={nomeContatoInicial}
             required
             descricao="Se for a paciente, escreva o nome completo: é ele que aparece nas listas."
           />
@@ -83,6 +97,7 @@ export function FormularioLead() {
             rotulo="Telefone do contato"
             name="telefoneE164"
             type="tel"
+            defaultValue={telefoneInicial}
             placeholder="(11) 90000-0000"
             descricao="Com DDD, por exemplo (11) 90000-0000."
             required

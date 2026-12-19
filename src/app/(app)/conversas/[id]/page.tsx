@@ -19,6 +19,7 @@ import { FaixaAtendente } from "@/modules/agente/conversa-detalhe/componentes/fa
 import { FaixaTransferencia } from "@/modules/agente/transferencias/componentes/faixa-transferencia";
 import { obterTelefonePlantao } from "@/modules/agente/transferencias/dados";
 import { DESTINO_DO_PAPEL } from "@/modules/agente/tipos";
+import { FormularioLead } from "@/modules/crm/pipeline/componentes/formulario-lead";
 
 // Título sem nome de família (DESIGN.md, microcopy 11).
 export const metadata: Metadata = { title: "Conversa · Kraamzorg OS" };
@@ -71,6 +72,15 @@ export default async function PaginaConversa({
     transferenciaAberta ? obterTelefonePlantao() : Promise.resolve(null),
   ]);
   const comFreio = conversa.situacao === "freio";
+  // Conversa sem família (o Leonardo escreveu primeiro, respostas Camila
+  // 18/12): o comercial transforma em lead quando fizer sentido. Nunca
+  // automático, para não gerar lead falso nem duplicado.
+  const podeCriarLead =
+    !conversa.familiaId &&
+    Boolean(conversa.telefoneE164) &&
+    conversa.situacao !== "nao_lead" &&
+    (sessao.papeis.includes("comercial") ||
+      sessao.papeis.includes("diretoria"));
 
   return (
     <section
@@ -140,6 +150,15 @@ export default async function PaginaConversa({
               notaMax={notaMax}
               transferenciaSemDono={transferenciaAberta?.status === "aberto"}
             />
+            {podeCriarLead ? (
+              <div className="flex justify-end px-3 py-2">
+                <FormularioLead
+                  conversaId={conversa.id}
+                  telefoneInicial={conversa.telefoneE164 ?? undefined}
+                  nomeContatoInicial={conversa.nomeContato ?? undefined}
+                />
+              </div>
+            ) : null}
           </>
         }
       >

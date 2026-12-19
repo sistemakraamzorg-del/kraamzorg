@@ -13,7 +13,7 @@ import {
 import { BarrasHorizontais, type ItemBarra } from "@/components/graficos";
 import { localidade } from "@/lib/formatacao";
 import { cn } from "@/lib/utils";
-import type { Mensagem } from "@/lib/dados/tipos";
+import { ultimaMensagemEm, type Mensagem } from "@/lib/dados/tipos";
 import { horaBrasilia, rotuloDaSituacao } from "../formatacao";
 import { nomeDaConversa, quandoNaLista } from "../conversas/lista";
 import type { ConversaDetalheTela } from "../conversa-detalhe/dados";
@@ -198,7 +198,7 @@ export function AbaConversas({
                         <Ponto className={corDoPonto(x)} />
                         <span className="truncate">{nomeDaConversa(x)}</span>
                         <span className="text-tinta-50 ml-auto font-mono text-[10px] font-normal">
-                          {quandoNaLista(x.ultimaEntradaEm ?? x.ultimaSaidaEm)}
+                          {quandoNaLista(ultimaMensagemEm(x))}
                         </span>
                       </span>
                       <span className="text-tinta-50 mt-0.5 truncate text-[11px]">
