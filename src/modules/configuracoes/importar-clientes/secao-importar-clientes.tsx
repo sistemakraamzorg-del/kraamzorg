@@ -9,7 +9,7 @@ import { lerCsvClientes, type LeituraCsv } from "./csv";
 
 const CELULA = "border-borda border-b px-2 py-1.5 text-left";
 const dataBr = (iso: string | null) =>
-  iso ? iso.split("-").reverse().join("/") : "—";
+  iso ? iso.split("-").reverse().join("/") : "Sem data";
 
 /**
  * Importar clientes que já assinaram fora do sistema (0161, 0164): escolhe a
@@ -87,7 +87,7 @@ export function SecaoImportarClientes() {
                     <td className={CELULA}>{ROTULO_ESTAGIO_P2[l.etapa]}</td>
                     <td className={CELULA}>{dataBr(l.dataNascimento)}</td>
                     <td className={CELULA}>{dataBr(l.dataAlta)}</td>
-                    <td className={CELULA}>{l.enfermeira ?? "—"}</td>
+                    <td className={CELULA}>{l.enfermeira ?? "Não informada"}</td>
                   </tr>
                 ))}
                 {previa.erros.map((e) => (
