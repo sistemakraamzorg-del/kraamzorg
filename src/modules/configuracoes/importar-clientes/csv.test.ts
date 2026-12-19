@@ -37,6 +37,20 @@ describe("planilha de clientes antigas", () => {
     ]);
   });
 
+  it("aspas: vírgula dentro do nome não desloca as colunas; \"\" vira aspa", () => {
+    const r = lerCsvClientes(
+      'nome,telefone,dpp,etapa\n' +
+        '"Exemplo, Cliente ""Um""",(11) 90000-0001,15/02/2027,Aguardando nascimento\n',
+      HOJE,
+    );
+    expect(r.erros).toEqual([]);
+    expect(r.linhas[0]).toMatchObject({
+      nome: 'Exemplo, Cliente "Um"',
+      telefoneE164: "+5511900000001",
+      dpp: "2027-02-15",
+    });
+  });
+
   it("telefone ruim", () => {
     const r = lerCsvClientes(
       "nome,telefone,dpp,etapa\nCliente A,1234,15/02/2027,assinado",

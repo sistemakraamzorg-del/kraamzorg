@@ -16,6 +16,8 @@ import { lerCsvClientes } from "./csv";
  * cobrança nem automação.
  */
 
+const LIMITE_LINHAS = 1000;
+
 export interface ResultadoLinha {
   linha: number;
   nome: string;
@@ -94,6 +96,14 @@ export async function acaoImportarClientes(
   }
 
   const { linhas, erros } = lerCsvClientes(texto);
+  // Teto para a importação inteira caber no tempo da página (maxDuration 300 s)
+  // e sempre voltar com o relatório de cada linha.
+  if (linhas.length > LIMITE_LINHAS) {
+    return {
+      situacao: "erro",
+      erro: `A planilha tem ${linhas.length} linhas. Importe até ${LIMITE_LINHAS} por vez.`,
+    };
+  }
   const resultados: ResultadoLinha[] = erros.map((e) => ({
     linha: e.linha,
     nome: "",
@@ -101,7 +111,7 @@ export async function acaoImportarClientes(
     motivo: e.motivo,
   }));
   const cliente = await criarClienteServidor();
-  // ponytail: uma chamada por linha, em sequência; planilha de centenas de linhas cabe
+  // ponytail: uma chamada por linha, em sequência; 1000 linhas cabem em 300 s
   for (const l of linhas) {
     try {
       await rpcPendente(cliente, "importar_cliente_legado", {

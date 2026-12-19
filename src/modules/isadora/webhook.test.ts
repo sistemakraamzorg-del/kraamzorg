@@ -400,6 +400,22 @@ describe("segredo do webhook", () => {
     expect((await chamar("segredo-do-caminho", null)).status).toBe(401);
   });
 
+  it("corpo acima de 1 MB: 413 antes de ler e de autenticar", async () => {
+    const c = montar();
+    vi.stubEnv("UAZAPI_WEBHOOK_SEGREDO", "segredo-de-teste");
+    const r = await receberWebhookUazapi(
+      new Request("https://app.exemplo.invalid/api/webhooks/uazapi", {
+        method: "POST",
+        headers: { "x-kz-uazapi-segredo": "segredo-de-teste", "content-length": "1000001" },
+        body: JSON.stringify(corpo()),
+      }),
+      null,
+      c.webhook,
+    );
+    expect(r.status).toBe(413);
+    expect(chamadasDe(c.chamadas, "registrar_mensagem")).toHaveLength(0);
+  });
+
   it("token da instância no corpo (a UAZAPI não manda cabeçalho): confere com UAZAPI_TOKEN", async () => {
     const c = montar();
     const chamar = (token: unknown, caminho: string | null = null) =>

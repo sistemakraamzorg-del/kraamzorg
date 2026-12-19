@@ -302,6 +302,9 @@ export async function tratarMensagemUazapi(
   return { status: 200, corpo: { ok: true, registrada: true } };
 }
 
+/** A mídia é baixada à parte (message/download), não vem no corpo: 1 MB sobra. */
+const LIMITE_CORPO = 1_000_000;
+
 /** A requisição inteira: segredo, corpo e resposta. */
 export async function receberWebhookUazapi(
   requisicao: Request,
@@ -318,6 +321,11 @@ export async function receberWebhookUazapi(
     if (!segredoConfere(segredoDoCaminho, esperado)) {
       return Response.json({ ok: false }, { status: 401 });
     }
+  }
+  // Corpo grande não é lido antes de autenticar. ponytail: confia no
+  // content-length; sem ele, vale o teto de 4,5 MB da Vercel.
+  if (Number(requisicao.headers.get("content-length") ?? 0) > LIMITE_CORPO) {
+    return Response.json({ ok: false }, { status: 413 });
   }
   const corpo: unknown = await requisicao.json().catch(() => null);
   if (!peloCaminho) {

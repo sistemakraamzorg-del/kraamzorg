@@ -19,6 +19,8 @@ const dataBr = (iso: string | null) =>
 export function SecaoImportarClientes() {
   const [texto, setTexto] = useState("");
   const [previa, setPrevia] = useState<LeituraCsv | null>(null);
+  // A planilha já importada não mostra o botão de novo; outra planilha mostra.
+  const [importado, setImportado] = useState<string | null>(null);
   const [estado, enviar, pendente] = useActionState<EstadoImportacao, FormData>(
     acaoImportarClientes,
     { situacao: "inicial" },
@@ -101,8 +103,9 @@ export function SecaoImportarClientes() {
               </tbody>
             </table>
           </div>
-          {previa.linhas.length ? (
-            <form action={enviar}>
+          {previa.linhas.length &&
+          !(estado.situacao === "feito" && importado === texto) ? (
+            <form action={enviar} onSubmit={() => setImportado(texto)}>
               <input type="hidden" name="csv" value={texto} />
               <Botao
                 type="submit"

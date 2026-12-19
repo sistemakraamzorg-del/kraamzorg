@@ -24,6 +24,8 @@ import { SecaoImportarClientes } from "@/modules/configuracoes/importar-clientes
 import { SecaoColunasPipeline } from "@/modules/crm/pipeline/componentes/secao-colunas-pipeline";
 
 export const metadata: Metadata = { title: "Configurações · Kraamzorg OS" };
+// A importação de clientes (ação desta página) faz uma chamada por linha.
+export const maxDuration = 300;
 
 const ABAS_DIRETORIA: AbaConfiguracoes[] = [
   { chave: "parametros", rotulo: "Parâmetros" },

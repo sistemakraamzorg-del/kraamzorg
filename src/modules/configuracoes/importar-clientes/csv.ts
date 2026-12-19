@@ -114,13 +114,33 @@ function data(
   return iso10;
 }
 
+/** Divide uma linha em ; ou , respeitando "campo, com vírgula" e "" como aspa. */
+function colunas(linha: string): string[] {
+  const r: string[] = [];
+  let atual = "";
+  let dentro = false;
+  for (let i = 0; i < linha.length; i++) {
+    const c = linha[i]!;
+    if (c === '"') {
+      if (dentro && linha[i + 1] === '"') {
+        atual += '"';
+        i++;
+      } else dentro = !dentro;
+    } else if (!dentro && (c === ";" || c === ",")) {
+      r.push(atual.trim());
+      atual = "";
+    } else atual += c;
+  }
+  r.push(atual.trim());
+  return r;
+}
+
 export function lerCsvClientes(
   texto: string,
   hoje: Date = new Date(),
 ): LeituraCsv {
-  // ponytail: CSV simples, sem aspas com separador dentro; nome com vírgula vai entre ; ou sem vírgula
   const linhasBrutas = texto.replace(/^\uFEFF/, "").split(/\r?\n/);
-  const cabecalho = (linhasBrutas[0] ?? "").split(/[;,]/).map(simples);
+  const cabecalho = colunas(linhasBrutas[0] ?? "").map(simples);
   const ordem = ["nome", "telefone", "dpp", "etapa"].map((c) =>
     cabecalho.indexOf(c),
   );
@@ -149,7 +169,7 @@ export function lerCsvClientes(
   linhasBrutas.slice(1).forEach((bruta, i) => {
     const linha = i + 2;
     if (!bruta.trim()) return;
-    const col = bruta.split(/[;,]/).map((c) => c.trim().replace(/^"|"$/g, ""));
+    const col = colunas(bruta);
     const nome = col[iNome] ?? "";
     const tel = telefone(col[iTel] ?? "");
     const etapa = ETAPA_POR_NOME.get(simples(col[iEtapa] ?? ""));
