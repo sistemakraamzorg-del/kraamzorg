@@ -9,7 +9,7 @@ import { rpcPendente } from "@/lib/dados/supabase/comum";
 import { lerCsvClientes } from "./csv";
 
 /**
- * Confirma a importação das clientes antigas (0161). A planilha é lida de
+ * Confirma a importação das clientes antigas (0161, 0164). A planilha é lida de
  * novo aqui (a prévia da tela não vale como garantia) e cada linha boa vai
  * para api.importar_cliente_legado, que confere diretoria + AAL2 e valida de
  * novo. Nada é enviado à família: o banco não cria mensagem, tarefa,
@@ -36,6 +36,21 @@ const FRASES: Record<string, string> = {
   etapa_invalida: "Etapa não aceita.",
   nome_obrigatorio: "Falta o nome.",
   nome_longo: "Nome longo demais.",
+  data_nascimento_obrigatoria: "Esta etapa pede a data do nascimento.",
+  data_nascimento_invalida:
+    "Data do nascimento inválida (não pode ser no futuro nem de mais de 3 meses atrás).",
+  nascimento_fora_da_etapa:
+    "O bebê já nasceu: use a etapa Bebê nasceu, Aguardando alta ou Atendimento liberado.",
+  data_alta_obrigatoria: "A etapa Atendimento liberado pede a data da alta.",
+  data_alta_invalida:
+    "Data da alta inválida (não pode ser no futuro nem antes do nascimento).",
+  alta_fora_da_etapa: "Data da alta só entra com a etapa Atendimento liberado.",
+  enfermeira_desconhecida:
+    "Nenhuma enfermeira ativa com esse nome ou e-mail. Escreva como está no cadastro da equipe (ou o e-mail dela).",
+  enfermeira_ambigua:
+    "Há mais de uma enfermeira com esse nome. Use o e-mail dela para não haver dúvida.",
+  enfermeira_antes_do_pagamento:
+    "Enfermeira só entra depois do pagamento: mude a etapa ou tire a enfermeira.",
   sem_pacote_vigente:
     "Não há pacote ativo com preço vigente. Cadastre um em Pacotes e preços.",
 };
@@ -94,6 +109,9 @@ export async function acaoImportarClientes(
         telefone_e164: l.telefoneE164,
         dpp: l.dpp,
         etapa: l.etapa,
+        data_nascimento: l.dataNascimento ?? undefined,
+        data_alta: l.dataAlta ?? undefined,
+        enfermeira: l.enfermeira ?? undefined,
       });
       resultados.push({
         linha: l.linha,
@@ -102,11 +120,15 @@ export async function acaoImportarClientes(
         motivo: "Importada.",
       });
     } catch (erro) {
+      const motivo = frase(erro);
       resultados.push({
         linha: l.linha,
         nome: l.nome,
         ok: false,
-        motivo: frase(erro),
+        motivo:
+          l.enfermeira && motivo.includes("enfermeira")
+            ? `${motivo} Na planilha: "${l.enfermeira}".`
+            : motivo,
       });
     }
   }
