@@ -7,6 +7,7 @@ import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { TileIcone } from "@/components/ui/tile-icone";
 import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import type { SessaoUsuario } from "@/lib/auth/tipos";
+import type { Periodo } from "@/lib/periodo";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import type { CartaoOportunidade } from "@/lib/dados/tipos";
 import type { Dre, Inadimplencia } from "@/lib/dados/tipos-gestao";
@@ -48,6 +49,7 @@ import {
   Rosca,
   type Indicador,
 } from "./painel-gestao";
+import { BlocoWhatsappComercial } from "./whatsapp-comercial";
 
 /**
  * Início do comercial, do financeiro e do marketing, no padrão
@@ -134,26 +136,30 @@ function PedeAcao({
 export async function InicioComercial({
   usuarioId,
   nome,
+  periodo,
 }: {
   usuarioId: string;
   nome: string;
+  periodo: Periodo;
 }) {
   let fila: TransferenciaTela[] | null = null;
   let tela: TarefasTela | null = null;
   let telefonePlantao: string | null = null;
   const repos = await obterRepositorios();
-  const [filaTarefas, sessoes, cartoesComEquipe, equipe] = await Promise.all([
-    tentar(() =>
-      Promise.all([
-        listarFilaTela(),
-        listarTarefasTela(),
-        obterTelefonePlantao(),
-      ]),
-    ),
-    tentar(() => repos.venda.listarSessoes()),
-    tentar(() => repos.familias.listarPipeline({ pipeline: 1 })),
-    listarEquipeTela(),
-  ]);
+  const [filaTarefas, sessoes, cartoesComEquipe, equipe, whatsapp] =
+    await Promise.all([
+      tentar(() =>
+        Promise.all([
+          listarFilaTela(),
+          listarTarefasTela(),
+          obterTelefonePlantao(),
+        ]),
+      ),
+      tentar(() => repos.venda.listarSessoes()),
+      tentar(() => repos.familias.listarPipeline({ pipeline: 1 })),
+      listarEquipeTela(),
+      tentar(() => repos.agente.whatsappComercial(periodo)),
+    ]);
   // [D-40] Contato marcado como equipe ou parceiro não conta como lead aberto.
   const cartoes = cartoesComEquipe
     ? semFamiliasDaEquipe(cartoesComEquipe, equipe)
@@ -276,6 +282,7 @@ export async function InicioComercial({
         vazio="Quando uma família esperar atendimento ou uma tarefa vencer, ela aparece aqui, em ordem de urgência."
       />
       {indicadores.length > 0 ? <GradeIndicadores itens={indicadores} /> : null}
+      <BlocoWhatsappComercial dados={whatsapp} periodo={periodo} />
       <div className="mb-[14px] grid grid-cols-1 gap-[14px] lg:grid-cols-[62fr_38fr]">
         <section
           aria-labelledby="inicio-transferencias"

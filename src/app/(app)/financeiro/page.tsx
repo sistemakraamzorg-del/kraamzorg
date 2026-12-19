@@ -3,14 +3,12 @@ import { CabecalhoTela } from "@/components/shell/cabecalho-tela";
 import { AvisoAcesso } from "@/components/shell/aviso-acesso";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { exigirSessao } from "@/lib/auth/sessao";
-import { hojeEmBrasilia } from "@/lib/agenda/datas";
-import { buscaParaMes } from "@/lib/gestao/formato";
-import { inicioDoMes } from "@/lib/gestao/financeiro";
+import { BarraPeriodo } from "@/components/blocos/barra-periodo";
+import { resolverPeriodo, type BuscaPeriodo } from "@/lib/periodo";
+import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import { obterTelaVisaoFinanceira } from "@/modules/financeiro/gestao/dados";
-import {
-  NavegacaoFinanceiro,
-  SeletorMes,
-} from "@/modules/financeiro/gestao/componentes/navegacao-financeiro";
+import { buscaComMesAntigo } from "@/modules/financeiro/gestao/periodo";
+import { NavegacaoFinanceiro } from "@/modules/financeiro/gestao/componentes/navegacao-financeiro";
 import {
   VisaoFinanceiraTela,
   fraseDoMes,
@@ -19,22 +17,23 @@ import {
 export const metadata: Metadata = { title: "Financeiro · Kraamzorg OS" };
 
 /**
- * Financeiro (P46): DRE gerencial do mês, inadimplência e previsão de
- * recebimentos. Financeiro e diretoria, em AAL2 (PRD 13).
+ * Financeiro (P46): DRE gerencial do período (padrão "Este mês", porque o
+ * fechamento é mensal), inadimplência e previsão de recebimentos. Financeiro
+ * e diretoria, em AAL2 (PRD 13).
  */
 export default async function PaginaFinanceiro({
   searchParams,
 }: {
-  searchParams: Promise<{ mes?: string }>;
+  searchParams: Promise<BuscaPeriodo & { mes?: string }>;
 }) {
-  const { mes: busca } = await searchParams;
+  const hoje = hojeBrasilia();
+  const busca = buscaComMesAntigo(await searchParams, hoje);
   const usuario = await exigirSessao("/financeiro");
-  const hoje = hojeEmBrasilia();
-  const mes = buscaParaMes(busca) ?? inicioDoMes(hoje);
+  const periodo = resolverPeriodo(busca, "mes", hoje);
 
   let tela: Awaited<ReturnType<typeof obterTelaVisaoFinanceira>> | null = null;
   try {
-    tela = await obterTelaVisaoFinanceira(usuario, mes);
+    tela = await obterTelaVisaoFinanceira(usuario, periodo);
   } catch (erro) {
     console.error(
       "[tela-erro] /financeiro",
@@ -46,12 +45,20 @@ export default async function PaginaFinanceiro({
   return (
     <>
       <CabecalhoTela
-        sobretitulo="Visão do mês"
+        sobretitulo="Visão do período"
         titulo="Financeiro"
         subtitulo={
           tela?.situacao === "ok"
             ? fraseDoMes(tela.dados)
             : "O que entrou, o que saiu e o que ainda vai entrar."
+        }
+        lateral={
+          <BarraPeriodo
+            caminho="/financeiro"
+            periodo={periodo}
+            busca={busca}
+            hoje={hoje}
+          />
         }
       />
       <div className="flex flex-col gap-3.5 pt-6">
@@ -59,8 +66,11 @@ export default async function PaginaFinanceiro({
           data-tour="/financeiro:abas"
           className="flex flex-wrap items-center gap-3"
         >
-          <NavegacaoFinanceiro atual="/financeiro" mes={mes} />
-          <SeletorMes mes={mes} hoje={hoje} caminho="/financeiro" />
+          {/* As abas mensais (despesas, equipe) abrem no mês do fim do período. */}
+          <NavegacaoFinanceiro
+            atual="/financeiro"
+            mes={`${periodo.ate.slice(0, 7)}-01`}
+          />
         </div>
         {!tela ? (
           <FaixaAlerta variante="erro" titulo="O financeiro não abriu agora">

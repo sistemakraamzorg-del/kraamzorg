@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { papelPrincipal } from "@/lib/navegacao";
+import { resolverPeriodo, type BuscaPeriodo } from "@/lib/periodo";
 import {
   InicioComercial,
   InicioContadora,
@@ -17,12 +18,23 @@ export const metadata: Metadata = { title: "Início · Kraamzorg OS" };
  * P46, marketing P47, diretoria P52). Coordenação e diretoria: montados no
  * polimento da direção "Colo", com as leituras que já existiam.
  */
-export default async function PaginaInicio() {
+export default async function PaginaInicio({
+  searchParams,
+}: {
+  searchParams: Promise<BuscaPeriodo>;
+}) {
   const sessao = await exigirSessao();
   const principal = papelPrincipal(sessao.papeis);
+  const periodo = resolverPeriodo(await searchParams, "30d");
 
   if (principal === "comercial") {
-    return <InicioComercial usuarioId={sessao.usuarioId} nome={sessao.nome} />;
+    return (
+      <InicioComercial
+        usuarioId={sessao.usuarioId}
+        nome={sessao.nome}
+        periodo={periodo}
+      />
+    );
   }
   if (principal === "coordenacao") {
     return <InicioCoordenacao sessao={sessao} />;
@@ -30,5 +42,5 @@ export default async function PaginaInicio() {
   if (principal === "financeiro") return <InicioFinanceiro sessao={sessao} />;
   if (principal === "marketing") return <InicioMarketing sessao={sessao} />;
   if (principal === "contadora") return <InicioContadora sessao={sessao} />;
-  return <InicioDiretoria sessao={sessao} />;
+  return <InicioDiretoria sessao={sessao} periodo={periodo} />;
 }

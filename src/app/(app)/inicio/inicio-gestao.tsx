@@ -17,6 +17,12 @@ import {
   somarDias,
 } from "@/lib/agenda/datas";
 import type { SessaoUsuario } from "@/lib/auth/tipos";
+import { BarraPeriodo } from "@/components/blocos/barra-periodo";
+import { dataBr, type Periodo } from "@/lib/periodo";
+import { calcularVariacao } from "@/lib/periodo/variacao";
+import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
+import { lancamentosDoPeriodo } from "@/modules/financeiro/gestao/dados";
+import { receitaPorDia } from "@/modules/financeiro/gestao/periodo";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import type { AlertaClinicoResumo } from "@/lib/dados/tipos-assistencial";
 import type {
@@ -54,7 +60,8 @@ import {
   Sparkline,
   type Indicador,
 } from "@/modules/inicio/painel-gestao";
-import type { Dre } from "@/lib/dados/tipos-gestao";
+import { BlocoWhatsappComercial } from "@/modules/inicio/whatsapp-comercial";
+import type { Lancamentos } from "@/lib/dados/tipos-gestao";
 import { ROTULO_ESTADO_SENSIVEL } from "@/modules/crm/ficha/rotulos";
 import { separarAgenda } from "@/modules/crm/sessao-venda/agenda";
 import { obterTelaCapacidade } from "@/modules/operacao/capacidade/dados";
@@ -63,7 +70,7 @@ import { ROTULO_ESTADO_VISITA } from "@/modules/operacao/equipe/textos";
 import { fraseSinteseEquipe } from "@/modules/operacao/equipe/textos";
 import { semTitular as nasceuSemTitular } from "@/modules/operacao/radar/agrupar";
 import { obterTelaPainel, type DadosPainel } from "@/modules/painel/dados";
-import { contraAnterior, fraseDoPainel } from "@/modules/painel/textos";
+import { fraseDoPainel, rotuloDoRecorte } from "@/modules/painel/textos";
 import {
   alertasEmOrdem,
   contextoFichas,
@@ -211,16 +218,24 @@ export async function InicioCoordenacao({ sessao }: { sessao: SessaoUsuario }) {
   );
 }
 
-export async function InicioDiretoria({ sessao }: { sessao: SessaoUsuario }) {
+export async function InicioDiretoria({
+  sessao,
+  periodo,
+}: {
+  sessao: SessaoUsuario;
+  periodo: Periodo;
+}) {
   const repos = await obterRepositorios();
-  const [dia, painel, capacidade, radar, dre, sessoes] = await Promise.all([
-    lerDoDia(),
-    tentar(() => obterTelaPainel(sessao, null)),
-    tentar(() => obterTelaCapacidade(sessao)),
-    tentar(() => repos.operacao.radar(null)),
-    tentar(() => repos.gestao.dre(null)),
-    tentar(() => repos.venda.listarSessoes()),
-  ]);
+  const [dia, painel, capacidade, radar, dre, sessoes, whatsapp] =
+    await Promise.all([
+      lerDoDia(),
+      tentar(() => obterTelaPainel(sessao, periodo)),
+      tentar(() => obterTelaCapacidade(sessao)),
+      tentar(() => repos.operacao.radar(null)),
+      tentar(() => lancamentosDoPeriodo(periodo)),
+      tentar(() => repos.venda.listarSessoes()),
+      tentar(() => repos.agente.whatsappComercial(periodo)),
+    ]);
   const porEnfermeira = dia.semana
     ? visitasPorEnfermeira(dia.semana.visitas, dia.hoje)
     : [];
@@ -233,10 +248,20 @@ export async function InicioDiretoria({ sessao }: { sessao: SessaoUsuario }) {
         saudacao={saudacao(sessao.nome)}
         frase={
           dadosPainel
-            ? fraseDoPainel(dadosPainel.atual)
+            ? fraseDoPainel(
+                dadosPainel.atual,
+                rotuloDoRecorte(dadosPainel.recorte.atual),
+              )
             : dia.equipe
               ? `Equipe agora: ${fraseSinteseEquipe(dia.equipe.resumo)}`
               : undefined
+        }
+        lateral={
+          <BarraPeriodo
+            caminho="/inicio"
+            periodo={periodo}
+            hoje={hojeBrasilia()}
+          />
         }
       />
       <GradeIndicadores
@@ -247,7 +272,8 @@ export async function InicioDiretoria({ sessao }: { sessao: SessaoUsuario }) {
                 porEnfermeira,
                 radar,
                 dados: dadosPainel,
-                dre,
+                lancamentos: dre,
+                periodo,
               })
             : indicadoresDoDia({
                 dia,
@@ -257,6 +283,7 @@ export async function InicioDiretoria({ sessao }: { sessao: SessaoUsuario }) {
               })
         }
       />
+      <BlocoWhatsappComercial dados={whatsapp} periodo={periodo} />
       <CorpoDoDia
         dia={dia}
         radar={radar}
@@ -386,28 +413,26 @@ function indicadoresDoDia(e: EntradaIndicadores): Indicador[] {
   return itens.filter((i): i is Indicador => i !== null);
 }
 
-/** A frase de comparação vira contexto do cartão: minúscula, sem ponto. */
-function emContexto(frase: string): string {
-  const sem = frase.replace(/\.$/, "");
-  // Só baixa a primeira letra de palavra comum: "R$ 4.550" não vira "r$ 4.550".
-  return /^[A-ZÀ-Ý][a-zà-ÿ]/.test(sem)
-    ? sem.charAt(0).toLowerCase() + sem.slice(1)
-    : sem;
-}
-
 function indicadoresDoMes(
-  e: EntradaIndicadores & { dados: DadosPainel; dre: Dre | null },
+  e: EntradaIndicadores & {
+    dados: DadosPainel;
+    lancamentos: { atual: Lancamentos; anterior: Lancamentos } | null;
+    periodo: Periodo;
+  },
 ): Indicador[] {
   const { atual, anterior } = e.dados;
   const o = atual.operacao;
-  const receita = atual.financeiro.recebimentosCentavos;
-  const comparacao = contraAnterior(
-    receita,
-    anterior?.financeiro.recebimentosCentavos,
-    atual.mes,
-    formatarMoeda,
-  );
-  const serieReceita = e.dre?.serie.map((p) => p.receitaCentavos / 100) ?? [];
+  // Recebido: exato no período, dos lançamentos (cobranças pagas pelo dia).
+  // Sem eles, cai no painel, que fecha por mês.
+  const receita =
+    e.lancamentos?.atual.receitasCentavos ??
+    atual.financeiro.recebimentosCentavos;
+  const receitaAntes = e.lancamentos
+    ? e.lancamentos.anterior.receitasCentavos
+    : anterior?.financeiro.recebimentosCentavos;
+  const serieReceita = e.lancamentos
+    ? receitaPorDia(e.lancamentos.atual, e.periodo).map((c) => c / 100)
+    : [];
   const itens: (Indicador | null)[] = [
     {
       rotulo:
@@ -417,23 +442,28 @@ function indicadoresDoMes(
       valor: o.familiasAtivas,
       contexto:
         o.familiasIniciadas === 1
-          ? "1 começou no mês"
-          : `${o.familiasIniciadas} começaram no mês`,
+          ? "1 começou no período"
+          : `${o.familiasIniciadas} começaram no período`,
       href: "/equipe",
       tom: "argila",
     },
     indicadorVisitas(e),
     indicadorNascimento(e.radar),
     {
-      rotulo: "Recebido no mês",
+      rotulo: "Recebido no período",
       valor: formatarMoeda(receita),
-      contexto: comparacao
-        ? emContexto(comparacao)
-        : "sem mês anterior para comparar",
-      href: "/painel",
+      variacao:
+        receitaAntes === undefined
+          ? undefined
+          : calcularVariacao(receita, receitaAntes, {
+              sentido: "maior-melhor",
+            }),
+      diferencaTexto: formatarMoeda,
+      contexto: `${dataBr(e.periodo.desde)} a ${dataBr(e.periodo.ate)}`,
+      href: "/financeiro",
       tom: "dourado",
       serie: serieReceita.length > 1 ? serieReceita : undefined,
-      rotuloSerie: "Recebimentos dos últimos meses",
+      rotuloSerie: "Recebimentos de cada dia do período",
       tomGrafico: "sucesso",
     },
   ];
@@ -445,12 +475,20 @@ function indicadoresDoMes(
 const VAZIO_GENTIL =
   "Ainda sem dados suficientes por aqui. Assim que houver, o gráfico aparece.";
 
+/** "01/11 a 19/12": as datas que o painel cobre (ele fecha por mês). */
+const notaDoRecorte = (dados: DadosPainel) =>
+  `${dataBr(dados.recorte.atual.desde).slice(0, 5)} a ${dataBr(dados.recorte.atual.ate).slice(0, 5)}`;
+
 function GraficoFunil({ dados }: { dados: DadosPainel | null }) {
   const c = dados?.atual.comercial;
   return (
     <PainelGrafico
-      titulo="Funil do mês"
-      nota="conversão entre etapas"
+      titulo="Funil do período"
+      nota={
+        dados
+          ? `${notaDoRecorte(dados)}, o painel fecha por mês`
+          : "conversão entre etapas"
+      }
       leitura="Barras maiores são etapas com mais famílias; a porcentagem à direita compara cada etapa com a anterior."
       vazio={
         c
@@ -460,7 +498,7 @@ function GraficoFunil({ dados }: { dados: DadosPainel | null }) {
     >
       {c ? (
         <Funil
-          rotulo="Funil do mês"
+          rotulo="Funil do período"
           etapas={[
             { rotulo: "Leads", valor: c.leads, tom: "dourado" },
             { rotulo: "Sessões", valor: c.sessoesRealizadas, tom: "marinho" },
@@ -664,7 +702,13 @@ function GraficoMeta({ dados }: { dados: DadosPainel | null }) {
   return (
     <PainelGrafico
       titulo="Meta de contratos"
-      nota={a ? "contratos assinados no mês" : undefined}
+      nota={
+        dados
+          ? dados.recorte.meses === 1
+            ? `contratos assinados, ${notaDoRecorte(dados)}`
+            : `contratos assinados, ${notaDoRecorte(dados)}, meta mensal × ${dados.recorte.meses}`
+          : undefined
+      }
       vazio={
         a
           ? undefined

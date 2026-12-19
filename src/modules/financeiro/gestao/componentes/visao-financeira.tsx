@@ -1,8 +1,14 @@
 import Link from "next/link";
-import { MantaDobrada } from "@/components/ilustracoes";
-import { Barra, Card, CardHead, Nota, tabelaMock } from "@/components/mockup";
+import { VazioPeriodo } from "@/components/blocos/vazio-periodo";
+import {
+  Barra,
+  Card,
+  CardHead,
+  IndicadorVariacao,
+  Nota,
+  tabelaMock,
+} from "@/components/mockup";
 import { VerComoTabela } from "@/components/graficos/ver-como-tabela";
-import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { Selo } from "@/components/ui/selo";
 import { TabelaLista } from "@/components/ui/tabela-lista";
 import { formatarData, formatarMoeda } from "@/lib/formatacao";
@@ -13,7 +19,8 @@ import {
   nomeMes,
   rotuloMes,
 } from "@/lib/gestao/formato";
-import { somarMeses } from "@/lib/gestao/financeiro";
+import { dataBr, type Intervalo } from "@/lib/periodo";
+import { calcularVariacao } from "@/lib/periodo/variacao";
 import {
   BarrasMock,
   HBarrasMock,
@@ -33,16 +40,19 @@ import { fatiasDeDespesaMock } from "../fatias-despesa";
 import { plural, ROTULO_CATEGORIA } from "../textos";
 import type { VisaoFinanceira } from "../dados";
 
-/** Frase de abertura da visão do mês. */
+/** "de 01/12/2026 a 19/12/2026". */
+const deAte = (p: Intervalo) => `de ${dataBr(p.desde)} a ${dataBr(p.ate)}`;
+
+/** Frase de abertura da visão do período. */
 export function fraseDoMes(v: VisaoFinanceira): string {
   const { dre } = v;
-  const mes = rotuloMes(dre.mes);
+  const periodo = deAte(v.intervalo);
   if (dre.receitaCentavos === 0 && dre.despesasCentavos === 0) {
-    return `Ainda não há recebimento nem despesa lançados em ${mes}.`;
+    return `Não há recebimento nem despesa lançados ${periodo}.`;
   }
-  const base = `Em ${mes} entraram ${formatarMoeda(dre.receitaCentavos)} e saíram ${formatarMoeda(dre.despesasCentavos)}. `;
+  const base = `${periodo.charAt(0).toUpperCase()}${periodo.slice(1)} entraram ${formatarMoeda(dre.receitaCentavos)} e saíram ${formatarMoeda(dre.despesasCentavos)}. `;
   if (dre.receitaCentavos === 0) {
-    return `${base}Sem recebimento no mês, ainda não há margem para calcular.`;
+    return `${base}Sem recebimento no período, ainda não há margem para calcular.`;
   }
   const sinal = dre.resultadoCentavos < 0 ? "negativo" : "positivo";
   return `${base}O resultado é ${sinal}, de ${formatarMoeda(dre.resultadoCentavos)}, com margem de ${formatarPct(dre.margemPct ?? 0)}.`;
@@ -64,33 +74,27 @@ function rotuloFaixa(deDias: number, ateDias: number | null): string {
   return `De ${deDias} a ${ateDias} dias`;
 }
 
-/** Comparação com o mês anterior, em frase. Sem mês anterior, diz isso. */
-function delta(
-  atual: number,
-  anterior: number | undefined,
-  mes: string,
-): string {
-  if (anterior === undefined) return "Sem mês anterior para comparar.";
-  const dif = atual - anterior;
-  const antes = nomeMes(somarMeses(mes, -1));
-  if (dif === 0) return `Igual a ${antes}.`;
-  return `${formatarMoeda(Math.abs(dif))} ${dif > 0 ? "a mais" : "a menos"} que em ${antes}.`;
-}
-
 /** Valor em reais cheio no número grande do indicador. */
 const sem = "sem número";
 
 /**
- * Visão do mês do financeiro (P46) no desenho do HTML de referência da
+ * Visão do período do financeiro (P46) no desenho do HTML de referência da
  * cliente: quatro indicadores, receita e custo, composição do custo,
  * previsão, margem por pacote, inadimplência, contas a receber, pagamento da
  * equipe e DRE gerencial. O DRE é em regime de caixa e o número é o mesmo do
  * painel executivo (mesmas funções do banco).
  */
 export function VisaoFinanceiraTela({ v }: { v: VisaoFinanceira }) {
-  const { dre, inadimplencia, previsao, lancamentos, equipe } = v;
-  const i = dre.serie.findIndex((p) => p.mes === dre.mes);
-  const ant = i > 0 ? dre.serie[i - 1] : undefined;
+  const {
+    dre,
+    dreAnterior: ant,
+    inadimplencia,
+    previsao,
+    lancamentos,
+    equipe,
+  } = v;
+  const periodo = deAte(v.intervalo);
+  const mesEquipe = `${v.intervalo.ate.slice(0, 7)}-01`;
   const fatias = fatiasDeDespesaMock(
     dre.despesasPorCategoria.map((c) => ({
       rotulo: ROTULO_CATEGORIA[c.categoria],
@@ -101,9 +105,10 @@ export function VisaoFinanceiraTela({ v }: { v: VisaoFinanceira }) {
     (p) => p.receitaCentavos > 0 || p.despesasCentavos > 0,
   );
   const faixasComValor = inadimplencia.faixas.some((f) => f.centavos > 0);
-  const assistencial =
-    dre.despesasPorCategoria.find((c) => c.categoria === "equipe_assistencial")
+  const assistencialDe = (d: typeof dre) =>
+    d.despesasPorCategoria.find((c) => c.categoria === "equipe_assistencial")
       ?.centavos ?? 0;
+  const assistencial = assistencialDe(dre);
   const margens = dre.serie.map((p) =>
     p.receitaCentavos > 0 ? (p.resultadoCentavos / p.receitaCentavos) * 100 : 0,
   );
@@ -145,7 +150,7 @@ export function VisaoFinanceiraTela({ v }: { v: VisaoFinanceira }) {
     <div className="flex flex-col gap-3.5">
       <Grade colunas={4} data-tour="/financeiro:numeros">
         <KpiLinha
-          rotulo="Receita do mês"
+          rotulo="Receita do período"
           valor={formatarMoeda(dre.receitaCentavos)}
           grafico={
             <MiniLinhaMock
@@ -153,7 +158,16 @@ export function VisaoFinanceiraTela({ v }: { v: VisaoFinanceira }) {
               rotulo={`Entradas nos últimos ${dre.serie.length} meses`}
             />
           }
-          delta={delta(dre.receitaCentavos, ant?.receitaCentavos, dre.mes)}
+          delta={
+            <IndicadorVariacao
+              variacao={calcularVariacao(
+                dre.receitaCentavos,
+                ant.receitaCentavos,
+                { sentido: "maior-melhor" },
+              )}
+              diferencaTexto={formatarMoeda}
+            />
+          }
         />
         <KpiLinha
           rotulo="A receber"
@@ -178,9 +192,15 @@ export function VisaoFinanceiraTela({ v }: { v: VisaoFinanceira }) {
           valor={formatarMoeda(assistencial)}
           grafico={<MiniLinhaMock valores={[]} rotulo="Custo assistencial" />}
           delta={
-            pctDaReceita(assistencial) === null
-              ? "Sem recebimento no mês para comparar."
-              : `${formatarPct(pctDaReceita(assistencial)!)} da receita.`
+            <>
+              <IndicadorVariacao
+                variacao={calcularVariacao(assistencial, assistencialDe(ant))}
+                diferencaTexto={formatarMoeda}
+              />
+              {pctDaReceita(assistencial) === null
+                ? "Sem recebimento no período para comparar."
+                : `${formatarPct(pctDaReceita(assistencial)!)} da receita.`}
+            </>
           }
         />
         <KpiLinha
@@ -194,9 +214,18 @@ export function VisaoFinanceiraTela({ v }: { v: VisaoFinanceira }) {
             />
           }
           delta={
-            dre.margemPct === null
-              ? "Sem recebimento no mês, ainda não há margem para calcular."
-              : "Resultado dividido pelo que entrou no mês."
+            <>
+              {dre.margemPct !== null ? (
+                <IndicadorVariacao
+                  variacao={calcularVariacao(dre.margemPct, ant.margemPct, {
+                    sentido: "maior-melhor",
+                  })}
+                />
+              ) : null}
+              {dre.margemPct === null
+                ? "Sem recebimento no período, ainda não há margem para calcular."
+                : "Resultado dividido pelo que entrou no período."}
+            </>
           }
         />
       </Grade>
@@ -262,10 +291,10 @@ export function VisaoFinanceiraTela({ v }: { v: VisaoFinanceira }) {
             }))}
           />
         </CartaoGrafico>
-        <CartaoGrafico titulo="Composição do custo" nota={nomeMes(dre.mes)}>
+        <CartaoGrafico titulo="Composição do custo" nota={periodo}>
           {fatias.length > 0 ? (
             <RoscaMock
-              rotulo={`Despesas de ${rotuloMes(dre.mes)} por categoria`}
+              rotulo={`Despesas ${periodo} por categoria`}
               formato="moeda"
               centro={formatarMoedaCurta(dre.despesasCentavos).replace(
                 "R$ ",
@@ -276,8 +305,8 @@ export function VisaoFinanceiraTela({ v }: { v: VisaoFinanceira }) {
             />
           ) : (
             <SemDado>
-              Nenhuma despesa lançada neste mês. Quando houver, a divisão por
-              categoria aparece aqui.
+              Nenhuma despesa lançada neste período. Quando houver, a divisão
+              por categoria aparece aqui.
             </SemDado>
           )}
         </CartaoGrafico>
@@ -328,7 +357,7 @@ export function VisaoFinanceiraTela({ v }: { v: VisaoFinanceira }) {
           ) : (
             <MedidorMock
               valor={inadimplencia.taxaPct}
-              legenda={nomeMes(dre.mes)}
+              legenda="hoje"
               tom={inadimplencia.vencidasQtd > 0 ? "aviso" : "sucesso"}
               rotulo={`Inadimplência de ${formatarPct(inadimplencia.taxaPct)}`}
             />
@@ -417,7 +446,7 @@ export function VisaoFinanceiraTela({ v }: { v: VisaoFinanceira }) {
 
         <BlocoTabela
           titulo="Pagamento de equipe"
-          direita={nomeMes(dre.mes)}
+          direita={nomeMes(mesEquipe)}
           rodape={
             <p className="text-tinta-50 text-[11.5px] leading-[1.6]">
               O pagamento nasce da visita concluída e fica liberado só depois do
@@ -454,7 +483,7 @@ export function VisaoFinanceiraTela({ v }: { v: VisaoFinanceira }) {
             <div className="px-4 py-3">
               <SemDado>
                 {equipe
-                  ? "Nenhuma visita realizada neste mês para gerar pagamento."
+                  ? `Nenhuma visita realizada em ${nomeMes(mesEquipe)} para gerar pagamento.`
                   : "Não foi possível ler o pagamento da equipe agora. Recarregue a página; nada foi alterado."}
               </SemDado>
             </div>
@@ -463,11 +492,11 @@ export function VisaoFinanceiraTela({ v }: { v: VisaoFinanceira }) {
       </div>
 
       <Card id="fin-dre" className="scroll-mt-24">
-        <CardHead titulo={`DRE gerencial, ${rotuloMes(dre.mes)}`} />
+        <CardHead titulo={`DRE gerencial, ${periodo}`} />
         <div className="overflow-x-auto">
           <table className={tabelaMock.tabela}>
             <caption className="sr-only">
-              DRE gerencial do mês, em regime de caixa
+              DRE gerencial do período, em regime de caixa
             </caption>
             <thead>
               <tr>
@@ -572,27 +601,19 @@ export function VisaoFinanceiraTela({ v }: { v: VisaoFinanceira }) {
       </Card>
 
       <Nota>
-        A soma dos lançamentos do mês é o resultado do DRE:{" "}
+        A soma dos lançamentos do período é o resultado do DRE:{" "}
         {formatarMoeda(lancamentos.saldoCentavos)}.
       </Nota>
 
-      <BlocoTabela
-        id="fin-lanc"
-        titulo={`Lançamentos de ${rotuloMes(lancamentos.mes)}`}
-      >
+      <BlocoTabela id="fin-lanc" titulo={`Lançamentos ${periodo}`}>
         {lancamentos.lancamentos.length === 0 ? (
           <div className="p-4">
-            <EstadoVazio
-              nivelTitulo="h3"
-              ilustracao={<MantaDobrada tamanho={96} />}
-              titulo="Nenhum lançamento neste mês"
-              texto="Os recebimentos aparecem sozinhos quando uma cobrança é paga. As despesas você lança na tela de despesas."
-            />
+            <VazioPeriodo />
           </div>
         ) : (
           <TabelaLista
             className={CLASSE_TABELA}
-            rotulo="Lançamentos do mês"
+            rotulo="Lançamentos do período"
             colunas={[
               { chave: "data", rotulo: "Dia" },
               { chave: "descricao", rotulo: "Descrição", principal: true },

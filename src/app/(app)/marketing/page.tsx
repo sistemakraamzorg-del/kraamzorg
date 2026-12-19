@@ -55,12 +55,14 @@ export default async function PaginaMarketing({
         titulo="Marketing"
         subtitulo="De onde as famílias chegam, quanto cada canal custou e o que virou contrato."
         lateral={
-          <BarraPeriodo
-            caminho="/marketing"
-            periodo={periodo}
-            busca={busca}
-            hoje={hojeBrasilia()}
-          />
+          <div data-tour="/marketing:periodo" className="w-full min-w-0 lg:w-auto">
+            <BarraPeriodo
+              caminho="/marketing"
+              periodo={periodo}
+              busca={busca}
+              hoje={hojeBrasilia()}
+            />
+          </div>
         }
       />
       <div className="flex flex-col gap-3.5 pt-6">

@@ -6,8 +6,11 @@ import { modoDados } from "@/lib/dados/modo";
 import type {
   CobrancaDetalhe,
   ListaCobrancas,
+  ResumoCobrancas,
   SituacaoCobranca,
 } from "@/lib/dados/tipos-contrato";
+import type { Intervalo } from "@/lib/periodo";
+import { cobrancasDoIntervalo, resumoDasCobrancas } from "./periodo";
 
 /**
  * Dados das telas de cobrança (P32). Cobrança é tabela financeira: só
@@ -19,9 +22,12 @@ export type TelaListaCobrancas =
   | { situacao: "sem_permissao" }
   | {
       situacao: "ok";
+      /** As do período, com o filtro de situação; o resumo é do período inteiro. */
       lista: ListaCobrancas;
-      /** Todas as cobranças, sem o filtro: os gráficos contam o conjunto inteiro. */
+      /** Todas as do período, sem o filtro de situação: os gráficos contam o conjunto. */
       todas: ListaCobrancas["cobrancas"];
+      /** Resumo do período anterior, para a variação. */
+      anterior: ResumoCobrancas;
     };
 
 export type TelaDetalheCobranca =
@@ -40,21 +46,37 @@ export function situacaoDaBusca(valor: string | undefined) {
   return SITUACOES.find((s) => s === valor);
 }
 
+/**
+ * `api.cobrancas` não filtra por data: o período é filtrado aqui, sobre as
+ * linhas (pela data do pagamento na paga, pelo vencimento nas outras).
+ */
 export async function obterTelaListaCobrancas(
   usuario: SessaoUsuario,
-  situacao?: SituacaoCobranca,
+  situacao: SituacaoCobranca | undefined,
+  periodo: Intervalo & { anterior: Intervalo },
 ): Promise<TelaListaCobrancas> {
   if (usuario.aal !== "aal2") return { situacao: "mfa" };
   const { cobrancas } = await obterRepositorios();
   try {
-    const todas = await cobrancas.listar();
-    const lista = situacao
-      ? {
-          ...todas,
-          cobrancas: todas.cobrancas.filter((c) => c.situacao === situacao),
-        }
-      : todas;
-    return { situacao: "ok", lista, todas: todas.cobrancas };
+    // ponytail: a função do banco devolve no máximo 300 linhas (as em aberto
+    // primeiro); com mais que isso, as pagas mais antigas saem do filtro.
+    // Upgrade: api.cobrancas(de, ate) numa migration.
+    const linhas = (await cobrancas.listar()).cobrancas;
+    const doPeriodo = cobrancasDoIntervalo(linhas, periodo);
+    const lista = {
+      resumo: resumoDasCobrancas(doPeriodo),
+      cobrancas: situacao
+        ? doPeriodo.filter((c) => c.situacao === situacao)
+        : doPeriodo,
+    };
+    return {
+      situacao: "ok",
+      lista,
+      todas: doPeriodo,
+      anterior: resumoDasCobrancas(
+        cobrancasDoIntervalo(linhas, periodo.anterior),
+      ),
+    };
   } catch (erro) {
     if (erro instanceof ErroRepositorio && erro.codigo === "sem_permissao") {
       return { situacao: "sem_permissao" };

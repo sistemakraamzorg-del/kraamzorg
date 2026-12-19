@@ -67,4 +67,26 @@ describe("obterTelaPainel: respostas da pesquisa saem junto com o painel do mês
     expect(painelExecutivo).not.toHaveBeenCalled();
     expect(listar).not.toHaveBeenCalled();
   });
+
+  it("com período, pede cada mês e o mesmo número de meses logo antes", async () => {
+    // A soma de vários meses tem teste próprio (combinar.test.ts); aqui, um mês.
+    painelExecutivo.mockReset();
+    painelExecutivo.mockImplementation(async (mes: string) => painel(mes));
+    listar.mockResolvedValue({ itens: [] });
+    const tela = await obterTelaPainel(diretoria, {
+      desde: "2026-12-01",
+      ate: "2026-12-19",
+    });
+    const pedidos = painelExecutivo.mock.calls.map((c) => c[0]).sort();
+    expect(pedidos).toEqual(["2026-11-01", "2026-12-01"]);
+    expect(tela.situacao).toBe("ok");
+    if (tela.situacao === "ok") {
+      expect(tela.dados.recorte.meses).toBe(1);
+      expect(tela.dados.recorte.atual.desde).toBe("2026-12-01");
+      expect(tela.dados.recorte.anterior).toEqual({
+        desde: "2026-11-01",
+        ate: "2026-11-30",
+      });
+    }
+  });
 });

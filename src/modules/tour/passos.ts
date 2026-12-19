@@ -845,21 +845,21 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
   "/financeiro": {
     titulo: "Financeiro",
     serve:
-      "O dinheiro da empresa no mês: o que entrou, o que falta receber, os custos, a margem, os atrasos e o pagamento da equipe.",
+      "O dinheiro da empresa no período: o que entrou, o que falta receber, os custos, a margem, os atrasos e o pagamento da equipe.",
     fazer: [
-      "Escolha o mês no alto",
+      "Escolha o período no alto",
       "Use as abas Despesas, Pagamento da equipe e Extrato do banco",
       "Abra uma cobrança em atraso pela tabela",
     ],
     ondeFica:
-      "As abas e o mês ficam no alto; os números e os gráficos, abaixo; os atrasos, o pagamento da equipe e o resultado do mês, mais embaixo.",
-    dica: "Os valores contam o que foi pago no mês, não o que foi vendido.",
+      "As abas e o período ficam no alto; os números e os gráficos, abaixo; os atrasos, o pagamento da equipe e o resultado, mais embaixo.",
+    dica: "Os valores contam o que foi pago no período, não o que foi vendido.",
     detalhes: [
       {
         nome: "abas",
-        titulo: "Abas e mês",
+        titulo: "Abas e período",
         texto:
-          "Troque entre Visão do mês, Despesas, Pagamento da equipe e Extrato do banco, e escolha o mês.",
+          "Troque entre Visão do mês, Despesas, Pagamento da equipe e Extrato do banco, e escolha o período: 7, 30 ou 90 dias, este mês, mês passado, este ano ou duas datas.",
       },
       {
         nome: "numeros",
@@ -894,17 +894,17 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
     serve:
       "A tela de resultados responde, sem pedir relatório a ninguém, as cinco perguntas da empresa: venda, marketing, operação, satisfação das famílias e dinheiro.",
     fazer: [
-      "Escolha o mês no alto",
-      "Compare cada número com o mês anterior",
+      "Escolha o período no alto",
+      "Compare cada número com o período anterior",
       "Desça pelos detalhes de cada área",
     ],
     ondeFica:
-      "O mês fica no alto; os números e o funil, logo abaixo; as metas e as cinco perguntas, no meio; os detalhes do mês, no fim. No menu, a tela se chama Resultados.",
+      "O período fica no alto; os números e o funil, logo abaixo; as metas e as cinco perguntas, no meio; os detalhes do mês, no fim. No menu, a tela se chama Resultados.",
     detalhes: [
       {
         nome: "mes",
-        titulo: "O mês",
-        texto: "Escolha o mês que o painel mostra.",
+        titulo: "O período",
+        texto: "Escolha o período que o painel mostra. Os números fecham por mês inteiro.",
       },
       {
         nome: "numeros",
@@ -944,7 +944,7 @@ export const PASSOS: Record<CaminhoRota, Verbete> = {
         nome: "periodo",
         titulo: "O período",
         texto:
-          "Escolha a data de início e a de fim, ou um dos atalhos, como Este mês.",
+          "Escolha 7, 30 ou 90 dias, este mês, mês passado, este ano ou duas datas em Personalizado.",
       },
       {
         nome: "origens",

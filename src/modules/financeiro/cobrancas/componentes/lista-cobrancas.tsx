@@ -1,5 +1,6 @@
 import * as React from "react";
 import Link from "next/link";
+import { VazioPeriodo } from "@/components/blocos/vazio-periodo";
 import { FolhaLupa } from "@/components/ilustracoes";
 import { Kpi } from "@/components/mockup";
 import { Botao } from "@/components/ui/botao";
@@ -10,8 +11,11 @@ import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import type {
   LinhaCobranca,
   ListaCobrancas,
+  ResumoCobrancas,
   SituacaoCobranca,
 } from "@/lib/dados/tipos-contrato";
+import { buscaComPeriodo, type Periodo } from "@/lib/periodo";
+import { calcularVariacao } from "@/lib/periodo/variacao";
 import { formatarData, formatarMoeda } from "@/lib/formatacao";
 import { ROTULO_METODO, ROTULO_SITUACAO, VARIANTE_SITUACAO } from "../rotulos";
 import { BarrasMock, HBarrasMock, RoscaMock } from "../../graficos-mock";
@@ -178,7 +182,7 @@ export function fraseResumo(resumo: ListaCobrancas["resumo"]): string {
   const partes: string[] = [];
   const emAberto = resumo.abertas + resumo.vencidas;
   if (emAberto === 0) {
-    partes.push("Nenhuma cobrança espera pagamento agora.");
+    partes.push("Nenhuma cobrança do período espera pagamento.");
   } else {
     partes.push(
       `${plural(emAberto, "cobrança espera", "cobranças esperam")} pagamento, somando ${formatarMoeda(resumo.aReceberCentavos)}.`,
@@ -208,23 +212,34 @@ function contagemDoFiltro(
 export function ListaCobrancasTela({
   lista,
   todas,
+  anterior,
   situacao,
+  periodo,
 }: {
   lista: ListaCobrancas;
   todas: LinhaCobranca[];
+  /** Resumo do período anterior, para a variação. */
+  anterior: ResumoCobrancas;
   situacao: SituacaoCobranca | undefined;
+  periodo: Periodo;
 }) {
   const emAberto = lista.resumo.abertas + lista.resumo.vencidas;
+  if (todas.length === 0) return <VazioPeriodo />;
   return (
     <div className="flex flex-col gap-3.5">
       <p className="text-tinta-70 max-w-[64ch] text-[13px] leading-[1.6]">
         {fraseResumo(lista.resumo)}
       </p>
 
-      <Grade colunas={2} data-tour="/cobrancas:totais">
+      <Grade colunas={3} data-tour="/cobrancas:totais">
         <Kpi
           rotulo="A receber"
           valor={formatarMoeda(lista.resumo.aReceberCentavos)}
+          variacao={calcularVariacao(
+            lista.resumo.aReceberCentavos,
+            anterior.aReceberCentavos,
+          )}
+          diferencaTexto={formatarMoeda}
           delta={
             emAberto === 0
               ? "Nenhuma cobrança em aberto."
@@ -234,12 +249,30 @@ export function ListaCobrancasTela({
         <Kpi
           rotulo="Recebido"
           valor={formatarMoeda(lista.resumo.recebidoCentavos)}
+          variacao={calcularVariacao(
+            lista.resumo.recebidoCentavos,
+            anterior.recebidoCentavos,
+            { sentido: "maior-melhor" },
+          )}
+          diferencaTexto={formatarMoeda}
           delta={
             lista.resumo.pagas === 0
               ? "Nenhuma paga ainda."
               : `${plural(lista.resumo.pagas, "cobrança paga", "cobranças pagas")}.`
           }
           tomDelta={lista.resumo.pagas === 0 ? "neutro" : "ok"}
+        />
+        <Kpi
+          rotulo="Vencidas"
+          valor={String(lista.resumo.vencidas)}
+          variacao={calcularVariacao(lista.resumo.vencidas, anterior.vencidas, {
+            sentido: "menor-melhor",
+          })}
+          delta={
+            lista.resumo.vencidas === 0
+              ? "Nenhuma vencida em aberto."
+              : "Venceram e seguem sem pagamento."
+          }
         />
       </Grade>
 
@@ -250,7 +283,7 @@ export function ListaCobrancasTela({
         idTour="/cobrancas:filtros"
         itens={FILTROS.map((f) => ({
           rotulo: f.rotulo,
-          href: f.valor ? `/cobrancas?situacao=${f.valor}` : "/cobrancas",
+          href: `/cobrancas?${buscaComPeriodo(f.valor ? { situacao: f.valor } : {}, periodo)}`,
           ativo: f.valor === situacao,
           contagem: contagemDoFiltro(lista.resumo, f.valor),
         }))}

@@ -11,6 +11,12 @@ import type {
   PagamentosEquipe,
   PrevisaoRecebimentos,
 } from "@/lib/dados/tipos-gestao";
+import type { Intervalo } from "@/lib/periodo";
+import {
+  dreDosLancamentos,
+  lancamentosDoIntervalo,
+  mesesDoIntervalo,
+} from "./periodo";
 
 /**
  * Dados das telas do financeiro da Fase 3 (P46). Financeiro e diretoria,
@@ -37,30 +43,72 @@ async function comAcesso<T>(
   }
 }
 
+/** Período da consulta e o anterior equivalente (`resolverPeriodo`). */
+export interface PeriodoConsulta extends Intervalo {
+  anterior: Intervalo;
+}
+
 export interface VisaoFinanceira {
+  /** Intervalo pedido; o DRE e os lançamentos são só dele. */
+  intervalo: Intervalo;
   dre: Dre;
+  /** Mesmo DRE no período anterior, para a variação. */
+  dreAnterior: Dre;
   lancamentos: Lancamentos;
+  /** Fotografia de hoje: o banco não guarda a inadimplência de uma data passada. */
   inadimplencia: Inadimplencia;
   previsao: PrevisaoRecebimentos;
-  /** Pagamento da equipe do mês; nulo quando não deu para ler agora (a tela segue sem o bloco). */
+  /** Pagamento da equipe do mês do fim do período (a função do banco é por mês); nulo quando não deu para ler agora. */
   equipe: PagamentosEquipe | null;
+}
+
+/**
+ * Lançamentos do período e do anterior. `api.lancamentos` só aceita mês: lê
+ * cada mês que os dois períodos tocam uma vez e filtra pelo dia.
+ */
+export async function lancamentosDoPeriodo(
+  periodo: PeriodoConsulta,
+): Promise<{ atual: Lancamentos; anterior: Lancamentos }> {
+  const { gestao } = await obterRepositorios();
+  // ponytail: 1 chamada por mês (até 26 no personalizado de 1 ano); vira
+  // api.lancamentos(de, ate) numa migration se pesar.
+  const meses = [
+    ...new Set([
+      ...mesesDoIntervalo(periodo.anterior),
+      ...mesesDoIntervalo(periodo),
+    ]),
+  ];
+  const lidos = await Promise.all(meses.map((m) => gestao.lancamentos(m)));
+  return {
+    atual: lancamentosDoIntervalo(lidos, periodo),
+    anterior: lancamentosDoIntervalo(lidos, periodo.anterior),
+  };
 }
 
 export function obterTelaVisaoFinanceira(
   usuario: SessaoUsuario,
-  mes: string | null,
+  periodo: PeriodoConsulta,
 ) {
   return comAcesso<VisaoFinanceira>(usuario, async () => {
     const { gestao } = await obterRepositorios();
-    const [dre, lancamentos, inadimplencia, previsao, equipe] =
-      await Promise.all([
-        gestao.dre(mes),
-        gestao.lancamentos(mes),
-        gestao.inadimplencia(),
-        gestao.previsaoRecebimentos(),
-        gestao.pagamentosEquipe(mes).catch(() => null),
-      ]);
-    return { dre, lancamentos, inadimplencia, previsao, equipe };
+    const mesFinal = `${periodo.ate.slice(0, 7)}-01`;
+    const [lanc, dreMes, inadimplencia, previsao, equipe] = await Promise.all([
+      lancamentosDoPeriodo(periodo),
+      // Só a série mensal do gráfico de meses; os números vêm dos lançamentos.
+      gestao.dre(mesFinal),
+      gestao.inadimplencia(),
+      gestao.previsaoRecebimentos(),
+      gestao.pagamentosEquipe(mesFinal).catch(() => null),
+    ]);
+    return {
+      intervalo: { desde: periodo.desde, ate: periodo.ate },
+      dre: dreDosLancamentos(lanc.atual, dreMes.serie),
+      dreAnterior: dreDosLancamentos(lanc.anterior),
+      lancamentos: lanc.atual,
+      inadimplencia,
+      previsao,
+      equipe,
+    };
   });
 }
 

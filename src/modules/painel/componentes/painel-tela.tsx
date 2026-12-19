@@ -9,6 +9,7 @@ import {
 import {
   Card,
   CardHead,
+  IndicadorVariacao,
   Kpi,
   Nota,
   TituloSecao,
@@ -17,7 +18,8 @@ import {
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { formatarMoeda } from "@/lib/formatacao";
 import { formatarMoedaCurta, formatarPct, nomeMes } from "@/lib/gestao/formato";
-import { somarMeses } from "@/lib/gestao/financeiro";
+import { dataBr, type Intervalo } from "@/lib/periodo";
+import { calcularVariacao, type Sentido } from "@/lib/periodo/variacao";
 import {
   INDICADORES,
   leadsDeIndicacaoMedica,
@@ -44,8 +46,6 @@ import {
   PERGUNTAS,
   avisoDaMeta,
   colunasDaCapacidade,
-  contraAnterior,
-  contraAnteriorPct,
   fraseDeExperiencia,
   fraseDeFinanceiro,
   frasesDeOperacao,
@@ -56,6 +56,40 @@ import {
 const semDado = "sem número";
 
 const abreviar = (mes: string) => nomeMes(mes).slice(0, 3);
+
+/** "Dez" para um mês; "Nov a Dez" para mais de um. */
+function rotuloCurto(i: Intervalo): string {
+  const fim = `${i.ate.slice(0, 7)}-01`;
+  return i.desde.slice(0, 7) === i.ate.slice(0, 7)
+    ? abreviar(i.desde)
+    : `${abreviar(i.desde)} a ${abreviar(fim)}`;
+}
+
+/** "dezembro" para um mês; "01/11/2026 a 19/12/2026" para mais de um. */
+function rotuloLongo(i: Intervalo): string {
+  return i.desde.slice(0, 7) === i.ate.slice(0, 7)
+    ? nomeMes(i.desde)
+    : `${dataBr(i.desde)} a ${dataBr(i.ate)}`;
+}
+
+/**
+ * Variação contra o período anterior (ficha de métricas, seção 2). Sem o
+ * painel anterior (`anterior` indefinido), não mostra nada.
+ */
+function vs(
+  atual: number | null,
+  anterior: number | null | undefined,
+  sentido: Sentido,
+  moeda = false,
+): ReactNode | undefined {
+  if (atual === null || anterior === undefined) return undefined;
+  return (
+    <IndicadorVariacao
+      variacao={calcularVariacao(atual, anterior, { sentido })}
+      diferencaTexto={moeda ? formatarMoeda : undefined}
+    />
+  );
+}
 
 /** Texto do valor sem o sinal de porcentagem, para o `%` ir pequeno ao lado. */
 const semPorcento = (n: number) => formatarPct(n).replace("%", "");
@@ -127,7 +161,7 @@ function Numero({
 }: {
   rotulo: string;
   valor: string;
-  comparacao?: string;
+  comparacao?: ReactNode;
 }) {
   return <Kpi rotulo={rotulo} valor={valor} delta={comparacao} />;
 }
@@ -145,7 +179,7 @@ const dividir = (centavos: number, n: number): number | null =>
  */
 export function PainelTela({ dados }: { dados: DadosPainel }) {
   const { atual: p, anterior: a } = dados;
-  const mes = p.mes;
+  const r = dados.recorte;
   const metas = progressoDasMetas(p.metas, p.progresso);
   const c = p.comercial;
   const m = p.marketing;
@@ -162,8 +196,8 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
     ? dividir(a.marketing.custoTotalCentavos, a.comercial.contratosAssinados)
     : null;
   const meses = a
-    ? [abreviar(somarMeses(mes, -1)), abreviar(mes)]
-    : [abreviar(mes)];
+    ? [rotuloCurto(r.anterior), rotuloCurto(r.atual)]
+    : [rotuloCurto(r.atual)];
   const dois = (atual: number, antes: number | undefined) =>
     a && antes !== undefined ? [antes, atual] : [atual];
 
@@ -203,7 +237,7 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
         "De onde vieram? Qual o custo por canal? Qual campanha gera receita, não apenas lead?",
       situacao: (
         <SeloPonto variante="neutro">
-          Custo do mês {formatarMoeda(m.custoTotalCentavos)}
+          Custo do período {formatarMoeda(m.custoTotalCentavos)}
         </SeloPonto>
       ),
     },
@@ -235,7 +269,7 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
         "Receita, recebimentos, inadimplência, custos, margem por cliente, previsão",
       situacao:
         f.margemPct === null ? (
-          <SeloPonto variante="neutro">Sem margem no mês</SeloPonto>
+          <SeloPonto variante="neutro">Sem margem no período</SeloPonto>
         ) : (
           <SeloPonto variante={f.resultadoCentavos >= 0 ? "sucesso" : "alerta"}>
             Margem {formatarPct(f.margemPct)}
@@ -266,15 +300,15 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
 
       <Grade colunas={4} data-tour="/painel:numeros">
         <KpiLinha
-          rotulo="Leads no mês"
+          rotulo="Leads no período"
           valor={String(c.leads)}
           grafico={
             <MiniLinhaMock
               valores={dois(c.leads, a?.comercial.leads)}
-              rotulo="Leads do mês anterior e deste mês"
+              rotulo="Leads do período anterior e deste"
             />
           }
-          delta={contraAnterior(c.leads, a?.comercial.leads, mes)}
+          delta={vs(c.leads, a?.comercial.leads, "maior-melhor")}
         />
         <KpiLinha
           rotulo="Conversão lead → contrato"
@@ -292,14 +326,10 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
                   : []
               }
               tom="sucesso"
-              rotulo="Conversão do mês anterior e deste mês"
+              rotulo="Conversão do período anterior e deste"
             />
           }
-          delta={contraAnteriorPct(
-            c.conversaoPct,
-            a?.comercial.conversaoPct,
-            mes,
-          )}
+          delta={vs(c.conversaoPct, a?.comercial.conversaoPct, "maior-melhor")}
         />
         <KpiLinha
           rotulo="Custo por cliente (CAC)"
@@ -310,13 +340,13 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
                 cac !== null && cacAnterior !== null ? [cacAnterior, cac] : []
               }
               tom="alerta"
-              rotulo="Custo por cliente do mês anterior e deste mês"
+              rotulo="Custo por cliente do período anterior e deste"
             />
           }
           delta={
             cac === null
               ? "Sem contrato assinado para dividir o custo de marketing."
-              : (contraAnterior(cac, cacAnterior, mes, formatarMoeda) ??
+              : (vs(cac, cacAnterior, "menor-melhor", true) ??
                 "Custo de marketing dividido pelos contratos assinados.")
           }
         />
@@ -331,11 +361,11 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
       <Grade colunas={2}>
         <CartaoGrafico
           titulo="Leads, sessões e contratos"
-          nota={a ? "mês anterior e mês atual" : "só este mês"}
+          nota={a ? "período anterior e atual" : "só este período"}
         >
           <LinhaMock
             altura={200}
-            rotulo="Leads, sessões realizadas e contratos assinados por mês"
+            rotulo="Leads, sessões realizadas e contratos assinados, período anterior e atual"
             rotulos={meses}
             series={[
               {
@@ -364,17 +394,17 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
           />
         </CartaoGrafico>
         <CartaoGrafico
-          titulo="Funil completo do mês"
+          titulo="Funil completo do período"
           nota="do lead ao contrato"
         >
           {c.leads === 0 ? (
             <SemDado>
-              Nenhum lead neste mês. Quando entrar o primeiro, o funil mostra
-              quantos chegam a sessão e a contrato.
+              Nenhum lead neste período. Quando entrar o primeiro, o funil
+              mostra quantos chegam a sessão e a contrato.
             </SemDado>
           ) : (
             <FunilMock
-              rotulo="Funil do mês"
+              rotulo="Funil do período"
               etapas={[
                 { rotulo: "Leads", valor: c.leads, tom: "areia" },
                 {
@@ -394,11 +424,11 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
       </Grade>
 
       <Grade colunas={3}>
-        <CartaoGrafico titulo="Famílias atendidas" nota="começaram no mês">
+        <CartaoGrafico titulo="Famílias atendidas" nota="começaram no período">
           <BarrasMock
             altura={160}
             larguraInicial={340}
-            rotulo="Famílias que começaram o acompanhamento, por mês"
+            rotulo="Famílias que começaram o acompanhamento, período anterior e atual"
             rotulos={meses}
             series={[
               {
@@ -412,16 +442,24 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
             ]}
           />
         </CartaoGrafico>
-        <CartaoGrafico titulo="Receita por praça" nota="no mês">
+        <CartaoGrafico titulo="Receita por praça" nota="no período">
           <SemDado>
             O sistema ainda não separa a receita por praça. A receita por origem
-            da família está em Marketing e, mais abaixo, nos detalhes do mês.
+            da família está em Marketing e, mais abaixo, nos detalhes do
+            período.
           </SemDado>
         </CartaoGrafico>
-        <CartaoGrafico titulo="As metas do mês" nota="realizado ÷ meta">
+        <CartaoGrafico
+          titulo="As metas do período"
+          nota={
+            r.meses === 1
+              ? "realizado ÷ meta"
+              : `realizado ÷ meta mensal × ${r.meses} meses`
+          }
+        >
           <HBarrasMock
             formato="percentual"
-            rotulo="Progresso de cada meta do mês, em porcentagem"
+            rotulo="Progresso de cada meta do período, em porcentagem"
             linhas={metas.map((meta) => {
               const t = textoDaMeta(meta);
               return {
@@ -504,14 +542,14 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
         </div>
       </Card>
 
-      <TituloSecao>Detalhes do mês</TituloSecao>
+      <TituloSecao>Detalhes do período</TituloSecao>
 
       <Secao
         id="painel-comercial"
         secao="comercial"
         frase={
           c.leads === 0 && c.contratosAssinados === 0
-            ? "Ainda não há lead nem contrato neste mês."
+            ? "Ainda não há lead nem contrato neste período."
             : `${c.leads} ${c.leads === 1 ? "lead chegou" : "leads chegaram"}, ${c.sessoesRealizadas} ${c.sessoesRealizadas === 1 ? "sessão foi feita" : "sessões foram feitas"} e ${c.contratosAssinados} ${c.contratosAssinados === 1 ? "contrato foi assinado" : "contratos foram assinados"}.`
         }
       >
@@ -519,24 +557,24 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
           <Numero
             rotulo="Leads novos"
             valor={String(c.leads)}
-            comparacao={contraAnterior(c.leads, a?.comercial.leads, mes)}
+            comparacao={vs(c.leads, a?.comercial.leads, "maior-melhor")}
           />
           <Numero
             rotulo="Sessões realizadas"
             valor={String(c.sessoesRealizadas)}
-            comparacao={contraAnterior(
+            comparacao={vs(
               c.sessoesRealizadas,
               a?.comercial.sessoesRealizadas,
-              mes,
+              "maior-melhor",
             )}
           />
           <Numero
             rotulo="Contratos assinados"
             valor={String(c.contratosAssinados)}
-            comparacao={contraAnterior(
+            comparacao={vs(
               c.contratosAssinados,
               a?.comercial.contratosAssinados,
-              mes,
+              "maior-melhor",
             )}
           />
           <Numero
@@ -544,20 +582,20 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
             valor={
               c.conversaoPct === null ? semDado : formatarPct(c.conversaoPct)
             }
-            comparacao={contraAnteriorPct(
+            comparacao={vs(
               c.conversaoPct,
               a?.comercial.conversaoPct,
-              mes,
+              "maior-melhor",
             )}
           />
           <Numero
             rotulo="Faturamento"
             valor={formatarMoeda(c.faturamentoCentavos)}
-            comparacao={contraAnterior(
+            comparacao={vs(
               c.faturamentoCentavos,
               a?.comercial.faturamentoCentavos,
-              mes,
-              formatarMoeda,
+              "maior-melhor",
+              true,
             )}
           />
           <Numero
@@ -576,18 +614,18 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
         secao="marketing"
         frase={
           m.leadsPorOrigem.length === 0
-            ? "Ainda não há lead com origem neste mês."
-            : `O canal que mais trouxe famílias foi ${ROTULO_ORIGEM[m.leadsPorOrigem[0]?.origem ?? "desconhecida"].toLowerCase()}, com ${m.leadsPorOrigem[0]?.leads} ${m.leadsPorOrigem[0]?.leads === 1 ? "lead" : "leads"}. O custo de marketing do mês foi ${formatarMoeda(m.custoTotalCentavos)}.`
+            ? "Ainda não há lead com origem neste período."
+            : `O canal que mais trouxe famílias foi ${ROTULO_ORIGEM[m.leadsPorOrigem[0]?.origem ?? "desconhecida"].toLowerCase()}, com ${m.leadsPorOrigem[0]?.leads} ${m.leadsPorOrigem[0]?.leads === 1 ? "lead" : "leads"}. O custo de marketing do período foi ${formatarMoeda(m.custoTotalCentavos)}.`
         }
       >
         <Grade colunas={2}>
-          <CartaoGrafico titulo="Leads por origem" nota="no mês">
+          <CartaoGrafico titulo="Leads por origem" nota="no período">
             {m.leadsPorOrigem.length === 0 ? (
-              <SemDado>Nenhum lead neste mês.</SemDado>
+              <SemDado>Nenhum lead neste período.</SemDado>
             ) : (
               <>
                 <HBarrasMock
-                  rotulo="Leads do mês por origem"
+                  rotulo="Leads do período por origem"
                   rotuloLargura={140}
                   linhas={m.leadsPorOrigem.map((x) => ({
                     rotulo: ROTULO_ORIGEM[x.origem],
@@ -609,11 +647,11 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
               </>
             )}
           </CartaoGrafico>
-          <CartaoGrafico titulo="Custo por canal" nota="no mês">
+          <CartaoGrafico titulo="Custo por canal" nota="no período">
             {m.custoPorCanal.length === 0 ? (
               <SemDado>
-                Nenhum gasto de marketing lançado neste mês. Lance as despesas
-                de anúncios, com o canal, em{" "}
+                Nenhum gasto de marketing lançado neste período. Lance as
+                despesas de anúncios, com o canal, em{" "}
                 <Link
                   href="/financeiro/despesas"
                   className="text-tinta font-semibold underline decoration-1 underline-offset-4"
@@ -624,7 +662,7 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
               </SemDado>
             ) : (
               <HBarrasMock
-                rotulo="Custo de marketing do mês por canal"
+                rotulo="Custo de marketing do período por canal"
                 rotuloLargura={140}
                 direita={78}
                 linhas={m.custoPorCanal.map((x) => ({
@@ -638,12 +676,12 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
               />
             )}
           </CartaoGrafico>
-          <CartaoGrafico titulo="Receita por origem" nota="no mês">
+          <CartaoGrafico titulo="Receita por origem" nota="no período">
             {m.receitaPorOrigem.length === 0 ? (
-              <SemDado>Nenhum pagamento recebido neste mês.</SemDado>
+              <SemDado>Nenhum pagamento recebido neste período.</SemDado>
             ) : (
               <HBarrasMock
-                rotulo="Receita do mês por origem da família"
+                rotulo="Receita do período por origem da família"
                 rotuloLargura={140}
                 direita={78}
                 linhas={m.receitaPorOrigem.map((x) => ({
@@ -655,16 +693,16 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
               />
             )}
           </CartaoGrafico>
-          <CartaoGrafico titulo="Receita por campanha" nota="no mês">
+          <CartaoGrafico titulo="Receita por campanha" nota="no período">
             {m.receitaPorCampanha.length === 0 ? (
               <SemDado>
-                Nenhuma campanha com código de origem recebeu neste mês. As
+                Nenhuma campanha com código de origem recebeu neste período. As
                 campanhas aparecem quando os links de WhatsApp por canal, com o
                 código de origem, estiverem em uso.
               </SemDado>
             ) : (
               <HBarrasMock
-                rotulo="Receita do mês por campanha"
+                rotulo="Receita do período por campanha"
                 rotuloLargura={140}
                 direita={78}
                 linhas={m.receitaPorCampanha.map((x) => ({
@@ -683,21 +721,21 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
         <Grade colunas={4}>
           <Numero rotulo="Famílias ativas" valor={String(o.familiasAtivas)} />
           <Numero
-            rotulo="Famílias que começaram no mês"
+            rotulo="Famílias que começaram no período"
             valor={String(o.familiasIniciadas)}
-            comparacao={contraAnterior(
+            comparacao={vs(
               o.familiasIniciadas,
               a?.operacao.familiasIniciadas,
-              mes,
+              "neutro",
             )}
           />
           <Numero
             rotulo="Visitas realizadas"
             valor={String(o.visitasRealizadas)}
-            comparacao={contraAnterior(
+            comparacao={vs(
               o.visitasRealizadas,
               a?.operacao.visitasRealizadas,
-              mes,
+              "neutro",
             )}
           />
           <Numero
@@ -747,15 +785,18 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
         frase={fraseDeExperiencia(p)}
       >
         <Grade colunas={2}>
-          <CartaoGrafico titulo="NPS do mês" nota={`meta de ${p.metas.nps}`}>
+          <CartaoGrafico
+            titulo="NPS do período"
+            nota={`meta de ${p.metas.nps}`}
+          >
             <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
               <span className="font-titulo text-[33px] leading-[1.1] font-light tracking-[-0.02em] break-words tabular-nums">
                 {e.nps === null ? semDado : e.nps}
               </span>
               {e.nps !== null && a?.experiencia.nps != null ? (
-                <span className="text-tinta-50 text-[11.5px]">
-                  {contraAnterior(e.nps, a.experiencia.nps, mes)}
-                </span>
+                <div className="text-[11.5px]">
+                  {vs(e.nps, a.experiencia.nps, "maior-melhor")}
+                </div>
               ) : null}
             </div>
             {e.nps === null ? (
@@ -766,24 +807,24 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
               </SemDado>
             ) : (
               <BarrasValor
-                rotulo="NPS contra a meta e o mês anterior"
+                rotulo="NPS contra a meta e o período anterior"
                 larguraRotulo="8.5rem"
                 itens={[
                   {
-                    rotulo: "Este mês",
+                    rotulo: "Este período",
                     valor: Math.max(e.nps, 0),
                     tom: "dourado",
                     nota: String(e.nps),
-                    dica: `NPS de ${e.nps} em ${nomeMes(mes)}`,
+                    dica: `NPS de ${e.nps} em ${rotuloLongo(r.atual)}`,
                   },
                   ...(a?.experiencia.nps != null
                     ? [
                         {
-                          rotulo: nomeMes(somarMeses(mes, -1)),
+                          rotulo: rotuloCurto(r.anterior),
                           valor: Math.max(a.experiencia.nps, 0),
                           tom: "areia" as const,
                           nota: String(a.experiencia.nps),
-                          dica: `NPS de ${a.experiencia.nps} no mês anterior`,
+                          dica: `NPS de ${a.experiencia.nps} no período anterior`,
                         },
                       ]
                     : []),
@@ -798,15 +839,15 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
               />
             )}
           </CartaoGrafico>
-          <CartaoGrafico titulo="Quem respondeu" nota="no mês">
+          <CartaoGrafico titulo="Quem respondeu" nota="no período">
             {e.nps === null ? (
               <SemDado>
                 A divisão entre promotores, neutros e detratores aparece junto
-                com o NPS, a partir de {e.amostraMinima} respostas no mês.
+                com o NPS, a partir de {e.amostraMinima} respostas no período.
               </SemDado>
             ) : (
               <Rosca
-                rotulo="Respostas do mês por tipo"
+                rotulo="Respostas do período por tipo"
                 centro={{ valor: String(e.respostas), legenda: "respostas" }}
                 fatias={[
                   { rotulo: "Promotores", valor: e.promotores, tom: "sucesso" },
@@ -853,8 +894,8 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
                 }))}
               />
               <p className="text-tinta-50 mt-3 max-w-[60ch] text-[11.5px] leading-[1.6]">
-                Mesma conta do NPS do mês: promotores menos detratores. O mês só
-                ganha número a partir de {dados.npsMensal.amostraMinima}{" "}
+                Mesma conta do NPS do período: promotores menos detratores. O
+                mês só ganha número a partir de {dados.npsMensal.amostraMinima}{" "}
                 respostas, para uma porcentagem sobre poucas famílias não
                 enganar.
               </p>
@@ -870,19 +911,15 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
           <Numero
             rotulo="Respostas da pesquisa"
             valor={String(e.respostas)}
-            comparacao={contraAnterior(
-              e.respostas,
-              a?.experiencia.respostas,
-              mes,
-            )}
+            comparacao={vs(e.respostas, a?.experiencia.respostas, "neutro")}
           />
           <Numero
             rotulo="Indicações"
             valor={String(e.indicacoes)}
-            comparacao={contraAnterior(
+            comparacao={vs(
               e.indicacoes,
               a?.experiencia.indicacoes,
-              mes,
+              "maior-melhor",
             )}
           />
           <Numero
@@ -899,7 +936,7 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
       >
         <Grade colunas={2}>
           <CartaoGrafico
-            titulo="Este mês contra o anterior e a meta"
+            titulo="Este período contra o anterior e a meta"
             nota="em reais"
           >
             <ColunasValor
@@ -910,7 +947,7 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
               tom="areia"
               tom2="dourado"
               legenda={
-                a ? [nomeMes(somarMeses(mes, -1)), nomeMes(mes)] : undefined
+                a ? [rotuloLongo(r.anterior), rotuloLongo(r.atual)] : undefined
               }
               referencia={{
                 valor: p.metas.faturamentoMesCentavos,
@@ -925,7 +962,7 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
                   valor2: a ? f.faturamentoCentavos : undefined,
                   dica: [
                     "Faturamento (contratos assinados)",
-                    `Este mês: ${formatarMoeda(f.faturamentoCentavos)}`,
+                    `No período: ${formatarMoeda(f.faturamentoCentavos)}`,
                     `Meta: ${formatarMoeda(p.metas.faturamentoMesCentavos)}`,
                   ],
                 },
@@ -937,7 +974,7 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
                   valor2: a ? f.recebimentosCentavos : undefined,
                   dica: [
                     "Recebido (cobranças pagas)",
-                    `Este mês: ${formatarMoeda(f.recebimentosCentavos)}`,
+                    `No período: ${formatarMoeda(f.recebimentosCentavos)}`,
                   ],
                 },
                 {
@@ -946,23 +983,23 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
                   valor2: a ? f.custosCentavos : undefined,
                   dica: [
                     "Custos (despesas pagas)",
-                    `Este mês: ${formatarMoeda(f.custosCentavos)}`,
+                    `No período: ${formatarMoeda(f.custosCentavos)}`,
                   ],
                 },
               ]}
             />
             {a ? null : (
               <p className="text-tinta-50 mt-3 text-[11.5px]">
-                Sem mês anterior para comparar. As colunas mostram só este mês.
+                Sem período anterior para comparar. As colunas mostram só este.
               </p>
             )}
           </CartaoGrafico>
           <CartaoGrafico
             titulo="Receita, recebido, a receber e despesas"
-            nota="no mês"
+            nota="no período"
           >
             <HBarrasMock
-              rotulo="Dinheiro do mês em reais"
+              rotulo="Dinheiro do período em reais"
               rotuloLargura={128}
               direita={78}
               linhas={[
@@ -1004,40 +1041,40 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
           <Numero
             rotulo="Recebimentos"
             valor={formatarMoeda(f.recebimentosCentavos)}
-            comparacao={contraAnterior(
+            comparacao={vs(
               f.recebimentosCentavos,
               a?.financeiro.recebimentosCentavos,
-              mes,
-              formatarMoeda,
+              "maior-melhor",
+              true,
             )}
           />
           <Numero
             rotulo="Custos"
             valor={formatarMoeda(f.custosCentavos)}
-            comparacao={contraAnterior(
+            comparacao={vs(
               f.custosCentavos,
               a?.financeiro.custosCentavos,
-              mes,
-              formatarMoeda,
+              "neutro",
+              true,
             )}
           />
           <Numero
             rotulo="Resultado"
             valor={formatarMoeda(f.resultadoCentavos)}
-            comparacao={contraAnterior(
+            comparacao={vs(
               f.resultadoCentavos,
               a?.financeiro.resultadoCentavos,
-              mes,
-              formatarMoeda,
+              "maior-melhor",
+              true,
             )}
           />
           <Numero
             rotulo="Margem"
             valor={f.margemPct === null ? semDado : formatarPct(f.margemPct)}
-            comparacao={contraAnteriorPct(
+            comparacao={vs(
               f.margemPct,
               a?.financeiro.margemPct,
-              mes,
+              "maior-melhor",
             )}
           />
           <Numero
@@ -1063,9 +1100,9 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
             }
           />
           <Numero
-            rotulo="Faturamento do mês"
+            rotulo="Faturamento do período"
             valor={formatarMoeda(f.faturamentoCentavos)}
-            comparacao="Contratos assinados no mês."
+            comparacao="Contratos assinados no período."
           />
         </Grade>
         <Link

@@ -8,13 +8,14 @@ import {
   type TomGrafico,
 } from "@/components/graficos";
 import { Broto } from "@/components/ilustracoes";
-import { Card, CardHead, Nota } from "@/components/mockup";
+import { Card, CardHead, IndicadorVariacao, Nota } from "@/components/mockup";
 import { CabecalhoTela } from "@/components/shell/cabecalho-tela";
 import {
   AnelProgresso,
   type EstadoSegmento,
 } from "@/components/ui/anel-progresso";
 import type { Tom } from "@/components/ui/tons";
+import type { Variacao } from "@/lib/periodo/variacao";
 import { cn } from "@/lib/utils";
 
 /**
@@ -28,13 +29,16 @@ import { cn } from "@/lib/utils";
 export function FaixaDoDia({
   saudacao,
   frase,
+  lateral,
 }: {
   saudacao: string;
   frase?: React.ReactNode;
+  /** Barra de período (`BarraPeriodo`), à direita do título. */
+  lateral?: React.ReactNode;
 }) {
   return (
     <>
-      <CabecalhoTela titulo="Início" />
+      <CabecalhoTela titulo="Início" lateral={lateral} />
       <Nota className="mt-4 mb-4 lg:mt-[22px]" data-tour="/inicio:frase">
         <b>{saudacao}.</b> {frase}
       </Nota>
@@ -54,6 +58,10 @@ export interface Indicador {
   serie?: number[];
   rotuloSerie?: string;
   tomGrafico?: TomGrafico;
+  /** Variação contra o período anterior (ficha de métricas, seção 2). */
+  variacao?: Variacao;
+  /** Diferença absoluta quando não é contagem (ex.: moeda). */
+  diferencaTexto?: (n: number) => string;
 }
 
 const COR_SPARK: Partial<Record<TomGrafico, string>> = {
@@ -129,6 +137,13 @@ export function GradeIndicadores({ itens }: { itens: Indicador[] }) {
             <span className="font-titulo mt-[7px] block text-[33px] leading-[1.1] font-light tracking-[-0.02em] tabular-nums">
               {i.valor}
             </span>
+            {i.variacao ? (
+              <IndicadorVariacao
+                variacao={i.variacao}
+                diferencaTexto={i.diferencaTexto}
+                className="mt-[5px]"
+              />
+            ) : null}
             {i.serie && i.serie.length > 1 ? (
               <MiniGrafico
                 valores={i.serie}
