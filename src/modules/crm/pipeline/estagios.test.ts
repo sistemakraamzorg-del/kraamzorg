@@ -85,24 +85,6 @@ describe("destinosPermitidos: espelha privado.transicao_permitida (PRD 7.1 e 7.2
     expect(
       destinosPermitidos(2, "aguardando_alta").map((d) => d.estagio),
     ).toContain("atendimento_liberado");
-    expect(
-      destinosPermitidos(2, "aguardando_alta").map((d) => d.estagio),
-    ).toContain("atendimento_liberado");
-  });
-
-  it("não oferece por clique os estágios que só andam pelo contrato e pelo pagamento (0019: venda:estagio_so_pelo_fluxo)", () => {
-    for (const de of [
-      "ganho",
-      "contrato_gerado",
-      "aguardando_assinatura",
-      "assinado",
-      "cobranca_gerada",
-    ] as const) {
-      const destinos = destinosPermitidos(2, de).map((d) => d.estagio);
-      for (const so of ESTAGIOS_P2_SO_PELO_FLUXO) {
-        expect(destinos).not.toContain(so);
-      }
-    }
   });
 
   it("não oferece por clique os estágios que só andam pelo contrato e pelo pagamento (0019: venda:estagio_so_pelo_fluxo)", () => {
