@@ -85,9 +85,17 @@ function telefone(bruto: string): string | null {
     : null;
 }
 
+/** Meia-noite UTC do dia de hoje em Brasília (o banco usa privado.op_hoje). */
+const FMT_SP = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/Sao_Paulo",
+});
+const hojeSp = (agora: Date) => Date.parse(FMT_SP.format(agora));
+const diasDesde = (iso: string, hoje: number) =>
+  (Date.parse(iso) - hoje) / 86_400_000;
+
 function data(
   bruto: string,
-  hoje: Date,
+  hoje: number,
   [min, max]: [number, number] = [-60, 300],
 ): string | null {
   const t = bruto.trim();
@@ -100,13 +108,10 @@ function data(
       : [0, 0, 0];
   const dt = new Date(Date.UTC(a, m - 1, d));
   if (!a || dt.getUTCMonth() !== m - 1 || dt.getUTCDate() !== d) return null;
-  // mesma faixa do banco (DPP: de 60 dias atrás a 300 à frente)
-  const dias =
-    (dt.getTime() -
-      Date.UTC(hoje.getUTCFullYear(), hoje.getUTCMonth(), hoje.getUTCDate())) /
-    86_400_000;
+  const iso10 = dt.toISOString().slice(0, 10);
+  const dias = diasDesde(iso10, hoje);
   if (dias < min || dias > max) return null;
-  return dt.toISOString().slice(0, 10);
+  return iso10;
 }
 
 export function lerCsvClientes(
@@ -137,6 +142,7 @@ export function lerCsvClientes(
     "data_alta",
     "enfermeira",
   ].map((c) => cabecalho.indexOf(c)) as [number, number, number];
+  const dia = hojeSp(hoje);
   const vistos = new Set<string>();
   const r: LeituraCsv = { linhas: [], erros: [] };
 
@@ -146,14 +152,18 @@ export function lerCsvClientes(
     const col = bruta.split(/[;,]/).map((c) => c.trim().replace(/^"|"$/g, ""));
     const nome = col[iNome] ?? "";
     const tel = telefone(col[iTel] ?? "");
-    const dpp = data(col[iDpp] ?? "", hoje);
     const etapa = ETAPA_POR_NOME.get(simples(col[iEtapa] ?? ""));
     const brutoNasc = (col[iNasc] ?? "").trim();
     const brutoAlta = (col[iAlta] ?? "").trim();
     const enfermeira = (col[iEnf] ?? "").trim() || null;
     // mesmas regras do banco: nascimento e alta não ficam no futuro
-    const nasc = brutoNasc ? data(brutoNasc, hoje, [-90, 0]) : null;
-    const alta = brutoAlta ? data(brutoAlta, hoje, [-90, 0]) : null;
+    const nasc = brutoNasc ? data(brutoNasc, dia, [-90, 0]) : null;
+    const alta = brutoAlta ? data(brutoAlta, dia, [-90, 0]) : null;
+    // DPP: 60 dias atrás a 300 à frente; com nascimento, até 60 dias antes dele
+    const dpp = data(col[iDpp] ?? "", dia, [
+      Math.min(-60, nasc ? diasDesde(nasc, dia) - 60 : -60),
+      300,
+    ]);
     const motivo = !nome
       ? "Falta o nome."
       : nome.length > 120

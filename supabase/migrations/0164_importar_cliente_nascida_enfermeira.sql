@@ -134,8 +134,11 @@ begin
   if v_tel is null or v_tel !~ '^\+[1-9][0-9]{9,14}$' then
     raise exception 'importar_cliente_legado: telefone_invalido' using errcode = '22023';
   end if;
+  -- DPP: de 60 dias atrás a 300 à frente; com o bebê já nascido, também até
+  -- 60 dias antes do nascimento (nascido há 90 dias tem DPP de antes da
+  -- janela padrão). Dia de hoje em Brasília (op_hoje), como as outras datas.
   if importar_cliente_legado.dpp is null
-     or importar_cliente_legado.dpp not between current_date - 60 and current_date + 300 then
+     or importar_cliente_legado.dpp not between least(v_hoje, coalesce(v_nasc, v_hoje)) - 60 and v_hoje + 300 then
     raise exception 'importar_cliente_legado: dpp_invalida' using errcode = '22023';
   end if;
   -- depois da assinatura; as de depois do nascimento pedem as datas abaixo

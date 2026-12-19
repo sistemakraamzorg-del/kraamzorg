@@ -17,7 +17,7 @@
 -- =============================================================================
 
 begin;
-select plan(34);
+select plan(36);
 
 insert into auth.users (id, email) values
   ('a1640000-0000-4000-8000-000000000001', 'dir.p164@exemplo.invalid'),
@@ -93,6 +93,10 @@ select is(testes.p164_erro($$ select api.importar_cliente_legado('Cliente P164',
   'importar_cliente_legado: data_nascimento_invalida', 'nascimento no futuro: recusa');
 select is(testes.p164_erro($$ select api.importar_cliente_legado('Cliente P164', '+5511900001641', current_date, 'atendimento_liberado', current_date - 3, current_date - 5) $$),
   'importar_cliente_legado: data_alta_invalida', 'alta antes do nascimento: recusa');
+select is(testes.p164_erro($$ select api.importar_cliente_legado('Cliente P164', '+5511900001641', current_date - 150, 'bebe_nasceu', current_date - 85) $$),
+  'importar_cliente_legado: dpp_invalida', 'DPP mais de 60 dias antes do nascimento: recusa');
+select is(testes.p164_erro($$ select api.importar_cliente_legado('Cliente P164', '+5511900001641', current_date - 80, 'bebe_nasceu', current_date - 85, null, 'Fulana Inexistente') $$),
+  'importar_cliente_legado: enfermeira_desconhecida', 'bebê nascido há 85 dias com DPP de 80 dias atrás passa da DPP (para só na enfermeira)');
 select is(testes.p164_erro($$ select api.importar_cliente_legado('Cliente P164', '+5511900001641', current_date, 'bebe_nasceu', current_date - 3, null, 'Fulana Inexistente') $$),
   'importar_cliente_legado: enfermeira_desconhecida', 'enfermeira que não existe: recusa');
 select is(testes.p164_erro($$ select api.importar_cliente_legado('Cliente P164', '+5511900001641', current_date, 'bebe_nasceu', current_date - 3, null, 'Maria Repetida P164') $$),

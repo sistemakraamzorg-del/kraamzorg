@@ -26,15 +26,15 @@ etapa em que já estão, sem que o sistema mande nada para elas.
 
 ## Colunas
 
-| Coluna            | Obrigatória | Formato                                            |
-| ----------------- | ----------- | -------------------------------------------------- |
-| `nome`            | sim         | até 120 letras                                     |
-| `telefone`        | sim         | DDD e número                                       |
-| `dpp`             | sim         | dia/mês/ano                                        |
-| `etapa`           | sim         | nome da etapa na tela ou o código                  |
-| `data_nascimento` | pela etapa  | dia/mês/ano, de hoje até 3 meses atrás             |
-| `data_alta`       | pela etapa  | dia/mês/ano, não no futuro nem antes do nascimento |
-| `enfermeira`      | não         | nome ou e-mail de uma enfermeira ativa             |
+| Coluna            | Obrigatória | Formato                                                                              |
+| ----------------- | ----------- | ------------------------------------------------------------------------------------ |
+| `nome`            | sim         | até 120 letras                                                                       |
+| `telefone`        | sim         | DDD e número                                                                         |
+| `dpp`             | sim         | dia/mês/ano, de 2 meses atrás a 10 à frente (com nascimento, até 2 meses antes dele) |
+| `etapa`           | sim         | nome da etapa na tela ou o código                                                    |
+| `data_nascimento` | pela etapa  | dia/mês/ano, de hoje até 3 meses atrás                                               |
+| `data_alta`       | pela etapa  | dia/mês/ano, não no futuro nem antes do nascimento                                   |
+| `enfermeira`      | não         | nome ou e-mail de uma enfermeira ativa                                               |
 
 ## Etapas aceitas e as datas que cada uma pede
 
@@ -46,7 +46,7 @@ etapa em que já estão, sem que o sistema mande nada para elas.
 | Atendimento liberado                                                                                                                                  | obrigatória                                       | obrigatória |
 
 As regras são as mesmas de registrar nascimento e alta pela tela: nada no
-futuro, alta não antes do nascimento. Data numa etapa que não combina com ela
+futuro (o dia de hoje é o de Brasília), alta não antes do nascimento. Data numa etapa que não combina com ela
 é recusada para não gravar uma família incoerente. A coluna também aceita o
 código da etapa (`aguardando_nascimento`).
 

@@ -176,4 +176,38 @@ describe("planilha de clientes antigas", () => {
     expect(r.erros).toEqual([]);
     expect(r.linhas).toHaveLength(2);
   });
+  it("hoje é o de Brasília: 18/12 às 23h30 em Brasília já é 19/12 em UTC", () => {
+    const noite = new Date("2026-12-19T02:30:00Z");
+    // nascimento em 19/12 ainda é futuro em Brasília
+    expect(
+      lerCsvClientes(
+        CAB + "Cliente A,11900000001,20/12/2026,Bebê nasceu,19/12/2026,,\n",
+        noite,
+      ).erros[0]!.motivo,
+    ).toMatch(/nascimento inválida/);
+    // 90 dias atrás contam a partir de 18/12: 19/09 entra, 18/09 não
+    const r = lerCsvClientes(
+      CAB +
+        "Cliente A,11900000001,20/12/2026,Bebê nasceu,19/09/2026,,\n" +
+        "Cliente B,11900000002,20/12/2026,Bebê nasceu,18/09/2026,,\n",
+      noite,
+    );
+    expect(r.linhas.map((l) => l.linha)).toEqual([2]);
+    expect(r.erros).toEqual([
+      { linha: 3, motivo: expect.stringMatching(/nascimento inválida/) },
+    ]);
+  });
+
+  it("bebê nascido há quase 90 dias: DPP aceita até 60 dias antes do nascimento", () => {
+    const r = lerCsvClientes(
+      CAB +
+        "Cliente A,11900000001,01/09/2026,Bebê nasceu,25/09/2026,,\n" +
+        "Cliente B,11900000002,20/07/2026,Bebê nasceu,25/09/2026,,\n" +
+        "Cliente C,11900000003,01/09/2026,Aguardando nascimento,,,\n",
+      HOJE,
+    );
+    expect(r.linhas.map((l) => l.linha)).toEqual([2]);
+    expect(r.erros.map((e) => e.linha)).toEqual([3, 4]);
+    expect(r.erros[0]!.motivo).toMatch(/DPP/);
+  });
 });
