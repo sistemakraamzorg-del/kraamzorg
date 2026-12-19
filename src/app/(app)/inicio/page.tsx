@@ -25,7 +25,8 @@ export default async function PaginaInicio({
 }) {
   const sessao = await exigirSessao();
   const principal = papelPrincipal(sessao.papeis);
-  const periodo = resolverPeriodo(await searchParams, "30d");
+  // ponytail: padrão "Este mês" porque o resumo do Início vem de api.painel_executivo, que só fecha por mês.
+  const periodo = resolverPeriodo(await searchParams, "mes");
 
   if (principal === "comercial") {
     return (

@@ -33,7 +33,12 @@ export default async function PaginaMarketing({
 }) {
   const usuario = await exigirSessao("/marketing");
   const busca = await searchParams;
-  const periodo = resolverPeriodo(busca, "30d");
+  // Endereço antigo do relatório (?desde=&ate=, ainda em favoritos) vira personalizado.
+  const legado =
+    !busca.periodo && typeof busca.desde === "string" && typeof busca.ate === "string"
+      ? { periodo: "personalizado", de: busca.desde, ate: busca.ate }
+      : busca;
+  const periodo = resolverPeriodo(legado, "30d");
   const aba = busca.aba === "canais" ? "canais" : "geral";
   const filtroUrl = buscaDoPeriodo(periodo);
 
