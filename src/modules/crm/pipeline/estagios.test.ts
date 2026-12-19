@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   destinosPermitidos,
+  ESTAGIOS_P2_SO_PELO_FLUXO,
   ORDEM_P1,
   ORDEM_P2,
   papelProvavelmenteConfirma,
@@ -81,16 +82,24 @@ describe("destinosPermitidos: espelha privado.transicao_permitida (PRD 7.1 e 7.2
   });
 
   it("a linha principal automática do P2 (ganho até atendimento_liberado) continua no menu, com o papel de quem confirma", () => {
-    expect(destinosPermitidos(2, "ganho").map((d) => d.estagio)).toContain(
-      "contrato_gerado",
-    );
-    const paraCobranca = destinosPermitidos(2, "assinado").find(
-      (d) => d.estagio === "cobranca_gerada",
-    );
-    expect(paraCobranca?.papelMinimo).toBe("financeiro");
     expect(
       destinosPermitidos(2, "aguardando_alta").map((d) => d.estagio),
     ).toContain("atendimento_liberado");
+  });
+
+  it("não oferece por clique os estágios que só andam pelo contrato e pelo pagamento (0019: venda:estagio_so_pelo_fluxo)", () => {
+    for (const de of [
+      "ganho",
+      "contrato_gerado",
+      "aguardando_assinatura",
+      "assinado",
+      "cobranca_gerada",
+    ] as const) {
+      const destinos = destinosPermitidos(2, de).map((d) => d.estagio);
+      for (const so of ESTAGIOS_P2_SO_PELO_FLUXO) {
+        expect(destinos).not.toContain(so);
+      }
+    }
   });
 
   it("rótulo de cada destino já vem pronto para o menu", () => {
@@ -172,15 +181,26 @@ describe("proximoPasso", () => {
       estagio: "em_negociacao",
       papelMinimo: "comercial",
     });
-    expect(proximoPasso(2, "assinado")).toMatchObject({
-      estagio: "cobranca_gerada",
-      papelMinimo: "financeiro",
+    expect(proximoPasso(2, "em_negociacao")).toMatchObject({
+      estagio: "ganho",
     });
     // [v4.8] depois da consulta a família espera o nascimento; a designação vem depois dele
     expect(proximoPasso(2, "consulta_realizada")).toMatchObject({
       estagio: "aguardando_nascimento",
       papelMinimo: "coordenacao",
     });
+  });
+
+  it("do ganho até a cobrança o próximo passo é abrir o contrato, nunca mover por clique (o banco recusa)", () => {
+    for (const de of [
+      "ganho",
+      "contrato_gerado",
+      "aguardando_assinatura",
+      "assinado",
+      "cobranca_gerada",
+    ] as const) {
+      expect(proximoPasso(2, de)).toMatchObject({ tipo: "contrato" });
+    }
   });
 
   it("nunca sugere perda como próximo passo e não inventa passo sem estágio", () => {

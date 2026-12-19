@@ -39,10 +39,9 @@ describe("decidirSoltarNaColuna: coluna que agrupa estágios (PRD 7.2 [v4.8])", 
     "cobranca_gerada",
   ] as const;
 
-  it("soltar o pedido de venda na coluna única leva ao primeiro estágio dela", () => {
+  it("soltar o pedido de venda na coluna do contrato é recusado: contrato gerado só anda pela tela do contrato", () => {
     expect(decidirSoltarNaColuna(2, "ganho", assinaturaEPagamento)).toEqual({
-      tipo: "mover",
-      para: "contrato_gerado",
+      tipo: "recusado",
     });
   });
 
