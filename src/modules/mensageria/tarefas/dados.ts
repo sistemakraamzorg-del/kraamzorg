@@ -1,6 +1,8 @@
 import "server-only";
 import { obterRepositorios } from "@/lib/dados/fabrica";
+import type { Periodo } from "@/lib/periodo";
 import { agruparTarefas, textoPrazo } from "./agrupar";
+import { metricasTarefas, type MetricasTarefas } from "./metricas-periodo";
 import { codigoSensivel, criarVerificadorFreio } from "./verificador-freio";
 import {
   categoriaDaTarefa,
@@ -114,4 +116,28 @@ export async function obterTarefaAberta(
   const lista = await tarefas.listarTarefas({ status: [...STATUS_ABERTOS] });
   const tarefa = lista.find((t) => t.id === tarefaId);
   return tarefa ? paraTarefaTela(tarefa) : null;
+}
+
+/**
+ * Métricas do período e do anterior (19/12): a consulta traz só as tarefas
+ * criadas, com prazo ou concluídas no intervalo, com a mesma visibilidade
+ * da lista (RLS).
+ */
+export async function carregarMetricasTarefas(
+  periodo: Periodo,
+  agora: Date = new Date(),
+): Promise<{ atual: MetricasTarefas; anterior: MetricasTarefas }> {
+  const { tarefas } = await obterRepositorios();
+  const [atual, anterior] = await Promise.all(
+    [periodo, periodo.anterior].map(async (p) =>
+      metricasTarefas(
+        await tarefas.listarTarefas({
+          periodo: { desde: p.desde, ate: p.ate },
+        }),
+        p,
+        agora,
+      ),
+    ),
+  );
+  return { atual: atual!, anterior: anterior! };
 }

@@ -55,6 +55,8 @@ const ORIGINAL = {
 };
 
 beforeEach(async () => {
+  // jsdom não tem scrollIntoView (a BarraPeriodo rola a pílula ativa).
+  Element.prototype.scrollIntoView = vi.fn();
   process.env.KZ_DADOS = "demonstracao";
   process.env.NEXT_PUBLIC_APP_ENV = "desenvolvimento";
   reiniciarLoja();
@@ -69,7 +71,7 @@ afterEach(() => {
 describe("PaginaTarefas", () => {
   it("lista as tarefas do comercial logado, agrupadas por vencimento", async () => {
     const { default: PaginaTarefas } = await import("./page");
-    render(await PaginaTarefas());
+    render(await PaginaTarefas({ searchParams: Promise.resolve({}) }));
 
     expect(
       screen.getByRole("heading", { name: "Tarefas" }),
@@ -83,6 +85,9 @@ describe("PaginaTarefas", () => {
         "Conferir o formulário do contrato da Vanessa Teste Horizonte",
       ),
     ).toBeInTheDocument();
+    // Métricas de período (19/12): a barra e os indicadores do período.
+    expect(screen.getByText("Atrasadas no período")).toBeInTheDocument();
+    expect(screen.getByText("Concluídas no período")).toBeInTheDocument();
     // Tarefa da coordenação não aparece para o comercial.
     expect(
       screen.queryByText("Agendar a consulta pré-natal da Família Teste Íris"),
@@ -91,7 +96,7 @@ describe("PaginaTarefas", () => {
 
   it("cada tarefa diz por que existe e o que fazer, e a tela explica como as tarefas funcionam", async () => {
     const { default: PaginaTarefas } = await import("./page");
-    render(await PaginaTarefas());
+    render(await PaginaTarefas({ searchParams: Promise.resolve({}) }));
 
     expect(screen.getByText("Como as tarefas funcionam")).toBeInTheDocument();
     const cartoes = screen
@@ -126,6 +131,8 @@ describe("PaginaTarefas", () => {
     };
     modulo.__definirSessao(null);
     const { default: PaginaTarefas } = await import("./page");
-    await expect(PaginaTarefas()).rejects.toThrow();
+    await expect(
+      PaginaTarefas({ searchParams: Promise.resolve({}) }),
+    ).rejects.toThrow();
   });
 });

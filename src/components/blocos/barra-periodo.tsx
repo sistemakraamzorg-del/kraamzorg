@@ -48,7 +48,7 @@ export function BarraPeriodo({
   React.useEffect(() => {
     nav.current
       ?.querySelector<HTMLElement>("[aria-current=page]")
-      ?.scrollIntoView({ inline: "nearest", block: "nearest" });
+      ?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
   }, [periodo.chave]);
 
   const outros = Object.fromEntries(

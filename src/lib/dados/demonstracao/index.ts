@@ -1,3 +1,5 @@
+import { limitesInstante } from "@/lib/periodo";
+import { whatsappComercialDemonstracao } from "./whatsapp-comercial";
 import { exigeMfa, type Papel } from "@/lib/auth/papeis";
 import type { NivelAutenticacao } from "@/lib/auth/tipos";
 import type { Json } from "@/lib/db/types";
@@ -644,6 +646,14 @@ export function criarRepositoriosDemonstracao(
         )
         .filter((t) => !filtro.familiaId || t.familiaId === filtro.familiaId)
         .filter((t) => !filtro.minhas || t.responsavelId === contexto.usuarioId)
+        .filter((t) => {
+          if (!filtro.periodo) return true;
+          const { inicio, fim } = limitesInstante(filtro.periodo);
+          const [a, b] = [Date.parse(inicio), Date.parse(fim)];
+          return [t.criadoEm, t.venceEm, t.concluidaEm].some(
+            (v) => !!v && Date.parse(v) >= a && Date.parse(v) < b,
+          );
+        })
         .sort(
           (a, b) =>
             ORDEM_PRIORIDADE[b.prioridade] - ORDEM_PRIORIDADE[a.prioridade] ||
@@ -673,6 +683,7 @@ export function criarRepositoriosDemonstracao(
           "demonstração: tarefa de outra pessoa",
         );
       tarefa.status = "concluida";
+      tarefa.concluidaEm = new Date().toISOString();
     },
   };
 
@@ -834,6 +845,15 @@ export function criarRepositoriosDemonstracao(
         c.agenteEncerradoEm = t.assumidoEm;
         c.agenteEncerradoMotivo = "assumida_pela_equipe";
       }
+    },
+
+    async whatsappComercial(periodo) {
+      if (!tem("comercial", "diretoria") || bloqueadoPorMfa())
+        throw new ErroRepositorio(
+          "sem_permissao",
+          "demonstração: WhatsApp do comercial",
+        );
+      return whatsappComercialDemonstracao(loja(), periodo);
     },
   };
 

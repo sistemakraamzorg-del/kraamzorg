@@ -16,6 +16,10 @@ import { BarrasHorizontais } from "@/components/graficos/barras-horizontais";
 import { cn } from "@/lib/utils";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
+import { BarraPeriodo } from "@/components/blocos/barra-periodo";
+import { buscaDoPeriodo, resolverPeriodo } from "@/lib/periodo";
+import { calcularVariacao, lerLimiarAmostra } from "@/lib/periodo/variacao";
+import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import {
   eDataValida,
   hojeEmBrasilia,
@@ -33,6 +37,7 @@ import {
 import { rotuloSemana } from "@/modules/operacao/equipe/componentes/semana-equipe";
 import {
   carregarEscala,
+  carregarVisitasDoPeriodo,
   type EscalaTela,
 } from "@/modules/operacao/equipe/dados";
 
@@ -48,6 +53,10 @@ const um = (v: string | string[] | undefined) =>
  * marcados. [v4.8] Sem o indicador de dias de profissional na semana (as
  * profissionais não têm vínculo de jornada, PRD 3.4) e sem backup (D-25). Calculada das visitas, das designações e dos
  * bloqueios; nada é digitado.
+ *
+ * Métricas de 19/12: a grade, as ausências e os conflitos continuam na semana
+ * das setas (`?semana=`); o período da barra vale só para as visitas por
+ * profissional (indicador com variação e gráfico de carga).
  */
 export default async function PaginaEscala({
   searchParams,
@@ -62,6 +71,22 @@ export default async function PaginaEscala({
   const pracaPedida = um(pesquisa.praca);
   const regiaoId =
     pracaPedida && z.uuid().safeParse(pracaPedida).success ? pracaPedida : null;
+
+  const periodo = resolverPeriodo(pesquisa, "30d");
+  const comPeriodo = `&${buscaDoPeriodo(periodo)}`;
+
+  const [visitas, limiarAmostra] = await Promise.all([
+    carregarVisitasDoPeriodo(periodo).catch((erro) => {
+      console.error(
+        "[tela-erro] /equipe/escala visitas do período",
+        erro instanceof Error ? erro.message : erro,
+      );
+      return null;
+    }),
+    obterRepositorios()
+      .then((r) => lerLimiarAmostra(r.configuracoes))
+      .catch(() => null),
+  ]);
 
   let tela: EscalaTela | null = null;
   try {
@@ -88,7 +113,8 @@ export default async function PaginaEscala({
   const anterior = somarDias(semana, -7);
   const proxima = somarDias(semana, 7);
   const fim = somarDias(semana, 6);
-  const sufixo = regiaoId ? `&praca=${encodeURIComponent(regiaoId)}` : "";
+  const sufixo =
+    (regiaoId ? `&praca=${encodeURIComponent(regiaoId)}` : "") + comPeriodo;
 
   const linhas = tela?.escala.profissionais ?? [];
   const todosOsDias = linhas.flatMap((l) => l.dias);
@@ -98,17 +124,23 @@ export default async function PaginaEscala({
     (d) => d.manha.conflito || d.tarde.conflito,
   ).length;
   const sobrecargas = todosOsDias.filter((d) => d.sobrecarga).length;
-  const carga = linhas
-    .map((l) => ({
-      id: l.profissionalId,
-      rotulo: l.nome,
-      valor: l.dias.reduce((t, d) => t + d.visitas, 0),
-    }))
-    .sort((a, b) => b.valor - a.valor)
-    .map((c) => ({
-      ...c,
-      valorTexto: c.valor === 1 ? "1 visita" : `${c.valor} visitas`,
-    }));
+  // Visitas do período das profissionais da grade (respeita a praça).
+  const somar = (mapa: Map<string, number>) =>
+    linhas.reduce((t, l) => t + (mapa.get(l.profissionalId) ?? 0), 0);
+  // ponytail: em ordem de nome, não de quantidade (escala é sensível, ninguém vira ranking).
+  const carga = visitas
+    ? linhas
+        .map((l) => {
+          const n = visitas.atual.get(l.profissionalId) ?? 0;
+          return {
+            id: l.profissionalId,
+            rotulo: l.nome,
+            valor: n,
+            valorTexto: n === 1 ? "1 visita" : `${n} visitas`,
+          };
+        })
+        .sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR"))
+    : [];
 
   const chip = cn(
     classesChip(),
@@ -120,11 +152,19 @@ export default async function PaginaEscala({
       <CabecalhoTela
         titulo="Escala da semana"
         subtitulo={`De ${rotuloSemana(semana, fim)}. Calculada das visitas, das ofertas aceitas e das folgas; nada é digitado.`}
+        lateral={
+          <BarraPeriodo
+            caminho="/equipe/escala"
+            periodo={periodo}
+            busca={pesquisa}
+            hoje={hojeBrasilia()}
+          />
+        }
       />
       <div className="flex flex-col gap-3.5 pt-4">
         <div className="flex flex-wrap items-center gap-[9px]">
           <Link
-            href="/equipe"
+            href={`/equipe?${buscaDoPeriodo(periodo)}`}
             className="text-tinta-70 hover:text-texto min-h-toque mr-auto -ml-1 inline-flex items-center gap-1.5 text-[12.5px] font-medium no-underline"
           >
             <ArrowLeft
@@ -151,7 +191,7 @@ export default async function PaginaEscala({
           </Link>
           {semana !== inicioDaSemana(hoje) ? (
             <Link
-              href={`/equipe/escala${regiaoId ? `?praca=${regiaoId}` : ""}`}
+              href={`/equipe/escala?${buscaDoPeriodo(periodo)}${regiaoId ? `&praca=${encodeURIComponent(regiaoId)}` : ""}`}
               className={chip}
             >
               Esta semana
@@ -168,12 +208,18 @@ export default async function PaginaEscala({
           <>
             <Nota>
               <b>Como a enfermeira entra na escala?</b> A coordenação combina
-              com ela e registra a designação depois do nascimento, no radar.
-              As visitas aparecem aqui quando a alta é registrada. Nenhum dia é
+              com ela e registra a designação depois do nascimento, no radar. As
+              visitas aparecem aqui quando a alta é registrada. Nenhum dia é
               marcado à mão nesta tela.
             </Nota>
 
-            <div className="grid grid-cols-2 gap-3.5">
+            <p className="text-tinta-50 text-[11.5px]">
+              A grade, as ausências e os conflitos são da semana escolhida nas
+              setas. As visitas por profissional seguem o período do alto da
+              tela.
+            </p>
+
+            <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-3">
               <Kpi
                 rotulo="Ausências previstas"
                 valor={folgas}
@@ -193,6 +239,30 @@ export default async function PaginaEscala({
                     : sobrecargas === 1
                       ? "1 dia acima do limite de visitas"
                       : `${sobrecargas} dias acima do limite de visitas`
+                }
+              />
+              <Kpi
+                rotulo="Visitas no período"
+                valor={
+                  visitas ? (
+                    somar(visitas.atual)
+                  ) : (
+                    <span className="text-[18px]">Sem dado</span>
+                  )
+                }
+                variacao={
+                  visitas
+                    ? calcularVariacao(
+                        somar(visitas.atual),
+                        somar(visitas.anterior),
+                        { sensivel: true, limiarAmostra },
+                      )
+                    : undefined
+                }
+                delta={
+                  visitas
+                    ? "das profissionais desta escala"
+                    : "as visitas do período não abriram agora"
                 }
               />
             </div>
@@ -232,16 +302,21 @@ export default async function PaginaEscala({
                       Carga por profissional
                     </b>
                     <span className="text-tinta-50 text-[11px]">
-                      visitas na semana
+                      visitas no período
                     </span>
                   </div>
-                  {carga.length === 0 ? (
+                  {!visitas ? (
                     <p className="text-tinta-50 text-[12.5px]">
-                      Nenhuma visita nesta semana.
+                      As visitas do período não abriram agora. Recarregue a
+                      página.
+                    </p>
+                  ) : carga.every((c) => c.valor === 0) ? (
+                    <p className="text-tinta-50 text-[12.5px]">
+                      Nenhuma visita neste período.
                     </p>
                   ) : (
                     <BarrasHorizontais
-                      descricao="Visitas de cada enfermeira na semana"
+                      descricao="Visitas de cada enfermeira no período"
                       dados={carga}
                     />
                   )}

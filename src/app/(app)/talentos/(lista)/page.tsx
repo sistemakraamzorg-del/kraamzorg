@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LockKeyhole } from "lucide-react";
 import { BarrasHorizontais, type ItemBarra } from "@/components/graficos";
-import { TituloSecao } from "@/components/mockup";
+import { Kpi, TituloSecao } from "@/components/mockup";
+import { BarraPeriodo } from "@/components/blocos/barra-periodo";
 import { Botao } from "@/components/ui/botao";
 import { ChaveDeCasa } from "@/components/ilustracoes";
 import { CabecalhoTela } from "@/components/shell/cabecalho-tela";
@@ -12,12 +13,15 @@ import { exigeMfa } from "@/lib/auth/papeis";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { ErroRepositorio } from "@/lib/dados/erros";
 import { obterRepositorios } from "@/lib/dados/fabrica";
-import type { EstadoCandidata, ListaTalentos } from "@/lib/dados/tipos-relacao";
+import type {
+  EstadoCandidata,
+  ListaTalentos,
+  ResumoCandidata,
+} from "@/lib/dados/tipos-relacao";
+import { noIntervalo, resolverPeriodo } from "@/lib/periodo";
+import { calcularVariacao, lerLimiarAmostra } from "@/lib/periodo/variacao";
+import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import { GradeGraficos, PainelGrafico } from "@/modules/inicio/painel-gestao";
-import {
-  FaixaResumo,
-  type ItemFaixa,
-} from "@/modules/relacao/componentes/faixa-resumo";
 import { ROTULO_ESTADO_CANDIDATA } from "@/modules/relacao/rotulos";
 import { QuadroTalentos } from "@/modules/talentos/componentes/quadro-talentos";
 import { FormularioCandidata } from "@/modules/talentos/componentes/form-candidata";
@@ -33,27 +37,38 @@ const ORDEM_ETAPAS: EstadoCandidata[] = [
   "desistiu",
 ];
 
-function chegaramEm30Dias(c: { criadoEm: string }[]) {
-  const corte = Date.now() - 30 * 86_400_000;
-  return c.filter((x) => new Date(x.criadoEm).getTime() >= corte).length;
-}
-
 export const metadata: Metadata = { title: "Banco de talentos · Kraamzorg OS" };
 
 /**
  * Banco de talentos (P51 item 3): as candidatas a enfermeira e técnica, a
  * etapa de cada uma e a média dos 10 critérios. A página pública de
  * candidatura existe e nasce desligada; aqui a equipe também cadastra à mão.
+ *
+ * Métricas de 19/12: indicadores e gráficos olham as candidatas que chegaram
+ * no período (data de cadastro), comparadas às que chegaram no anterior. O
+ * funil de seleção mostra todas, porque é onde a equipe trabalha. Sensível:
+ * a variação nunca leva cor de melhor ou pior.
  */
-export default async function PaginaTalentos() {
+export default async function PaginaTalentos({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const usuario = await exigirSessao("/talentos");
+  const pesquisa = await searchParams;
+  const periodo = resolverPeriodo(pesquisa, "30d");
   const semMfa = exigeMfa(usuario.papeis) && usuario.aal !== "aal2";
 
   let lista: ListaTalentos | null = null;
   let falhou = false;
+  let limiarAmostra: number | null = null;
   if (!semMfa) {
     try {
-      lista = await (await obterRepositorios()).relacao.talentos.listar();
+      const repos = await obterRepositorios();
+      [lista, limiarAmostra] = await Promise.all([
+        repos.relacao.talentos.listar(),
+        lerLimiarAmostra(repos.configuracoes),
+      ]);
     } catch (erro) {
       falhou = !(
         erro instanceof ErroRepositorio && erro.codigo === "sem_permissao"
@@ -61,42 +76,71 @@ export default async function PaginaTalentos() {
     }
   }
 
-  const candidatas = lista?.candidatas ?? [];
+  const todas = lista?.candidatas ?? [];
+  // Filtro em memória: o funil abaixo já precisa da lista inteira, então a
+  // mesma leitura serve aos dois períodos sem outra ida ao banco.
+  const candidatas = todas.filter((c) => noIntervalo(c.criadoEm, periodo));
+  const antes = todas.filter((c) => noIntervalo(c.criadoEm, periodo.anterior));
   const total = candidatas.length;
-  const conta = (...e: EstadoCandidata[]) =>
-    candidatas.filter((c) => e.includes(c.estado)).length;
-  const novas30 = chegaramEm30Dias(candidatas);
-  const notas = candidatas
-    .map((c) => c.mediaGeral)
-    .filter((m): m is number => m !== null);
-  const mediaGeral = notas.length
-    ? notas.reduce((a, n) => a + n, 0) / notas.length
-    : null;
+  const contaEm = (lst: ResumoCandidata[], ...e: EstadoCandidata[]) =>
+    lst.filter((c) => e.includes(c.estado)).length;
+  const conta = (...e: EstadoCandidata[]) => contaEm(candidatas, ...e);
+  const mediaDe = (lst: ResumoCandidata[]) => {
+    const n = lst
+      .map((c) => c.mediaGeral)
+      .filter((m): m is number => m !== null);
+    return {
+      notas: n.length,
+      media: n.length ? n.reduce((a, x) => a + x, 0) / n.length : null,
+    };
+  };
+  const notas = mediaDe(candidatas);
+  const notasAntes = mediaDe(antes);
   const pct = (n: number) => (total ? Math.round((n / total) * 100) : 0);
-  const resumo: ItemFaixa[] = [
+  const variacao = (atual: number, anterior: number | null) =>
+    calcularVariacao(atual, anterior, { sensivel: true, limiarAmostra });
+  const emEntrevista = ["entrevista_agendada", "entrevistada"] as const;
+  const resumo = [
     {
-      rotulo: "Candidatas no banco",
+      rotulo: "Chegaram no período",
       valor: total,
-      contexto: `${novas30} ${novas30 === 1 ? "chegou" : "chegaram"} nos últimos 30 dias`,
-      destaque: true,
+      variacao: variacao(total, antes.length),
+      contexto: `${todas.length} no banco ao todo`,
     },
     {
       rotulo: "Em entrevista",
-      valor: conta("entrevista_agendada", "entrevistada"),
+      valor: conta(...emEntrevista),
+      variacao: variacao(
+        conta(...emEntrevista),
+        contaEm(antes, ...emEntrevista),
+      ),
       contexto: `${conta("entrevista_agendada")} agendada${conta("entrevista_agendada") === 1 ? "" : "s"}, ${conta("entrevistada")} já entrevistada${conta("entrevistada") === 1 ? "" : "s"}`,
     },
     {
       rotulo: "Aprovadas",
       valor: conta("aprovada"),
-      contexto: `${pct(conta("aprovada"))}% das candidatas, mais ${conta("banco_reserva")} no banco de reserva`,
+      variacao: variacao(conta("aprovada"), contaEm(antes, "aprovada")),
+      contexto: `${pct(conta("aprovada"))}% das que chegaram, mais ${conta("banco_reserva")} no banco de reserva`,
     },
     {
       rotulo: "Média das entrevistas",
       valor:
-        mediaGeral === null
+        notas.media === null
           ? "sem nota"
-          : mediaGeral.toFixed(1).replace(".", ","),
-      contexto: `${notas.length} de ${total} ${total === 1 ? "candidata tem" : "candidatas têm"} nota`,
+          : notas.media.toFixed(1).replace(".", ","),
+      variacao:
+        notas.media === null
+          ? undefined
+          : // A amostra da média é o número de notas, não o valor da média.
+            calcularVariacao(notas.media, notasAntes.media, {
+              sensivel: true,
+              limiarAmostra:
+                limiarAmostra !== null &&
+                Math.max(notas.notas, notasAntes.notas) < limiarAmostra
+                  ? Infinity
+                  : null,
+            }),
+      contexto: `${notas.notas} de ${total} ${total === 1 ? "candidata tem" : "candidatas têm"} nota`,
     },
   ];
   const porEtapa: ItemBarra[] = ORDEM_ETAPAS.map((e) => ({
@@ -118,6 +162,16 @@ export default async function PaginaTalentos() {
         sobretitulo="Relacionamento"
         titulo="Banco de talentos"
         subtitulo="As candidatas em seleção, a etapa de cada uma e a nota da entrevista."
+        lateral={
+          lista ? (
+            <BarraPeriodo
+              caminho="/talentos"
+              periodo={periodo}
+              busca={pesquisa}
+              hoje={hojeBrasilia()}
+            />
+          ) : undefined
+        }
       />
       <div className="flex flex-col gap-3.5 pt-3.5">
         {semMfa ? (
@@ -180,12 +234,32 @@ export default async function PaginaTalentos() {
               />
             ) : (
               <>
-                <FaixaResumo rotulo="Resumo das candidatas" itens={resumo} />
+                <ul
+                  aria-label="Resumo das candidatas do período"
+                  className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4"
+                >
+                  {resumo.map((i) => (
+                    <li key={i.rotulo} className="flex">
+                      <Kpi
+                        className="flex-1"
+                        rotulo={i.rotulo}
+                        valor={i.valor}
+                        variacao={i.variacao}
+                        delta={i.contexto}
+                      />
+                    </li>
+                  ))}
+                </ul>
                 <GradeGraficos colunas={2}>
                   <PainelGrafico
                     titulo="Candidatas por etapa"
-                    nota={`${total} no banco`}
+                    nota={`${total} ${total === 1 ? "chegou" : "chegaram"} no período`}
                     leitura="Cada barra é uma etapa do processo de seleção."
+                    vazio={
+                      total === 0
+                        ? "Nenhuma candidata chegou neste período."
+                        : undefined
+                    }
                   >
                     <BarrasHorizontais
                       rotulo="Candidatas por etapa"
@@ -197,9 +271,11 @@ export default async function PaginaTalentos() {
                     titulo="Candidatas por cidade"
                     nota="As cidades com mais candidatas"
                     vazio={
-                      porCidade.length === 0
-                        ? "Ainda não há cidade informada. Preencha na ficha de cada candidata."
-                        : undefined
+                      total === 0
+                        ? "Nenhuma candidata chegou neste período."
+                        : porCidade.length === 0
+                          ? "Ainda não há cidade informada. Preencha na ficha de cada candidata."
+                          : undefined
                     }
                   >
                     <BarrasHorizontais

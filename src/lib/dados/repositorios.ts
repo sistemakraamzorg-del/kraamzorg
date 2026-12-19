@@ -30,7 +30,9 @@ import type {
   Tarefa,
   Transferencia,
   UsuarioSistema,
+  WhatsappComercial,
 } from "./tipos";
+import type { Periodo } from "@/lib/periodo";
 import type { AssistencialRepositorio } from "./tipos-assistencial";
 import type { EvolucaoRepositorio } from "./tipos-evolucao";
 import type { NotaRepositorio } from "./tipos-nota";
@@ -207,6 +209,8 @@ export interface AgenteRepositorio {
   listarTransferencias(filtro?: FiltroTransferencias): Promise<Transferencia[]>;
   /** Assume a transferência para o usuário logado. */
   assumirTransferencia(transferenciaId: string): Promise<void>;
+  /** Início: bloco "WhatsApp do comercial" do período (api.whatsapp_comercial, 0163). */
+  whatsappComercial(periodo: Periodo): Promise<WhatsappComercial>;
 }
 
 export interface UsuariosRepositorio {

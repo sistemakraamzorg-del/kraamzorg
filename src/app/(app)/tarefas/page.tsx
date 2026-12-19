@@ -5,9 +5,15 @@ import { BarrasHorizontais } from "@/components/graficos";
 import { Card, CardBody, CardHead, Kpi } from "@/components/mockup";
 import { CabecalhoTela } from "@/components/shell/cabecalho-tela";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
+import { BarraPeriodo } from "@/components/blocos/barra-periodo";
 import { exigirSessao } from "@/lib/auth/sessao";
+import { obterRepositorios } from "@/lib/dados/fabrica";
+import { resolverPeriodo } from "@/lib/periodo";
+import { calcularVariacao, lerLimiarAmostra } from "@/lib/periodo/variacao";
+import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import { ListaTarefas } from "@/modules/mensageria/tarefas/componentes/lista-tarefas";
 import {
+  carregarMetricasTarefas,
   listarTarefasTela,
   type TarefasTela,
 } from "@/modules/mensageria/tarefas/dados";
@@ -58,8 +64,14 @@ function TituloGrafico({ nome, nota }: { nome: string; nota: string }) {
   );
 }
 
-export default async function PaginaTarefas() {
+export default async function PaginaTarefas({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const usuario = await exigirSessao("/tarefas");
+  const pesquisa = await searchParams;
+  const periodo = resolverPeriodo(pesquisa, "30d");
 
   let tela: TarefasTela | null = null;
   try {
@@ -67,6 +79,12 @@ export default async function PaginaTarefas() {
   } catch {
     tela = null;
   }
+  const [metricas, limiarAmostra] = await Promise.all([
+    carregarMetricasTarefas(periodo).catch(() => null),
+    obterRepositorios()
+      .then((r) => lerLimiarAmostra(r.configuracoes))
+      .catch(() => null),
+  ]);
 
   const contar = (balde: string) =>
     tela?.grupos.find((g) => g.balde === balde)?.tarefas.length ?? 0;
@@ -80,6 +98,14 @@ export default async function PaginaTarefas() {
       <CabecalhoTela
         titulo="Tarefas"
         subtitulo="Agrupadas pelo prazo. Cada tarefa diz por que existe, o que fazer e tem a ação ao lado."
+        lateral={
+          <BarraPeriodo
+            caminho="/tarefas"
+            periodo={periodo}
+            busca={pesquisa}
+            hoje={hojeBrasilia()}
+          />
+        }
       />
       {/* A página cabe na altura da janela: o que passa disso rola dentro da
           lista (pedido da Camila em 02/10). No celular as colunas empilham e
@@ -98,15 +124,41 @@ export default async function PaginaTarefas() {
                 }
               />
               <Kpi
-                rotulo="Atrasadas"
-                valor={vencidas}
-                delta={vencidas === 0 ? "nenhuma atrasada" : "prazo já passou"}
+                rotulo="Atrasadas no período"
+                valor={metricas ? metricas.atual.atrasadas : "Sem dado"}
+                variacao={
+                  metricas
+                    ? calcularVariacao(
+                        metricas.atual.atrasadas,
+                        metricas.anterior.atrasadas,
+                        { sentido: "menor-melhor", limiarAmostra },
+                      )
+                    : undefined
+                }
+                delta={
+                  vencidas === 0
+                    ? "nenhuma aberta atrasada agora"
+                    : `${vencidas} ${vencidas === 1 ? "aberta atrasada" : "abertas atrasadas"} agora`
+                }
                 tomDelta={vencidas === 0 ? "ok" : "alerta"}
               />
               <Kpi
-                rotulo="Concluídas na semana"
-                valor="Sem dado"
-                delta="ainda não disponível no sistema"
+                rotulo="Concluídas no período"
+                valor={metricas ? metricas.atual.concluidas : "Sem dado"}
+                variacao={
+                  metricas
+                    ? calcularVariacao(
+                        metricas.atual.concluidas,
+                        metricas.anterior.concluidas,
+                        { limiarAmostra },
+                      )
+                    : undefined
+                }
+                delta={
+                  metricas
+                    ? undefined
+                    : "não abriram agora, recarregue a página"
+                }
               />
               <Kpi
                 rotulo="Criadas por automação"

@@ -12,6 +12,8 @@ import type {
   VisitaAgenda,
 } from "@/lib/dados/tipos-equipe";
 import type { SessaoVenda } from "@/lib/dados/tipos-venda";
+import type { Intervalo, Periodo } from "@/lib/periodo";
+import { janelasDaAgenda, visitasPorProfissional } from "./visitas-periodo";
 
 /**
  * Dados das telas de equipe, escala e agenda (P37). Tudo passa pelo
@@ -65,6 +67,28 @@ export async function carregarEscala(filtro: {
     configuracoes.listarRegioes().catch(() => [] as Regiao[]),
   ]);
   return { escala, regioes: regioes.filter((r) => r.ativa) };
+}
+
+/**
+ * Visitas por profissional no período e no período anterior (métricas de
+ * equipe e escala). Lidas da `api.agenda` em janelas de até 62 dias.
+ */
+export async function carregarVisitasDoPeriodo(periodo: Periodo): Promise<{
+  atual: Map<string, number>;
+  anterior: Map<string, number>;
+}> {
+  const { equipe } = await obterRepositorios();
+  const ler = async (p: Intervalo) =>
+    visitasPorProfissional(
+      (
+        await Promise.all(janelasDaAgenda(p).map((j) => equipe.obterAgenda(j)))
+      ).flatMap((a) => a.visitas),
+    );
+  const [atual, anterior] = await Promise.all([
+    ler(periodo),
+    ler(periodo.anterior),
+  ]);
+  return { atual, anterior };
 }
 
 export interface DetalheProfissional {

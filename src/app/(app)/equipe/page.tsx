@@ -20,15 +20,21 @@ import { BarrasHorizontais } from "@/components/graficos/barras-horizontais";
 import { Selo } from "@/components/ui/selo";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
+import { BarraPeriodo } from "@/components/blocos/barra-periodo";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { formatarDecimal } from "@/lib/gestao/formato";
 import { formatarData } from "@/lib/formatacao";
 import type { LinhaEscala, ProfissionalEquipe } from "@/lib/dados/tipos-equipe";
+import { buscaDoPeriodo, resolverPeriodo } from "@/lib/periodo";
+import { calcularVariacao, lerLimiarAmostra } from "@/lib/periodo/variacao";
+import { obterRepositorios } from "@/lib/dados/fabrica";
 import { cn } from "@/lib/utils";
+import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import { Avatar } from "@/modules/operacao/equipe/componentes/avatar";
 import { SeloEstadoProfissional } from "@/modules/operacao/equipe/componentes/selo-estado";
 import {
   carregarEquipe,
+  carregarVisitasDoPeriodo,
   type EquipeTela,
 } from "@/modules/operacao/equipe/dados";
 import {
@@ -61,6 +67,7 @@ export default async function PaginaEquipe({
   const regiaoId =
     pracaPedida && z.uuid().safeParse(pracaPedida).success ? pracaPedida : null;
   const inativas = um(pesquisa.inativas) === "1";
+  const periodo = resolverPeriodo(pesquisa, "30d");
 
   let tela: EquipeTela | null = null;
   try {
@@ -72,6 +79,28 @@ export default async function PaginaEquipe({
     );
     tela = null;
   }
+  // As visitas do período não derrubam a tela: sem elas, o indicador e o
+  // gráfico dizem que não abriram.
+  const [visitas, limiarAmostra] = await Promise.all([
+    carregarVisitasDoPeriodo(periodo).catch((erro) => {
+      console.error(
+        "[tela-erro] /equipe visitas do período",
+        erro instanceof Error ? erro.message : erro,
+      );
+      return null;
+    }),
+    obterRepositorios()
+      .then((r) => lerLimiarAmostra(r.configuracoes))
+      .catch(() => null),
+  ]);
+  const barraPeriodo = (
+    <BarraPeriodo
+      caminho="/equipe"
+      periodo={periodo}
+      busca={pesquisa}
+      hoje={hojeBrasilia()}
+    />
+  );
 
   const acaoNova = (
     <Botao
@@ -88,7 +117,15 @@ export default async function PaginaEquipe({
   if (!tela) {
     return (
       <>
-        <CabecalhoTela titulo="Equipe" lateral={acaoNova} />
+        <CabecalhoTela
+          titulo="Equipe"
+          lateral={
+            <>
+              {barraPeriodo}
+              {acaoNova}
+            </>
+          }
+        />
         <div className="pt-6">
           <FaixaAlerta variante="erro" titulo="A equipe não abriu agora">
             Nada foi alterado. Confira a conexão e recarregue a página; se
@@ -107,23 +144,22 @@ export default async function PaginaEquipe({
     const ina = "inativas" in extra ? extra.inativas : inativas ? "1" : null;
     if (praca) partes.set("praca", praca);
     if (ina) partes.set("inativas", ina);
-    const s = partes.toString();
-    return s ? `/equipe?${s}` : "/equipe";
+    const s = [partes.toString(), buscaDoPeriodo(periodo)]
+      .filter(Boolean)
+      .join("&");
+    return `/equipe?${s}`;
   };
 
   const profissionais = visao.profissionais;
   const ativas = profissionais.filter((p) => p.ativa);
   const fazemVisita = profissionais.filter((p) => p.atendeVisitas && p.ativa);
-  const visitasSemana = fazemVisita.map((p) =>
-    (linhasPorProfissional.get(p.id)?.dias ?? []).reduce(
-      (t, d) => t + d.visitas,
-      0,
-    ),
-  );
-  const mediaVisitas =
+  // Média do período sobre as mesmas profissionais nos dois períodos.
+  const media = (mapa: Map<string, number>) =>
     fazemVisita.length > 0
-      ? visitasSemana.reduce((t, v) => t + v, 0) / fazemVisita.length
+      ? fazemVisita.reduce((t, p) => t + (mapa.get(p.id) ?? 0), 0) /
+        fazemVisita.length
       : 0;
+  const mediaVisitas = visitas ? media(visitas.atual) : null;
   const docsAtencao = profissionais.flatMap((p) =>
     p.documentos.filter(
       (d) => d.situacao === "vencido" || d.situacao === "vencendo",
@@ -132,24 +168,32 @@ export default async function PaginaEquipe({
   const docsVencidos = docsAtencao.filter(
     (d) => d.situacao === "vencido",
   ).length;
-  const carga = fazemVisita
-    .map((p, i) => ({
-      id: p.id,
-      rotulo: p.nome,
-      valor: visitasSemana[i] ?? 0,
-      valorTexto:
-        visitasSemana[i] === 1
-          ? "1 visita"
-          : `${visitasSemana[i] ?? 0} visitas`,
-    }))
-    .sort((a, b) => b.valor - a.valor);
+  // ponytail: em ordem de nome, não de quantidade (equipe é sensível, ninguém vira ranking).
+  const carga = visitas
+    ? fazemVisita
+        .map((p) => {
+          const n = visitas.atual.get(p.id) ?? 0;
+          return {
+            id: p.id,
+            rotulo: p.nome,
+            valor: n,
+            valorTexto: n === 1 ? "1 visita" : `${n} visitas`,
+          };
+        })
+        .sort((a, b) => a.rotulo.localeCompare(b.rotulo, "pt-BR"))
+    : [];
 
   return (
     <>
       <CabecalhoTela
         titulo="Equipe"
         subtitulo={fraseSinteseEquipe(visao.resumo)}
-        lateral={acaoNova}
+        lateral={
+          <>
+            {barraPeriodo}
+            {acaoNova}
+          </>
+        }
       />
 
       <div className="flex flex-col gap-3.5 pt-6">
@@ -165,8 +209,26 @@ export default async function PaginaEquipe({
           />
           <Kpi
             rotulo="Visitas por profissional"
-            valor={formatarDecimal(mediaVisitas)}
-            delta="média na semana"
+            valor={
+              mediaVisitas === null ? (
+                <span className="text-[18px]">Sem dado</span>
+              ) : (
+                formatarDecimal(mediaVisitas)
+              )
+            }
+            variacao={
+              visitas && mediaVisitas !== null
+                ? calcularVariacao(mediaVisitas, media(visitas.anterior), {
+                    sensivel: true,
+                    limiarAmostra,
+                  })
+                : undefined
+            }
+            delta={
+              mediaVisitas === null
+                ? "as visitas do período não abriram agora"
+                : "média no período"
+            }
           />
           <Kpi
             rotulo="Documentos vencendo"
@@ -221,7 +283,7 @@ export default async function PaginaEquipe({
             Mostrar inativas
           </Link>
           <Link
-            href="/equipe/escala"
+            href={`/equipe/escala?${buscaDoPeriodo(periodo)}`}
             className={cn(
               classesChip(),
               "min-h-toque justify-center no-underline lg:min-h-8",
@@ -319,15 +381,19 @@ export default async function PaginaEquipe({
             <CardBody>
               <GraficoCabeca
                 titulo="Visitas por profissional"
-                apoio="na semana"
+                apoio="no período"
               />
-              {carga.length === 0 ? (
+              {!visitas ? (
                 <p className="text-tinta-50 text-[12.5px]">
-                  Nenhuma visita nesta semana.
+                  As visitas do período não abriram agora. Recarregue a página.
+                </p>
+              ) : carga.every((c) => c.valor === 0) ? (
+                <p className="text-tinta-50 text-[12.5px]">
+                  Nenhuma visita neste período.
                 </p>
               ) : (
                 <BarrasHorizontais
-                  descricao="Visitas de cada enfermeira na semana"
+                  descricao="Visitas de cada enfermeira no período"
                   dados={carga}
                 />
               )}

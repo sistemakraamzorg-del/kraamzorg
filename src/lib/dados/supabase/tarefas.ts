@@ -2,6 +2,7 @@ import "server-only";
 import { ErroRepositorio } from "../erros";
 import type { TarefasRepositorio } from "../repositorios";
 import type { FiltroTarefas, Tarefa } from "../tipos";
+import { limitesInstante } from "@/lib/periodo";
 import { exigir, rpcPendente, type ContextoSupabase } from "./comum";
 
 export function criarTarefasSupabase({
@@ -13,7 +14,7 @@ export function criarTarefasSupabase({
       let consulta = cliente
         .from("tarefa")
         .select(
-          "id, tipo, titulo, prioridade, status, vence_em, familia_id, responsavel_id, papel_responsavel, payload, criado_em, familia:familia_id ( nome_exibicao )",
+          "id, tipo, titulo, prioridade, status, vence_em, familia_id, responsavel_id, papel_responsavel, payload, criado_em, concluida_em, familia:familia_id ( nome_exibicao )",
         )
         .order("prioridade", { ascending: false })
         .order("vence_em", { ascending: true, nullsFirst: false });
@@ -23,6 +24,15 @@ export function criarTarefasSupabase({
         consulta = consulta.eq("familia_id", filtro.familiaId);
       if (filtro.minhas && usuarioId)
         consulta = consulta.eq("responsavel_id", usuarioId);
+      if (filtro.periodo) {
+        // Aspas: o instante tem ":" e ".", reservados no or() do PostgREST.
+        const { inicio, fim } = limitesInstante(filtro.periodo);
+        consulta = consulta.or(
+          ["criado_em", "vence_em", "concluida_em"]
+            .map((c) => `and(${c}.gte."${inicio}",${c}.lt."${fim}")`)
+            .join(","),
+        );
+      }
 
       const linhas = exigir(await consulta, "tarefas");
       return linhas.map((t): Tarefa => ({
@@ -38,6 +48,7 @@ export function criarTarefasSupabase({
         papelResponsavel: t.papel_responsavel,
         payload: t.payload,
         criadoEm: t.criado_em,
+        concluidaEm: t.concluida_em,
       }));
     },
 

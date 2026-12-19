@@ -15,7 +15,8 @@ vi.mock("./verificador-freio", () => ({
 }));
 
 import type { Tarefa } from "@/lib/dados/tipos";
-import { listarTarefasTela } from "./dados";
+import { carregarMetricasTarefas, listarTarefasTela } from "./dados";
+import { resolverPeriodo } from "@/lib/periodo";
 
 function tarefa(
   id: string,
@@ -92,5 +93,33 @@ describe("listarTarefasTela: freio conferido uma vez por família e categoria", 
     await listarTarefasTela(new Date("2026-11-16T15:00:00Z"));
     await listarTarefasTela(new Date("2026-11-16T15:00:05Z"));
     expect(verificar).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("carregarMetricasTarefas: a mesma consulta no período e no anterior", () => {
+  it("pede ao repositório só o intervalo de cada período", async () => {
+    listarTarefas.mockReset();
+    listarTarefas.mockResolvedValue([
+      {
+        ...tarefa("t1", "f1"),
+        status: "concluida",
+        venceEm: "2026-12-10T12:00:00-03:00",
+        concluidaEm: "2026-12-11T12:00:00-03:00",
+      },
+    ]);
+    const periodo = resolverPeriodo({}, "30d", "2026-12-19");
+    const m = await carregarMetricasTarefas(
+      periodo,
+      new Date("2026-12-19T15:00:00-03:00"),
+    );
+    expect(listarTarefas).toHaveBeenCalledWith({
+      periodo: { desde: "2026-11-20", ate: "2026-12-19" },
+    });
+    expect(listarTarefas).toHaveBeenCalledWith({
+      periodo: { desde: "2026-10-21", ate: "2026-11-19" },
+    });
+    expect(m.atual).toEqual({ concluidas: 1, atrasadas: 1 });
+    // A tarefa devolvida (mock) está fora do anterior: nada conta lá.
+    expect(m.anterior).toEqual({ concluidas: 0, atrasadas: 0 });
   });
 });

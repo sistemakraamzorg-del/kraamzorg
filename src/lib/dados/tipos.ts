@@ -164,6 +164,11 @@ export interface FiltroTarefas {
   familiaId?: string;
   /** Só as do usuário logado (responsável ou papel responsável). */
   minhas?: boolean;
+  /**
+   * Métricas de período (19/12): só as criadas, com prazo ou concluídas
+   * dentro do intervalo (dias de Brasília, pontas inclusivas).
+   */
+  periodo?: { desde: string; ate: string };
 }
 
 export interface Tarefa {
@@ -179,6 +184,8 @@ export interface Tarefa {
   papelResponsavel: Papel | null;
   payload: Json;
   criadoEm: string;
+  /** Quando foi concluída; ausente onde a leitura não traz. */
+  concluidaEm?: string | null;
 }
 
 // --- Configurações (P13) ---------------------------------------------------
@@ -248,6 +255,28 @@ export interface ResumoConversa {
   ultimaEntradaEm: string | null;
   ultimaSaidaEm: string | null;
   transferenciaAbertaId: string | null;
+}
+
+/**
+ * Bloco "WhatsApp do comercial" do Início (0163, Camila 19/12): só
+ * contagens e, dos contatos sem lead, o primeiro nome e o final do telefone.
+ * Nenhum conteúdo de mensagem.
+ */
+export interface WhatsappComercial {
+  recebidas: number;
+  recebidasAnterior: number;
+  /** Última mensagem é da família e chegou no período. */
+  aguardando: number;
+  /** Conversa sem família começada no período. */
+  semLead: number;
+  semLeadLista: {
+    conversaId: string;
+    primeiroNome: string | null;
+    finalTelefone: string;
+    ultimaEntradaEm: string;
+  }[];
+  /** Agora: retorno da cadência agendado ou enviado neste silêncio. */
+  emCadencia: number;
 }
 
 /**

@@ -7,6 +7,7 @@ import {
   Card,
   CardBody,
   Eyebrow,
+  Kpi,
   Nota,
   tabelaMock,
   TituloSecao,
@@ -15,10 +16,19 @@ import { Broto } from "@/components/ilustracoes";
 import { CabecalhoTela } from "@/components/shell/cabecalho-tela";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
+import { BarraPeriodo } from "@/components/blocos/barra-periodo";
+import { VazioPeriodo } from "@/components/blocos/vazio-periodo";
 import { Selo } from "@/components/ui/selo";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { obterRepositorios } from "@/lib/dados/fabrica";
-import type { ResumoManual, Trilha } from "@/lib/dados/tipos-relacao";
+import type {
+  LeituraManual,
+  ResumoManual,
+  Trilha,
+} from "@/lib/dados/tipos-relacao";
+import { noIntervalo, resolverPeriodo } from "@/lib/periodo";
+import { calcularVariacao, lerLimiarAmostra } from "@/lib/periodo/variacao";
+import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import { formatarData } from "@/lib/formatacao";
 import { FormularioManual } from "@/modules/manuais/componentes/form-manual";
 import { FormularioTrilha } from "@/modules/manuais/componentes/form-trilha";
@@ -32,23 +42,52 @@ export const metadata: Metadata = {
  * Manuais e protocolos (P51 item 2): a lista do que o seu papel precisa ler,
  * com a versão vigente e a confirmação de leitura. Coordenação e diretoria
  * também cadastram, versionam e montam as trilhas de treinamento.
+ *
+ * Métricas de 19/12 (só gestão, que vê as confirmações com data): as
+ * leituras confirmadas no período, na versão vigente de cada manual, contra
+ * o período anterior. A conclusão das trilhas é o retrato de hoje.
  */
-export default async function PaginaManuais() {
+export default async function PaginaManuais({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const usuario = await exigirSessao("/manuais");
+  const pesquisa = await searchParams;
+  const periodo = resolverPeriodo(pesquisa, "30d");
   const gestao = usuario.papeis.some(
     (p) => p === "coordenacao" || p === "diretoria",
   );
 
   let manuais: ResumoManual[] = [];
   let trilhas: Trilha[] = [];
+  // ponytail: uma leitura de `manual_leituras` por manual (não há consulta por
+  // período); vira RPC própria se a lista de manuais crescer muito.
+  let leituras: LeituraManual[] | null = null;
+  let limiarAmostra: number | null = null;
   let falhou = false;
   try {
-    const { relacao } = await obterRepositorios();
+    const { relacao, configuracoes } = await obterRepositorios();
     manuais = await relacao.manuais.listar();
-    if (gestao) trilhas = await relacao.manuais.trilhas();
+    if (gestao)
+      [trilhas, leituras, limiarAmostra] = await Promise.all([
+        relacao.manuais.trilhas(),
+        Promise.all(manuais.map((m) => relacao.manuais.leituras(m.id))).catch(
+          () => null,
+        ),
+        lerLimiarAmostra(configuracoes),
+      ]);
   } catch {
     falhou = true;
   }
+  const confirmadasEm = (l: LeituraManual, p: { desde: string; ate: string }) =>
+    l.pessoas.filter((x) => noIntervalo(x.confirmadaEm, p)).length;
+  const leiturasPeriodo = leituras
+    ? leituras.reduce((t, l) => t + confirmadasEm(l, periodo), 0)
+    : null;
+  const leiturasAntes = leituras
+    ? leituras.reduce((t, l) => t + confirmadasEm(l, periodo.anterior), 0)
+    : null;
 
   const lidos = manuais.filter((m) => m.lido).length;
   // Andamento de cada pessoa somando todas as trilhas ativas (só a gestão vê).
@@ -78,19 +117,29 @@ export default async function PaginaManuais() {
           ? "alerta"
           : "aviso") as "sucesso" | "alerta" | "aviso",
     }));
-  const comConfirmacoes = manuais
-    .filter((m) => m.confirmacoes !== null)
-    .map((m) => ({
-      rotulo: `${m.titulo} v${m.versao}`,
-      valor: m.confirmacoes ?? 0,
-      tom: "sucesso" as const,
-    }));
+  const comConfirmacoes = (leituras ?? []).flatMap((l) => {
+    const m = manuais.find((x) => x.id === l.manualId);
+    const valor = confirmadasEm(l, periodo);
+    return m && valor > 0
+      ? [{ rotulo: `${m.titulo} v${m.versao}`, valor, tom: "sucesso" as const }]
+      : [];
+  });
 
   return (
     <>
       <CabecalhoTela
         titulo="Manuais e protocolos"
         subtitulo="O que a sua função precisa ler, na versão de hoje. Quando um texto muda, a leitura pede uma nova confirmação."
+        lateral={
+          gestao && leituras ? (
+            <BarraPeriodo
+              caminho="/manuais"
+              periodo={periodo}
+              busca={pesquisa}
+              hoje={hojeBrasilia()}
+            />
+          ) : undefined
+        }
       />
       <div className="flex flex-col gap-3.5 pt-3.5">
         {falhou ? (
@@ -110,6 +159,18 @@ export default async function PaginaManuais() {
           />
         ) : (
           <>
+            {leiturasPeriodo !== null ? (
+              <div className="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
+                <Kpi
+                  rotulo="Leituras confirmadas"
+                  valor={leiturasPeriodo}
+                  variacao={calcularVariacao(leiturasPeriodo, leiturasAntes, {
+                    limiarAmostra,
+                  })}
+                  delta="no período, na versão vigente"
+                />
+              </div>
+            ) : null}
             <div
               data-tour="/manuais:leitura"
               className="grid grid-cols-1 gap-3.5 lg:grid-cols-2"
@@ -158,15 +219,26 @@ export default async function PaginaManuais() {
                       Leituras confirmadas
                     </b>
                     <span className="text-tinta-50 text-[11px]">
-                      por manual, na versão vigente
+                      {gestao && leituras
+                        ? "por manual, no período, na versão vigente"
+                        : "por manual, na versão vigente"}
                     </span>
                   </div>
-                  {gestao && comConfirmacoes.length > 0 ? (
-                    <BarrasHorizontais
-                      rotulo="Leituras confirmadas por manual"
-                      larguraRotulo="9rem"
-                      itens={comConfirmacoes}
-                    />
+                  {gestao && leituras ? (
+                    comConfirmacoes.length > 0 ? (
+                      <BarrasHorizontais
+                        rotulo="Leituras confirmadas por manual no período"
+                        larguraRotulo="9rem"
+                        itens={comConfirmacoes}
+                      />
+                    ) : (
+                      <VazioPeriodo />
+                    )
+                  ) : gestao ? (
+                    <p className="text-tinta-50 text-[12.5px]">
+                      As leituras de cada manual não abriram agora. Recarregue a
+                      página.
+                    </p>
                   ) : (
                     <p className="text-tinta-50 text-[12.5px]">
                       A contagem de quem já leu cada manual aparece para a

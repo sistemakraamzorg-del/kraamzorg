@@ -7,7 +7,8 @@ import type {
   ResumoConversa,
   Transferencia,
 } from "../tipos";
-import { exigir, type ContextoSupabase } from "./comum";
+import { limitesInstante } from "@/lib/periodo";
+import { exigir, rpcPendente, type ContextoSupabase } from "./comum";
 
 /** Classificações de conversa que são da Isadora (as demais são "não lead", PRD 7.1). */
 const CLASSIFICACOES_LEAD = ["lead", "cliente", "nao_classificado"] as const;
@@ -188,6 +189,34 @@ export function criarAgenteSupabase({
           "a transferência já foi assumida ou resolvida",
         );
       }
+    },
+
+    async whatsappComercial(periodo) {
+      const atual = limitesInstante(periodo);
+      const anterior = limitesInstante(periodo.anterior);
+      const r = (await rpcPendente(cliente, "whatsapp_comercial", {
+        desde: atual.inicio,
+        ate: atual.fim,
+        desde_anterior: anterior.inicio,
+        ate_anterior: anterior.fim,
+      })) as Record<string, unknown> | null;
+      const n = (v: unknown) => Number(v ?? 0) || 0;
+      const lista = Array.isArray(r?.sem_lead_lista)
+        ? (r.sem_lead_lista as Record<string, unknown>[])
+        : [];
+      return {
+        recebidas: n(r?.recebidas),
+        recebidasAnterior: n(r?.recebidas_anterior),
+        aguardando: n(r?.aguardando),
+        semLead: n(r?.sem_lead),
+        semLeadLista: lista.map((x) => ({
+          conversaId: String(x.conversa_id),
+          primeiroNome: typeof x.primeiro_nome === "string" ? x.primeiro_nome : null,
+          finalTelefone: String(x.final_telefone ?? ""),
+          ultimaEntradaEm: String(x.ultima_entrada_em ?? ""),
+        })),
+        emCadencia: n(r?.em_cadencia),
+      };
     },
   };
 }
