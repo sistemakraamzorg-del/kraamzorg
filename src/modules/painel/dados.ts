@@ -108,7 +108,10 @@ export async function obterTelaPainel(
     const ateAtual = fimDoMes(ultimoMes) < hoje ? fimDoMes(ultimoMes) : hoje;
     const cobertos = diferencaEmDias(mesesAtual[0]!, ateAtual) + 1;
     const total = diferencaEmDias(mesesAtual[0]!, fimDoMes(ultimoMes)) + 1;
-    const metaProporcional = cobertos < total;
+    // Um mês só (Este mês, 7 ou 30 dias dentro do mês): os números já são do
+    // mês até hoje, então vale a meta cheia do mês, como a equipe conhece.
+    // Proporcional só quando o recorte soma vários meses e o último está aberto.
+    const metaProporcional = k > 1 && cobertos < total;
     if (metaProporcional) {
       atual = {
         ...atual,
