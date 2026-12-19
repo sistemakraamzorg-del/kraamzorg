@@ -42,6 +42,12 @@ const POR_ACAO: Record<string, ExplicacaoTarefa> = {
     origem: "O contrato foi assinado e a cobrança já tem link de pagamento.",
     oQueFazer: "Envie o link de pagamento para a família.",
   },
+  cadencia_manual: {
+    origem:
+      "A família está sem responder e chegou a hora do retorno da cadência. Com a Isadora em teste, o retorno é do comercial.",
+    oQueFazer:
+      "Mande a mensagem pelo WhatsApp da Kraamzorg. A tarefa fecha sozinha quando a mensagem sai.",
+  },
   relacionamento_medico: {
     origem: "Criada na tela de parceiros médicos, para o relacionamento.",
     oQueFazer: "Faça o contato combinado com o médico e conclua.",

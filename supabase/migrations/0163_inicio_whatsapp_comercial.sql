@@ -81,7 +81,9 @@ create or replace function privado.whatsapp_comercial(
         and exists (
           select 1 from public.automacao_execucao e
           where e.automacao_id in ('followup_d1', 'followup_d3_d14')
-            and e.status in ('agendada', 'executada')
+            -- [0165] em modo teste a etapa fora da lista espera o comercial (cancelada, aguardando_comercial)
+            and (e.status in ('agendada', 'executada')
+                 or (e.status = 'cancelada' and e.motivo_aborto = 'aguardando_comercial'))
             and e.payload ->> 'conversa_id' = c.id::text
             and (e.payload ->> 'ultima_entrada_em')::timestamptz = c.ultima_entrada_em)))
 $$;
