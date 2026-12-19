@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BarraPeriodo } from "@/components/blocos/barra-periodo";
 import { CabecalhoTela } from "@/components/shell/cabecalho-tela";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { exigirSessao } from "@/lib/auth/sessao";
+import { buscaDoPeriodo, resolverPeriodo } from "@/lib/periodo";
+import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import {
   obterTelaAvaliacoes,
   type TelaAvaliacoes,
@@ -27,16 +30,20 @@ export const metadata: Metadata = { title: "Pós-venda · Kraamzorg OS" };
 export default async function PaginaPosVenda({
   searchParams,
 }: {
-  searchParams: Promise<{ situacao?: string; enfermeira?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const { situacao: busca, enfermeira } = await searchParams;
+  const busca = await searchParams;
+  const texto = (v: string | string[] | undefined) =>
+    typeof v === "string" ? v : undefined;
+  const enfermeira = texto(busca.enfermeira);
   const alvo = /^[0-9a-f-]{36}$/.test(enfermeira ?? "") ? enfermeira! : null;
-  const situacao = situacaoPosVenda(busca);
+  const situacao = situacaoPosVenda(texto(busca.situacao));
+  const periodo = resolverPeriodo(busca, "30d");
   await exigirSessao("/pos-venda");
 
   let tela: TelaPosVenda | null = null;
   try {
-    tela = await obterTelaPosVenda(situacao);
+    tela = await obterTelaPosVenda(situacao, periodo);
   } catch {
     tela = null;
   }
@@ -61,6 +68,14 @@ export default async function PaginaPosVenda({
         sobretitulo="Operação"
         titulo="Pós-venda"
         subtitulo="A pesquisa de cada família que terminou o acompanhamento, a nota e o que vem depois."
+        lateral={
+          <BarraPeriodo
+            caminho="/pos-venda"
+            periodo={periodo}
+            busca={busca}
+            hoje={hojeBrasilia()}
+          />
+        }
       />
       <div className="flex flex-col gap-6 pt-6">
         {!tela ? (
@@ -79,6 +94,8 @@ export default async function PaginaPosVenda({
             lista={tela.lista}
             situacao={situacao}
             npsMensal={tela.npsMensal}
+            periodo={tela.periodo}
+            buscaPeriodo={buscaDoPeriodo(periodo)}
           />
         )}
         {avaliacoes?.situacao === "ok" ? (
@@ -94,7 +111,7 @@ export default async function PaginaPosVenda({
             {resumoAlvo ? (
               <>
                 <Link
-                  href="/pos-venda"
+                  href={`/pos-venda?${buscaDoPeriodo(periodo)}`}
                   className="text-apoio text-texto-2 underline"
                 >
                   Voltar para todas as enfermeiras

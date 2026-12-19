@@ -2,7 +2,6 @@
 
 import * as React from "react";
 import { Copy } from "lucide-react";
-import { MantaDobrada } from "@/components/ilustracoes";
 import { AbasPilula } from "@/components/ui/abas-pilula";
 import { Botao } from "@/components/ui/botao";
 import { CampoTexto } from "@/components/ui/campo-texto";
@@ -10,7 +9,7 @@ import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { Selo } from "@/components/ui/selo";
 import { Colunas } from "@/components/graficos";
-import { Card, CardBody, CardHead, Nota } from "@/components/mockup";
+import { Card, CardBody, CardHead, Kpi, Nota } from "@/components/mockup";
 import type {
   EstagioPosVenda,
   ListaPosVenda,
@@ -20,11 +19,15 @@ import type {
 import { formatarData, formatarDataHora } from "@/lib/formatacao";
 import { nomeMes } from "@/lib/gestao/formato";
 import type { SerieNps } from "@/lib/gestao/nps-mensal";
+import {
+  calcularVariacao,
+  type OpcoesVariacao,
+  type Variacao,
+} from "@/lib/periodo/variacao";
 import { cn } from "@/lib/utils";
 import {
   Avatar,
   CabecalhoGrafico,
-  FaixaResumo,
 } from "@/modules/relacao/componentes/faixa-resumo";
 import {
   acaoAvancarPosVenda,
@@ -32,6 +35,7 @@ import {
   acaoMarcarPesquisaEnviada,
   acaoRespostasPosVenda,
 } from "../acoes";
+import type { PeriodoPosVenda } from "../dados-pos-venda";
 import {
   estadoInicialOcorrencia,
   type EstadoAcaoOcorrencia,
@@ -539,22 +543,29 @@ export function ListaPosVendaTela({
   lista,
   situacao,
   npsMensal,
+  periodo,
+  buscaPeriodo,
 }: {
   lista: ListaPosVenda;
   situacao: "abertos" | "todos";
   npsMensal: SerieNps | null;
+  periodo: PeriodoPosVenda;
+  /** Parâmetros de período (`buscaDoPeriodo`) que as abas levam. */
+  buscaPeriodo: string;
 }) {
   const r = lista.resumo;
-  const respondidas = lista.itens.filter((i) => i.nps !== null);
-  const enviadas = r.respondidas + r.aguardandoResposta;
-  const taxa =
-    enviadas === 0 ? null : `${Math.round((100 * r.respondidas) / enviadas)}%`;
-  const depoimentos = lista.itens.filter(
-    (i) => i.depoimentoAutorizado === true,
-  ).length;
-  const comImagem = lista.itens.filter(
-    (i) => i.autorizacaoImagem === true,
-  ).length;
+  const num = periodo.atual;
+  const antes = periodo.anterior;
+  const respondidas = periodo.respostas;
+  // NPS e taxa são pontos e %, não contagem: sem nota de amostra pequena.
+  const variacaoDe = (
+    atual: number | null,
+    anterior: number | null,
+    opcoes: OpcoesVariacao,
+  ): Variacao =>
+    atual === null
+      ? { tipo: "sem-comparacao" }
+      : calcularVariacao(atual, anterior, opcoes);
   const distribuicao = [
     ["0 a 6", (n: number) => n <= 6],
     ["7", (n: number) => n === 7],
@@ -580,42 +591,78 @@ export function ListaPosVendaTela({
     .slice(0, 5);
   const plural = (n: number, um: string, varios: string) =>
     n === 1 ? um : varios;
+  const abaHref = (s?: string) => {
+    const q = new URLSearchParams(buscaPeriodo);
+    if (s) q.set("situacao", s);
+    const texto = q.toString();
+    return texto ? `/pos-venda?${texto}` : "/pos-venda";
+  };
   return (
     <div className="flex flex-col gap-6">
-      <FaixaResumo
-        rotulo="Resumo do pós-venda"
-        itens={[
-          {
-            rotulo: "NPS",
-            valor: r.nps === null ? "sem nota" : r.nps,
-            contexto:
-              r.respondidas === 0
-                ? "nenhuma resposta ainda"
-                : `${r.promotores} ${plural(r.promotores, "promotor", "promotores")} contra ${r.detratores} ${plural(r.detratores, "detrator", "detratores")}`,
-          },
-          {
-            rotulo: "Taxa de resposta",
-            valor: taxa === null ? "sem envio" : taxa,
-            contexto:
-              enviadas === 0
-                ? "nenhuma pesquisa enviada ainda"
-                : `${r.respondidas} de ${enviadas} ${plural(enviadas, "família", "famílias")}`,
-          },
-          {
-            rotulo: "Depoimentos coletados",
-            valor: depoimentos,
-            contexto: `${comImagem} com autorização de imagem`,
-          },
-          {
-            rotulo: "Detratores",
-            valor: r.detratores,
-            contexto:
-              r.detratores === 0
+      <ul
+        aria-label="Resumo do pós-venda no período"
+        className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4"
+      >
+        <li className="flex">
+          <Kpi
+            className="flex-1"
+            rotulo="NPS"
+            valor={num.nps === null ? "sem nota" : num.nps}
+            variacao={variacaoDe(num.nps, antes.nps, {
+              sentido: "maior-melhor",
+            })}
+            delta={
+              num.respondidas === 0
+                ? "nenhuma resposta no período"
+                : `${num.promotores} ${plural(num.promotores, "promotor", "promotores")} contra ${num.detratores} ${plural(num.detratores, "detrator", "detratores")}`
+            }
+          />
+        </li>
+        <li className="flex">
+          <Kpi
+            className="flex-1"
+            rotulo="Taxa de resposta"
+            valor={num.taxa === null ? "sem envio" : `${num.taxa}%`}
+            variacao={variacaoDe(num.taxa, antes.taxa, {
+              sentido: "maior-melhor",
+            })}
+            delta={
+              num.enviadas === 0
+                ? "nenhuma pesquisa enviada no período"
+                : `${num.voltaram} de ${num.enviadas} ${plural(num.enviadas, "pesquisa enviada", "pesquisas enviadas")} no período`
+            }
+          />
+        </li>
+        <li className="flex">
+          <Kpi
+            className="flex-1"
+            rotulo="Depoimentos coletados"
+            valor={num.depoimentos}
+            variacao={variacaoDe(num.depoimentos, antes.depoimentos, {
+              sentido: "maior-melhor",
+              limiarAmostra: periodo.limiarAmostra,
+            })}
+            delta={`${num.comImagem} com autorização de imagem`}
+          />
+        </li>
+        <li className="flex">
+          {/* Detrator vira ocorrência privada: contexto sensível, variação neutra. */}
+          <Kpi
+            className="flex-1"
+            rotulo="Detratores"
+            valor={num.detratores}
+            variacao={variacaoDe(num.detratores, antes.detratores, {
+              sensivel: true,
+              limiarAmostra: periodo.limiarAmostra,
+            })}
+            delta={
+              num.detratores === 0
                 ? "nenhuma resposta até a nota 6"
-                : "ocorrência privada aberta",
-          },
-        ]}
-      />
+                : "ocorrência privada aberta"
+            }
+          />
+        </li>
+      </ul>
       <p className="sr-only">{fraseResumoPosVenda(r)}</p>
 
       <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-3">
@@ -627,8 +674,8 @@ export function ListaPosVendaTela({
             />
             {respondidas.length === 0 ? (
               <VazioGrafico>
-                Quando a primeira família responder, a distribuição aparece
-                aqui.
+                Nenhuma resposta neste período. Quando uma família responder, a
+                distribuição aparece aqui.
               </VazioGrafico>
             ) : (
               <Colunas
@@ -648,7 +695,7 @@ export function ListaPosVendaTela({
           <CardBody>
             <CabecalhoGrafico
               titulo="NPS ao longo do tempo"
-              nota="evolução mensal"
+              nota="por mês, só as respostas do período"
             />
             {npsMensal === null ? (
               <VazioGrafico>
@@ -657,7 +704,8 @@ export function ListaPosVendaTela({
               </VazioGrafico>
             ) : npsMensal.meses.every((m) => m.respostas === 0) ? (
               <VazioGrafico>
-                Quando as famílias responderem, o NPS de cada mês aparece aqui.
+                Nenhuma resposta neste período. Quando as famílias responderem,
+                o NPS de cada mês aparece aqui.
               </VazioGrafico>
             ) : (
               <LinhaNps
@@ -701,8 +749,8 @@ export function ListaPosVendaTela({
           <CardBody>
             {recentes.length === 0 ? (
               <p className="text-corpo text-texto-2">
-                Nenhuma resposta ainda. Quando uma família responder, ela
-                aparece aqui com a nota e a ação que vem depois.
+                Nenhuma resposta neste período. Quando uma família responder,
+                ela aparece aqui com a nota e a ação que vem depois.
               </p>
             ) : (
               recentes.map((i) => <RespostaRecente key={i.id} item={i} />)
@@ -752,19 +800,26 @@ export function ListaPosVendaTela({
         ativa={situacao}
         className="self-start"
         abas={[
-          { valor: "abertos", rotulo: "Em aberto", href: "/pos-venda" },
+          { valor: "abertos", rotulo: "Em aberto", href: abaHref() },
           {
             valor: "todos",
             rotulo: "Todos",
-            href: "/pos-venda?situacao=todos",
+            href: abaHref("todos"),
           },
         ]}
       />
+      <p className="text-apoio text-texto-2 -mt-3">
+        As colunas mostram as famílias que terminaram o acompanhamento no
+        período.
+        {periodo.abertasAntes > 0
+          ? ` ${periodo.abertasAntes === 1 ? "1 pós-venda de antes deste período continua em aberto" : `${periodo.abertasAntes} pós-vendas de antes deste período continuam em aberto`}; escolha um período maior para ver.`
+          : ""}
+      </p>
       {lista.itens.length === 0 ? (
+        // Pós-venda pode envolver perda ou intercorrência: vazio sem ilustração.
         <EstadoVazio
           nivelTitulo="h2"
-          ilustracao={<MantaDobrada tamanho={112} />}
-          titulo="Nenhum pós-venda em andamento"
+          titulo="Nenhum pós-venda neste período"
           texto="Quando uma família terminar o último dia contratado, o pós-venda dela abre aqui. A coordenação gera o link da pesquisa, manda pela conversa pessoal e acompanha a resposta nesta tela."
         />
       ) : (

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { Colunas, BarrasHorizontais } from "@/components/graficos";
 import { MantaDobrada } from "@/components/ilustracoes";
+import { BarraPeriodo } from "@/components/blocos/barra-periodo";
 import { Card, CardBody, CardHead, Kpi } from "@/components/mockup";
 import { CabecalhoTela } from "@/components/shell/cabecalho-tela";
 import { EstadoVazio } from "@/components/ui/estado-vazio";
@@ -12,6 +13,9 @@ import { exigirSessao } from "@/lib/auth/sessao";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import type { ConsultaPrenatalResumo } from "@/lib/dados/tipos-operacao";
 import { formatarDataHora } from "@/lib/formatacao";
+import { noIntervalo, resolverPeriodo } from "@/lib/periodo";
+import { calcularVariacao, lerLimiarAmostra } from "@/lib/periodo/variacao";
+import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import {
   agruparConsultas,
   quemChegouAoAlerta,
@@ -191,21 +195,42 @@ function marcadasPorSemana(agendadas: ConsultaPrenatalResumo[]) {
  * marcadas ou em andamento e as concluídas. O aviso das 34 semanas é
  * interno: nada sai para a família.
  */
-export default async function PaginaPrenatal() {
+export default async function PaginaPrenatal({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const busca = await searchParams;
+  const periodo = resolverPeriodo(busca, "30d");
   await exigirSessao("/prenatal");
 
   let consultas: ConsultaPrenatalResumo[] | null = null;
+  let limiarAmostra: number | null = null;
   try {
-    const { operacao } = await obterRepositorios();
-    consultas = await operacao.listarConsultas();
+    const { operacao, configuracoes } = await obterRepositorios();
+    const [lista, limiar] = await Promise.all([
+      operacao.listarConsultas(),
+      lerLimiarAmostra(configuracoes),
+    ]);
+    consultas = lista;
+    limiarAmostra = limiar;
   } catch {
     consultas = null;
   }
 
+  const barra = (
+    <BarraPeriodo
+      caminho="/prenatal"
+      periodo={periodo}
+      busca={busca}
+      hoje={hojeBrasilia()}
+    />
+  );
+
   if (!consultas) {
     return (
       <>
-        <CabecalhoTela titulo="Pré-natal" />
+        <CabecalhoTela titulo="Pré-natal" lateral={barra} />
         <div className="pt-6">
           <FaixaAlerta variante="erro" titulo="A lista não abriu agora">
             Confira a conexão e recarregue a página. Nenhuma entrevista foi
@@ -221,12 +246,20 @@ export default async function PaginaPrenatal() {
   const aMarcar = grupos.urgentes.length + grupos.paraAgendar.length;
   const proxima = grupos.agendadas.find((c) => c.agendadaPara);
   const semanas = marcadasPorSemana(grupos.agendadas);
+  // Só a concluída tem data no passado (realizadaEm): é ela que o período recorta.
+  const concluidas = grupos.concluidas.filter((c) =>
+    noIntervalo(c.realizadaEm, periodo),
+  );
+  const concluidasAntes = grupos.concluidas.filter((c) =>
+    noIntervalo(c.realizadaEm, periodo.anterior),
+  ).length;
 
   return (
     <>
       <CabecalhoTela
         titulo="Pré-natal"
         subtitulo="A entrevista acontece na consulta online, por volta de 34 semanas. Cada resposta fica salva ao sair do campo, e você pode voltar de onde parou."
+        lateral={barra}
       />
       <div className="flex flex-col gap-4 pt-6 lg:gap-5">
         {chegaram.length > 0 ? (
@@ -300,21 +333,28 @@ export default async function PaginaPrenatal() {
                   }
                 />
               </KpiLink>
-              <KpiLink
-                href={grupos.concluidas.length > 0 ? "#concluidas" : undefined}
-              >
+              <KpiLink href={concluidas.length > 0 ? "#concluidas" : undefined}>
+                {/* Dado clínico: variação sempre neutra (ficha de 19/12). */}
                 <Kpi
                   className="h-full"
                   rotulo={
-                    grupos.concluidas.length === 1
+                    concluidas.length === 1
                       ? "Entrevista concluída"
                       : "Entrevistas concluídas"
                   }
-                  valor={grupos.concluidas.length}
-                  delta="guardadas na ficha de cada família"
-                  tomDelta="ok"
+                  valor={concluidas.length}
+                  variacao={calcularVariacao(
+                    concluidas.length,
+                    concluidasAntes,
+                    { sensivel: true, limiarAmostra },
+                  )}
+                  delta="no período, guardadas na ficha de cada família"
                 />
               </KpiLink>
+              <p className="text-apoio text-texto-2 xl:col-span-3">
+                O período vale para as entrevistas concluídas. As consultas para
+                marcar e as marcadas são a fila de agora e não mudam com ele.
+              </p>
             </div>
 
             <Bloco titulo="Consultas por estado" className="xl:col-span-3">
@@ -338,8 +378,8 @@ export default async function PaginaPrenatal() {
                     tom: "marinho",
                   },
                   {
-                    rotulo: "Concluídas",
-                    valor: grupos.concluidas.length,
+                    rotulo: "Concluídas no período",
+                    valor: concluidas.length,
                     tom: "sucesso",
                   },
                 ]}
@@ -379,7 +419,7 @@ export default async function PaginaPrenatal() {
               compacta
               className="xl:col-span-3"
             />
-            <SecaoConcluidas consultas={grupos.concluidas} />
+            <SecaoConcluidas consultas={concluidas} />
           </div>
         )}
       </div>

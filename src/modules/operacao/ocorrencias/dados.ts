@@ -7,6 +7,13 @@ import type {
   PessoaResponsavel,
   SituacaoOcorrencias,
 } from "@/lib/dados/tipos-ocorrencia";
+import type { Periodo } from "@/lib/periodo";
+import { lerLimiarAmostra } from "@/lib/periodo/variacao";
+import {
+  listaOcorrenciasDoPeriodo,
+  numerosOcorrencias,
+  type NumerosOcorrencias,
+} from "./periodo";
 
 /**
  * Dados das telas de ocorrência (P42). O recorte por papel é do banco: a
@@ -27,18 +34,55 @@ export function situacaoDaBusca(
   return SITUACOES_OCORRENCIA.find((s) => s === valor) ?? "abertas";
 }
 
-export type TelaListaOcorrencias =
-  { situacao: "sem_permissao" } | { situacao: "ok"; lista: ListaOcorrencias };
+/** Números do período e do anterior, para a variação (sempre neutra: contexto sensível). */
+export interface PeriodoOcorrencias {
+  atual: NumerosOcorrencias;
+  anterior: NumerosOcorrencias;
+  /** Abertas antes do período, que a aba não mostra. */
+  abertasAntes: number;
+  limiarAmostra: number | null;
+}
 
+export type TelaListaOcorrencias =
+  | { situacao: "sem_permissao" }
+  | { situacao: "ok"; lista: ListaOcorrencias; periodo?: PeriodoOcorrencias };
+
+/**
+ * Com `periodo`, a lista é a das ocorrências abertas (registradas) no
+ * período. A função do banco não recebe data: lê "todas" uma vez e recorta
+ * aqui pelo `criadoEm` (ver ./periodo.ts).
+ */
 export async function obterTelaListaOcorrencias(
   situacao: SituacaoOcorrencias,
   familiaId?: string,
+  periodo?: Periodo,
 ): Promise<TelaListaOcorrencias> {
-  const { ocorrencias } = await obterRepositorios();
+  const { ocorrencias, configuracoes } = await obterRepositorios();
   try {
+    if (!periodo) {
+      return {
+        situacao: "ok",
+        lista: await ocorrencias.listar(situacao, familiaId),
+      };
+    }
+    const [todas, limiarAmostra] = await Promise.all([
+      ocorrencias.listar("todas", familiaId),
+      lerLimiarAmostra(configuracoes),
+    ]);
+    const { lista, abertasAntes } = listaOcorrenciasDoPeriodo(
+      todas.ocorrencias,
+      situacao,
+      periodo,
+    );
     return {
       situacao: "ok",
-      lista: await ocorrencias.listar(situacao, familiaId),
+      lista,
+      periodo: {
+        atual: numerosOcorrencias(todas.ocorrencias, periodo),
+        anterior: numerosOcorrencias(todas.ocorrencias, periodo.anterior),
+        abertasAntes,
+        limiarAmostra,
+      },
     };
   } catch (erro) {
     if (erro instanceof ErroRepositorio && erro.codigo === "sem_permissao") {

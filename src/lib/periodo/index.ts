@@ -29,11 +29,12 @@ export interface Periodo extends Intervalo {
   erro?: string;
 }
 
-export interface BuscaPeriodo {
+// Tipo (não interface) para caber em Record<string, ...> ao repassar a busca à BarraPeriodo.
+export type BuscaPeriodo = {
   periodo?: string | string[];
   de?: string | string[];
   ate?: string | string[];
-}
+};
 
 /** As 7 opções, sempre nesta ordem (ficha, seção 1). */
 export const OPCOES_PERIODO: { chave: ChavePeriodo; rotulo: string }[] = [

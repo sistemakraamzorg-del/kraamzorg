@@ -21,7 +21,9 @@ import type {
   TipoOcorrencia,
 } from "@/lib/dados/tipos-ocorrencia";
 import { formatarDataHora } from "@/lib/formatacao";
+import { calcularVariacao } from "@/lib/periodo/variacao";
 import { cn } from "@/lib/utils";
+import type { PeriodoOcorrencias } from "../dados";
 import {
   grupoDaOcorrencia,
   prazoDaOcorrencia,
@@ -302,15 +304,65 @@ function FluxoDeEstados() {
   );
 }
 
+/** Indicadores do período: variação sempre neutra (ocorrência é contexto sensível). */
+function KpisDoPeriodo({ periodo }: { periodo: PeriodoOcorrencias }) {
+  const { atual, anterior, limiarAmostra } = periodo;
+  const variacao = (a: number, b: number) =>
+    calcularVariacao(a, b, { sensivel: true, limiarAmostra });
+  return (
+    <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
+      <Kpi
+        rotulo="Registradas"
+        valor={atual.registradas}
+        variacao={variacao(atual.registradas, anterior.registradas)}
+        delta={
+          atual.vencidas > 0
+            ? `${plural(atual.vencidas, "aberta fora do prazo", "abertas fora do prazo")}`
+            : "nenhuma aberta fora do prazo"
+        }
+      />
+      <Kpi
+        rotulo="Fechadas"
+        valor={atual.fechadas}
+        variacao={variacao(atual.fechadas, anterior.fechadas)}
+        delta="das registradas no período"
+      />
+      <Kpi
+        rotulo="Reincidentes"
+        valor="-"
+        delta="a mesma causa raiz ainda não é medida"
+      />
+      <Kpi
+        rotulo="Privadas"
+        valor={atual.privadas}
+        variacao={variacao(atual.privadas, anterior.privadas)}
+        delta="acesso restrito à coordenação"
+      />
+    </div>
+  );
+}
+
 export function ListaOcorrenciasTela({
   lista,
   situacao,
+  periodo,
+  buscaPeriodo = "",
   agora = new Date(),
 }: {
   lista: ListaOcorrencias;
   situacao: SituacaoOcorrencias;
+  /** Sem ele, a lista e os números são os de sempre, sem recorte de data. */
+  periodo?: PeriodoOcorrencias;
+  /** Parâmetros de período (`buscaDoPeriodo`) que as abas levam. */
+  buscaPeriodo?: string;
   agora?: Date;
 }) {
+  const comPeriodo = (s?: string) => {
+    const q = new URLSearchParams(buscaPeriodo);
+    if (s) q.set("situacao", s);
+    const texto = q.toString();
+    return texto ? `/ocorrencias?${texto}` : "/ocorrencias";
+  };
   const grupos = ORDEM_GRUPOS.map((grupo) => ({
     grupo,
     itens: lista.ocorrencias.filter((o) => grupoDaOcorrencia(o) === grupo),
@@ -341,53 +393,73 @@ export function ListaOcorrenciasTela({
         ativa={situacao}
         className="self-start"
         abas={[
-          { valor: "abertas", rotulo: "Abertas", href: "/ocorrencias" },
+          { valor: "abertas", rotulo: "Abertas", href: comPeriodo() },
           {
             valor: "fechadas",
             rotulo: "Fechadas",
-            href: "/ocorrencias?situacao=fechadas",
+            href: comPeriodo("fechadas"),
           },
           {
             valor: "todas",
             rotulo: "Todas",
-            href: "/ocorrencias?situacao=todas",
+            href: comPeriodo("todas"),
           },
         ]}
       />
 
-      <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
-        <Kpi
-          rotulo="Ocorrências abertas"
-          valor={lista.resumo.abertas}
-          delta={
-            lista.resumo.vencidas > 0
-              ? `${plural(lista.resumo.vencidas, "fora do prazo", "fora do prazo")}`
-              : "nenhuma fora do prazo"
-          }
-          tomDelta={lista.resumo.vencidas > 0 ? "alerta" : "ok"}
-        />
-        <Kpi
-          rotulo="Fechadas"
-          valor={verFechadas ? fechadas : "-"}
-          delta={
-            verFechadas
-              ? "resolvidas ou encerradas nesta lista"
-              : "veja na aba Fechadas"
-          }
-        />
-        <Kpi
-          rotulo="Reincidentes"
-          valor="-"
-          delta="a mesma causa raiz ainda não é medida"
-        />
-        <Kpi
-          rotulo="Privadas"
-          valor={lista.resumo.privadas}
-          delta="acesso restrito à coordenação"
-        />
-      </div>
+      {periodo && periodo.abertasAntes > 0 && situacao !== "fechadas" ? (
+        <Nota>
+          {periodo.abertasAntes === 1
+            ? "1 ocorrência aberta antes deste período continua sem fechar."
+            : `${periodo.abertasAntes} ocorrências abertas antes deste período continuam sem fechar.`}{" "}
+          Escolha um período maior para ver.
+        </Nota>
+      ) : null}
 
-      {grupos.length === 0 ? (
+      {periodo ? (
+        <KpisDoPeriodo periodo={periodo} />
+      ) : (
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-4">
+          <Kpi
+            rotulo="Ocorrências abertas"
+            valor={lista.resumo.abertas}
+            delta={
+              lista.resumo.vencidas > 0
+                ? `${plural(lista.resumo.vencidas, "fora do prazo", "fora do prazo")}`
+                : "nenhuma fora do prazo"
+            }
+            tomDelta={lista.resumo.vencidas > 0 ? "alerta" : "ok"}
+          />
+          <Kpi
+            rotulo="Fechadas"
+            valor={verFechadas ? fechadas : "-"}
+            delta={
+              verFechadas
+                ? "resolvidas ou encerradas nesta lista"
+                : "veja na aba Fechadas"
+            }
+          />
+          <Kpi
+            rotulo="Reincidentes"
+            valor="-"
+            delta="a mesma causa raiz ainda não é medida"
+          />
+          <Kpi
+            rotulo="Privadas"
+            valor={lista.resumo.privadas}
+            delta="acesso restrito à coordenação"
+          />
+        </div>
+      )}
+
+      {grupos.length === 0 && periodo ? (
+        // Contexto sensível: o vazio da tela, sem ilustração (ficha de 19/12).
+        <EstadoVazio
+          nivelTitulo="h2"
+          titulo="Nenhuma ocorrência neste período"
+          texto="Escolha um período maior para ver as anteriores. Quando a equipe abrir uma ocorrência, ou uma pesquisa voltar com nota baixa, ela aparece aqui com o prazo de resposta."
+        />
+      ) : grupos.length === 0 ? (
         <EstadoVazio
           nivelTitulo="h2"
           ilustracao={
