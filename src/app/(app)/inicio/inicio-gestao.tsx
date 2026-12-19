@@ -251,6 +251,7 @@ export async function InicioDiretoria({
             ? fraseDoPainel(
                 dadosPainel.atual,
                 rotuloDoRecorte(dadosPainel.recorte.atual),
+                dadosPainel.recorte.metaProporcional,
               )
             : dia.equipe
               ? `Equipe agora: ${fraseSinteseEquipe(dia.equipe.resumo)}`
@@ -704,9 +705,11 @@ function GraficoMeta({ dados }: { dados: DadosPainel | null }) {
       titulo="Meta de contratos"
       nota={
         dados
-          ? dados.recorte.meses === 1
-            ? `contratos assinados, ${notaDoRecorte(dados)}`
-            : `contratos assinados, ${notaDoRecorte(dados)}, meta mensal × ${dados.recorte.meses}`
+          ? dados.recorte.metaProporcional
+            ? `contratos assinados, ${notaDoRecorte(dados)}, meta proporcional ao período`
+            : dados.recorte.meses === 1
+              ? `contratos assinados, ${notaDoRecorte(dados)}`
+              : `contratos assinados, ${notaDoRecorte(dados)}, meta mensal × ${dados.recorte.meses}`
           : undefined
       }
       vazio={

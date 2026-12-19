@@ -393,8 +393,8 @@ export function AnelMeta({ feitos, meta }: { feitos: number; meta: number }) {
       />
       <p className="text-corpo text-texto">
         {feitos >= meta
-          ? "A meta de contratos do mês foi batida. Que bom."
-          : `Faltam ${meta - feitos} ${meta - feitos === 1 ? "contrato" : "contratos"} para a meta do mês.`}
+          ? "A meta de contratos do período foi batida. Que bom."
+          : `Faltam ${meta - feitos} ${meta - feitos === 1 ? "contrato" : "contratos"} para a meta do período.`}
       </p>
     </div>
   );

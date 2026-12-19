@@ -28,6 +28,8 @@ export type TelaListaCobrancas =
       todas: ListaCobrancas["cobrancas"];
       /** Resumo do período anterior, para a variação. */
       anterior: ResumoCobrancas;
+      /** O banco devolveu o máximo de linhas: pagas antigas podem faltar. */
+      truncada: boolean;
     };
 
 export type TelaDetalheCobranca =
@@ -41,6 +43,9 @@ export const SITUACOES: readonly SituacaoCobranca[] = [
   "vencida",
   "paga",
 ];
+
+/** Máximo de linhas de `api.cobrancas` (0019_contrato_cobranca.sql). */
+export const LIMITE_COBRANCAS = 300;
 
 export function situacaoDaBusca(valor: string | undefined) {
   return SITUACOES.find((s) => s === valor);
@@ -73,6 +78,7 @@ export async function obterTelaListaCobrancas(
       situacao: "ok",
       lista,
       todas: doPeriodo,
+      truncada: linhas.length >= LIMITE_COBRANCAS,
       anterior: resumoDasCobrancas(
         cobrancasDoIntervalo(linhas, periodo.anterior),
       ),

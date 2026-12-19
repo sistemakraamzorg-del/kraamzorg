@@ -28,7 +28,16 @@ const diretoria: SessaoUsuario = {
 };
 
 function painel(mes: string) {
-  return { mes, experiencia: { amostraMinima: 5 } };
+  return {
+    mes,
+    experiencia: { amostraMinima: 5 },
+    metas: {
+      contratosMes: 18,
+      familiasMes: 6,
+      faturamentoMesCentavos: 100,
+      nps: 70,
+    },
+  };
 }
 
 describe("obterTelaPainel: respostas da pesquisa saem junto com o painel do mês", () => {
@@ -70,6 +79,8 @@ describe("obterTelaPainel: respostas da pesquisa saem junto com o painel do mês
 
   it("com período, pede cada mês e o mesmo número de meses logo antes", async () => {
     // A soma de vários meses tem teste próprio (combinar.test.ts); aqui, um mês.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-19T15:00:00Z"));
     painelExecutivo.mockReset();
     painelExecutivo.mockImplementation(async (mes: string) => painel(mes));
     listar.mockResolvedValue({ itens: [] });
@@ -87,6 +98,10 @@ describe("obterTelaPainel: respostas da pesquisa saem junto com o painel do mês
         desde: "2026-11-01",
         ate: "2026-11-30",
       });
+      // Um mês só, aberto até o dia 19: fica a meta cheia do mês (18).
+      expect(tela.dados.recorte.metaProporcional).toBe(false);
+      expect(tela.dados.atual.metas.contratosMes).toBe(18);
     }
+    vi.useRealTimers();
   });
 });

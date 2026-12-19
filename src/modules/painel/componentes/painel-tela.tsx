@@ -452,9 +452,11 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
         <CartaoGrafico
           titulo="As metas do período"
           nota={
-            r.meses === 1
-              ? "realizado ÷ meta"
-              : `realizado ÷ meta mensal × ${r.meses} meses`
+            r.metaProporcional
+              ? "realizado ÷ meta proporcional ao período"
+              : r.meses === 1
+                ? "realizado ÷ meta"
+                : `realizado ÷ meta mensal × ${r.meses} meses`
           }
         >
           <HBarrasMock
@@ -507,8 +509,16 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
 
       <Card data-tour="/painel:perguntas">
         <CardHead titulo="As cinco perguntas do painel executivo" />
-        <div className="overflow-x-auto">
-          <table className={tabelaMock.tabela}>
+        <p className="text-apoio text-tinta-50 px-4 py-2 lg:hidden">
+          Role a tabela para o lado para ver todas as colunas.
+        </p>
+        <div
+          role="region"
+          aria-label="As cinco perguntas, role para os lados no celular"
+          tabIndex={0}
+          className="relative overflow-x-auto"
+        >
+          <table className={`${tabelaMock.tabela} min-w-[600px]`}>
             <caption className="sr-only">
               As cinco perguntas do painel e a situação de cada uma agora
             </caption>

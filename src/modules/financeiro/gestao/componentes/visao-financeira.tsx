@@ -493,8 +493,16 @@ export function VisaoFinanceiraTela({ v }: { v: VisaoFinanceira }) {
 
       <Card id="fin-dre" className="scroll-mt-24">
         <CardHead titulo={`DRE gerencial, ${periodo}`} />
-        <div className="overflow-x-auto">
-          <table className={tabelaMock.tabela}>
+        <p className="text-apoio text-tinta-50 px-4 py-2 lg:hidden">
+          Role a tabela para o lado para ver todas as colunas.
+        </p>
+        <div
+          role="region"
+          aria-label="DRE gerencial, role para os lados no celular"
+          tabIndex={0}
+          className="relative overflow-x-auto"
+        >
+          <table className={`${tabelaMock.tabela} min-w-[760px]`}>
             <caption className="sr-only">
               DRE gerencial do período, em regime de caixa
             </caption>

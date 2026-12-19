@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PainelExecutivo } from "@/lib/dados/tipos-gestao";
-import { combinarPaineis } from "./combinar";
+import { combinarPaineis, metasProporcionais } from "./combinar";
 
 function painel(
   mes: string,
@@ -139,5 +139,32 @@ describe("combinarPaineis: soma os meses do recorte", () => {
       custo: 0,
     });
     expect(combinarPaineis([um])).toBe(um);
+  });
+});
+
+describe("metasProporcionais", () => {
+  const metas = {
+    contratosMes: 18,
+    familiasMes: 3,
+    faturamentoMesCentavos: 7_560_000,
+    nps: 70,
+  };
+
+  it("reduz as metas aos dias cobertos e mantém o NPS", () => {
+    // 01/12 a 19/12: 19 de 31 dias. 18 × 19/31 = 11,03.
+    expect(metasProporcionais(metas, 19, 31)).toEqual({
+      contratosMes: 11,
+      familiasMes: 2,
+      faturamentoMesCentavos: 4_633_500,
+      nps: 70,
+    });
+  });
+
+  it("não zera uma meta que existe e não mexe no recorte fechado", () => {
+    expect(metasProporcionais(metas, 1, 31).familiasMes).toBe(1);
+    expect(
+      metasProporcionais({ ...metas, familiasMes: 0 }, 1, 31).familiasMes,
+    ).toBe(0);
+    expect(metasProporcionais(metas, 31, 31)).toBe(metas);
   });
 });
