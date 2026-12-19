@@ -3,6 +3,7 @@
 import * as React from "react";
 import { formatarMoedaCurta } from "@/lib/gestao/formato";
 import { cn } from "@/lib/utils";
+import { TRANSICAO_DESTAQUE, useInteracaoGrafico } from "./interacao";
 
 /**
  * Colunas (skill dataviz + DESIGN.md, seção "gráficos"): uma série, uma cor
@@ -146,7 +147,9 @@ export function Colunas({
   className,
 }: ColunasProps) {
   const idPadrao = React.useId();
-  const [ativa, setAtiva] = React.useState<number | null>(null);
+  const { ativo: ativa, raiz, item, opacidade } = useInteracaoGrafico(
+    dados.length,
+  );
   // Uma série só: a coluna em marinho, a tinta da casa. Com estado no
   // gráfico (atenção, alerta), a coluna tranquila recua para marinho-50,
   // para o estado aparecer primeiro.
@@ -184,10 +187,11 @@ export function Colunas({
   return (
     <div className={cn("relative w-full", className)}>
       <svg
+        {...raiz}
         viewBox={`0 0 ${largura} ${altura}`}
         role="group"
         aria-label={descricao}
-        className="block h-auto w-full max-w-full overflow-visible"
+        className="rounded-2 block h-auto w-full max-w-full overflow-visible outline-none focus-visible:shadow-[var(--anel-hoje)]"
         style={{ maxWidth: `${Math.round(largura * 1.2)}px` }}
       >
         <defs>
@@ -266,15 +270,11 @@ export function Colunas({
           return (
             <g
               key={d.id}
-              tabIndex={0}
+              {...item(i)}
               role="img"
               aria-label={d.detalhe.join(". ")}
-              className="outline-none focus-visible:[&>rect.foco]:stroke-[var(--foco)]"
-              onMouseEnter={() => setAtiva(i)}
-              onMouseLeave={() => setAtiva((a) => (a === i ? null : a))}
-              onFocus={() => setAtiva(i)}
-              onBlur={() => setAtiva((a) => (a === i ? null : a))}
-              onClick={() => setAtiva((a) => (a === i ? null : i))}
+              className={TRANSICAO_DESTAQUE}
+              style={{ opacity: opacidade(i) }}
             >
               <rect
                 className="foco"

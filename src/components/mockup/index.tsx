@@ -1,5 +1,6 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
+import { textoVariacao, type Variacao } from "@/lib/periodo/variacao";
 
 /**
  * Primitivos do HTML de referência da cliente (Mockup Inicial HTML) [v4.7]:
@@ -99,6 +100,8 @@ export function Kpi({
   unidade,
   delta,
   tomDelta = "neutro",
+  variacao,
+  diferencaTexto,
   className,
 }: {
   rotulo: React.ReactNode;
@@ -106,6 +109,10 @@ export function Kpi({
   unidade?: React.ReactNode;
   delta?: React.ReactNode;
   tomDelta?: TomDelta;
+  /** Variação contra o período anterior (ficha de métricas, 19/12); vem antes de `delta`. */
+  variacao?: Variacao;
+  /** Escreve a diferença absoluta quando não é contagem (ex.: moeda). */
+  diferencaTexto?: (n: number) => string;
   className?: string;
 }) {
   return (
@@ -119,6 +126,13 @@ export function Kpi({
           <small className="text-tinta-50 ml-[3px] text-sm">{unidade}</small>
         ) : null}
       </div>
+      {variacao ? (
+        <IndicadorVariacao
+          variacao={variacao}
+          diferencaTexto={diferencaTexto}
+          className="mt-[5px]"
+        />
+      ) : null}
       {delta ? (
         <div
           className={cn(
@@ -132,6 +146,54 @@ export function Kpi({
         </div>
       ) : null}
     </Card>
+  );
+}
+
+/**
+ * Seta, sinal, percentual e "vs. período anterior" (ficha de métricas, seção
+ * 2). A cor diz melhorou ou piorou, e nunca anda sozinha: há sempre seta e
+ * sinal. O leitor de tela lê a frase por extenso.
+ */
+export function IndicadorVariacao({
+  variacao,
+  diferencaTexto,
+  className,
+}: {
+  variacao: Variacao;
+  diferencaTexto?: (n: number) => string;
+  className?: string;
+}) {
+  const { visivel, leitor } = textoVariacao(variacao, diferencaTexto);
+  const tom = variacao.tipo === "mudou" ? variacao.tom : "neutro";
+  return (
+    <div
+      className={cn(
+        "flex items-center gap-1 text-[11.5px]",
+        tom === "ok" && "text-sucesso-texto",
+        tom === "alerta" && "text-alerta-texto",
+        tom === "neutro" && "text-tinta-70",
+        className,
+      )}
+    >
+      {variacao.tipo === "sem-comparacao" ? null : (
+        <svg
+          viewBox="0 0 12 12"
+          aria-hidden="true"
+          className="size-3 shrink-0"
+          fill="currentColor"
+        >
+          {variacao.tipo === "estavel" ? (
+            <rect x="1.5" y="5" width="9" height="2" rx="1" />
+          ) : variacao.pct > 0 ? (
+            <path d="M6 2 11 10H1z" />
+          ) : (
+            <path d="M6 10 1 2h10z" />
+          )}
+        </svg>
+      )}
+      <span aria-hidden="true">{visivel}</span>
+      <span className="sr-only">{leitor}</span>
+    </div>
   );
 }
 

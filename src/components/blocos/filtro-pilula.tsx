@@ -10,7 +10,9 @@ import { cn } from "@/lib/utils";
  */
 export interface ItemFiltroPilula {
   rotulo: string;
-  href: string;
+  /** Link de navegação; sem `href`, o item vira botão e chama `aoEscolher`. */
+  href?: string;
+  aoEscolher?: () => void;
   ativo: boolean;
   /** Quantos itens o filtro mostra, quando a tela já sabe. */
   contagem?: number;
@@ -21,11 +23,17 @@ export function FiltroPilula({
   itens,
   className,
   idTour,
+  aparencia = "trilha",
 }: {
   /** Nome acessível da navegação ("Filtrar notas"). */
   rotulo: string;
   itens: ItemFiltroPilula[];
   className?: string;
+  /**
+   * "abas": o desenho de `AbasPilula` (ativo marinho com texto creme,
+   * inativo com borda `fio-2`), usado na barra de período das métricas.
+   */
+  aparencia?: "trilha" | "abas";
   /** Marca do tour guiado (`data-tour`). */
   idTour?: string;
 }) {
@@ -34,30 +42,59 @@ export function FiltroPilula({
       aria-label={rotulo}
       data-tour={idTour}
       className={cn(
-        "rounded-pilula bg-areia flex w-fit max-w-full [scrollbar-width:none] gap-1 overflow-x-auto p-1",
+        "flex w-fit max-w-full [scrollbar-width:none] gap-1 overflow-x-auto",
+        aparencia === "trilha" ? "rounded-pilula bg-areia p-1" : "gap-1.5",
         className,
       )}
     >
-      {itens.map((item) => (
-        <Link
-          key={item.rotulo}
-          href={item.href}
-          aria-current={item.ativo ? "page" : undefined}
-          className={cn(
-            "min-h-toque rounded-pilula text-apoio ease-estado inline-flex shrink-0 items-center gap-2 px-4 font-semibold whitespace-nowrap no-underline transition-[background-color,box-shadow,color] duration-140",
-            item.ativo
-              ? "bg-superficie text-texto shadow-1"
-              : "text-texto-2 hover:bg-areia-clara hover:text-texto",
-          )}
-        >
-          {item.rotulo}
-          {item.contagem !== undefined ? (
-            <span className="text-mini font-mono font-medium tabular-nums">
-              {item.contagem}
-            </span>
-          ) : null}
-        </Link>
-      ))}
+      {itens.map((item) => {
+        const classes = cn(
+          "min-h-toque ease-estado inline-flex shrink-0 items-center gap-2 font-semibold whitespace-nowrap no-underline transition-[background-color,box-shadow,color] duration-140",
+          aparencia === "trilha"
+            ? cn(
+                "rounded-pilula text-apoio px-4",
+                item.ativo
+                  ? "bg-superficie text-texto shadow-1"
+                  : "text-texto-2 hover:bg-areia-clara hover:text-texto",
+              )
+            : cn(
+                "rounded-[7px] border px-3 text-[12.5px] font-normal",
+                item.ativo
+                  ? "border-marinho bg-marinho text-texto-inverso font-medium"
+                  : "border-fio-2 bg-superficie text-tinta-70 hover:bg-creme-2",
+              ),
+        );
+        const conteudo = (
+          <>
+            {item.rotulo}
+            {item.contagem !== undefined ? (
+              <span className="text-mini font-mono font-medium tabular-nums">
+                {item.contagem}
+              </span>
+            ) : null}
+          </>
+        );
+        return item.href ? (
+          <Link
+            key={item.rotulo}
+            href={item.href}
+            aria-current={item.ativo ? "page" : undefined}
+            className={classes}
+          >
+            {conteudo}
+          </Link>
+        ) : (
+          <button
+            key={item.rotulo}
+            type="button"
+            onClick={item.aoEscolher}
+            aria-current={item.ativo ? "page" : undefined}
+            className={classes}
+          >
+            {conteudo}
+          </button>
+        );
+      })}
     </nav>
   );
 }

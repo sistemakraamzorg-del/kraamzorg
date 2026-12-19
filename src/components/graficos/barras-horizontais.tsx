@@ -1,4 +1,7 @@
+"use client";
+
 import { cn } from "@/lib/utils";
+import { TRANSICAO_DESTAQUE, useInteracaoGrafico } from "./interacao";
 
 /**
  * Barras horizontais (skill dataviz): uma série, uma cor, o valor na ponta da
@@ -28,19 +31,26 @@ export function BarrasHorizontais({
   className?: string;
 }) {
   const maior = Math.max(...dados.map((d) => d.valor), 0);
+  const { ativo, raiz, item, opacidade } = useInteracaoGrafico(dados.length);
   return (
     // Container query: numa coluna estreita (menos de 28rem) o rótulo e o
     // valor ficam em cima e a barra ganha a largura toda, embaixo.
     <ul
+      {...raiz}
       aria-label={descricao}
-      className={cn("@container flex flex-col gap-3", className)}
+      className={cn(
+        "@container rounded-2 flex flex-col gap-3 outline-none focus-visible:shadow-[var(--anel-hoje)]",
+        className,
+      )}
     >
-      {dados.map((d) => {
+      {dados.map((d, k) => {
         const largura = maior > 0 ? (d.valor / maior) * 100 : 0;
         return (
           <li
             key={d.id}
-            className="grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 @max-md:grid-cols-[minmax(0,1fr)_auto]"
+            {...item(k)}
+            style={{ opacity: opacidade(k) }}
+            className={cn("relative grid grid-cols-[minmax(0,9rem)_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 @max-md:grid-cols-[minmax(0,1fr)_auto]", TRANSICAO_DESTAQUE)}
           >
             <span className="text-apoio text-texto">
               {d.rotulo}
@@ -64,6 +74,15 @@ export function BarrasHorizontais({
             <span className="text-dado text-texto text-right font-mono">
               {d.valorTexto}
             </span>
+            {ativo === k ? (
+              <span
+                role="status"
+                className="bg-marinho text-texto-inverso text-apoio rounded-2 shadow-2 pointer-events-none absolute -top-2 left-1/2 z-10 w-max max-w-[min(18rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-full px-2.5 py-1.5 text-center"
+              >
+                {`${d.rotulo}: ${d.valorTexto}`}
+                {d.apoio ? `, ${d.apoio}` : ""}
+              </span>
+            ) : null}
           </li>
         );
       })}
