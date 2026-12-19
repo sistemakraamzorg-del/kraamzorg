@@ -32,6 +32,6 @@ export async function prepararEnvioTarefa(
       telefoneOuJid: pedido.telefoneE164,
       texto: pedido.texto,
     },
-    criarVerificadorFreio(),
+    criarVerificadorFreio({ origem: "manual" }),
   );
 }

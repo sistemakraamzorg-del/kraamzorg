@@ -35,7 +35,17 @@ import type {
  * família, a janela de horário nem o limite de uma mensagem de conteúdo por
  * dia, que exigem dados que a loja de demonstração não guarda.
  */
-export function criarVerificadorFreio(): VerificadorFreio {
+/**
+ * Janela de horário (08:00–20:00): só o envio manual feito pela equipe
+ * passa fora dela, e só quando quem chama pede com `{ origem: "manual" }`.
+ * Sem a opção (régua, proativos, lembretes, Cloud API) a janela vale.
+ */
+const SO_JANELA = new Set(["fora_da_janela", "janela_nao_configurada"]);
+
+export function criarVerificadorFreio(
+  opcoes: { origem?: "manual" } = {},
+): VerificadorFreio {
+  const liberaEnvioManual = opcoes.origem === "manual";
   return async ({ familiaId, categoria, canal }) => {
     if (categoria === "interna") {
       // PRD 8.2 e 0009: "interna" só avisa a equipe e nunca fala com a
@@ -48,7 +58,11 @@ export function criarVerificadorFreio(): VerificadorFreio {
     }
     return modoDados() === "demonstracao"
       ? verificarPorAproximacao(familiaId, categoria)
-      : verificarPorRpc(familiaId, categoria, canal ?? "manual");
+      : verificarPorRpc(familiaId, categoria, canal ?? "manual").then((r) =>
+          liberaEnvioManual && r.codigo && SO_JANELA.has(r.codigo)
+            ? { pode: true, motivo: "" }
+            : r,
+        );
   };
 }
 

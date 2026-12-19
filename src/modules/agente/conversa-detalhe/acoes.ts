@@ -113,7 +113,7 @@ export async function acaoEnviarMensagemConversa(
           telefoneOuJid: destino.telefoneE164,
           texto,
         },
-        criarVerificadorFreio(),
+        criarVerificadorFreio({ origem: "manual" }),
       );
     } else {
       resultado = await enviarPeloCanal(canal, {
