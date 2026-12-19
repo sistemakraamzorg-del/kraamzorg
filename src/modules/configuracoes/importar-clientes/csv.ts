@@ -2,9 +2,10 @@ import { ROTULO_ESTAGIO_P2 } from "@/modules/crm/pipeline/estagios";
 import type { EstagioP2 } from "@/lib/dados/tipos";
 
 /**
- * Planilha das clientes que já assinaram fora do sistema (0161, 0164):
+ * Planilha das clientes que já assinaram fora do sistema (0161, 0164, 0168):
  * colunas nome, telefone, dpp, etapa e, opcionais, data_nascimento,
- * data_alta, enfermeira. Separador vírgula ou ponto e vírgula. O banco
+ * data_alta, enfermeira e, juntas, primeira_visita, dias_atendimento e
+ * periodo_visitas (visitas de quem já teve alta, 0168). Separador vírgula ou ponto e vírgula. O banco
  * (api.importar_cliente_legado) valida de novo (e é ele que acha a
  * enfermeira pelo nome ou e-mail); aqui é para a prévia dizer o problema de
  * cada linha antes de confirmar.
@@ -46,6 +47,12 @@ export interface LinhaCliente {
   dataNascimento: string | null;
   dataAlta: string | null;
   enfermeira: string | null;
+  /** 0168: só em Atendimento liberado; as três juntas ou nenhuma */
+  primeiraVisita: string | null;
+  diasAtendimento: number | null;
+  periodoVisitas: "manha" | "tarde" | null;
+  /** a linha entra, mas a prévia avisa (ex.: visitas que não serão criadas) */
+  aviso: string | null;
 }
 
 export interface LeituraCsv {
@@ -135,9 +142,25 @@ function colunas(linha: string): string[] {
   return r;
 }
 
+const PERIODOS = new Map<string, "manha" | "tarde">([
+  ["manha", "manha"],
+  ["tarde", "tarde"],
+]);
+
+/** Avisos da prévia (0168): a linha entra, sem as visitas ou sem as colunas. */
+export const AVISO_SEM_VISITAS =
+  "Entra sem visitas: sem primeira_visita, dias_atendimento e periodo_visitas, as visitas da enfermeira NÃO serão criadas. Ela só registra chegada em visita marcada.";
+export const AVISO_VISITAS_IGNORADAS =
+  "Sem alta: primeira_visita, dias_atendimento e periodo_visitas são ignorados. As visitas nascem quando a alta for registrada pela tela.";
+
+/**
+ * @param diasPacotes dias dos pacotes ativos com preço vigente (a tela passa;
+ * sem a lista, quem confere é o banco).
+ */
 export function lerCsvClientes(
   texto: string,
   hoje: Date = new Date(),
+  diasPacotes?: readonly number[],
 ): LeituraCsv {
   const linhasBrutas = texto.replace(/^\uFEFF/, "").split(/\r?\n/);
   const cabecalho = colunas(linhasBrutas[0] ?? "").map(simples);
@@ -157,11 +180,24 @@ export function lerCsvClientes(
     };
   }
   const [iNome, iTel, iDpp, iEtapa] = ordem as [number, number, number, number];
-  const [iNasc, iAlta, iEnf] = [
+  const [iNasc, iAlta, iEnf, iPrim, iDias, iPer] = [
     "data_nascimento",
     "data_alta",
     "enfermeira",
-  ].map((c) => cabecalho.indexOf(c)) as [number, number, number];
+    "primeira_visita",
+    "dias_atendimento",
+    "periodo_visitas",
+  ].map((c) => cabecalho.indexOf(c)) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  const listaDias = diasPacotes?.length
+    ? [...new Set(diasPacotes)].sort((a, b) => a - b).join(" ou ")
+    : null;
   const dia = hojeSp(hoje);
   const vistos = new Set<string>();
   const r: LeituraCsv = { linhas: [], erros: [] };
@@ -176,6 +212,13 @@ export function lerCsvClientes(
     const brutoNasc = (col[iNasc] ?? "").trim();
     const brutoAlta = (col[iAlta] ?? "").trim();
     const enfermeira = (col[iEnf] ?? "").trim() || null;
+    const brutoPrim = (col[iPrim] ?? "").trim();
+    const brutoDias = (col[iDias] ?? "").trim();
+    const brutoPer = (col[iPer] ?? "").trim();
+    const temVisitas = !!(brutoPrim || brutoDias || brutoPer);
+    const visitasCompletas = !!(brutoPrim && brutoDias && brutoPer);
+    const dias = /^\d{1,2}$/.test(brutoDias) ? Number(brutoDias) : null;
+    const periodo = PERIODOS.get(simples(brutoPer)) ?? null;
     // mesmas regras do banco: nascimento e alta não ficam no futuro
     const nasc = brutoNasc ? data(brutoNasc, dia, [-90, 0]) : null;
     const alta = brutoAlta ? data(brutoAlta, dia, [-90, 0]) : null;
@@ -184,6 +227,26 @@ export function lerCsvClientes(
       Math.min(-60, nasc ? diasDesde(nasc, dia) - 60 : -60),
       300,
     ]);
+    // 0168: visitas de quem já teve alta. Fora de Atendimento liberado, ignoradas (com aviso)
+    const comAlta = etapa === "atendimento_liberado";
+    const prim = comAlta && brutoPrim ? data(brutoPrim, dia, [-90, 30]) : null;
+    const motivoVisitas = (): string | null => {
+      if (!comAlta || !temVisitas) return null;
+      if (!visitasCompletas)
+        return "As colunas primeira_visita, dias_atendimento e periodo_visitas vão juntas: preencha as três ou deixe as três vazias.";
+      if (!prim) return "Data da primeira visita inválida. Use dia/mês/ano.";
+      if (alta && prim < alta) return "A primeira visita está antes da alta.";
+      if (alta && diasDesde(prim, Date.parse(alta)) > 30)
+        return "A primeira visita está mais de 30 dias depois da alta. Confira a data.";
+      if (dias === null || (diasPacotes?.length && !diasPacotes.includes(dias)))
+        return listaDias
+          ? `Dias de atendimento: use ${listaDias}, os dias dos pacotes ativos.`
+          : "Dias de atendimento: use os dias de um pacote ativo (ex.: 6 ou 12).";
+      if (!periodo) return 'Período das visitas: use "manhã" ou "tarde".';
+      if (!enfermeira)
+        return "As visitas são da enfermeira: preencha a coluna enfermeira ou deixe as colunas das visitas vazias.";
+      return null;
+    };
     const motivo = !nome
       ? "Falta o nome."
       : nome.length > 120
@@ -212,7 +275,7 @@ export function lerCsvClientes(
                               ? "Enfermeira só entra depois do pagamento: mude a etapa ou tire a enfermeira."
                               : vistos.has(tel)
                                 ? "Telefone repetido nesta planilha."
-                                : null;
+                                : motivoVisitas();
     if (motivo) {
       r.erros.push({ linha, motivo });
       return;
@@ -227,7 +290,60 @@ export function lerCsvClientes(
       dataNascimento: nasc,
       dataAlta: alta,
       enfermeira,
+      primeiraVisita: comAlta && visitasCompletas ? prim : null,
+      diasAtendimento: comAlta && visitasCompletas ? dias : null,
+      periodoVisitas: comAlta && visitasCompletas ? periodo : null,
+      aviso: comAlta
+        ? visitasCompletas
+          ? null
+          : AVISO_SEM_VISITAS
+        : temVisitas
+          ? AVISO_VISITAS_IGNORADAS
+          : null,
     });
   });
   return r;
+}
+
+/** 0168: diz se as visitas nasceram. Nulo com as colunas = automação alta desligada ou freio. */
+export function motivoImportada(
+  l: { primeiraVisita: string | null; aviso: string | null },
+  r: unknown,
+): string {
+  const visitas = (r as { visitas?: unknown } | null)?.visitas;
+  if (l.primeiraVisita) {
+    return typeof visitas === "number" && visitas > 0
+      ? `Importada, com ${visitas} visitas marcadas.`
+      : "Importada, mas as visitas não foram marcadas (a automação de alta está desligada ou pausada). Marque pela agenda.";
+  }
+  return l.aviso === AVISO_SEM_VISITAS
+    ? "Importada, sem visitas."
+    : "Importada.";
+}
+
+/** Dias dos pacotes ativos com versão vigente hoje: a mesma escolha do banco na 0168. */
+export function diasDosPacotes(
+  pacotes: readonly {
+    dias: number;
+    ativo: boolean;
+    versoes: readonly { vigenciaInicio: string; vigenciaFim: string | null }[];
+  }[],
+  hoje: Date = new Date(),
+): number[] {
+  const dia = new Date(hojeSp(hoje)).toISOString().slice(0, 10);
+  return [
+    ...new Set(
+      pacotes
+        .filter(
+          (p) =>
+            p.ativo &&
+            p.versoes.some(
+              (v) =>
+                v.vigenciaInicio <= dia &&
+                (v.vigenciaFim === null || v.vigenciaFim >= dia),
+            ),
+        )
+        .map((p) => p.dias),
+    ),
+  ].sort((a, b) => a - b);
 }

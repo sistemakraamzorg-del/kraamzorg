@@ -20,7 +20,9 @@ import { SecaoRegua } from "@/modules/configuracoes/componentes/secao-regua";
 import { SecaoTermosAlerta } from "@/modules/configuracoes/componentes/secao-termos-alerta";
 import { SecaoWhatsapp } from "@/modules/configuracoes/componentes/secao-whatsapp";
 import { podeVerTudo } from "@/modules/configuracoes/dados/tipos";
+import { diasDosPacotes } from "@/modules/configuracoes/importar-clientes/csv";
 import { SecaoImportarClientes } from "@/modules/configuracoes/importar-clientes/secao-importar-clientes";
+import { obterRepositorioModulo } from "@/modules/configuracoes/dados";
 import { SecaoColunasPipeline } from "@/modules/crm/pipeline/componentes/secao-colunas-pipeline";
 
 export const metadata: Metadata = { title: "Configurações · Kraamzorg OS" };
@@ -198,7 +200,13 @@ export default async function PaginaConfiguracoes({
           </div>
         ) : aba === "importar-clientes" && vePreco ? (
           <div className="rounded-3 bg-superficie shadow-1 p-4 lg:p-5">
-            <SecaoImportarClientes />
+            <SecaoImportarClientes
+              diasPacotes={diasDosPacotes(
+                await (
+                  await obterRepositorioModulo()
+                ).listarPacotesComVersoes(),
+              )}
+            />
           </div>
         ) : aba === "whatsapp" && vePreco ? (
           <div className="rounded-3 bg-superficie shadow-1 p-4 lg:p-5">

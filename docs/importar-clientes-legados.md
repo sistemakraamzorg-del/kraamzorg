@@ -2,7 +2,9 @@
 
 Respostas da Camila, 18/12, item 4. Aprovado pelo Gabriel em 18/12.
 Ampliado em 19/12 (pedido da Camila): bebê já nascido, enfermeira e chegada
-sem liberação manual (migration 0164).
+sem liberação manual (migration 0164). Visitas de quem já teve alta
+(migration 0168, ponto 3 da Camila): só vai ao ar com o "planilha" do Leo e o
+OK do Gabriel.
 
 ## Para quem é
 
@@ -15,8 +17,11 @@ etapa em que já estão, sem que o sistema mande nada para elas.
    uma cliente por linha: nome, telefone com DDD, data prevista do parto
    (dia/mês/ano) e a etapa em que ela está. Se precisar, preencha também
    `data_nascimento`, `data_alta` (dia/mês/ano) e `enfermeira` (nome como
-   está no cadastro da equipe, ou o e-mail dela). Planilha antiga, só com as
-   quatro primeiras colunas, continua valendo.
+   está no cadastro da equipe, ou o e-mail dela). Para quem já teve alta,
+   preencha também `primeira_visita`, `dias_atendimento` e
+   `periodo_visitas`, as três juntas: o sistema marca as visitas da
+   enfermeira. Planilha antiga, só com as quatro primeiras colunas, continua
+   valendo.
 2. Salve como CSV.
 3. No sistema, entre em **Configurações → Importar clientes** e escolha o
    arquivo. A tela pede o código do aplicativo de verificação.
@@ -26,15 +31,21 @@ etapa em que já estão, sem que o sistema mande nada para elas.
 
 ## Colunas
 
-| Coluna            | Obrigatória | Formato                                                                              |
-| ----------------- | ----------- | ------------------------------------------------------------------------------------ |
-| `nome`            | sim         | até 120 letras                                                                       |
-| `telefone`        | sim         | DDD e número                                                                         |
-| `dpp`             | sim         | dia/mês/ano, de 2 meses atrás a 10 à frente (com nascimento, até 2 meses antes dele) |
-| `etapa`           | sim         | nome da etapa na tela ou o código                                                    |
-| `data_nascimento` | pela etapa  | dia/mês/ano, de hoje até 3 meses atrás                                               |
-| `data_alta`       | pela etapa  | dia/mês/ano, não no futuro nem antes do nascimento                                   |
-| `enfermeira`      | não         | nome ou e-mail de uma enfermeira ativa                                               |
+| Coluna             | Obrigatória | Formato                                                                              |
+| ------------------ | ----------- | ------------------------------------------------------------------------------------ |
+| `nome`             | sim         | até 120 letras                                                                       |
+| `telefone`         | sim         | DDD e número                                                                         |
+| `dpp`              | sim         | dia/mês/ano, de 2 meses atrás a 10 à frente (com nascimento, até 2 meses antes dele) |
+| `etapa`            | sim         | nome da etapa na tela ou o código                                                    |
+| `data_nascimento`  | pela etapa  | dia/mês/ano, de hoje até 3 meses atrás                                               |
+| `data_alta`        | pela etapa  | dia/mês/ano, não no futuro nem antes do nascimento                                   |
+| `enfermeira`       | não         | nome ou e-mail de uma enfermeira ativa                                               |
+| `primeira_visita`  | não (\*)    | dia/mês/ano, da alta até 30 dias depois dela                                         |
+| `dias_atendimento` | não (\*)    | dias de um pacote ativo com preço vigente (hoje 6 ou 12)                             |
+| `periodo_visitas`  | não (\*)    | manhã ou tarde                                                                       |
+
+(\*) As três vão juntas, ou nenhuma, e só valem na etapa Atendimento
+liberado, com enfermeira. Ver "Visitas de quem já teve alta".
 
 ## Etapas aceitas e as datas que cada uma pede
 
@@ -58,6 +69,42 @@ com aquele e-mail. Não achou, ou achou mais de uma com o mesmo nome: a linha
 não entra e o resultado diz o motivo (com mais de uma, use o e-mail). O
 sistema nunca adivinha. Etapa "Assinado" (antes do pagamento) não aceita
 enfermeira, como na tela de designação.
+
+## Visitas de quem já teve alta (0168)
+
+Sem visitas marcadas a enfermeira não registra a chegada. Por isso, na etapa
+Atendimento liberado:
+
+- **Com as três colunas**, a importação marca as visitas pelo mesmo caminho da
+  alta registrada na tela (`privado.gerar_visitas`): uma visita por dia
+  corrido, de D1 (a `primeira_visita`) até D6 ou D12, no horário do período
+  (parâmetro `visita_hora_por_periodo`), com a enfermeira da planilha. O
+  contrato fica no pacote com esses dias e o acompanhamento fica ativo. A
+  enfermeira recebe o aviso "Um acompanhamento seu foi liberado", como na
+  alta. A família **não** recebe nada: a tarefa "Avisar a família da primeira
+  visita" não é criada na importação.
+- **Sem as colunas**, a família entra como antes, sem visitas. A prévia avisa:
+  "Entra sem visitas: ... as visitas da enfermeira NÃO serão criadas."
+- **Família sem alta com as colunas**: a linha entra e as colunas são
+  ignoradas (com aviso na prévia). As visitas nascem quando a alta for
+  registrada pela tela.
+- Se a automação "alta" estiver desligada ou pausada pelo freio, a família
+  entra sem visitas e o resultado da linha diz isso, para marcar pela agenda.
+
+Mensagens da prévia (a linha não entra):
+
+| Situação                       | Mensagem                                                                                                             |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| uma ou duas das três colunas   | As colunas primeira_visita, dias_atendimento e periodo_visitas vão juntas: preencha as três ou deixe as três vazias. |
+| data que não existe            | Data da primeira visita inválida. Use dia/mês/ano.                                                                   |
+| antes da alta                  | A primeira visita está antes da alta.                                                                                |
+| mais de 30 dias depois da alta | A primeira visita está mais de 30 dias depois da alta. Confira a data.                                               |
+| dias fora dos pacotes          | Dias de atendimento: use 6 ou 12, os dias dos pacotes ativos.                                                        |
+| período errado                 | Período das visitas: use "manhã" ou "tarde".                                                                         |
+| sem enfermeira                 | As visitas são da enfermeira: preencha a coluna enfermeira ou deixe as colunas das visitas vazias.                   |
+
+O período (manhã ou tarde) entra porque o sistema não marca visita sem ele: é
+dele a hora prevista.
 
 ## O que o sistema faz com cada linha
 
@@ -84,8 +131,10 @@ enfermeira, como na tela de designação.
 
 ## O que o sistema NÃO faz
 
-Não envia mensagem, não cria tarefa (nem a dos parabéns pelo nascimento),
-cobrança, nota fiscal, visita nem notificação, não abre execução de automação
+Não envia mensagem, não cria tarefa (nem a dos parabéns pelo nascimento, nem
+a que avisa a família da primeira visita), cobrança nem nota fiscal. Visita e
+aviso à enfermeira só com as colunas das visitas (0168). Sem elas, nenhuma
+visita nem notificação, não abre execução de automação
 e não chama o Autentique, o InfinitePay nem nenhum serviço de fora. Os testes
 `supabase/tests/161_importar_cliente_legado.sql` e
 `supabase/tests/164_importar_cliente_nascida_enfermeira.sql` contam as linhas
@@ -108,9 +157,6 @@ designação ganham linhas.
 
 - **Cobrança**: a importação continua sem criar cobrança (nada de cobrança
   falsa). Desde a 0164 a chegada não precisa dela para essas famílias.
-- **Visitas**: a importação não marca as visitas (D1 a D6/D12). Para quem já
-  teve alta, falta o primeiro dia e o período, que a planilha não traz. Ver
-  "Perguntas em aberto".
 - **Bebês** (nome, peso, sexo, parto): não entram; a família só ganha a data
   do nascimento.
 - **Backup**: só a titular entra.
@@ -119,21 +165,28 @@ designação ganham linhas.
 
 ## Perguntas em aberto
 
-- Famílias já com alta (Atendimento liberado): as visitas não existem e a
-  enfermeira só registra chegada em visita marcada. Registrar a alta de novo
-  pela tela não gera as visitas, porque a data já está gravada. Precisa de
-  colunas `primeira_visita` e `periodo` na planilha (e a importação marcar as
-  visitas), ou de um ajuste em `api.registrar_alta`. Decidir com a Camila.
+- Visitas de quem já teve alta: resolvido na 0168 (colunas na planilha). A
+  Camila prefere a planilha; falta o Leo confirmar. Se ele preferir família
+  por família, a branch `kz/importar-visitas-alta` é descartada.
 - "Enfermeira designada" sem enfermeira na planilha continua aceita (como na
   0161). Exigir a enfermeira nessa etapa?
 
 ## Técnico
 
-- Migrations: `supabase/migrations/0161_importar_cliente_legado.sql` e
-  `supabase/migrations/0164_importar_cliente_nascida_enfermeira.sql` (voltas
-  em `supabase/voltas/`). Aplicar só depois de revisão.
+- Migrations: `supabase/migrations/0161_importar_cliente_legado.sql`,
+  `supabase/migrations/0164_importar_cliente_nascida_enfermeira.sql` e
+  `supabase/migrations/0168_importar_visitas_alta.sql` (voltas em
+  `supabase/voltas/`). Aplicar só depois de revisão.
+- 0168: `api.importar_cliente_legado` ganha `primeira_visita`,
+  `dias_atendimento` e `periodo_visitas`; o pacote do contrato é o vigente
+  mais barato com esses dias; D1 e período vão para o acompanhamento (como
+  `privado.aplicar_alta`) e `privado.gerar_visitas` marca as visitas. Com
+  `app.importacao_legado = on`, `gerar_visitas` não cria a tarefa da família
+  (que sai pelo envio automático, 0119). Devolve `visitas` no JSON. Teste:
+  `supabase/tests/168_importar_visitas_alta.sql`.
 - Função: `api.importar_cliente_legado(nome, telefone_e164, dpp, etapa,
-data_nascimento, data_alta, enfermeira)` (as três últimas opcionais),
+data_nascimento, data_alta, enfermeira, primeira_visita, dias_atendimento,
+periodo_visitas)` (da quinta em diante opcionais),
   diretoria em AAL2.
 - Datas no INSERT da família: o gatilho `enfileirar_fato_operacao` é só de
   UPDATE, então nenhum fato vai para `privado.fato_operacao` e

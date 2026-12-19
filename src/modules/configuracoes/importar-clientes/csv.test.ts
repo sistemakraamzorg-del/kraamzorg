@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { lerCsvClientes } from "./csv";
+import {
+  AVISO_SEM_VISITAS,
+  AVISO_VISITAS_IGNORADAS,
+  diasDosPacotes,
+  lerCsvClientes,
+  motivoImportada,
+} from "./csv";
 
 const HOJE = new Date("2026-12-18T12:00:00Z");
 
@@ -23,6 +29,10 @@ describe("planilha de clientes antigas", () => {
         dataNascimento: null,
         dataAlta: null,
         enfermeira: null,
+        primeiraVisita: null,
+        diasAtendimento: null,
+        periodoVisitas: null,
+        aviso: null,
       },
       {
         linha: 3,
@@ -33,13 +43,17 @@ describe("planilha de clientes antigas", () => {
         dataNascimento: null,
         dataAlta: null,
         enfermeira: null,
+        primeiraVisita: null,
+        diasAtendimento: null,
+        periodoVisitas: null,
+        aviso: null,
       },
     ]);
   });
 
-  it("aspas: vírgula dentro do nome não desloca as colunas; \"\" vira aspa", () => {
+  it('aspas: vírgula dentro do nome não desloca as colunas; "" vira aspa', () => {
     const r = lerCsvClientes(
-      'nome,telefone,dpp,etapa\n' +
+      "nome,telefone,dpp,etapa\n" +
         '"Exemplo, Cliente ""Um""",(11) 90000-0001,15/02/2027,Aguardando nascimento\n',
       HOJE,
     );
@@ -123,7 +137,17 @@ describe("planilha de clientes antigas", () => {
       HOJE,
     );
     expect(r.erros).toEqual([]);
-    expect(r.linhas).toHaveLength(5);
+    expect(r.linhas).toHaveLength(6);
+    expect(
+      r.linhas.map((l) => [l.diasAtendimento, l.periodoVisitas, l.aviso]),
+    ).toEqual([
+      [null, null, null],
+      [null, null, null],
+      [null, null, null],
+      [null, null, null],
+      [6, "manha", null],
+      [12, "tarde", null],
+    ]);
   });
 
   const CAB = "nome,telefone,dpp,etapa,data_nascimento,data_alta,enfermeira\n";
@@ -223,5 +247,133 @@ describe("planilha de clientes antigas", () => {
     expect(r.linhas.map((l) => l.linha)).toEqual([2]);
     expect(r.erros.map((e) => e.linha)).toEqual([3, 4]);
     expect(r.erros[0]!.motivo).toMatch(/DPP/);
+  });
+
+  describe("visitas de quem já teve alta (0168)", () => {
+    const CAB_V =
+      "nome,telefone,dpp,etapa,data_nascimento,data_alta,enfermeira,primeira_visita,dias_atendimento,periodo_visitas\n";
+    const ALTA =
+      "11900000001,14/12/2026,Atendimento liberado,12/12/2026,15/12/2026";
+    const ler = (resto: string, enf = "Enfermeira Exemplo") =>
+      lerCsvClientes(
+        `${CAB_V}Cliente,${ALTA},${enf},${resto}\n`,
+        HOJE,
+        [6, 12],
+      );
+
+    it("as três colunas: entram na linha, sem aviso", () => {
+      const r = ler("16/12/2026,12,Manhã");
+      expect(r.erros).toEqual([]);
+      expect(r.linhas[0]).toMatchObject({
+        primeiraVisita: "2026-12-16",
+        diasAtendimento: 12,
+        periodoVisitas: "manha",
+        aviso: null,
+      });
+    });
+
+    it("só uma ou duas das colunas: não entra", () => {
+      for (const resto of ["16/12/2026,,", ",6,", "16/12/2026,6,", ",,tarde"]) {
+        expect(ler(resto).erros[0]?.motivo, resto).toMatch(/vão juntas/);
+      }
+    });
+
+    it("primeira visita antes da alta, ou mais de 30 dias depois: não entra", () => {
+      expect(ler("14/12/2026,6,tarde").erros[0]?.motivo).toBe(
+        "A primeira visita está antes da alta.",
+      );
+      expect(ler("15/01/2027,6,tarde").erros[0]?.motivo).toMatch(/30 dias/);
+      expect(ler("31/02/2026,6,tarde").erros[0]?.motivo).toMatch(
+        /primeira visita inválida/,
+      );
+      expect(ler("15/12/2026,6,tarde").erros).toEqual([]);
+    });
+
+    it("dias fora dos pacotes ativos: não entra e diz quais valem", () => {
+      expect(ler("16/12/2026,8,tarde").erros[0]?.motivo).toBe(
+        "Dias de atendimento: use 6 ou 12, os dias dos pacotes ativos.",
+      );
+      expect(ler("16/12/2026,seis,tarde").erros[0]?.motivo).toMatch(/6 ou 12/);
+    });
+
+    it("período que não é manhã nem tarde, ou sem enfermeira: não entra", () => {
+      expect(ler("16/12/2026,6,noite").erros[0]?.motivo).toMatch(
+        /manhã.*tarde/,
+      );
+      expect(ler("16/12/2026,6,tarde", "").erros[0]?.motivo).toMatch(
+        /enfermeira/,
+      );
+    });
+
+    it("com alta e sem as colunas: entra com o aviso de que as visitas não serão criadas", () => {
+      const r = ler(",,");
+      expect(r.erros).toEqual([]);
+      expect(r.linhas[0]!.aviso).toBe(AVISO_SEM_VISITAS);
+      expect(AVISO_SEM_VISITAS).toMatch(/NÃO serão criadas/);
+    });
+
+    it("sem alta com as colunas: entra, colunas ignoradas, com aviso", () => {
+      const r = lerCsvClientes(
+        `${CAB_V}Cliente,11900000001,20/12/2026,Bebê nasceu,17/12/2026,,Enfermeira Exemplo,18/12/2026,6,manhã\n`,
+        HOJE,
+        [6, 12],
+      );
+      expect(r.erros).toEqual([]);
+      expect(r.linhas[0]).toMatchObject({
+        primeiraVisita: null,
+        diasAtendimento: null,
+        periodoVisitas: null,
+        aviso: AVISO_VISITAS_IGNORADAS,
+      });
+    });
+
+    it("planilha antiga, sem as colunas novas: igual a antes para quem não tem alta", () => {
+      const r = lerCsvClientes(
+        "nome,telefone,dpp,etapa\nCliente,11900000001,15/02/2027,Aguardando nascimento\n",
+        HOJE,
+      );
+      expect(r.linhas[0]!.aviso).toBeNull();
+    });
+
+    it("resultado da importação diz se as visitas nasceram", () => {
+      expect(
+        motivoImportada(
+          { primeiraVisita: "2026-12-16", aviso: null },
+          { visitas: 6 },
+        ),
+      ).toBe("Importada, com 6 visitas marcadas.");
+      expect(
+        motivoImportada(
+          { primeiraVisita: "2026-12-16", aviso: null },
+          { visitas: null },
+        ),
+      ).toMatch(/não foram marcadas/);
+      expect(
+        motivoImportada({ primeiraVisita: null, aviso: AVISO_SEM_VISITAS }, {}),
+      ).toBe("Importada, sem visitas.");
+      expect(motivoImportada({ primeiraVisita: null, aviso: null }, {})).toBe(
+        "Importada.",
+      );
+    });
+
+    it("dias dos pacotes: só ativos com versão vigente hoje, sem repetir", () => {
+      const v = (vigenciaInicio: string, vigenciaFim: string | null) => ({
+        vigenciaInicio,
+        vigenciaFim,
+      });
+      expect(
+        diasDosPacotes(
+          [
+            { dias: 12, ativo: true, versoes: [v("2026-03-01", null)] },
+            { dias: 6, ativo: true, versoes: [v("2026-03-01", null)] },
+            { dias: 6, ativo: true, versoes: [v("2026-03-01", null)] },
+            { dias: 8, ativo: false, versoes: [v("2026-03-01", null)] },
+            { dias: 10, ativo: true, versoes: [v("2026-03-01", "2026-11-30")] },
+            { dias: 14, ativo: true, versoes: [v("2027-01-01", null)] },
+          ],
+          HOJE,
+        ),
+      ).toEqual([6, 12]);
+    });
   });
 });

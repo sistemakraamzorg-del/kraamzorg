@@ -12,11 +12,16 @@ const dataBr = (iso: string | null) =>
   iso ? iso.split("-").reverse().join("/") : "Sem data";
 
 /**
- * Importar clientes que já assinaram fora do sistema (0161, 0164): escolhe a
- * planilha, vê a prévia linha a linha, confirma e vê o resultado de cada
- * linha. Nenhuma mensagem sai para essas famílias.
+ * Importar clientes que já assinaram fora do sistema (0161, 0164, 0168):
+ * escolhe a planilha, vê a prévia linha a linha (com os avisos das visitas),
+ * confirma e vê o resultado de cada linha. Nenhuma mensagem sai para essas
+ * famílias. `diasPacotes`: dias dos pacotes ativos, para a prévia conferir.
  */
-export function SecaoImportarClientes() {
+export function SecaoImportarClientes({
+  diasPacotes = [],
+}: {
+  diasPacotes?: readonly number[];
+}) {
   const [texto, setTexto] = useState("");
   const [previa, setPrevia] = useState<LeituraCsv | null>(null);
   // A planilha já importada não mostra o botão de novo; outra planilha mostra.
@@ -30,7 +35,7 @@ export function SecaoImportarClientes() {
     if (!arquivo) return;
     const t = await arquivo.text();
     setTexto(t);
-    setPrevia(lerCsvClientes(t));
+    setPrevia(lerCsvClientes(t, new Date(), diasPacotes));
   }
 
   return (
@@ -42,7 +47,9 @@ export function SecaoImportarClientes() {
         pela data prevista do parto ficam desligados para elas. A chegada da
         enfermeira fica liberada sem clique. Modelo da planilha: colunas nome,
         telefone, dpp, etapa e, se precisar, data_nascimento, data_alta e
-        enfermeira (nome ou e-mail, como está no cadastro da equipe).
+        enfermeira (nome ou e-mail, como está no cadastro da equipe). Para quem
+        já teve alta, primeira_visita, dias_atendimento e periodo_visitas (manhã
+        ou tarde), as três juntas, marcam as visitas da enfermeira.
       </p>
       <label
         htmlFor="importar-clientes-arquivo"
@@ -77,6 +84,7 @@ export function SecaoImportarClientes() {
                   <th className={CELULA}>Nascimento</th>
                   <th className={CELULA}>Alta</th>
                   <th className={CELULA}>Enfermeira</th>
+                  <th className={CELULA}>Visitas</th>
                 </tr>
               </thead>
               <tbody>
@@ -89,13 +97,25 @@ export function SecaoImportarClientes() {
                     <td className={CELULA}>{ROTULO_ESTAGIO_P2[l.etapa]}</td>
                     <td className={CELULA}>{dataBr(l.dataNascimento)}</td>
                     <td className={CELULA}>{dataBr(l.dataAlta)}</td>
-                    <td className={CELULA}>{l.enfermeira ?? "Não informada"}</td>
+                    <td className={CELULA}>
+                      {l.enfermeira ?? "Não informada"}
+                    </td>
+                    <td className={CELULA}>
+                      {l.primeiraVisita
+                        ? `${l.diasAtendimento} dias de ${dataBr(l.primeiraVisita)}, ${l.periodoVisitas === "manha" ? "manhã" : "tarde"}`
+                        : "Sem visitas"}
+                      {l.aviso ? (
+                        <span className="text-alerta block">
+                          Atenção: {l.aviso}
+                        </span>
+                      ) : null}
+                    </td>
                   </tr>
                 ))}
                 {previa.erros.map((e) => (
                   <tr key={`erro-${e.linha}`} className="text-alerta">
                     <td className={CELULA}>{e.linha}</td>
-                    <td className={CELULA} colSpan={7}>
+                    <td className={CELULA} colSpan={8}>
                       Não entra: {e.motivo}
                     </td>
                   </tr>

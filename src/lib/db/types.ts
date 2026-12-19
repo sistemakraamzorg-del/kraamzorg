@@ -433,10 +433,13 @@ export type Database = {
         Args: {
           data_alta?: string;
           data_nascimento?: string;
+          dias_atendimento?: number;
           dpp: string;
           enfermeira?: string;
           etapa: string;
           nome: string;
+          periodo_visitas?: Database["public"]["Enums"]["periodo_visita"];
+          primeira_visita?: string;
           telefone_e164: string;
         };
         Returns: Json;
