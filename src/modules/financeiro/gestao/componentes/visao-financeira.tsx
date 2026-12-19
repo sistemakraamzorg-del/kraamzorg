@@ -156,6 +156,8 @@ export function VisaoFinanceiraTela({ v }: { v: VisaoFinanceira }) {
             <MiniLinhaMock
               valores={dre.serie.map((p) => p.receitaCentavos)}
               rotulo={`Entradas nos últimos ${dre.serie.length} meses`}
+              rotulos={dre.serie.map((p) => nomeMes(p.mes).slice(0, 3))}
+              formato="moeda"
             />
           }
           delta={
@@ -177,6 +179,8 @@ export function VisaoFinanceiraTela({ v }: { v: VisaoFinanceira }) {
               valores={previsao.meses.map((m) => m.centavos)}
               tom="aviso"
               rotulo={`Cobranças em aberto por mês de vencimento`}
+              rotulos={previsao.meses.map((m) => nomeMes(m.mes).slice(0, 3))}
+              formato="moeda"
             />
           }
           delta={
@@ -211,6 +215,8 @@ export function VisaoFinanceiraTela({ v }: { v: VisaoFinanceira }) {
               valores={margens}
               tom="sucesso"
               rotulo={`Margem nos últimos ${dre.serie.length} meses`}
+              rotulos={dre.serie.map((p) => nomeMes(p.mes).slice(0, 3))}
+              formato="percentual"
             />
           }
           delta={

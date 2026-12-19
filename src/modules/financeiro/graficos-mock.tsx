@@ -832,8 +832,6 @@ export function FunilMock({
   );
 }
 
-// ponytail: medidor (um número só, já escrito no centro) e mini linha (sem
-// rótulos de mês) ficam sem dica, como o Sparkline sem `rotulos`.
 /** Medidor em meia-lua (`chGauge`). `valor` de 0 a 100. */
 export function MedidorMock({
   valor,
@@ -856,11 +854,13 @@ export function MedidorMock({
   };
   const v = Math.min(Math.max(valor, 0), 100) / 100;
   return (
+    // Valor único: foco pelo teclado lê o rótulo, que já traz o número.
     <svg
       viewBox="0 0 150 100"
       role="img"
       aria-label={rotulo}
-      className="mx-auto block h-auto w-full max-w-[190px]"
+      tabIndex={0}
+      className="rounded-2 mx-auto block h-auto w-full max-w-[190px] outline-none focus-visible:shadow-[var(--anel-hoje)]"
     >
       <path
         d={arco(Math.PI, 2 * Math.PI)}
@@ -907,13 +907,25 @@ export function MiniLinhaMock({
   valores,
   tom = "dourado",
   rotulo,
+  rotulos,
+  formato = "numero",
+  cor,
 }: {
   valores: number[];
   tom?: TomMock;
   rotulo: string;
+  /** Rótulo de cada ponto ("jul", "21/12"); liga a dica, como no Sparkline. */
+  rotulos?: string[];
+  formato?: FormatoMock;
+  /** Cor CSS no lugar do tom (mini gráfico do Início). */
+  cor?: string;
 }) {
   const W = 140;
   const H = 34;
+  const interativo = !!rotulos && valores.length > 1;
+  const { ativo, raiz, item } = useInteracaoGrafico(
+    interativo ? valores.length : 0,
+  );
   if (valores.length < 2) {
     // Sem série para desenhar: mantém a altura do bloco, igual ao mockup.
     return <div aria-hidden="true" className="h-[34px]" />;
@@ -931,23 +943,73 @@ export function MiniLinhaMock({
   const p = pts
     .map((q, i) => `${i ? "L" : "M"}${q[0].toFixed(1)} ${q[1].toFixed(1)}`)
     .join(" ");
-  return (
+  const fill = cor ?? COR[tom];
+  const faixa = W / (valores.length - 1);
+  const svg = (
     <svg
       viewBox={`0 0 ${W} ${H}`}
+      preserveAspectRatio="none"
       role="img"
       aria-label={rotulo}
       className="block h-[34px] w-full overflow-visible"
     >
-      <path d={`${p} L${W} ${H} L0 ${H} Z`} fill={COR[tom]} opacity={0.14} />
+      <path d={`${p} L${W} ${H} L0 ${H} Z`} fill={fill} opacity={0.14} />
       <path
         className="grafico-revelar"
         d={p}
         fill="none"
-        stroke={COR[tom]}
+        stroke={fill}
         strokeWidth={1.6}
         strokeLinecap="round"
         strokeLinejoin="round"
+        vectorEffect="non-scaling-stroke"
       />
+      {interativo && ativo !== null ? (
+        // Linha-guia: com a escala esticada, um círculo viraria elipse.
+        <line
+          x1={pts[ativo]![0]}
+          x2={pts[ativo]![0]}
+          y1={0}
+          y2={H}
+          stroke={fill}
+          strokeWidth={1}
+          vectorEffect="non-scaling-stroke"
+        />
+      ) : null}
+      {interativo
+        ? pts.map((q, i) => (
+            <rect
+              key={i}
+              {...item(i)}
+              x={(q[0] - faixa / 2).toFixed(1)}
+              y={0}
+              width={faixa.toFixed(1)}
+              height={H}
+              fill="transparent"
+            />
+          ))
+        : null}
     </svg>
+  );
+  if (!interativo) return svg;
+  return (
+    // Dentro de cartão que é link: a interação no gráfico não abre o link.
+    <div
+      {...raiz}
+      role="group"
+      aria-label={rotulo}
+      className={RAIZ}
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+      }}
+    >
+      {svg}
+      {ativo !== null ? (
+        <DicaMock x={(pts[ativo]![0] / W) * 100} y={(pts[ativo]![1] / H) * 100}>
+          {`${rotulos![ativo]}: ${dica(formato, valores[ativo]!)}`}
+        </DicaMock>
+      ) : null}
+    </div>
   );
 }

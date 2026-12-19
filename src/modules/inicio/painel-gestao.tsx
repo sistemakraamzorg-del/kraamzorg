@@ -17,6 +17,7 @@ import {
 import type { Tom } from "@/components/ui/tons";
 import type { Variacao } from "@/lib/periodo/variacao";
 import { cn } from "@/lib/utils";
+import { MiniLinhaMock } from "@/modules/financeiro/graficos-mock";
 
 /**
  * Peças visuais do Início no desenho do HTML da cliente (`#v-home`): faixa
@@ -57,6 +58,9 @@ export interface Indicador {
   /** Série curta para o mini gráfico; sem ela, o cartão fica só com o número. */
   serie?: number[];
   rotuloSerie?: string;
+  /** Rótulo de cada ponto da série; liga a dica do mini gráfico. */
+  rotulosSerie?: string[];
+  formatoSerie?: "numero" | "moeda";
   tomGrafico?: TomGrafico;
   /** Variação contra o período anterior (ficha de métricas, seção 2). */
   variacao?: Variacao;
@@ -71,51 +75,30 @@ const COR_SPARK: Partial<Record<TomGrafico, string>> = {
   marinho: "var(--marinho)",
 };
 
-/** Mini gráfico do `.kpi` (`chSpark`): área a 14% e linha de 1,6 px, normalizado entre mínimo e máximo. */
+/** Mini gráfico do `.kpi` (`chSpark`): a mini linha dos gráficos da cliente, com dica. */
 function MiniGrafico({
   valores,
   tom,
   rotulo,
+  rotulos,
+  formato,
 }: {
   valores: number[];
   tom?: TomGrafico;
   rotulo: string;
+  rotulos?: string[];
+  formato?: "numero" | "moeda";
 }) {
-  const W = 140;
-  const H = 34;
-  const max = Math.max(...valores);
-  const min = Math.min(...valores);
-  const faixa = max - min || 1;
-  const pontos = valores.map(
-    (v, i) =>
-      [
-        i * (W / (valores.length - 1)),
-        H - 4 - ((H - 10) * (v - min)) / faixa,
-      ] as const,
-  );
-  const linha = pontos
-    .map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`)
-    .join(" ");
-  const cor = (tom && COR_SPARK[tom]) ?? "var(--dourado)";
   return (
-    <svg
-      viewBox={`0 0 ${W} ${H}`}
-      preserveAspectRatio="none"
-      role="img"
-      aria-label={rotulo}
-      className="mt-1.5 block h-[34px] w-full overflow-visible"
-    >
-      <path d={`${linha} L${W} ${H} L0 ${H} Z`} fill={cor} opacity="0.14" />
-      <path
-        d={linha}
-        fill="none"
-        stroke={cor}
-        strokeWidth="1.6"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
+    <div className="mt-1.5">
+      <MiniLinhaMock
+        valores={valores}
+        rotulo={rotulo}
+        rotulos={rotulos}
+        formato={formato}
+        cor={(tom && COR_SPARK[tom]) ?? "var(--dourado)"}
       />
-    </svg>
+    </div>
   );
 }
 
@@ -149,6 +132,8 @@ export function GradeIndicadores({ itens }: { itens: Indicador[] }) {
                 valores={i.serie}
                 tom={i.tomGrafico}
                 rotulo={i.rotuloSerie ?? i.rotulo}
+                rotulos={i.rotulosSerie}
+                formato={i.formatoSerie}
               />
             ) : null}
             <span className="text-tinta-50 mt-[5px] block text-[11.5px]">

@@ -18,7 +18,7 @@ import {
 } from "@/lib/agenda/datas";
 import type { SessaoUsuario } from "@/lib/auth/tipos";
 import { BarraPeriodo } from "@/components/blocos/barra-periodo";
-import { dataBr, type Periodo } from "@/lib/periodo";
+import { dataBr, diasDe, type Periodo } from "@/lib/periodo";
 import { calcularVariacao } from "@/lib/periodo/variacao";
 import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import { lancamentosDoPeriodo } from "@/modules/financeiro/gestao/dados";
@@ -354,6 +354,9 @@ function indicadorVisitas({
     tom: "lavanda",
     serie: visitasPorDia(contam, inicioDaSemana(dia.hoje)).map((d) => d.total),
     rotuloSerie: "Visitas em cada dia da semana",
+    rotulosSerie: visitasPorDia(contam, inicioDaSemana(dia.hoje)).map((d) =>
+      dataBr(d.dia).slice(0, 5),
+    ),
     tomGrafico: "dourado",
   };
 }
@@ -432,7 +435,7 @@ function indicadoresDoMes(
     ? e.lancamentos.anterior.receitasCentavos
     : anterior?.financeiro.recebimentosCentavos;
   const serieReceita = e.lancamentos
-    ? receitaPorDia(e.lancamentos.atual, e.periodo).map((c) => c / 100)
+    ? receitaPorDia(e.lancamentos.atual, e.periodo)
     : [];
   const itens: (Indicador | null)[] = [
     {
@@ -465,6 +468,8 @@ function indicadoresDoMes(
       tom: "dourado",
       serie: serieReceita.length > 1 ? serieReceita : undefined,
       rotuloSerie: "Recebimentos de cada dia do período",
+      rotulosSerie: diasDe(e.periodo).map((d) => dataBr(d).slice(0, 5)),
+      formatoSerie: "moeda",
       tomGrafico: "sucesso",
     },
   ];

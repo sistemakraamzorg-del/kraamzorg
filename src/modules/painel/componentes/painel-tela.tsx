@@ -54,6 +54,7 @@ import {
 } from "../textos";
 
 const semDado = "sem número";
+const ANTES_E_AGORA = ["Período anterior", "Este período"];
 
 const abreviar = (mes: string) => nomeMes(mes).slice(0, 3);
 
@@ -306,6 +307,7 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
             <MiniLinhaMock
               valores={dois(c.leads, a?.comercial.leads)}
               rotulo="Leads do período anterior e deste"
+              rotulos={ANTES_E_AGORA}
             />
           }
           delta={vs(c.leads, a?.comercial.leads, "maior-melhor")}
@@ -327,6 +329,8 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
               }
               tom="sucesso"
               rotulo="Conversão do período anterior e deste"
+              rotulos={ANTES_E_AGORA}
+              formato="percentual"
             />
           }
           delta={vs(c.conversaoPct, a?.comercial.conversaoPct, "maior-melhor")}
@@ -341,6 +345,8 @@ export function PainelTela({ dados }: { dados: DadosPainel }) {
               }
               tom="alerta"
               rotulo="Custo por cliente do período anterior e deste"
+              rotulos={ANTES_E_AGORA}
+              formato="moeda"
             />
           }
           delta={
