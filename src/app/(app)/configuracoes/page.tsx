@@ -20,6 +20,7 @@ import { SecaoRegua } from "@/modules/configuracoes/componentes/secao-regua";
 import { SecaoTermosAlerta } from "@/modules/configuracoes/componentes/secao-termos-alerta";
 import { SecaoWhatsapp } from "@/modules/configuracoes/componentes/secao-whatsapp";
 import { podeVerTudo } from "@/modules/configuracoes/dados/tipos";
+import { SecaoImportarClientes } from "@/modules/configuracoes/importar-clientes/secao-importar-clientes";
 import { SecaoColunasPipeline } from "@/modules/crm/pipeline/componentes/secao-colunas-pipeline";
 
 export const metadata: Metadata = { title: "Configurações · Kraamzorg OS" };
@@ -38,6 +39,8 @@ const ABAS_DIRETORIA: AbaConfiguracoes[] = [
   { chave: "whatsapp", rotulo: "WhatsApp da Isadora" },
   // [D-39, item 5] links por canal (bio, anúncios) com código de origem e UTM
   { chave: "canais", rotulo: "Canais de captação" },
+  // [0161] clientes que já assinaram fora do sistema
+  { chave: "importar-clientes", rotulo: "Importar clientes" },
 ];
 
 const ABAS_COORDENACAO: AbaConfiguracoes[] = [
@@ -190,6 +193,10 @@ export default async function PaginaConfiguracoes({
         ) : aba === "canais" && vePreco ? (
           <div className="rounded-3 bg-superficie shadow-1 p-4 lg:p-5">
             <SecaoCanais />
+          </div>
+        ) : aba === "importar-clientes" && vePreco ? (
+          <div className="rounded-3 bg-superficie shadow-1 p-4 lg:p-5">
+            <SecaoImportarClientes />
           </div>
         ) : aba === "whatsapp" && vePreco ? (
           <div className="rounded-3 bg-superficie shadow-1 p-4 lg:p-5">

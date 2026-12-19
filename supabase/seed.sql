@@ -1068,6 +1068,10 @@ insert into automacao (id, nome, categoria, executor, gatilho, condicoes, acoes,
    '{"tipo":"diario","executor":"pg_cron"}', '[]',
    '[{"tipo":"apagar_chat_memoria_vencida"},{"tipo":"apagar_ou_anonimizar_conversa_nao_cliente"},{"tipo":"anonimizar_ip_log_auditoria"},{"tipo":"gravar_contagens_no_log"}]',
    true, 'PRD 10.1, 22.4 O-06: aplica parametro.retencao, LGPD desde o primeiro dia.');
+-- [0161] regras que nascem da DPP (a migration marca em produção; aqui o seed
+-- cria as linhas depois das migrations)
+update automacao set usa_dpp = true
+ where id in ('regua_nutricao', 'alerta_34s', 'checkin_dpp', 'dpp_sem_confirmacao', 'dpp_sem_contato');
 
 
 -- =============================================================================

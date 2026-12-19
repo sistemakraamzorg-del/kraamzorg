@@ -429,6 +429,15 @@ export type Database = {
         Args: { p_pos_venda_id: string };
         Returns: Json;
       };
+      importar_cliente_legado: {
+        Args: {
+          dpp: string;
+          etapa: string;
+          nome: string;
+          telefone_e164: string;
+        };
+        Returns: Json;
+      };
       importar_extrato: {
         Args: { arquivo_hash: string; formato: string; linhas: Json };
         Returns: Json;
@@ -1623,6 +1632,7 @@ export type Database = {
         Row: {
           acoes: Json;
           ativa: boolean;
+          usa_dpp: boolean;
           categoria: Database["public"]["Enums"]["categoria_automacao"];
           condicoes: Json;
           descricao: string | null;
@@ -1634,6 +1644,7 @@ export type Database = {
         Insert: {
           acoes: Json;
           ativa?: boolean;
+          usa_dpp?: boolean;
           categoria: Database["public"]["Enums"]["categoria_automacao"];
           condicoes?: Json;
           descricao?: string | null;
@@ -1645,6 +1656,7 @@ export type Database = {
         Update: {
           acoes?: Json;
           ativa?: boolean;
+          usa_dpp?: boolean;
           categoria?: Database["public"]["Enums"]["categoria_automacao"];
           condicoes?: Json;
           descricao?: string | null;
@@ -2198,6 +2210,7 @@ export type Database = {
       contrato: {
         Row: {
           assinado_em: string | null;
+          assinado_fora_do_sistema: boolean;
           atualizado_em: string;
           autentique_doc_id: string | null;
           contratante_pessoa_id: string | null;
@@ -2221,6 +2234,7 @@ export type Database = {
         };
         Insert: {
           assinado_em?: string | null;
+          assinado_fora_do_sistema?: boolean;
           atualizado_em?: string;
           autentique_doc_id?: string | null;
           contratante_pessoa_id?: string | null;
@@ -2244,6 +2258,7 @@ export type Database = {
         };
         Update: {
           assinado_em?: string | null;
+          assinado_fora_do_sistema?: boolean;
           atualizado_em?: string;
           autentique_doc_id?: string | null;
           contratante_pessoa_id?: string | null;
@@ -2575,6 +2590,7 @@ export type Database = {
       familia: {
         Row: {
           atualizado_em: string;
+          automacoes_dpp_ativas: boolean;
           bairro: string | null;
           cidade_id: string | null;
           cidade_informada: string | null;
@@ -2610,6 +2626,7 @@ export type Database = {
         };
         Insert: {
           atualizado_em?: string;
+          automacoes_dpp_ativas?: boolean;
           bairro?: string | null;
           cidade_id?: string | null;
           cidade_informada?: string | null;
@@ -2645,6 +2662,7 @@ export type Database = {
         };
         Update: {
           atualizado_em?: string;
+          automacoes_dpp_ativas?: boolean;
           bairro?: string | null;
           cidade_id?: string | null;
           cidade_informada?: string | null;
@@ -5079,7 +5097,8 @@ export type Database = {
         "agendada" | "realizada" | "nao_compareceu" | "remarcada" | "cancelada";
       status_sync: "pendente" | "processado" | "conflito" | "erro";
       status_tarefa: "aberta" | "em_andamento" | "concluida" | "cancelada";
-      tipo_consulta_equipe: "area" | "duvida" | "horario_edilaine" | "mesmo_dia";
+      tipo_consulta_equipe:
+        "area" | "duvida" | "horario_edilaine" | "mesmo_dia";
       tipo_conteudo:
         | "institucional"
         | "faq"
