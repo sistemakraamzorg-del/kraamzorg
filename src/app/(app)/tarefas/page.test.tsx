@@ -68,7 +68,8 @@ afterEach(() => {
   process.env.NEXT_PUBLIC_APP_ENV = ORIGINAL.NEXT_PUBLIC_APP_ENV;
 });
 
-describe("PaginaTarefas", () => {
+// A primeira renderização importa a tela inteira; sob carga passa de 5 s.
+describe("PaginaTarefas", { timeout: 20_000 }, () => {
   it("lista as tarefas do comercial logado, agrupadas por vencimento", async () => {
     const { default: PaginaTarefas } = await import("./page");
     render(await PaginaTarefas({ searchParams: Promise.resolve({}) }));

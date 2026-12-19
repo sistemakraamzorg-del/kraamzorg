@@ -46,7 +46,7 @@ export function CabecalhoTela({
           </h1>
         </div>
         {lateral ? (
-          <div className="ml-auto flex flex-wrap items-center gap-2">
+          <div className="ml-auto flex max-w-full min-w-0 flex-wrap items-center gap-2">
             {lateral}
           </div>
         ) : null}

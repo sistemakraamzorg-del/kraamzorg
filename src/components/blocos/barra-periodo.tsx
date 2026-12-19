@@ -58,12 +58,12 @@ export function BarraPeriodo({
   );
 
   return (
-    <div className="flex w-full min-w-0 flex-col gap-1 lg:w-auto lg:items-end">
-      <div ref={nav} className="w-full min-w-0 lg:w-auto">
+    <div className="flex w-full max-w-full min-w-0 flex-col gap-1 lg:w-auto lg:items-end">
+      <div ref={nav} className="w-full max-w-full min-w-0 lg:w-auto">
         <FiltroPilula
           rotulo="Período"
           aparencia="abas"
-          className="w-full lg:w-fit"
+          className="w-full lg:w-fit lg:flex-wrap lg:justify-end"
           itens={OPCOES_PERIODO.map((o) =>
             o.chave === "personalizado"
               ? {
