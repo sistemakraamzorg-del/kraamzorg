@@ -13,7 +13,13 @@
 --      etapa: a execução vira 'executada' e a tarefa, concluída. A etapa seguinte nasce no motor
 --      como hoje, nos dias da cadência A, B ou H;
 --   3. resposta da família fecha a tarefa aberta; o motor recomeça a cadência pelo novo silêncio
---      (0134, como hoje).
+--      (0134, como hoje);
+--   4. conversa pausada (agente_pausado_ate no futuro, humano_comercial ou transferência aberta:
+--      o comercial já está atendendo) não ganha etapa nem tarefa; o motor tenta de novo quando a
+--      pausa acabar;
+--   5. sem cascata: o motor conta a etapa N+1 a partir da última entrada da família, então num
+--      lead antigo ela nasceria logo depois da N. Aqui a N+1 só nasce quando passa, desde a
+--      execução da N, o intervalo da cadência entre as duas (dias[N+1] - dias[N]).
 -- Lista de teste, modo produção e modo desligado não mudam: o gatilho só age em teste e fora da lista.
 -- Nada é enviado aqui. Volta: supabase/voltas/0165_volta.sql
 begin;
@@ -40,11 +46,42 @@ create or replace function privado.cadencia_manual_antes() returns trigger
 declare
   v_conversa uuid := (new.payload ->> 'conversa_id')::uuid;
   v_estado   jsonb;
+  v_etapa    integer := coalesce((new.payload ->> 'etapa')::integer, 1);
+  v_entrada  timestamptz := (new.payload ->> 'ultima_entrada_em')::timestamptz;
+  v_dias     numeric[];
+  v_anterior timestamptz;
 begin
   if new.status <> 'agendada' or v_conversa is null or not privado.cadencia_manual(v_conversa) then
     return new;
   end if;
   v_estado := privado.agente_estado_conversa(v_conversa);
+
+  -- 4. o comercial já está na conversa: nada de etapa nem tarefa agora (return null pula a
+  -- linha; o motor, a cada 5 min, tenta de novo e ela nasce quando a pausa acabar)
+  if coalesce((v_estado ->> 'pausa')::boolean, false)
+     or coalesce((v_estado ->> 'humano_comercial')::boolean, false)
+     or coalesce((v_estado ->> 'handoff_aberto')::boolean, false) then
+    return null;
+  end if;
+
+  -- 5. sem cascata: a etapa N+1 espera, desde a execução da N, o intervalo da cadência
+  if v_etapa > 1 and v_entrada is not null then
+    select max(e.executada_em) into v_anterior
+    from public.automacao_execucao e
+    where e.automacao_id in ('followup_d1', 'followup_d3_d14')
+      and e.status = 'executada'
+      and e.payload ->> 'conversa_id' = v_conversa::text
+      and (e.payload ->> 'ultima_entrada_em')::timestamptz = v_entrada
+      and coalesce((e.payload ->> 'etapa')::integer, 1) = v_etapa - 1;
+    v_dias := privado.agente_cadencia_conversa(new.familia_id, v_entrada);
+    if v_anterior is not null and pg_catalog.cardinality(v_dias) >= v_etapa
+       and v_anterior + pg_catalog.make_interval(
+             secs => (greatest(v_dias[v_etapa] - v_dias[v_etapa - 1], 0) * 86400)::double precision)
+           > pg_catalog.now() then
+      return null;
+    end if;
+  end if;
+
   new.status := 'cancelada';
   new.motivo_aborto := case
     when (v_estado ->> 'nao_contatar')::boolean then 'nao_contatar'
@@ -54,7 +91,7 @@ begin
   return new;
 end;
 $$;
-comment on function privado.cadencia_manual_antes() is '[0165] Gatilho BEFORE INSERT de automacao_execucao (followup_d1, followup_d3_d14): em teste e fora da lista, a etapa nasce cancelada com aguardando_comercial (ou nao_contatar, cliente, nao_e_lead), nunca agendada. Sem grant.';
+comment on function privado.cadencia_manual_antes() is '[0165] Gatilho BEFORE INSERT de automacao_execucao (followup_d1, followup_d3_d14): em teste e fora da lista, a etapa nasce cancelada com aguardando_comercial (ou nao_contatar, cliente, nao_e_lead), nunca agendada. Conversa pausada (pausa, humano_comercial, transferência aberta) ou etapa N+1 antes do intervalo da cadência contado da execução da N: a linha não nasce (o motor tenta de novo). Sem grant.';
 revoke execute on function privado.cadencia_manual_antes() from public, anon, authenticated, service_role;
 
 -- 1b. A tarefa da etapa, para o comercial.
@@ -93,6 +130,15 @@ create trigger cadencia_manual_tarefa
   for each row
   when (new.automacao_id in ('followup_d1', 'followup_d3_d14') and new.motivo_aborto = 'aguardando_comercial')
   execute function privado.cadencia_manual_tarefa();
+
+-- Busca por conversa nas execuções da cadência e nas tarefas da 0165 (gatilho da mensagem, que
+-- roda a cada mensagem do celular do comercial, e o próprio motor da 0134).
+create index if not exists automacao_execucao_cadencia_conversa_idx
+  on public.automacao_execucao ((payload ->> 'conversa_id'))
+  where automacao_id in ('followup_d1', 'followup_d3_d14');
+create index if not exists tarefa_cadencia_manual_conversa_idx
+  on public.tarefa ((payload ->> 'conversa_id'))
+  where payload ->> 'acao' = 'cadencia_manual';
 
 -- 2 e 3. O que passa no WhatsApp atualiza a etapa.
 create or replace function privado.cadencia_manual_mensagem() returns trigger

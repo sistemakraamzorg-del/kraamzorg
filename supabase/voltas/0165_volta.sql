@@ -11,5 +11,7 @@ drop function if exists privado.cadencia_manual_mensagem();
 drop function if exists privado.cadencia_manual_tarefa();
 drop function if exists privado.cadencia_manual_antes();
 drop function if exists privado.cadencia_manual(uuid);
+drop index if exists public.tarefa_cadencia_manual_conversa_idx;
+drop index if exists public.automacao_execucao_cadencia_conversa_idx;
 
 commit;
