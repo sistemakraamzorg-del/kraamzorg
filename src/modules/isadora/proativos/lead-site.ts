@@ -3,7 +3,8 @@ import { novoResumo, semTempo, texto, type DepsProativos, type Estado, type Resu
 
 /**
  * [0100, D-37] Primeira mensagem da Isadora ao lead do formulário do site que
- * não escreveu no WhatsApp. Roda na rodada do follow-up (a cada 30 minutos).
+ * não escreveu no WhatsApp. Roda na tarefa lead_site do pg_cron (a cada 5
+ * minutos, 0167), depois de site_lead.minutos_espera (10).
  *
  * O banco escolhe quem recebe, já marca cada item como "enviando" (marco: o
  * que parar no meio vira tarefa e nunca reenvia) e devolve o texto aprovado

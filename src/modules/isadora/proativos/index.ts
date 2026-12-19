@@ -10,13 +10,14 @@ export type { DepsProativos, ResumoLote } from "./tipos";
 
 /**
  * [R7 proativos] O que cada chamada do pg_cron roda (PRD 19, 11.15):
- *   followup:    cadência antes da reunião e primeira mensagem ao lead do
- *                formulário do site (D-37), a cada 30 minutos;
+ *   followup:    cadência antes da reunião, a cada 30 minutos;
+ *   lead_site:   primeira mensagem ao lead do formulário do site (D-37), a
+ *                cada 5 minutos (0167), para sair até uns 15 min depois;
  *   agenda:      sincronização com o calendário e envios da agenda (lembrete,
  *                falta, devolutiva, horário liberado), a cada 30 minutos;
  *   transcricao: busca da transcrição do Meet, a cada 10 minutos.
  */
-export const TAREFAS_PROATIVAS = ["followup", "agenda", "transcricao"] as const;
+export const TAREFAS_PROATIVAS = ["followup", "lead_site", "agenda", "transcricao"] as const;
 export type TarefaProativa = (typeof TAREFAS_PROATIVAS)[number];
 
 export interface ResultadoProativos {
@@ -32,13 +33,15 @@ export async function executarProativos(deps: DepsProativos, tarefa: TarefaProat
   const resultado: ResultadoProativos = { tarefa, falhas: [] };
 
   if (tarefa === "followup") {
-    const inicio = deps.agora().getTime();
-    const lote = await processarFollowups(deps);
-    // [0100, D-37] primeira mensagem ao lead do site, na mesma rodada; sem orçamento de tempo sobrando, não começa [revisão 2, achado 48]
-    const site = await processarLeadsSite(deps, inicio).catch(() => null);
-    if (site) for (const chave of Object.keys(lote) as (keyof ResumoLote)[]) lote[chave] += site[chave];
+    resultado.lote = await processarFollowups(deps);
+    return resultado;
+  }
+
+  if (tarefa === "lead_site") {
+    // [0100, D-37; 0167] chamada própria, a cada 5 minutos; o orçamento de tempo conta desta rodada [revisão 2, achado 48]
+    const site = await processarLeadsSite(deps, deps.agora().getTime()).catch(() => null);
+    if (site) resultado.lote = site;
     else resultado.falhas.push("leads_site");
-    resultado.lote = lote;
     return resultado;
   }
 

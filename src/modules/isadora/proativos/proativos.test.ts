@@ -724,6 +724,16 @@ describe("tarefas do pg_cron", () => {
     expect(r.tarefa).toBe("followup");
     expect(t.sincronizarSessoes).not.toHaveBeenCalled();
     expect(t.chamadasDe("proativos_agenda_devidos")).toHaveLength(0);
+    expect(t.chamadasDe("leads_site_devidos")).toHaveLength(0);
+  });
+
+  it("lead_site roda só a primeira mensagem do lead do site (0167, a cada 5 minutos)", async () => {
+    const t = criarDeps({ banco: { leads_site_devidos: () => ({ ok: true, itens: [] }) } });
+    const r = await executarProativos(t.deps, "lead_site");
+    expect(r).toMatchObject({ tarefa: "lead_site", falhas: [] });
+    expect(t.chamadasDe("leads_site_devidos")).toHaveLength(1);
+    expect(t.chamadasDe("followups_devidos")).toHaveLength(0);
+    expect(t.sincronizarSessoes).not.toHaveBeenCalled();
   });
 
   it("agenda sincroniza as sessões antes de enviar o que é da agenda", async () => {
