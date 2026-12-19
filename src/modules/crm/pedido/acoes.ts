@@ -305,6 +305,10 @@ export async function acaoAprovarEEnviar(
     }
   } catch (erro) {
     revalidarPedido(familiaId);
+    // Log do servidor (sem dado de família): a tela só mostra a frase geral.
+    console.error(
+      `acaoAprovarEEnviar: falhou em "${passo}": ${erro instanceof Error ? erro.message.slice(0, 400) : String(erro)}`,
+    );
     if (erro instanceof Error && erro.name === "ErroIntegracaoNaoConfigurada") {
       return {
         erro: "A conexão com a InfinitePay ainda não foi configurada neste ambiente. O contrato saiu; o link de pagamento, não.",

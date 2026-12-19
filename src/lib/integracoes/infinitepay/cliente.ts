@@ -58,7 +58,11 @@ async function requisitar<T>(
   const cabecalhos: Record<string, string> = {
     "Content-Type": "application/json",
   };
-  if (opcoes.apiKey) cabecalhos.Authorization = `Bearer ${opcoes.apiKey}`;
+  // Documentação InfinitePay: a chave vai em X-Api-Key e é opcional na criação
+  // do link (só `options` a exige). Chave fora do formato inchk_ não é enviada.
+  if (opcoes.apiKey?.startsWith("inchk_")) {
+    cabecalhos["X-Api-Key"] = opcoes.apiKey;
+  }
 
   const resposta = await fetchImpl(`${base}${caminho}`, {
     method: "POST",
@@ -67,8 +71,16 @@ async function requisitar<T>(
   });
 
   if (!resposta.ok) {
+    // Status e corpo da resposta (sem a requisição, que leva dados da
+    // família) para o log dizer por que a InfinitePay recusou.
+    let corpoErro = "";
+    try {
+      corpoErro = (await resposta.text()).slice(0, 300);
+    } catch {
+      corpoErro = "";
+    }
     throw new Error(
-      `InfinitePay: resposta HTTP ${resposta.status} em ${caminho}`,
+      `InfinitePay: resposta HTTP ${resposta.status} em ${caminho}${corpoErro ? `: ${corpoErro}` : ""}`,
     );
   }
 
@@ -103,7 +115,7 @@ export async function criarLinkPagamento(
     redirect_url: entrada.redirectUrl,
     webhook_url: entrada.webhookUrl,
     items: entrada.itens.map((item) => ({
-      name: item.nome,
+      description: item.nome,
       price: item.valorCentavos,
       quantity: item.quantidade,
     })),
@@ -113,10 +125,9 @@ export async function criarLinkPagamento(
       phone_number: entrada.cliente.telefone,
       document: entrada.cliente.cpf,
     },
-    // [conferir] T-06: o link simples do Checkout não trava o parcelamento
-    // (PRD 14 v4.2). Este campo só vale se o endpoint escolhido (Plano de
-    // Cobrança) aceitar limite; até a confirmação, o aceite do P32 em
-    // homologação abre o link e confere que ele mostra no máximo o limite.
+    // [conferir] T-06: a documentação pública da InfinitePay não lista campo
+    // de parcelas no /links; mantido (regra do P32) e, se a API o ignorar, o
+    // limite de 3x continua conferido em validarParcelas e na resposta.
     installments: {
       max: entrada.parcelas,
       free_max: entrada.parcelas,

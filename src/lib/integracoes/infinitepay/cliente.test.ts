@@ -32,17 +32,19 @@ describe("criarLinkPagamento", () => {
     );
 
     const link = await criarLinkPagamento(
-      { handle: "kraamzorg", apiKey: "chave", fetchImpl },
+      { handle: "kraamzorg", apiKey: "inchk_chave", fetchImpl },
       entradaBase,
     );
 
     expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fetchImpl.mock.calls[0]![1].headers["X-Api-Key"]).toBe("inchk_chave");
+    expect(fetchImpl.mock.calls[0]![1].headers.Authorization).toBeUndefined();
     const [endpoint, requisicao] = fetchImpl.mock.calls[0]!;
     expect(endpoint).toBe("https://api.checkout.infinitepay.io/links");
     const corpo = JSON.parse(requisicao.body as string);
     expect(corpo.order_nsu).toBe("cobranca-1");
     expect(corpo.items[0]).toEqual({
-      name: "Pacote Essencial · parcela 1/3",
+      description: "Pacote Essencial · parcela 1/3",
       price: 140000,
       quantity: 1,
     });
@@ -50,6 +52,8 @@ describe("criarLinkPagamento", () => {
     expect(corpo.webhook_url).toBe(entradaBase.webhookUrl);
     expect(corpo.customer.name).toBe("Gestante Teste");
     expect(corpo.installments.max).toBe(3);
+    expect(corpo.items[0].name).toBeUndefined();
+    expect(corpo.customer.document).toBeUndefined();
     expect(corpo.handle).toBe("kraamzorg");
 
     expect(link.url).toBe("https://checkout.infinitepay.io/abc");
@@ -194,5 +198,33 @@ describe("paymentCheck", () => {
     );
 
     expect(resultado.pago).toBe(false);
+  });
+});
+
+describe("criarLinkPagamento: erro da InfinitePay traz status e corpo", () => {
+  it("HTTP 4xx entra na mensagem do erro (sem o corpo da requisição)", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue({
+      ok: false,
+      status: 400,
+      text: async () => '{"error":"external_checkout_not_enabled"}',
+    } as unknown as Response);
+
+    await expect(
+      criarLinkPagamento(
+        { handle: "kraamzorg", apiKey: "inchk_chave", fetchImpl },
+        entradaBase,
+      ),
+    ).rejects.toThrow(/HTTP 400.*external_checkout_not_enabled/);
+  });
+
+  it("chave fora do formato inchk_ não vai no cabeçalho (a chave é opcional na criação do link)", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValue(respostaJson({ url: "https://checkout.infinitepay.io/y" }));
+    await criarLinkPagamento(
+      { handle: "kraamzorg", apiKey: "qualquer", fetchImpl },
+      entradaBase,
+    );
+    expect(fetchImpl.mock.calls[0]![1].headers["X-Api-Key"]).toBeUndefined();
   });
 });
