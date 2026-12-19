@@ -1,4 +1,6 @@
-nome,telefone,dpp,etapa
-Cliente Exemplo Um,(11) 90000-0001,15/02/2027,Aguardando nascimento
-Cliente Exemplo Dois,(21) 90000-0002,03/03/2027,Venda realizada
-Cliente Exemplo Três,(31) 90000-0003,20/04/2027,Assinado
+nome,telefone,dpp,etapa,data_nascimento,data_alta,enfermeira
+Cliente Exemplo Um,(11) 90000-0001,15/02/2027,Aguardando nascimento,,,
+Cliente Exemplo Dois,(21) 90000-0002,03/03/2027,Venda realizada,,,
+Cliente Exemplo Três,(31) 90000-0003,20/04/2027,Assinado,,,
+Cliente Exemplo Quatro,(11) 90000-0004,20/12/2026,Bebê nasceu,17/12/2026,,Enfermeira Exemplo
+Cliente Exemplo Cinco,(11) 90000-0005,14/12/2026,Atendimento liberado,12/12/2026,15/12/2026,enfermeira.exemplo@exemplo.invalid

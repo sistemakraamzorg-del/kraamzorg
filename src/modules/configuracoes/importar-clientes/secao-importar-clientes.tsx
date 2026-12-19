@@ -8,9 +8,11 @@ import { acaoImportarClientes, type EstadoImportacao } from "./acoes";
 import { lerCsvClientes, type LeituraCsv } from "./csv";
 
 const CELULA = "border-borda border-b px-2 py-1.5 text-left";
+const dataBr = (iso: string | null) =>
+  iso ? iso.split("-").reverse().join("/") : "—";
 
 /**
- * Importar clientes que já assinaram fora do sistema (0161): escolhe a
+ * Importar clientes que já assinaram fora do sistema (0161, 0164): escolhe a
  * planilha, vê a prévia linha a linha, confirma e vê o resultado de cada
  * linha. Nenhuma mensagem sai para essas famílias.
  */
@@ -35,8 +37,10 @@ export function SecaoImportarClientes() {
         Para clientes que já assinaram contrato antes do sistema. Elas entram
         direto na etapa certa, com o contrato marcado como assinado fora do
         sistema. Nenhuma mensagem, tarefa ou cobrança é criada, e os lembretes
-        pela data prevista do parto ficam desligados para elas. Modelo da
-        planilha: colunas nome, telefone, dpp, etapa.
+        pela data prevista do parto ficam desligados para elas. A chegada da
+        enfermeira fica liberada sem clique. Modelo da planilha: colunas nome,
+        telefone, dpp, etapa e, se precisar, data_nascimento, data_alta e
+        enfermeira (nome ou e-mail, como está no cadastro da equipe).
       </p>
       <label
         htmlFor="importar-clientes-arquivo"
@@ -59,38 +63,44 @@ export function SecaoImportarClientes() {
             {previa.erros.length ? `, ${previa.erros.length} com problema` : ""}
             .
           </p>
-          <table className="text-apoio w-full">
-            <thead>
-              <tr>
-                <th className={CELULA}>Linha</th>
-                <th className={CELULA}>Nome</th>
-                <th className={CELULA}>Telefone</th>
-                <th className={CELULA}>DPP</th>
-                <th className={CELULA}>Etapa</th>
-              </tr>
-            </thead>
-            <tbody>
-              {previa.linhas.map((l) => (
-                <tr key={l.linha}>
-                  <td className={CELULA}>{l.linha}</td>
-                  <td className={CELULA}>{l.nome}</td>
-                  <td className={CELULA}>{l.telefoneE164}</td>
-                  <td className={CELULA}>
-                    {l.dpp.split("-").reverse().join("/")}
-                  </td>
-                  <td className={CELULA}>{ROTULO_ESTAGIO_P2[l.etapa]}</td>
+          <div className="overflow-x-auto">
+            <table className="text-apoio w-full">
+              <thead>
+                <tr>
+                  <th className={CELULA}>Linha</th>
+                  <th className={CELULA}>Nome</th>
+                  <th className={CELULA}>Telefone</th>
+                  <th className={CELULA}>DPP</th>
+                  <th className={CELULA}>Etapa</th>
+                  <th className={CELULA}>Nascimento</th>
+                  <th className={CELULA}>Alta</th>
+                  <th className={CELULA}>Enfermeira</th>
                 </tr>
-              ))}
-              {previa.erros.map((e) => (
-                <tr key={`erro-${e.linha}`} className="text-alerta">
-                  <td className={CELULA}>{e.linha}</td>
-                  <td className={CELULA} colSpan={4}>
-                    Não entra: {e.motivo}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {previa.linhas.map((l) => (
+                  <tr key={l.linha}>
+                    <td className={CELULA}>{l.linha}</td>
+                    <td className={CELULA}>{l.nome}</td>
+                    <td className={CELULA}>{l.telefoneE164}</td>
+                    <td className={CELULA}>{dataBr(l.dpp)}</td>
+                    <td className={CELULA}>{ROTULO_ESTAGIO_P2[l.etapa]}</td>
+                    <td className={CELULA}>{dataBr(l.dataNascimento)}</td>
+                    <td className={CELULA}>{dataBr(l.dataAlta)}</td>
+                    <td className={CELULA}>{l.enfermeira ?? "—"}</td>
+                  </tr>
+                ))}
+                {previa.erros.map((e) => (
+                  <tr key={`erro-${e.linha}`} className="text-alerta">
+                    <td className={CELULA}>{e.linha}</td>
+                    <td className={CELULA} colSpan={7}>
+                      Não entra: {e.motivo}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
           {previa.linhas.length ? (
             <form action={enviar}>
               <input type="hidden" name="csv" value={texto} />

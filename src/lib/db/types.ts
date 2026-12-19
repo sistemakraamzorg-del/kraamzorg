@@ -431,7 +431,10 @@ export type Database = {
       };
       importar_cliente_legado: {
         Args: {
+          data_alta?: string;
+          data_nascimento?: string;
           dpp: string;
+          enfermeira?: string;
           etapa: string;
           nome: string;
           telefone_e164: string;
