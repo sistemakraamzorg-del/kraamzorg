@@ -3,6 +3,10 @@
 import * as React from "react";
 import { formatarMoeda } from "@/lib/formatacao";
 import { formatarPct } from "@/lib/gestao/formato";
+import {
+  TRANSICAO_DESTAQUE,
+  useInteracaoGrafico,
+} from "@/components/graficos/interacao";
 
 /**
  * Gráficos do HTML de referência da cliente (`.chart`: barras, linhas, rosca,
@@ -84,6 +88,49 @@ function useLargura(inicial: number) {
     return () => obs.disconnect();
   }, [inicial]);
   return [ref, w] as const;
+}
+
+/** Raiz do gráfico: uma parada de Tab, com o anel de foco do tema. */
+const RAIZ =
+  "rounded-2 relative w-full outline-none focus-visible:shadow-[var(--anel-hoje)]";
+
+/**
+ * Dica do item ativo, em % da caixa do desenho (mesmo visual da `Dica` de
+ * components/graficos). As pontas ficam presas entre 12% e 88% para a dica
+ * não passar da borda do cartão.
+ */
+function DicaMock({
+  x,
+  y,
+  children,
+}: {
+  x: number;
+  y: number;
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      role="status"
+      className="bg-marinho text-texto-inverso text-apoio rounded-2 shadow-2 pointer-events-none absolute z-10 w-max max-w-[min(18rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-full px-2.5 py-1.5 text-center"
+      style={{
+        left: `${Math.min(Math.max(x, 12), 88)}%`,
+        top: `calc(${Math.max(y, 0)}% - 6px)`,
+      }}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** Junta a referência da largura com a da interação. */
+function juntarRefs(
+  a: React.RefObject<HTMLDivElement | null>,
+  b: (el: Element | null) => void,
+) {
+  return (el: HTMLDivElement | null) => {
+    a.current = el;
+    b(el);
+  };
 }
 
 export interface SerieMock {
@@ -193,54 +240,99 @@ export function BarrasMock({
   const mx = redondo(topo * 1.12);
   const gw = iw / Math.max(rotulos.length, 1);
   const bw = (gw * 0.62) / series.length;
+  const { ativo, raiz, item, opacidade } = useInteracaoGrafico(rotulos.length);
+  const topoDe = (i: number) =>
+    Math.max(...series.map((s) => s.valores[i] ?? 0), 0);
   return (
-    <div ref={ref} className="w-full">
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        role="img"
+    <div className="w-full">
+      <div
+        {...raiz}
+        ref={juntarRefs(ref, raiz.ref)}
+        role="group"
         aria-label={rotulo}
-        className="block h-auto w-full overflow-visible"
+        className={RAIZ}
       >
-        <Grade W={W} L={L} R={R} T={T} ih={ih} mx={mx} formato={formato} />
-        {rotulos.map((lb, i) => {
-          const cx = L + gw * i + gw / 2;
-          return (
-            <g key={lb + i}>
-              {series.map((s, j) => {
-                const v = s.valores[i] ?? 0;
-                const h = (ih * Math.max(v, 0)) / mx;
-                const x = cx - (bw * series.length) / 2 + bw * j;
-                return (
-                  <rect
-                    key={s.nome}
-                    className="grafico-altura hover:brightness-110"
-                    x={x.toFixed(1)}
-                    y={(T + ih - Math.max(h, 0.6)).toFixed(1)}
-                    width={Math.max(bw - 1.5, 1).toFixed(1)}
-                    height={Math.max(h, 0.6).toFixed(1)}
-                    rx={2.5}
-                    fill={COR[s.tom]}
-                    style={{ animationDelay: `${i * 50 + j * 30}ms` }}
-                  >
-                    <title>{`${s.nome}, ${lb}: ${dica(formato, v)}`}</title>
-                  </rect>
-                );
-              })}
-              <text
-                className={TEXTO_ROTULO}
-                x={cx}
-                y={H - 8}
-                textAnchor="middle"
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          role="img"
+          aria-label={rotulo}
+          className="block h-auto w-full overflow-visible"
+        >
+          <Grade W={W} L={L} R={R} T={T} ih={ih} mx={mx} formato={formato} />
+          {rotulos.map((lb, i) => {
+            const cx = L + gw * i + gw / 2;
+            return (
+              <g
+                key={lb + i}
+                {...item(i)}
+                className={TRANSICAO_DESTAQUE}
+                style={{ opacity: opacidade(i) }}
               >
-                {lb}
-              </text>
-            </g>
-          );
-        })}
-      </svg>
+                {/* Área de toque da coluna inteira: barra baixa também abre. */}
+                <rect
+                  x={(cx - gw / 2).toFixed(1)}
+                  y={T}
+                  width={gw.toFixed(1)}
+                  height={ih}
+                  fill="transparent"
+                />
+                {series.map((s, j) => {
+                  const v = s.valores[i] ?? 0;
+                  const h = (ih * Math.max(v, 0)) / mx;
+                  const x = cx - (bw * series.length) / 2 + bw * j;
+                  return (
+                    <rect
+                      key={s.nome}
+                      className="grafico-altura hover:brightness-110"
+                      x={x.toFixed(1)}
+                      y={(T + ih - Math.max(h, 0.6)).toFixed(1)}
+                      width={Math.max(bw - 1.5, 1).toFixed(1)}
+                      height={Math.max(h, 0.6).toFixed(1)}
+                      rx={2.5}
+                      fill={COR[s.tom]}
+                      style={{ animationDelay: `${i * 50 + j * 30}ms` }}
+                    />
+                  );
+                })}
+                <text
+                  className={TEXTO_ROTULO}
+                  x={cx}
+                  y={H - 8}
+                  textAnchor="middle"
+                >
+                  {lb}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+        {ativo !== null ? (
+          <DicaMock
+            x={((L + gw * ativo + gw / 2) / W) * 100}
+            y={((T + ih - (ih * topoDe(ativo)) / mx) / H) * 100}
+          >
+            {textoPonto(rotulos[ativo]!, series, ativo, formato)}
+          </DicaMock>
+        ) : null}
+      </div>
       <Legenda series={series} />
     </div>
   );
+}
+
+/** Texto da dica de um rótulo: "Jan: Entradas R$ 1,00, Saídas R$ 2,00". */
+function textoPonto(
+  rotulo: string,
+  series: SerieMock[],
+  i: number,
+  formato: FormatoMock,
+): string {
+  const partes = series.map((s) =>
+    series.length > 1
+      ? `${s.nome} ${dica(formato, s.valores[i] ?? 0)}`
+      : dica(formato, s.valores[i] ?? 0),
+  );
+  return `${rotulo}: ${partes.join(", ")}`;
 }
 
 /** Linhas desenhadas, com área opcional (`chLine`). */
@@ -270,73 +362,116 @@ export function LinhaMock({
   const mx = redondo(Math.max(...series.flatMap((s) => s.valores), 0) * 1.15);
   const n = rotulos.length;
   const sx = n > 1 ? iw / (n - 1) : 0;
+  const { ativo, raiz, item } = useInteracaoGrafico(n);
+  const yDe = (v: number) => T + ih - (ih * v) / mx;
   return (
-    <div ref={ref} className="w-full">
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        role="img"
+    <div className="w-full">
+      <div
+        {...raiz}
+        ref={juntarRefs(ref, raiz.ref)}
+        role="group"
         aria-label={rotulo}
-        className="block h-auto w-full overflow-visible"
+        className={RAIZ}
       >
-        <Grade W={W} L={L} R={R} T={T} ih={ih} mx={mx} formato={formato} />
-        {rotulos.map((lb, i) => (
-          <text
-            key={lb + i}
-            className={TEXTO_ROTULO}
-            x={L + sx * i}
-            y={H - 8}
-            textAnchor="middle"
-          >
-            {lb}
-          </text>
-        ))}
-        {series.map((s, j) => {
-          const pts = s.valores.map(
-            (v, i) => [L + sx * i, T + ih - (ih * v) / mx] as const,
-          );
-          if (pts.length === 0) return null;
-          const d = pts
-            .map(
-              (p, i) => `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`,
-            )
-            .join(" ");
-          const ultimo = pts[pts.length - 1]!;
-          return (
-            <g key={s.nome}>
-              {s.area ? (
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          role="img"
+          aria-label={rotulo}
+          className="block h-auto w-full overflow-visible"
+        >
+          <Grade W={W} L={L} R={R} T={T} ih={ih} mx={mx} formato={formato} />
+          {rotulos.map((lb, i) => (
+            <text
+              key={lb + i}
+              className={TEXTO_ROTULO}
+              x={L + sx * i}
+              y={H - 8}
+              textAnchor="middle"
+            >
+              {lb}
+            </text>
+          ))}
+          {ativo !== null ? (
+            <line
+              aria-hidden="true"
+              x1={L + sx * ativo}
+              x2={L + sx * ativo}
+              y1={T}
+              y2={T + ih}
+              stroke="var(--areia)"
+              strokeWidth={1}
+            />
+          ) : null}
+          {series.map((s, j) => {
+            const pts = s.valores.map(
+              (v, i) => [L + sx * i, T + ih - (ih * v) / mx] as const,
+            );
+            if (pts.length === 0) return null;
+            const d = pts
+              .map(
+                (p, i) =>
+                  `${i ? "L" : "M"}${p[0].toFixed(1)} ${p[1].toFixed(1)}`,
+              )
+              .join(" ");
+            const ultimo = pts[pts.length - 1]!;
+            return (
+              <g key={s.nome}>
+                {s.area ? (
+                  <path
+                    d={`${d} L${ultimo[0]} ${T + ih} L${pts[0]![0]} ${T + ih} Z`}
+                    fill={COR[s.tom]}
+                    opacity={0.13}
+                  />
+                ) : null}
                 <path
-                  d={`${d} L${ultimo[0]} ${T + ih} L${pts[0]![0]} ${T + ih} Z`}
-                  fill={COR[s.tom]}
-                  opacity={0.13}
+                  className="grafico-revelar"
+                  d={d}
+                  fill="none"
+                  stroke={COR[s.tom]}
+                  strokeWidth={1.8}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  style={{ animationDelay: `${j * 150}ms` }}
                 />
-              ) : null}
-              <path
-                className="grafico-revelar"
-                d={d}
-                fill="none"
-                stroke={COR[s.tom]}
-                strokeWidth={1.8}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                style={{ animationDelay: `${j * 150}ms` }}
-              />
-              {pts.map((p, i) => (
-                <circle
-                  key={i}
-                  cx={p[0].toFixed(1)}
-                  cy={p[1].toFixed(1)}
-                  r={2.6}
-                  fill={COR[s.tom]}
-                  stroke="var(--branco)"
-                  strokeWidth={1.4}
-                >
-                  <title>{`${s.nome}, ${rotulos[i]}: ${dica(formato, s.valores[i] ?? 0)}`}</title>
-                </circle>
-              ))}
-            </g>
-          );
-        })}
-      </svg>
+                {pts.map((p, i) => (
+                  <circle
+                    key={i}
+                    cx={p[0].toFixed(1)}
+                    cy={p[1].toFixed(1)}
+                    r={ativo === i ? 4 : 2.6}
+                    fill={COR[s.tom]}
+                    stroke="var(--branco)"
+                    strokeWidth={1.4}
+                  />
+                ))}
+              </g>
+            );
+          })}
+          {/* Faixas de toque por rótulo, por cima de tudo. */}
+          {rotulos.map((lb, i) => (
+            <rect
+              key={`toque-${lb}-${i}`}
+              {...item(i)}
+              x={(L + sx * i - Math.max(sx, 16) / 2).toFixed(1)}
+              y={T}
+              width={Math.max(sx, 16).toFixed(1)}
+              height={ih}
+              fill="transparent"
+            />
+          ))}
+        </svg>
+        {ativo !== null ? (
+          <DicaMock
+            x={((L + sx * ativo) / W) * 100}
+            y={
+              (Math.min(...series.map((s) => yDe(s.valores[ativo] ?? 0))) / H) *
+              100
+            }
+          >
+            {textoPonto(rotulos[ativo]!, series, ativo, formato)}
+          </DicaMock>
+        ) : null}
+      </div>
       <Legenda series={series} />
     </div>
   );
@@ -376,8 +511,17 @@ export function HBarrasMock({
   const rh = 26;
   const H = linhas.length * rh + 6;
   const mx = Math.max(...linhas.map((l) => l.valor), 1) * 1.02;
+  const { ativo, raiz, item, opacidade } = useInteracaoGrafico(linhas.length);
+  const larguraDe = (l: LinhaHBarra) =>
+    ((W - rotuloLargura - direita) * Math.max(l.valor, 0)) / mx;
   return (
-    <div ref={ref} className="w-full">
+    <div
+      {...raiz}
+      ref={juntarRefs(ref, raiz.ref)}
+      role="group"
+      aria-label={rotulo}
+      className={RAIZ}
+    >
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role={linhas.some((l) => l.medidor) ? "group" : "img"}
@@ -386,18 +530,21 @@ export function HBarrasMock({
       >
         {linhas.map((l, i) => {
           const y = i * rh + 4;
-          const bw =
-            ((W - rotuloLargura - direita) * Math.max(l.valor, 0)) / mx;
+          const bw = larguraDe(l);
           const texto = l.nota ?? eixo(formato, l.valor);
           return (
             <g
               key={l.rotulo}
+              {...item(i)}
+              className={TRANSICAO_DESTAQUE}
+              style={{ opacity: opacidade(i) }}
               role={l.medidor ? "meter" : undefined}
               aria-label={l.medidor?.nome}
               aria-valuemin={l.medidor ? 0 : undefined}
               aria-valuemax={l.medidor ? 100 : undefined}
               aria-valuenow={l.medidor?.agora ?? undefined}
             >
+              <rect x={0} y={y} width={W} height={rh} fill="transparent" />
               <text
                 className="fill-tinta font-sans text-[10px]"
                 x={rotuloLargura - 7}
@@ -423,9 +570,7 @@ export function HBarrasMock({
                 rx={6.5}
                 fill={COR[l.tom ?? "dourado"]}
                 style={{ animationDelay: `${i * 60}ms` }}
-              >
-                <title>{`${l.rotulo}: ${l.nota ?? dica(formato, l.valor)}`}</title>
-              </rect>
+              />
               <text
                 className="fill-tinta font-mono text-[9.5px]"
                 x={W - 4}
@@ -438,6 +583,17 @@ export function HBarrasMock({
           );
         })}
       </svg>
+      {ativo !== null ? (
+        <DicaMock
+          x={
+            ((rotuloLargura + Math.max(larguraDe(linhas[ativo]!), 2) / 2) / W) *
+            100
+          }
+          y={((ativo * rh + 4) / H) * 100}
+        >
+          {`${linhas[ativo]!.rotulo}: ${linhas[ativo]!.nota ?? dica(formato, linhas[ativo]!.valor)}`}
+        </DicaMock>
+      ) : null}
     </div>
   );
 }
@@ -472,73 +628,98 @@ export function RoscaMock({
     fatias.reduce((a, f) => a + f.valor, 0),
     1,
   );
+  const { ativo, raiz, item, opacidade } = useInteracaoGrafico(fatias.length);
+  const inicioDe = (i: number) =>
+    fatias.slice(0, i).reduce((a, x) => a + (cir * x.valor) / total, 0);
+  const meio = (i: number) => {
+    const ang =
+      ((inicioDe(i) + (cir * fatias[i]!.valor) / total / 2) / cir) *
+        2 *
+        Math.PI -
+      Math.PI / 2;
+    return [c + r * Math.cos(ang), c + r * Math.sin(ang)] as const;
+  };
   return (
     <div>
-      <svg
-        viewBox={`0 0 ${S} ${S}`}
-        role="img"
-        aria-label={`${rotulo}: ${fatias.map((f) => `${f.rotulo} ${dica(formato, f.valor)}`).join(", ")}`}
-        className="mx-auto block h-auto w-full"
+      <div
+        {...raiz}
+        role="group"
+        aria-label={rotulo}
+        className={`${RAIZ} mx-auto`}
         style={{ maxWidth: S }}
       >
-        <circle
-          cx={c}
-          cy={c}
-          r={r}
-          fill="none"
-          stroke="var(--areia-clara)"
-          strokeWidth={20}
-        />
-        {fatias.map((f, i) => {
-          const len = (cir * f.valor) / total;
-          const inicio = fatias
-            .slice(0, i)
-            .reduce((a, x) => a + (cir * x.valor) / total, 0);
-          return (
-            <circle
-              key={f.rotulo}
-              className="grafico-arco"
-              cx={c}
-              cy={c}
-              r={r}
-              fill="none"
-              stroke={COR[f.tom]}
-              strokeWidth={20}
-              strokeDasharray={`${len.toFixed(1)} ${(cir - len).toFixed(1)}`}
-              strokeDashoffset={(-inicio).toFixed(1)}
-              transform={`rotate(-90 ${c} ${c})`}
-              style={
-                {
-                  "--circunferencia": cir,
-                  animationDelay: `${i * 110}ms`,
-                } as React.CSSProperties
-              }
+        <svg
+          viewBox={`0 0 ${S} ${S}`}
+          role="img"
+          aria-label={`${rotulo}: ${fatias.map((f) => `${f.rotulo} ${dica(formato, f.valor)}`).join(", ")}`}
+          className="mx-auto block h-auto w-full"
+          style={{ maxWidth: S }}
+        >
+          <circle
+            cx={c}
+            cy={c}
+            r={r}
+            fill="none"
+            stroke="var(--areia-clara)"
+            strokeWidth={20}
+          />
+          {fatias.map((f, i) => {
+            const len = (cir * f.valor) / total;
+            const inicio = inicioDe(i);
+            return (
+              <circle
+                key={f.rotulo}
+                {...item(i)}
+                className={`grafico-arco ${TRANSICAO_DESTAQUE}`}
+                cx={c}
+                cy={c}
+                r={r}
+                fill="none"
+                stroke={COR[f.tom]}
+                strokeWidth={20}
+                strokeDasharray={`${len.toFixed(1)} ${(cir - len).toFixed(1)}`}
+                strokeDashoffset={(-inicio).toFixed(1)}
+                transform={`rotate(-90 ${c} ${c})`}
+                style={
+                  {
+                    "--circunferencia": cir,
+                    animationDelay: `${i * 110}ms`,
+                    opacity: opacidade(i),
+                  } as React.CSSProperties
+                }
+              />
+            );
+          })}
+          {centro ? (
+            <text
+              x={c}
+              y={c - 2}
+              textAnchor="middle"
+              className="fill-tinta font-titulo text-[26px] font-light"
             >
-              <title>{`${f.rotulo}: ${dica(formato, f.valor)} (${Math.round((f.valor / total) * 100)}%)`}</title>
-            </circle>
-          );
-        })}
-        {centro ? (
-          <text
-            x={c}
-            y={c - 2}
-            textAnchor="middle"
-            className="fill-tinta font-titulo text-[26px] font-light"
+              {centro}
+            </text>
+          ) : null}
+          {sub ? (
+            <text
+              x={c}
+              y={c + 15}
+              textAnchor="middle"
+              className="fill-tinta-50 font-sans text-[9px]"
+            >
+              {sub}
+            </text>
+          ) : null}
+        </svg>
+        {ativo !== null ? (
+          <DicaMock
+            x={(meio(ativo)[0] / S) * 100}
+            y={((meio(ativo)[1] - 10) / S) * 100}
           >
-            {centro}
-          </text>
+            {`${fatias[ativo]!.rotulo}: ${dica(formato, fatias[ativo]!.valor)} (${formatarPct((fatias[ativo]!.valor / total) * 100)})`}
+          </DicaMock>
         ) : null}
-        {sub ? (
-          <text
-            x={c}
-            y={c + 15}
-            textAnchor="middle"
-            className="fill-tinta-50 font-sans text-[9px]"
-          >
-            {sub}
-          </text>
-        ) : null}
-      </svg>
+      </div>
       <Legenda series={fatias.map((f) => ({ nome: f.rotulo, tom: f.tom }))} />
     </div>
   );
@@ -564,8 +745,24 @@ export function FunilMock({
   const sh = 44;
   const H = etapas.length * sh + 4;
   const mx = Math.max(etapas[0]?.valor ?? 0, 1);
+  const { ativo, raiz, item, opacidade } = useInteracaoGrafico(etapas.length);
+  const larguraDe = (i: number) =>
+    Math.max(((W - 150) * etapas[i]!.valor) / mx, 3);
+  const textoEtapa = (i: number) => {
+    const e = etapas[i]!;
+    const ant = etapas[i - 1];
+    return ant && ant.valor > 0
+      ? `${e.rotulo}: ${dica("numero", e.valor)}, ${formatarPct((e.valor / ant.valor) * 100)} da etapa anterior`
+      : `${e.rotulo}: ${dica("numero", e.valor)}`;
+  };
   return (
-    <div ref={ref} className="w-full">
+    <div
+      {...raiz}
+      ref={juntarRefs(ref, raiz.ref)}
+      role="group"
+      aria-label={rotulo}
+      className={RAIZ}
+    >
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"
@@ -577,7 +774,13 @@ export function FunilMock({
           const y = i * sh + 4;
           const anterior = etapas[i - 1];
           return (
-            <g key={s.rotulo}>
+            <g
+              key={s.rotulo}
+              {...item(i)}
+              className={TRANSICAO_DESTAQUE}
+              style={{ opacity: opacidade(i) }}
+            >
+              <rect x={0} y={y} width={W} height={30} fill="transparent" />
               <rect
                 className="grafico-largura"
                 x={130}
@@ -587,9 +790,7 @@ export function FunilMock({
                 rx={4}
                 fill={COR[s.tom ?? "dourado"]}
                 style={{ animationDelay: `${i * 90}ms` }}
-              >
-                <title>{`${s.rotulo}: ${s.valor}`}</title>
-              </rect>
+              />
               <text
                 className="fill-tinta font-sans text-[10.5px] font-medium"
                 x={123}
@@ -619,10 +820,20 @@ export function FunilMock({
           );
         })}
       </svg>
+      {ativo !== null ? (
+        <DicaMock
+          x={((130 + larguraDe(ativo) / 2) / W) * 100}
+          y={((ativo * sh + 4) / H) * 100}
+        >
+          {textoEtapa(ativo)}
+        </DicaMock>
+      ) : null}
     </div>
   );
 }
 
+// ponytail: medidor (um número só, já escrito no centro) e mini linha (sem
+// rótulos de mês) ficam sem dica, como o Sparkline sem `rotulos`.
 /** Medidor em meia-lua (`chGauge`). `valor` de 0 a 100. */
 export function MedidorMock({
   valor,

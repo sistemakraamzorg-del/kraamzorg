@@ -9,6 +9,7 @@ import { EstadoVazio } from "@/components/ui/estado-vazio";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { Selo } from "@/components/ui/selo";
 import { Colunas } from "@/components/graficos";
+import { useInteracaoGrafico } from "@/components/graficos/interacao";
 import { Card, CardBody, CardHead, Kpi, Nota } from "@/components/mockup";
 import type {
   EstagioPosVenda,
@@ -466,76 +467,127 @@ function LinhaNps({
         `${m.rotulo}: ${m.nps === null ? (m.respostas === 0 ? "sem respostas" : "poucas respostas") : `NPS ${m.nps}`}`,
     )
     .join("; ");
+  const { ativo, raiz, item } = useInteracaoGrafico(meses.length);
+  const textoMes = (m: (typeof meses)[number]) =>
+    m.nps === null
+      ? `${m.rotulo}: ${m.respostas === 0 ? "sem respostas" : `poucas respostas (${m.respostas})`}`
+      : `${m.rotulo}: NPS ${m.nps}, ${m.respostas} ${m.respostas === 1 ? "resposta" : "respostas"}`;
+  const mesAtivo = ativo !== null ? meses[ativo] : undefined;
   return (
-    <svg
-      viewBox={`0 0 ${L} ${A}`}
-      role="img"
-      aria-label={`NPS por mês. ${descricao}.`}
-      className="h-auto w-full"
+    <div
+      {...raiz}
+      role="group"
+      aria-label="NPS por mês"
+      className="rounded-2 relative outline-none focus-visible:shadow-[var(--anel-hoje)]"
     >
-      {[-100, 0, 100].map((v) => (
-        <g key={v}>
-          <line
-            x1={e}
-            x2={L - e}
-            y1={y(v)}
-            y2={y(v)}
-            stroke="var(--fio-3)"
-            strokeWidth="1"
-          />
+      <svg
+        viewBox={`0 0 ${L} ${A}`}
+        role="img"
+        aria-label={`NPS por mês. ${descricao}.`}
+        className="h-auto w-full"
+      >
+        {[-100, 0, 100].map((v) => (
+          <g key={v}>
+            <line
+              x1={e}
+              x2={L - e}
+              y1={y(v)}
+              y2={y(v)}
+              stroke="var(--fio-3)"
+              strokeWidth="1"
+            />
+            <text
+              x={e - 6}
+              y={y(v) + 3}
+              textAnchor="end"
+              fontSize="9"
+              fill="var(--tinta-50)"
+            >
+              {v}
+            </text>
+          </g>
+        ))}
+        {pontos.length > 1 ? (
+          <>
+            <polygon
+              points={`${x(pontos[0]!.k)},${base} ${linha} ${x(pontos[pontos.length - 1]!.k)},${base}`}
+              fill="var(--sucesso-vivo)"
+              opacity="0.12"
+            />
+            <polyline
+              points={linha}
+              fill="none"
+              stroke="var(--sucesso-vivo)"
+              strokeWidth="2"
+            />
+          </>
+        ) : null}
+        {pontos.map((p) => (
+          <g key={p.k}>
+            <circle
+              cx={x(p.k)}
+              cy={y(p.v)}
+              r="3.5"
+              fill="var(--sucesso-vivo)"
+            />
+            <text
+              x={x(p.k)}
+              y={y(p.v) - 8}
+              textAnchor="middle"
+              fontSize="10"
+              fill="var(--marinho)"
+            >
+              {p.v}
+            </text>
+          </g>
+        ))}
+        {meses.map((m, k) => (
           <text
-            x={e - 6}
-            y={y(v) + 3}
-            textAnchor="end"
-            fontSize="9"
-            fill="var(--tinta-50)"
-          >
-            {v}
-          </text>
-        </g>
-      ))}
-      {pontos.length > 1 ? (
-        <>
-          <polygon
-            points={`${x(pontos[0]!.k)},${base} ${linha} ${x(pontos[pontos.length - 1]!.k)},${base}`}
-            fill="var(--sucesso-vivo)"
-            opacity="0.12"
-          />
-          <polyline
-            points={linha}
-            fill="none"
-            stroke="var(--sucesso-vivo)"
-            strokeWidth="2"
-          />
-        </>
-      ) : null}
-      {pontos.map((p) => (
-        <g key={p.k}>
-          <circle cx={x(p.k)} cy={y(p.v)} r="3.5" fill="var(--sucesso-vivo)" />
-          <text
-            x={x(p.k)}
-            y={y(p.v) - 8}
+            key={m.rotulo + k}
+            x={x(k)}
+            y={A - 8}
             textAnchor="middle"
             fontSize="10"
-            fill="var(--marinho)"
+            fill="var(--tinta-50)"
           >
-            {p.v}
+            {m.rotulo}
           </text>
-        </g>
-      ))}
-      {meses.map((m, k) => (
-        <text
-          key={m.rotulo + k}
-          x={x(k)}
-          y={A - 8}
-          textAnchor="middle"
-          fontSize="10"
-          fill="var(--tinta-50)"
+        ))}
+        {ativo !== null ? (
+          <line
+            aria-hidden="true"
+            x1={x(ativo)}
+            x2={x(ativo)}
+            y1={14}
+            y2={base}
+            stroke="var(--fio-3)"
+          />
+        ) : null}
+        {meses.map((m, k) => (
+          <rect
+            key={`toque-${m.rotulo}-${k}`}
+            {...item(k)}
+            x={x(k) - (L - 2 * e) / Math.max(meses.length - 1, 1) / 2}
+            y={0}
+            width={(L - 2 * e) / Math.max(meses.length - 1, 1)}
+            height={A}
+            fill="transparent"
+          />
+        ))}
+      </svg>
+      {mesAtivo ? (
+        <span
+          role="status"
+          className="bg-marinho text-texto-inverso text-apoio rounded-2 shadow-2 pointer-events-none absolute z-10 w-max max-w-[min(18rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-full px-2.5 py-1.5 text-center"
+          style={{
+            left: `${Math.min(Math.max((x(ativo!) / L) * 100, 15), 85)}%`,
+            top: `calc(${((mesAtivo.nps === null ? base : y(mesAtivo.nps)) / A) * 100}% - 10px)`,
+          }}
         >
-          {m.rotulo}
-        </text>
-      ))}
-    </svg>
+          {textoMes(mesAtivo)}
+        </span>
+      ) : null}
+    </div>
   );
 }
 
