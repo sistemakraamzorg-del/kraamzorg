@@ -586,6 +586,7 @@ export function AbaSolicitacoes() {
 export function AbaMetricas({
   contadores,
   metricas,
+  anterior,
   limiarAmostra,
 }: {
   contadores: {
@@ -595,6 +596,8 @@ export function AbaMetricas({
     pausada: number | null;
   };
   metricas: MetricasAgente | null;
+  /** Mesmas métricas no período anterior, para a variação. */
+  anterior?: MetricasAgente | null;
   limiarAmostra: number | null;
 }) {
   const itens = [
@@ -644,12 +647,16 @@ export function AbaMetricas({
 
       <Card>
         <CardHead
-          titulo="Números do mês"
-          direita="últimos 30 dias, ao lado da meta dos primeiros 60 dias"
+          titulo="Números do período"
+          direita="ao lado da meta dos primeiros 60 dias"
         />
         <CardBody>
           {metricas ? (
-            <PainelMetricas metricas={metricas} limiarAmostra={limiarAmostra} />
+            <PainelMetricas
+              metricas={metricas}
+              anterior={anterior}
+              limiarAmostra={limiarAmostra}
+            />
           ) : (
             <p className="text-tinta-50 text-[12.5px]">
               Não foi possível carregar as métricas agora.

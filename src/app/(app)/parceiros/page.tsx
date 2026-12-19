@@ -17,6 +17,10 @@ import type {
 } from "@/lib/dados/tipos-relacao";
 import { formatarData } from "@/lib/formatacao";
 import { cn } from "@/lib/utils";
+import { BarraPeriodo } from "@/components/blocos/barra-periodo";
+import { resolverPeriodo } from "@/lib/periodo";
+import { lerLimiarAmostra } from "@/lib/periodo/variacao";
+import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import { PainelParceiros } from "@/modules/parceiros/componentes/painel-parceiros";
 import { FaixaIndicacoes } from "@/modules/relacao/componentes/faixa-indicacoes";
 import {
@@ -32,20 +36,31 @@ export const metadata: Metadata = { title: "Parceiros médicos · Kraamzorg OS" 
  * médico, contato e tarefas de relacionamento, registro de indicação (de
  * médico ou de família promotora) e o relatório por médico.
  */
-export default async function PaginaParceiros() {
+export default async function PaginaParceiros({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const usuario = await exigirSessao("/parceiros");
+  const busca = await searchParams;
+  const periodo = resolverPeriodo(busca, "30d");
   const semMfa = exigeMfa(usuario.papeis) && usuario.aal !== "aal2";
 
   let lista: ListaParceiros | null = null;
   let relatorio: RelatorioIndicacoes | null = null;
+  let anterior: RelatorioIndicacoes | null = null;
+  let limiarAmostra: number | null = null;
   let familias: { id: string; nome: string }[] = [];
   let falhou = false;
   if (!semMfa) {
     try {
       const repos = await obterRepositorios();
-      [lista, relatorio] = await Promise.all([
+      [lista, relatorio, anterior, limiarAmostra] = await Promise.all([
         repos.relacao.parceiros.listar(),
-        repos.relacao.parceiros.relatorio({}),
+        repos.relacao.parceiros.relatorio(periodo),
+        // A comparação é um extra: se falhar, a tela segue sem ela.
+        repos.relacao.parceiros.relatorio(periodo.anterior).catch(() => null),
+        lerLimiarAmostra(repos.configuracoes),
       ]);
       familias = (await repos.familias.listarFamilias({ limite: 200 })).map(
         (f) => ({ id: f.id, nome: f.nome }),
@@ -62,6 +77,16 @@ export default async function PaginaParceiros() {
       <CabecalhoTela
         titulo="Parceiros médicos"
         subtitulo="Os médicos que conhecem a Kraamzorg, as indicações que chegaram e o contato combinado com cada um."
+        lateral={
+          semMfa ? null : (
+            <BarraPeriodo
+              caminho="/parceiros"
+              periodo={periodo}
+              busca={busca}
+              hoje={hojeBrasilia()}
+            />
+          )
+        }
       />
       <div className="flex flex-col gap-10 pt-6">
         {semMfa ? (
@@ -103,7 +128,12 @@ export default async function PaginaParceiros() {
           </FaixaAlerta>
         ) : (
           <>
-            <FaixaIndicacoes lista={lista} relatorio={relatorio} />
+            <FaixaIndicacoes
+              lista={lista}
+              relatorio={relatorio}
+              anterior={anterior}
+              limiarAmostra={limiarAmostra}
+            />
             <Card>
               <CardHead titulo="Parceiros médicos" direita="relacionamento" />
               {lista.parceiros.length === 0 ? (

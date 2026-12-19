@@ -115,22 +115,6 @@ export async function obterMetricasTela(
   return obterMetricas(desde, ate);
 }
 
-/** Últimos 30 dias, no fuso de Brasília (padrão da tela). */
-export function periodoPadrao(agora: Date = new Date()): {
-  desde: string;
-  ate: string;
-} {
-  const diaBrasilia = (d: Date) =>
-    new Intl.DateTimeFormat("en-CA", {
-      timeZone: "America/Sao_Paulo",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-    }).format(d);
-  const desdeData = new Date(agora.getTime() - 30 * 24 * 60 * 60_000);
-  return { desde: diaBrasilia(desdeData), ate: diaBrasilia(agora) };
-}
-
 /**
  * Limiar de amostra pequena dos números do mês (DESIGN.md, 11.10), em
  * `parametro.agente_metricas_amostra_minima` (proposta: 20 [confirmar:

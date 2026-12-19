@@ -19,8 +19,10 @@ import { PainelBaseConhecimento } from "@/modules/agente/base-conhecimento/compo
 import {
   obterLimiarAmostra,
   obterMetricasTela,
-  periodoPadrao,
 } from "@/modules/agente/metricas/dados";
+import { BarraPeriodo } from "@/components/blocos/barra-periodo";
+import { buscaDoPeriodo, resolverPeriodo } from "@/lib/periodo";
+import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import { ultimaMensagemEm } from "@/lib/dados/tipos";
 import { obterRegraRetomadaTela } from "@/modules/agente/regras-retomada/dados";
 import { PainelRegraRetomada } from "@/modules/agente/regras-retomada/componentes/painel-regra-retomada";
@@ -67,6 +69,9 @@ export default async function PaginaAgente({
   const bruto = Array.isArray(pesquisa.aba) ? pesquisa.aba[0] : pesquisa.aba;
   const aba: Aba = ABAS.find((a) => a === bruto) ?? "conversas";
   const pedida = Array.isArray(pesquisa.c) ? pesquisa.c[0] : pesquisa.c;
+  // Só a aba Números tem métrica com data; as abas levam o período nos links.
+  const periodo = resolverPeriodo(pesquisa, "30d");
+  const comPeriodo = buscaDoPeriodo(periodo);
 
   // [v4.8, ação 52] Nada aqui espera o que não precisa: a conversa pedida
   // pela URL e os dados da aba saem junto com as duas listas, em vez de em
@@ -81,10 +86,11 @@ export default async function PaginaAgente({
   const metricasP =
     aba === "metricas"
       ? Promise.all([
-          (async () => {
-            const { desde, ate } = periodoPadrao();
-            return obterMetricasTela(desde, ate);
-          })().then(sucesso, falha),
+          obterMetricasTela(periodo.desde, periodo.ate).then(sucesso, falha),
+          // A comparação é um extra: se falhar, a tela segue sem ela.
+          obterMetricasTela(periodo.anterior.desde, periodo.anterior.ate).catch(
+            () => null,
+          ),
           obterLimiarAmostra().catch(() => null),
         ])
       : null;
@@ -137,7 +143,7 @@ export default async function PaginaAgente({
   let faltouAlgo = !conversasR.ok || !filaR.ok;
 
   if (metricasP) {
-    const [metricasR, limiar] = await metricasP;
+    const [metricasR, anterior, limiar] = await metricasP;
     painel = (
       <AbaMetricas
         contadores={{
@@ -147,6 +153,7 @@ export default async function PaginaAgente({
           pausada: contar("pausada"),
         }}
         metricas={metricasR.v}
+        anterior={anterior}
         limiarAmostra={limiar}
       />
     );
@@ -210,9 +217,19 @@ export default async function PaginaAgente({
         titulo="Isadora"
         subtitulo="Quem espera uma resposta da equipe e como estão as conversas."
         lateral={
-          <Botao asChild tamanho="compacto">
-            <Link href="/conversas?filtro=esperando">Ver quem espera</Link>
-          </Botao>
+          <>
+            {aba === "metricas" ? (
+              <BarraPeriodo
+                caminho="/agente"
+                periodo={periodo}
+                busca={pesquisa}
+                hoje={hojeBrasilia()}
+              />
+            ) : null}
+            <Botao asChild tamanho="compacto">
+              <Link href="/conversas?filtro=esperando">Ver quem espera</Link>
+            </Botao>
+          </>
         }
       />
       <div className="flex flex-col gap-3.5 pt-5">
@@ -233,28 +250,28 @@ export default async function PaginaAgente({
             {
               valor: "conversas",
               rotulo: "Conversas",
-              href: "/agente?aba=conversas",
+              href: `/agente?aba=conversas&${comPeriodo}`,
             },
             {
               valor: "handoffs",
               rotulo: "Transferências",
-              href: "/agente?aba=handoffs",
+              href: `/agente?aba=handoffs&${comPeriodo}`,
               contador: fila ? fila.length : undefined,
             },
             {
               valor: "solicitacoes",
               rotulo: "Solicitações",
-              href: "/agente?aba=solicitacoes",
+              href: `/agente?aba=solicitacoes&${comPeriodo}`,
             },
             {
               valor: "metricas",
               rotulo: "Números",
-              href: "/agente?aba=metricas",
+              href: `/agente?aba=metricas&${comPeriodo}`,
             },
             {
               valor: "limites",
               rotulo: "O que ela responde",
-              href: "/agente?aba=limites",
+              href: `/agente?aba=limites&${comPeriodo}`,
             },
           ]}
         />

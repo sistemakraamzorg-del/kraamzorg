@@ -8,7 +8,8 @@ import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import { obterTelaMarketing } from "@/modules/marketing/dados";
-import { periodoDaBusca } from "@/modules/marketing/periodo";
+import { BarraPeriodo } from "@/components/blocos/barra-periodo";
+import { buscaDoPeriodo, resolverPeriodo } from "@/lib/periodo";
 import { FormularioCusto } from "@/modules/marketing/componentes/form-custo";
 import { GeradorLinks } from "@/modules/marketing/componentes/gerador-links";
 import {
@@ -28,16 +29,13 @@ export const metadata: Metadata = { title: "Marketing · Kraamzorg OS" };
 export default async function PaginaMarketing({
   searchParams,
 }: {
-  searchParams: Promise<{ desde?: string; ate?: string; aba?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const usuario = await exigirSessao("/marketing");
   const busca = await searchParams;
-  const periodo = periodoDaBusca(busca);
+  const periodo = resolverPeriodo(busca, "30d");
   const aba = busca.aba === "canais" ? "canais" : "geral";
-  const filtroUrl =
-    periodo.desde || periodo.ate
-      ? `desde=${periodo.desde ?? ""}&ate=${periodo.ate ?? ""}`
-      : "";
+  const filtroUrl = buscaDoPeriodo(periodo);
 
   let tela: Awaited<ReturnType<typeof obterTelaMarketing>> | null = null;
   try {
@@ -56,6 +54,14 @@ export default async function PaginaMarketing({
         sobretitulo="Gestão"
         titulo="Marketing"
         subtitulo="De onde as famílias chegam, quanto cada canal custou e o que virou contrato."
+        lateral={
+          <BarraPeriodo
+            caminho="/marketing"
+            periodo={periodo}
+            busca={busca}
+            hoje={hojeBrasilia()}
+          />
+        }
       />
       <div className="flex flex-col gap-3.5 pt-6">
         {!tela ? (
@@ -97,12 +103,12 @@ export default async function PaginaMarketing({
                 {
                   valor: "geral",
                   rotulo: "Visão geral",
-                  href: filtroUrl ? `/marketing?${filtroUrl}` : "/marketing",
+                  href: `/marketing?${filtroUrl}`,
                 },
                 {
                   valor: "canais",
                   rotulo: "Canais e custos",
-                  href: `/marketing?aba=canais${filtroUrl ? `&${filtroUrl}` : ""}`,
+                  href: `/marketing?aba=canais&${filtroUrl}`,
                 },
               ]}
             />
@@ -110,8 +116,8 @@ export default async function PaginaMarketing({
               tela.relatorio ? (
                 <RelatorioMarketingTela
                   relatorio={tela.relatorio}
-                  periodo={tela.periodo}
                   anterior={tela.anterior}
+                  limiarAmostra={tela.limiarAmostra}
                 />
               ) : (
                 <FaixaAlerta
@@ -167,7 +173,7 @@ export default async function PaginaMarketing({
                       className="self-start"
                     >
                       <a
-                        href={`/marketing/exportar${tela.periodo.desde || tela.periodo.ate ? `?desde=${tela.periodo.desde ?? ""}&ate=${tela.periodo.ate ?? ""}` : ""}`}
+                        href={`/marketing/exportar?desde=${periodo.desde}&ate=${periodo.ate}`}
                       >
                         Baixar arquivo CSV
                       </a>

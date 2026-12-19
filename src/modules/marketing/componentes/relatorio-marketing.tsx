@@ -1,5 +1,6 @@
-import Link from "next/link";
-import { CardBody, Nota, classesChip } from "@/components/mockup";
+import { CardBody, Kpi, Nota } from "@/components/mockup";
+import { VazioPeriodo } from "@/components/blocos/vazio-periodo";
+import { calcularVariacao } from "@/lib/periodo/variacao";
 import { TabelaLista } from "@/components/ui/tabela-lista";
 import { formatarMoedaCurta, formatarPct } from "@/lib/gestao/formato";
 import {
@@ -17,12 +18,10 @@ import {
 } from "@/modules/financeiro/mockup-ui";
 import type {
   ContagensMarketing,
-  FiltroPeriodo,
   RelatorioMarketing,
 } from "@/lib/dados/tipos-relacao";
-import { formatarData, formatarMoeda } from "@/lib/formatacao";
+import { formatarMoeda } from "@/lib/formatacao";
 import { ROTULO_ORIGEM } from "@/modules/relacao/rotulos";
-import { atalhosDePeriodo } from "../periodo";
 
 const dividir = (a: number | null, b: number | null): number | null =>
   a !== null && b !== null && b > 0 ? Math.round(a / b) : null;
@@ -50,11 +49,63 @@ export function fraseRelatorio(r: RelatorioMarketing): string {
   return partes.join(" ");
 }
 
-function textoPeriodo(p: FiltroPeriodo): string {
-  if (!p.desde && !p.ate) return "Todo o período";
-  const de = p.desde ? formatarData(p.desde) : "o começo";
-  const ate = p.ate ? formatarData(p.ate) : "hoje";
-  return `De ${de} a ${ate}`;
+/**
+ * Os números do período com a variação contra o período anterior (ficha de
+ * métricas, seção 2). Custo por lead é menor-melhor; o resto, maior-melhor.
+ */
+function Indicadores({
+  relatorio,
+  anterior,
+  limiarAmostra,
+}: {
+  relatorio: RelatorioMarketing;
+  anterior: RelatorioMarketing | null;
+  limiarAmostra: number | null;
+}) {
+  const t = relatorio.total;
+  const a = anterior?.total;
+  const v = (
+    atual: number,
+    antes: number | null | undefined,
+    sentido: "maior-melhor" | "menor-melhor",
+  ) => calcularVariacao(atual, antes, { sentido, limiarAmostra });
+  const cpl = dividir(t.custoCentavos, t.leads);
+  const cplAntes = a ? dividir(a.custoCentavos, a.leads) : null;
+  return (
+    <div className="grid grid-cols-2 gap-2.5 sm:gap-3.5 lg:grid-cols-5">
+      <Kpi
+        rotulo="Leads"
+        valor={t.leads}
+        variacao={v(t.leads, a?.leads, "maior-melhor")}
+      />
+      <Kpi
+        rotulo="Qualificados"
+        valor={t.qualificados}
+        variacao={v(t.qualificados, a?.qualificados, "maior-melhor")}
+      />
+      <Kpi
+        rotulo="Contratos"
+        valor={t.ganhos}
+        variacao={v(t.ganhos, a?.ganhos, "maior-melhor")}
+      />
+      {relatorio.veValores && t.receitaCentavos !== null ? (
+        <Kpi
+          rotulo="Receita"
+          valor={formatarMoeda(t.receitaCentavos)}
+          variacao={v(t.receitaCentavos, a?.receitaCentavos, "maior-melhor")}
+          diferencaTexto={formatarMoeda}
+        />
+      ) : null}
+      {relatorio.veValores && cpl !== null ? (
+        <Kpi
+          rotulo="Custo por lead"
+          valor={formatarMoeda(cpl)}
+          variacao={v(cpl, cplAntes, "menor-melhor")}
+          diferencaTexto={formatarMoeda}
+        />
+      ) : null}
+    </div>
+  );
 }
 
 function celulasValores(c: ContagensMarketing) {
@@ -138,14 +189,17 @@ function argumentoDoModulo(r: RelatorioMarketing): string | null {
 /** Aba "Visão geral": período, origem dos leads e da receita, desempenho por origem e custos. */
 export function RelatorioMarketingTela({
   relatorio,
-  periodo,
+  anterior = null,
+  limiarAmostra = null,
 }: {
   relatorio: RelatorioMarketing;
-  periodo: FiltroPeriodo;
-  /** Mesmo relatório no período anterior (a tela de mockup não compara períodos). */
+  /** Mesmo relatório no período anterior, para a variação dos números. */
   anterior?: RelatorioMarketing | null;
+  /** `parametro.metricas_amostra_minima`; nulo desliga a nota de amostra pequena. */
+  limiarAmostra?: number | null;
 }) {
-  const atalhos = atalhosDePeriodo();
+  if (relatorio.total.leads === 0 && !relatorio.total.receitaCentavos)
+    return <VazioPeriodo />;
   const t = relatorio.total;
   const leadsPorOrigem = fatiasPorOrigem(relatorio.porOrigem, (l) => l.leads);
   const receitaPorOrigem = fatiasPorOrigem(
@@ -156,64 +210,18 @@ export function RelatorioMarketingTela({
   const cplPorCanal = relatorio.porCanal
     .map((c) => ({ nome: c.nome, cpl: dividir(c.custoCentavos, c.leads) }))
     .filter((c) => c.cpl !== null);
-  const campo =
-    "rounded-2 border-borda-campo bg-superficie text-[12.5px] min-h-toque border-[1.5px] px-3 font-normal";
   return (
     <div className="flex flex-col gap-3.5">
-      <form
-        method="get"
-        className="flex flex-wrap items-end gap-3"
-        aria-label="Período do relatório"
-        data-tour="/marketing:periodo"
-      >
-        <label className="text-tinta-70 flex flex-col gap-1 text-[11.5px] font-semibold">
-          De
-          <input
-            type="date"
-            name="desde"
-            defaultValue={periodo.desde ?? ""}
-            className={campo}
-          />
-        </label>
-        <label className="text-tinta-70 flex flex-col gap-1 text-[11.5px] font-semibold">
-          Até
-          <input
-            type="date"
-            name="ate"
-            defaultValue={periodo.ate ?? ""}
-            className={campo}
-          />
-        </label>
-        <button type="submit" className={`${classesChip(true)} min-h-toque`}>
-          Ver período
-        </button>
-        <span className="flex flex-wrap gap-1.5">
-          <Link
-            className={`${classesChip()} min-h-toque no-underline`}
-            href={`/marketing?desde=${atalhos.esteMes.desde}&ate=${atalhos.esteMes.ate}`}
-          >
-            Este mês
-          </Link>
-          <Link
-            className={`${classesChip()} min-h-toque no-underline`}
-            href={`/marketing?desde=${atalhos.mesPassado.desde}&ate=${atalhos.mesPassado.ate}`}
-          >
-            Mês passado
-          </Link>
-          <Link
-            className={`${classesChip()} min-h-toque no-underline`}
-            href="/marketing"
-          >
-            Tudo
-          </Link>
-        </span>
-      </form>
+      <Indicadores
+        relatorio={relatorio}
+        anterior={anterior}
+        limiarAmostra={limiarAmostra}
+      />
 
       <p
         className="text-tinta-70 max-w-[64ch] text-[13px] leading-[1.6]"
         data-teste="frase-relatorio"
       >
-        <span className="text-tinta-50">{textoPeriodo(periodo)}. </span>
         {fraseRelatorio(relatorio)}
       </p>
 

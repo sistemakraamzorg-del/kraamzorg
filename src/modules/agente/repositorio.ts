@@ -4,6 +4,7 @@ import { obterSessao } from "@/lib/auth/sessao";
 import { criarClienteServidor } from "@/lib/db/cliente-servidor";
 import { ErroRepositorio, traduzirErroBanco } from "@/lib/dados/erros";
 import { modoDados } from "@/lib/dados/modo";
+import { noIntervalo } from "@/lib/periodo";
 import { rpcPendente } from "@/lib/dados/supabase/comum";
 import type { ClassificacaoContato, EnviadoPor } from "@/lib/dados/tipos";
 import { obterRepositorios } from "@/lib/dados/fabrica";
@@ -537,10 +538,26 @@ export async function obterMetricas(
   return resposta as MetricasAgente;
 }
 
-function metricasDemonstracao(desde: string, ate: string): MetricasAgente {
+/**
+ * Demonstração: a conversa entra no período pelo dia da primeira mensagem
+ * (a loja não guarda a criação da conversa, e o banco usa `criado_em`). As
+ * oportunidades da loja também não têm data: os percentuais delas ficam
+ * iguais em qualquer período, só na demonstração.
+ */
+export function metricasDemonstracao(
+  desde: string,
+  ate: string,
+): MetricasAgente {
   const l = obterLoja();
-  const leads = l.conversas.filter((c) =>
-    ["lead", "cliente", "nao_classificado"].includes(c.classificacao),
+  const primeira = new Map<string, string>();
+  for (const m of l.mensagens) {
+    const antes = primeira.get(m.conversaId);
+    if (!antes || m.enviadaEm < antes) primeira.set(m.conversaId, m.enviadaEm);
+  }
+  const leads = l.conversas.filter(
+    (c) =>
+      ["lead", "cliente", "nao_classificado"].includes(c.classificacao) &&
+      noIntervalo(primeira.get(c.id), { desde, ate }),
   );
   const comMensagemDaFamilia = leads.filter((c) =>
     l.mensagens.some((m) => m.conversaId === c.id && m.direcao === "entrada"),

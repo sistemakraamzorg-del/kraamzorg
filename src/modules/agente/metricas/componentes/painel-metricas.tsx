@@ -1,6 +1,12 @@
 import { CircleCheck, TriangleAlert } from "lucide-react";
 import { formatarData } from "@/lib/formatacao";
 import { cn } from "@/lib/utils";
+import { IndicadorVariacao } from "@/components/mockup";
+import {
+  calcularVariacao,
+  fraseDiferenca,
+  type Sentido,
+} from "@/lib/periodo/variacao";
 import type { MetricasAgente } from "../../tipos";
 import { linhasMetricas, type EstadoMeta } from "../linhas";
 
@@ -19,6 +25,37 @@ const ESTADO: Record<
 };
 
 /**
+ * Campo e sentido de cada linha, para a variação contra o período anterior
+ * (ficha de métricas, seção 2). Condições fora da tabela: na dúvida, neutro.
+ */
+const COMPARAVEL: Record<
+  string,
+  { campo: keyof MetricasAgente; sentido: Sentido }
+> = {
+  primeira_resposta: {
+    campo: "tempoPrimeiraRespostaMinutos",
+    sentido: "menor-melhor",
+  },
+  leadsQueRespondemPct: {
+    campo: "leadsQueRespondemPct",
+    sentido: "maior-melhor",
+  },
+  qualificadosComValorEPdfPct: {
+    campo: "qualificadosComValorEPdfPct",
+    sentido: "maior-melhor",
+  },
+  conversasComEdilaineRegistradasPct: {
+    campo: "conversasComEdilaineRegistradasPct",
+    sentido: "maior-melhor",
+  },
+  followupAposPdfPct: { campo: "followupAposPdfPct", sentido: "maior-melhor" },
+  conversaoLeadsPct: { campo: "conversaoLeadsPct", sentido: "maior-melhor" },
+  condicoes: { campo: "condicoesForaDaTabela", sentido: "neutro" },
+};
+
+const numeroOuNulo = (v: unknown) => (typeof v === "number" ? v : null);
+
+/**
  * Números do mês da Isadora (P27 item 5, PRD 11.12), no formato "painel que
  * fala" (DESIGN.md, 11.10): uma linha por métrica, a frase com o número em
  * mono, a meta ao lado e a palavra de estado com ícone quando a meta é
@@ -29,12 +66,27 @@ const ESTADO: Record<
 export function PainelMetricas({
   metricas,
   limiarAmostra = null,
+  anterior,
 }: {
   metricas: MetricasAgente;
   /** `parametro` do limiar de amostra pequena; null quando não existe. */
   limiarAmostra?: number | null;
+  /** Mesmas métricas no período anterior; ausente, sem variação. */
+  anterior?: MetricasAgente | null;
 }) {
   const linhas = linhasMetricas(metricas, limiarAmostra);
+  const variacao = (chave: string) => {
+    const c = COMPARAVEL[chave];
+    const atual = c ? numeroOuNulo(metricas[c.campo]) : null;
+    if (!c || anterior === undefined || atual === null) return null;
+    return calcularVariacao(
+      atual,
+      anterior ? numeroOuNulo(anterior[c.campo]) : null,
+      {
+        sentido: c.sentido,
+      },
+    );
+  };
   return (
     <div className="flex flex-col gap-3">
       <p className="text-apoio text-texto-2">
@@ -48,7 +100,11 @@ export function PainelMetricas({
         </span>
         , com{" "}
         <span className="font-mono tabular-nums">{metricas.leadsTotal}</span>{" "}
-        {metricas.leadsTotal === 1 ? "lead" : "leads"} no período.
+        {metricas.leadsTotal === 1 ? "lead" : "leads"} no período
+        {anterior !== undefined
+          ? `, ${fraseDiferenca(calcularVariacao(metricas.leadsTotal, anterior?.leadsTotal))}`
+          : ""}
+        .
       </p>
       <ul
         aria-label="Números do mês da Isadora"
@@ -75,7 +131,7 @@ export function PainelMetricas({
                   <p className="text-apoio text-texto-2">{linha.nota}</p>
                 ) : null}
               </div>
-              <p className="text-apoio text-texto-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 lg:justify-end lg:text-right">
+              <div className="text-apoio text-texto-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 lg:justify-end lg:text-right">
                 <span>{linha.meta}</span>
                 {estado ? (
                   <span
@@ -94,7 +150,16 @@ export function PainelMetricas({
                     {estado.rotulo}
                   </span>
                 ) : null}
-              </p>
+                {(() => {
+                  const v = variacao(linha.chave);
+                  return v ? (
+                    <IndicadorVariacao
+                      variacao={v}
+                      className="w-full lg:justify-end"
+                    />
+                  ) : null;
+                })()}
+              </div>
             </li>
           );
         })}

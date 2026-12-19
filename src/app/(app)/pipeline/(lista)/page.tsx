@@ -22,6 +22,9 @@ import {
   visaoValida,
 } from "@/modules/crm/pipeline/visoes";
 import { localidade } from "@/lib/formatacao";
+import { BarraPeriodo } from "@/components/blocos/barra-periodo";
+import { resolverPeriodo } from "@/lib/periodo";
+import { hojeBrasilia } from "@/modules/crm/pipeline/idade-gestacional";
 import {
   buscaDoCookie,
   COOKIE_BUSCA_PIPELINE,
@@ -103,6 +106,9 @@ export default async function PaginaPipeline({
   const direcao = texto(pesquisa, "dir") === "desc" ? "desc" : "asc";
   // As abas 3 e 4 só leem; o filtro e os gráficos de 1 e 2 usam 1 ou 2.
   const pipeline: NumeroPipeline = aba === 2 ? 2 : 1;
+  // Só a aba 4 tem gráfico com data (a resposta da pesquisa); quadros, lista e
+  // os gráficos das abas 1 a 3 são o retrato de agora e não levam a barra.
+  const periodo = aba === 4 ? resolverPeriodo(pesquisa, "30d") : undefined;
   const podeCadastrar =
     sessao.papeis.includes("comercial") || sessao.papeis.includes("diretoria");
 
@@ -222,6 +228,14 @@ export default async function PaginaPipeline({
             >
               <Link href="/pipeline/duplicatas">Cadastros repetidos</Link>
             </Botao>
+            {periodo ? (
+              <BarraPeriodo
+                caminho="/pipeline"
+                periodo={periodo}
+                busca={pesquisa}
+                hoje={hojeBrasilia()}
+              />
+            ) : null}
             {podeCadastrar && aba === 1 ? (
               <div data-tour="/pipeline:cadastrar">
                 <FormularioLead />
@@ -331,6 +345,7 @@ export default async function PaginaPipeline({
                 colunas={colunasLeitura}
                 cartoes={leitura}
                 comClassificacao={aba === 4}
+                periodo={periodo}
               />
             </>
           )

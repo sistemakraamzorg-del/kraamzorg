@@ -32,6 +32,8 @@ export interface CartaoSomenteLeitura {
   linhas: { rotulo: string; valor: string }[];
   selos: { texto: string; tom: TomSelo }[];
   classificacao: PosVendaItem["classificacao"];
+  /** Dia da resposta da pesquisa (só pós-venda), para o gráfico seguir o período. */
+  respondidaEm: string | null;
 }
 
 function comData(
@@ -69,6 +71,7 @@ export function cartaoDeAcompanhamento(
     linhas,
     selos: [],
     classificacao: null,
+    respondidaEm: null,
   };
 }
 
@@ -111,5 +114,6 @@ export function cartaoDePosVenda(p: PosVendaItem): CartaoSomenteLeitura {
     linhas,
     selos,
     classificacao: emFreio ? null : p.classificacao,
+    respondidaEm: emFreio ? null : p.pesquisaRespondidaEm,
   };
 }

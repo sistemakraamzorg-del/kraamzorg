@@ -4,10 +4,10 @@ import { exigeMfa } from "@/lib/auth/papeis";
 import type { SessaoUsuario } from "@/lib/auth/tipos";
 import { ErroRepositorio } from "@/lib/dados/erros";
 import { obterRepositorios } from "@/lib/dados/fabrica";
-import { periodoAnterior } from "./periodo";
+import type { Periodo } from "@/lib/periodo";
+import { lerLimiarAmostra } from "@/lib/periodo/variacao";
 import type {
   CanaisMarketing,
-  FiltroPeriodo,
   RelatorioMarketing,
 } from "@/lib/dados/tipos-relacao";
 
@@ -21,11 +21,11 @@ export type TelaMarketing =
   | { situacao: "mfa" }
   | {
       situacao: "ok";
-      periodo: FiltroPeriodo;
       canais: CanaisMarketing | null;
       relatorio: RelatorioMarketing | null;
-      /** Mesmo relatório no período anterior, só quando o período tem as duas pontas. */
+      /** Mesmo relatório no período anterior (`periodo.anterior`), para a variação. */
       anterior: RelatorioMarketing | null;
+      limiarAmostra: number | null;
       podeLancarCusto: boolean;
       podeExportar: boolean;
       enderecoBase: string;
@@ -56,28 +56,27 @@ async function ouNulo<T>(chamada: () => Promise<T>): Promise<T | null> {
 
 export async function obterTelaMarketing(
   usuario: SessaoUsuario,
-  periodo: FiltroPeriodo,
+  periodo: Periodo,
 ): Promise<TelaMarketing> {
   if (exigeMfa(usuario.papeis) && usuario.aal !== "aal2") {
     return { situacao: "mfa" };
   }
-  const { relacao } = await obterRepositorios();
-  const [canais, relatorio] = await Promise.all([
+  const { relacao, configuracoes } = await obterRepositorios();
+  const [canais, relatorio, limiarAmostra] = await Promise.all([
     ouNulo(() => relacao.marketing.canais()),
     ouNulo(() => relacao.marketing.relatorio(periodo)),
+    lerLimiarAmostra(configuracoes),
   ]);
   // A comparação é um extra: se falhar, a tela segue sem ela.
-  const pAnterior = periodoAnterior(periodo);
-  const anterior =
-    relatorio && pAnterior
-      ? await relacao.marketing.relatorio(pAnterior).catch(() => null)
-      : null;
+  const anterior = relatorio
+    ? await relacao.marketing.relatorio(periodo.anterior).catch(() => null)
+    : null;
   return {
     situacao: "ok",
-    periodo,
     canais,
     relatorio,
     anterior,
+    limiarAmostra,
     podeLancarCusto:
       usuario.papeis.includes("financeiro") ||
       usuario.papeis.includes("diretoria"),
