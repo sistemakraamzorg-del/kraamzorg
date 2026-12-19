@@ -67,7 +67,8 @@ export async function enviarMidiaDaConversa(
   // Nota de voz não tem legenda no WhatsApp.
   const legenda = classe.envio === "ptt" ? "" : legendaBruta.trim();
 
-  const verificar = criarVerificadorFreio();
+  // Mídia enviada pela equipe na conversa é envio manual: passa fora da janela.
+  const verificar = criarVerificadorFreio({ origem: "manual" });
   let resultado: ResultadoEnvio;
   if (modoDados() === "demonstracao") {
     // Sem provedor na demonstração: o freio é conferido e o envio, simulado.

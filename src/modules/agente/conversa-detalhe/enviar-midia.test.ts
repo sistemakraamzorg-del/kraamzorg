@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
   enviar: vi.fn(),
   rpc: vi.fn(),
   registrarTexto: vi.fn(),
+  criarFreio: vi.fn(),
 }));
 
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
@@ -22,7 +23,10 @@ vi.mock("@/lib/messaging", () => ({
   criarMensageiro: (canal: string) => ({ canal, enviar: m.enviar }),
 }));
 vi.mock("@/modules/mensageria/tarefas/verificador-freio", () => ({
-  criarVerificadorFreio: () => async () => ({ pode: true, motivo: "" }),
+  criarVerificadorFreio: (opcoes?: unknown) => {
+    m.criarFreio(opcoes);
+    return async () => ({ pode: true, motivo: "" });
+  },
 }));
 vi.mock("./porta-envio", () => ({
   ERRO_RESPOSTA_DESLIGADA: "desligada",
@@ -115,6 +119,11 @@ describe("enviarMidiaDaConversa (R11, D-41)", () => {
       ["ptt", "audio/webm", ""],
       ["ptt", "audio/mp4", ""],
     ]);
+  });
+
+  it("mídia enviada pela equipe é envio manual: passa fora da janela 08–20, os outros freios seguem", async () => {
+    await enviarMidiaDaConversa("c1", arquivo("image/png"), "");
+    expect(m.criarFreio).toHaveBeenCalledWith({ origem: "manual" });
   });
 
   it("o freio fechado no adaptador vira recusa, sem registro", async () => {
