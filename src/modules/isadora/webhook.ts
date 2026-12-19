@@ -63,14 +63,16 @@ export const depDoWebhook: DepWebhook = {
   log: logDoMotor,
 };
 
-// ponytail: trechos fixos das mensagens automáticas do WhatsApp Business (saudação e
-// ausência configuradas no celular da Kraamzorg). Elas saem do próprio número sem passar
-// pela API, então chegam como `fromMe` sem eco e pausariam a Isadora como se a equipe
-// tivesse digitado. Se a Kraamzorg mudar o texto da saudação, atualizar aqui (ou mover
-// para `parametro` numa migration, se mudar com frequência).
-const TRECHOS_AUTOMATICOS_WHATSAPP = [
-  "programar o pos-parto e tao importante quanto programar o parto",
-  "responderemos assim que possivel",
+// Saudação automática do WhatsApp Business (configurada no celular da Kraamzorg). Ela sai do próprio
+// número sem passar pela API, então chega como `fromMe` sem eco e pausaria a Isadora como se a equipe
+// tivesse digitado. Só é a saudação se o texto INTEIRO for igual (sem acento, caixa e pontuação): uma
+// abertura digitada pela equipe que cite o slogan ("programar o pós-parto é tão importante...") é
+// mensagem humana e precisa ser registrada (Camila 19/12, item 4). Se mudar o texto da saudação,
+// atualizar aqui (ou mover para `parametro` numa migration).
+const SAUDACOES_AUTOMATICAS_WHATSAPP = [
+  "Bem-vindo a Kraamzorg Brasil. Programar o pós-parto é tão importante quanto programar o parto! " +
+    "Responderemos assim que possível, enquanto isso te convidamos a explorar nosso site com informações completas. " +
+    "kraamzorgbrasil.com.br",
 ];
 
 function normalizar(texto: unknown): string {
@@ -78,13 +80,16 @@ function normalizar(texto: unknown): string {
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toLowerCase()
-    .replace(/\s+/g, " ");
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
 }
 
-/** Saudação ou ausência automática do WhatsApp Business: não é a equipe digitando. */
+const SAUDACOES_NORMALIZADAS = new Set(SAUDACOES_AUTOMATICAS_WHATSAPP.map(normalizar));
+
+/** Saudação automática do WhatsApp Business (texto igual ao configurado): não é a equipe digitando. */
 export function ehMensagemAutomaticaDoWhatsApp(texto: unknown): boolean {
   const t = normalizar(texto);
-  return t !== "" && TRECHOS_AUTOMATICOS_WHATSAPP.some((trecho) => t.includes(trecho));
+  return t !== "" && SAUDACOES_NORMALIZADAS.has(t);
 }
 
 function ignorado(motivo: string): RespostaDoWebhook {

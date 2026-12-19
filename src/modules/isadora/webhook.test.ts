@@ -168,6 +168,14 @@ describe("tratarMensagemUazapi", () => {
     expect((await tratarMensagemUazapi(corpo({ texto: saudacao }), f.webhook)).corpo).toMatchObject({ registrada: true });
   });
 
+  it("abertura digitada pela equipe que CITA o slogan da saudação não é a saudação: registra e pausa", async () => {
+    const c = montar();
+    const abertura = "Oi, aqui é o Leo da Kraamzorg. Programar o pós-parto é tão importante quanto programar o parto, vamos conversar? Responderemos assim que possível sobre o seu plano.";
+    const r = await tratarMensagemUazapi(corpo({ fromMe: true, texto: abertura }), c.webhook);
+    expect(r.corpo).toEqual({ ok: true, humano: true });
+    expect(chamadasDe(c.chamadas, "registrar_mensagem")[0]?.args.slice(1, 4)).toEqual(["saida", "humano", abertura]);
+  });
+
   it("mensagem que a equipe digitou no celular: registra, pausa a Isadora e guarda na memória", async () => {
     const c = montar();
     const r = await tratarMensagemUazapi(corpo({ fromMe: true, texto: "Oi, aqui é a Edilaine" }), c.webhook);

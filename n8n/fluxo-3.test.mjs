@@ -414,6 +414,18 @@ describe('fluxo 3 · Extrair Dados (função pura)', () => {
     assert.equal(transcrito.texto.length, 20000);
   });
 
+  test('conversa aberta pelo celular: chatid @lid sem chat.phone usa o wa_chatid com o número (Camila 19/12, item 4)', () => {
+    const base = corpo({ fromMe: true, chatid: '000000000077@lid', chatlid: '000000000077@lid' });
+    base.chat = { phone: '', wa_chatid: '5511000000001@s.whatsapp.net' };
+    const dados = extrairDadosMensagem(base);
+    assert.equal(dados.telefone, '+5511000000001');
+    assert.equal(dados.lid, '000000000077@lid');
+    // sem número em lugar nenhum, continua vazio (e a conversa liga quando a cliente responder)
+    const sem = corpo({ fromMe: true, chatid: '000000000077@lid', chatlid: '000000000077@lid' });
+    sem.chat = { phone: '', wa_chatid: '000000000077@lid' };
+    assert.equal(extrairDadosMensagem(sem).telefone, '');
+  });
+
   test('em mensagem nossa, o telefone é o da família (do chat), nunca o remetente', () => {
     assert.equal(telefoneE164({ senderPn: '000000000099@s.whatsapp.net', telefoneChat: '00 0000-0001', jid: JID, fromMe: true }), '+0000000001');
     assert.equal(telefoneE164({ senderPn: '000000000099@lid', telefoneChat: '', jid: 'x@lid', fromMe: false }), '');

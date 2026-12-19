@@ -74,8 +74,11 @@ function digitosDoJid(jid) {
 
 // Telefone em E.164 ("+" e dígitos). Em mensagem nossa (`fromMe`), quem
 // envia é o número da Kraamzorg: o telefone da família vem do chat.
-export function telefoneE164({ senderPn, telefoneChat, jid, fromMe }) {
-  const opcoes = fromMe ? [telefoneChat, jid] : [senderPn, telefoneChat, jid];
+// `chatId` é o chat.wa_chatid: quando o chatid da mensagem vem como @lid (conversa aberta pelo celular),
+// o do chat pode trazer o número (@s.whatsapp.net). Sem número em nenhum lugar, volta '' e a conversa liga
+// à família quando a cliente responder.
+export function telefoneE164({ senderPn, telefoneChat, jid, fromMe, chatId }) {
+  const opcoes = fromMe ? [telefoneChat, chatId, jid] : [senderPn, telefoneChat, chatId, jid];
   for (const opcao of opcoes) {
     const bruto = textoOuVazio(opcao);
     if (!bruto || bruto.endsWith('@lid') || bruto.endsWith('@g.us')) continue;
@@ -125,7 +128,7 @@ export function extrairDadosMensagem(corpo = {}) {
     _kz_estado: true,
     jid,
     lid,
-    telefone: telefoneE164({ senderPn: mensagem.sender_pn, telefoneChat: chat.phone, jid, fromMe }),
+    telefone: telefoneE164({ senderPn: mensagem.sender_pn, telefoneChat: chat.phone, chatId: chat.wa_chatid, jid, fromMe }),
     texto,
     tipo,
     tipo_mensagem: rotaDoTipo(tipo, texto),
