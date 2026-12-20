@@ -96,6 +96,17 @@ const FRASES: Record<string, string> = {
     "Mais de uma versão do pacote vale nessa data. Peça para conferir Pacotes e preços.",
   versao_divergente:
     "O pacote mudou desde a prévia. Escolha a planilha de novo e confira.",
+  prenatal_incompleto:
+    "Entrevista pré-natal pela metade: data da entrevista, DPP da ficha, maternidade e tipo de parto vão juntos.",
+  data_entrevista_invalida: "A data da entrevista está no futuro.",
+  tipo_de_parto_invalido:
+    "Tipo de parto fora das opções do DOC 1 (Vaginal ou Cesárea).",
+  etapa_sem_consulta:
+    "Com entrevista pré-natal feita, a etapa precisa ser Consulta realizada ou posterior.",
+  dpp_conflitante:
+    "A DPP da ficha é diferente da DPP da linha. Confira qual vale antes de importar.",
+  doc1_sem_versao_vigente:
+    "Não há uma versão vigente do DOC 1 com o bloco B. Peça para conferir os instrumentos.",
 };
 
 const SEM_PREVIA =

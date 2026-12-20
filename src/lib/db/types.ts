@@ -438,10 +438,14 @@ export type Database = {
           enfermeira?: string;
           etapa: string;
           nome: string;
+          p_data_entrevista?: string;
           p_data_venda?: string;
+          p_dpp_ficha?: string;
           p_forma_pagamento?: string;
+          p_maternidade?: string;
           p_pacote?: string;
           p_parcelas?: number;
+          p_tipo_de_parto?: string;
           p_valor_centavos?: number;
           p_versao_esperada?: string;
           periodo_visitas?: Database["public"]["Enums"]["periodo_visita"];

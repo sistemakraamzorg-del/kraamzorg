@@ -21,10 +21,11 @@ const dataBr = (d: Date) =>
   new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo" }).format(d);
 const dpp = dataBr(new Date(Date.now() + 60 * 86_400_000));
 const ontem = dataBr(new Date(Date.now() - 86_400_000));
+const iso = (br: string) => br.split("/").reverse().join("-");
 const CSV =
-  "nome,telefone,dpp,etapa,data_nascimento,data_alta,enfermeira,primeira_visita,dias_atendimento,periodo_visitas,valor,data_venda,pacote,forma_pagamento\n" +
-  `Cliente Exemplo Um,(11) 90000-0001,${dpp},Aguardando nascimento,,,,,,,"4.200,00",${ontem},Essencial,3x\n` +
-  `Cliente Exemplo Dois,(11) 90000-0002,${dpp},Aguardando nascimento,,,,,,,3990,${ontem},Essencial,pix\n`;
+  "nome,telefone,dpp,etapa,data_nascimento,data_alta,enfermeira,primeira_visita,dias_atendimento,periodo_visitas,valor,data_venda,pacote,forma_pagamento,data_entrevista,dpp_ficha,maternidade,tipo_de_parto\n" +
+  `Cliente Exemplo Um,(11) 90000-0001,${dpp},Aguardando nascimento,,,,,,,"4.200,00",${ontem},Essencial,3x,${ontem},${dpp},Hospital Exemplo,Cesárea\n` +
+  `Cliente Exemplo Dois,(11) 90000-0002,${dpp},Aguardando nascimento,,,,,,,3990,${ontem},Essencial,pix,,,,\n`;
 const PACOTE = {
   pacote_versao_id: V1,
   nome: "Essencial",
@@ -90,7 +91,10 @@ describe("importar clientes: ações (0169)", () => {
   });
 
   it("confirmação: manda a venda e a versão da prévia; linha sem versão não vai ao banco", async () => {
-    rpc.mockResolvedValue({ data: { familia_id: "x" }, error: null });
+    rpc.mockResolvedValue({
+      data: { familia_id: "x", consulta_id: "c" },
+      error: null,
+    });
     const r = await modulo.acaoImportarClientes(
       { situacao: "inicial" },
       formulario({ csv: CSV, versoes: JSON.stringify({ 2: V1 }) }),
@@ -105,6 +109,10 @@ describe("importar clientes: ações (0169)", () => {
         p_forma_pagamento: "cartao",
         p_parcelas: 3,
         p_versao_esperada: V1,
+        p_data_entrevista: iso(ontem),
+        p_dpp_ficha: iso(dpp),
+        p_maternidade: "Hospital Exemplo",
+        p_tipo_de_parto: "cesarea",
       }),
     );
     expect(r).toEqual({
@@ -114,7 +122,7 @@ describe("importar clientes: ações (0169)", () => {
           linha: 2,
           nome: "Cliente Exemplo Um",
           ok: true,
-          motivo: "Importada.",
+          motivo: "Importada, com a consulta pré-natal realizada.",
         },
         {
           linha: 3,

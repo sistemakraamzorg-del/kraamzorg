@@ -11,7 +11,12 @@ import {
   type EstadoImportacao,
   type PreviaPacote,
 } from "./acoes";
-import { alertasVenda, lerCsvClientes, type LeituraCsv } from "./csv";
+import {
+  alertasVenda,
+  lerCsvClientes,
+  OPCOES_PARTO,
+  type LeituraCsv,
+} from "./csv";
 
 const CELULA = "border-borda border-b px-2 py-1.5 text-left";
 const dataBr = (iso: string | null) =>
@@ -83,7 +88,9 @@ export function SecaoImportarClientes({
         ou tarde), as três juntas, marcam as visitas da enfermeira. Da venda:
         valor (em reais), data_venda, pacote (nome como em Pacotes e preços) e
         forma_pagamento (pix ou parcelas do cartão, como 3x). Nenhuma cobrança é
-        criada.
+        criada. Para quem já fez a entrevista pré-natal: data_entrevista,
+        dpp_ficha, maternidade e tipo_de_parto (Vaginal ou Cesárea), as quatro
+        juntas, registram a consulta como realizada.
       </p>
       <label
         htmlFor="importar-clientes-arquivo"
@@ -131,6 +138,7 @@ export function SecaoImportarClientes({
                   <th className={CELULA}>Venda</th>
                   <th className={CELULA}>Data da venda</th>
                   <th className={CELULA}>Pagamento</th>
+                  <th className={CELULA}>Consulta pré-natal</th>
                   <th className={CELULA}>Alertas</th>
                 </tr>
               </thead>
@@ -185,6 +193,11 @@ export function SecaoImportarClientes({
                         {pagamentoBr(l.formaPagamento, l.parcelas)}
                       </td>
                       <td className={CELULA}>
+                        {l.dataEntrevista
+                          ? `Realizada em ${dataBr(l.dataEntrevista)}, DPP ${dataBr(l.dppFicha)}, ${l.maternidade}, ${OPCOES_PARTO.find((o) => o.valor === l.tipoDeParto)?.rotulo ?? l.tipoDeParto}`
+                          : "Sem consulta"}
+                      </td>
+                      <td className={CELULA}>
                         {alertas.length
                           ? alertas.map((a) => (
                               <span key={a} className="text-alerta block">
@@ -199,7 +212,7 @@ export function SecaoImportarClientes({
                 {previa.erros.map((e) => (
                   <tr key={`erro-${e.linha}`} className="text-alerta">
                     <td className={CELULA}>{e.linha}</td>
-                    <td className={CELULA} colSpan={14}>
+                    <td className={CELULA} colSpan={15}>
                       Não entra: {e.motivo}
                     </td>
                   </tr>

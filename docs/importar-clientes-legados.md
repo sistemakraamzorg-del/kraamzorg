@@ -51,6 +51,10 @@ etapa em que já estão, sem que o sistema mande nada para elas.
 | `data_venda`       | não (\*\*)  | dia/mês/ano, até hoje (Brasília)                                                     |
 | `pacote`           | (\*\*\*)    | nome exato do pacote em Pacotes e preços (ex.: `Essencial`)                          |
 | `forma_pagamento`  | não         | `pix` (à vista) ou parcelas do cartão com x, de `1x` a `12x`; vazio = não informado  |
+| `data_entrevista`  | não (\*4)   | dia/mês/ano, até hoje                                                                |
+| `dpp_ficha`        | não (\*4)   | dia/mês/ano, igual à `dpp` da linha                                                  |
+| `maternidade`      | não (\*4)   | texto                                                                                |
+| `tipo_de_parto`    | não (\*4)   | opção do DOC 1: `Vaginal` ou `Cesárea` (com ou sem acento); texto livre é recusado   |
 
 (\*) As três vão juntas, ou nenhuma, e só valem na etapa Atendimento
 liberado, com enfermeira. Ver "Visitas de quem já teve alta".
@@ -61,6 +65,9 @@ com valor.
 (\*\*\*) Planilha com a coluna `pacote`: obrigatório em toda linha (o
 sistema não escolhe o mais barato). Planilha sem a coluna: como antes. Ver
 "Venda (0169)".
+
+(\*4) As quatro vão juntas, ou nenhuma. Ver "Entrevista pré-natal já feita
+(0170)".
 
 ## Etapas aceitas e as datas que cada uma pede
 
@@ -173,6 +180,32 @@ Gerar a planilha das vendas antigas a partir da planilha macro:
 `python3 scripts/test_gerar_importacao_legados.py`). Arquivos reais só na
 pasta restrita do lote, nunca no git.
 
+## Entrevista pré-natal já feita (0170)
+
+Para quem já fez a entrevista pré-natal antes do sistema. Com as quatro
+colunas, a importação cria, na mesma transação da família, uma consulta
+pré-natal **realizada**, na versão vigente do DOC 1, com o bloco B
+preenchido (data da entrevista, DPP, maternidade e tipo de parto esperado).
+A data da entrevista vira `realizada_em` ao meio-dia de São Paulo
+(convenção, como a data da venda). Sem as colunas, nenhuma consulta.
+
+- Não muda a etapa, não cria tarefa e não inventa profissional: a consulta
+  fica sem `conduzida_por`.
+- A etapa precisa ser Consulta realizada ou posterior.
+- A DPP da ficha precisa ser igual à DPP da linha; diferente, a linha não
+  entra (conferir qual vale antes).
+- O tipo de parto só aceita as opções do DOC 1. Observação de texto (como
+  "cesárea entre 8 e 18/01") fica fora do sistema: o bloco B não tem campo de
+  observação.
+
+| Situação                          | Mensagem                                                                                                                     |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| só parte das quatro colunas       | As colunas data_entrevista, dpp_ficha, maternidade e tipo_de_parto vão juntas: preencha as quatro ou deixe as quatro vazias. |
+| entrevista futura ou inexistente  | Data da entrevista inválida. Use dia/mês/ano, até hoje.                                                                      |
+| tipo fora das opções              | Tipo de parto: use Vaginal ou Cesárea.                                                                                       |
+| etapa antes de Consulta realizada | Consulta pré-natal feita, mas a etapa é "…". Use Consulta realizada ou uma etapa depois dela.                                |
+| DPP da ficha diferente            | A DPP da ficha é diferente da DPP da linha. Confira qual vale antes de importar.                                             |
+
 ## O que o sistema faz com cada linha
 
 - Cria a família, a mãe (contato principal, com o telefone) e a oportunidade
@@ -243,8 +276,9 @@ designação ganham linhas.
 
 - Migrations: `supabase/migrations/0161_importar_cliente_legado.sql`,
   `supabase/migrations/0164_importar_cliente_nascida_enfermeira.sql`,
-  `supabase/migrations/0168_importar_visitas_alta.sql` e
-  `supabase/migrations/0169_importar_vendas.sql` (voltas em
+  `supabase/migrations/0168_importar_visitas_alta.sql`,
+  `supabase/migrations/0169_importar_vendas.sql` e
+  `supabase/migrations/0170_importar_prenatal.sql` (voltas em
   `supabase/voltas/`). Aplicar só depois de revisão.
 - 0168: `api.importar_cliente_legado` ganha `primeira_visita`,
   `dias_atendimento` e `periodo_visitas`; o pacote do contrato é o vigente
@@ -256,9 +290,22 @@ designação ganham linhas.
 - Função: `api.importar_cliente_legado(nome, telefone_e164, dpp, etapa,
 data_nascimento, data_alta, enfermeira, primeira_visita, dias_atendimento,
 periodo_visitas, p_valor_centavos, p_data_venda, p_pacote, p_forma_pagamento,
-p_parcelas, p_versao_esperada)` (da quinta em diante opcionais),
+p_parcelas, p_versao_esperada, p_data_entrevista, p_dpp_ficha, p_maternidade,
+p_tipo_de_parto)` (da quinta em diante opcionais),
   diretoria em AAL2. Devolve `familia_id`, `oportunidade_id`, `contrato_id`,
-  `acompanhamento_id`, `designacao_id`, `visitas` e `pacote_versao_id`.
+  `acompanhamento_id`, `designacao_id`, `visitas`, `pacote_versao_id` e
+  `consulta_id` (nulo sem entrevista).
+- 0170: `consulta_prenatal` com `status = 'realizada'`, `conduzida_por` nulo,
+  `instrumento_versao` da única versão vigente de `DOC1_ENTREVISTA` e ficha
+  no formato que o app lê e grava (`{"B": {campo: valor}}`, como
+  `prenatal_salvar_campo` e `respostasDaFicha`). O plano falava em
+  `ficha.blocos.B`, que o app não leria. Erros 22023 novos:
+  `prenatal_incompleto`, `data_entrevista_invalida`, `tipo_de_parto_invalido`,
+  `etapa_sem_consulta`, `dpp_conflitante`, `doc1_sem_versao_vigente` (sem
+  exatamente uma versão vigente do DOC 1 com os campos do bloco B, nenhuma
+  linha com entrevista entra). Teste: `supabase/tests/170_importar_prenatal.sql`.
+  Volta: `supabase/voltas/0170_volta.sql` (restaura a função da 0169;
+  consultas já importadas ficam).
 - 0169: `privado.resolver_pacote_legado(pacote, dias, data)` é a regra do
   pacote, usada por `api.previa_pacote_legado` (prévia, `stable`, diretoria
   AAL2) e pela gravação. Erros 22023 novos: `valor_invalido`,

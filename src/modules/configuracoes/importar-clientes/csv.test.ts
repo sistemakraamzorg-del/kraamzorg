@@ -1,5 +1,9 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import doc1 from "../../../../supabase/dados/instrumentos/doc1.json";
+import { lerDefinicao } from "@/lib/instrumentos/schema";
+import { respostasDaFicha } from "@/lib/dados/supabase/operacao";
+import { respostasEmTexto } from "@/modules/operacao/prenatal/respostas";
 import {
   alertasVenda,
   argumentosImportacao,
@@ -7,12 +11,17 @@ import {
   AVISO_SEM_VISITAS,
   AVISO_VISITAS_IGNORADAS,
   diasDosPacotes,
+  fichaImportada,
   lerCsvClientes,
   lerFormaPagamento,
+  lerTipoDeParto,
   lerValor,
+  OPCOES_PARTO,
   type PacoteResolvido,
   motivoImportada,
 } from "./csv";
+
+vi.mock("server-only", () => ({}));
 
 const HOJE = new Date("2026-12-18T12:00:00Z");
 
@@ -43,6 +52,10 @@ describe("planilha de clientes antigas", () => {
         pacote: null,
         formaPagamento: null,
         parcelas: 1,
+        dataEntrevista: null,
+        dppFicha: null,
+        maternidade: null,
+        tipoDeParto: null,
         aviso: null,
       },
       {
@@ -62,6 +75,10 @@ describe("planilha de clientes antigas", () => {
         pacote: null,
         formaPagamento: null,
         parcelas: 1,
+        dataEntrevista: null,
+        dppFicha: null,
+        maternidade: null,
+        tipoDeParto: null,
         aviso: null,
       },
     ]);
@@ -588,6 +605,117 @@ describe("planilha de clientes antigas", () => {
         p_parcelas: 1,
         p_versao_esperada: PAC.pacote_versao_id,
       });
+    });
+  });
+
+  describe("entrevista pré-natal já feita (0170)", () => {
+    const CAB_P =
+      "nome,telefone,dpp,etapa,data_nascimento,data_alta,enfermeira,primeira_visita,dias_atendimento,periodo_visitas,valor,data_venda,pacote,forma_pagamento,data_entrevista,dpp_ficha,maternidade,tipo_de_parto\n";
+    const ler = (etapa: string, ficha: string, dpp = "15/01/2027") =>
+      lerCsvClientes(
+        CAB_P +
+          `Cliente Exemplo,(11) 90000-0001,${dpp},${etapa},,,,,,,4200,01/10/2026,Essencial,pix,${ficha}\n`,
+        HOJE,
+      );
+
+    it("opções de tipo de parto vêm do DOC 1, com ou sem acento", () => {
+      expect(OPCOES_PARTO.map((o) => o.valor)).toEqual(["vaginal", "cesarea"]);
+      expect(lerTipoDeParto("Cesárea")).toBe("cesarea");
+      expect(lerTipoDeParto(" CESAREA ")).toBe("cesarea");
+      expect(lerTipoDeParto("vaginal")).toBe("vaginal");
+      expect(lerTipoDeParto("Cesárea agendada 14/12")).toBeNull();
+    });
+
+    it("as quatro colunas viram a consulta e vão ao banco", () => {
+      const r = ler(
+        "Consulta realizada",
+        "12/12/2026,15/01/2027,Hospital Exemplo,Cesárea",
+      );
+      expect(r.erros).toEqual([]);
+      const l = r.linhas[0]!;
+      expect(l).toMatchObject({
+        dataEntrevista: "2026-12-12",
+        dppFicha: "2027-01-15",
+        maternidade: "Hospital Exemplo",
+        tipoDeParto: "cesarea",
+      });
+      expect(argumentosImportacao(l, "v")).toMatchObject({
+        p_data_entrevista: "2026-12-12",
+        p_dpp_ficha: "2027-01-15",
+        p_maternidade: "Hospital Exemplo",
+        p_tipo_de_parto: "cesarea",
+      });
+    });
+
+    it("sem as colunas, nada de consulta", () => {
+      const l = ler("Consulta realizada", ",,,").linhas[0]!;
+      expect(fichaImportada(l)).toBeNull();
+      const envio = argumentosImportacao(l, "v");
+      expect(envio.p_data_entrevista).toBeUndefined();
+      expect(envio.p_tipo_de_parto).toBeUndefined();
+    });
+
+    it("recusa as mesmas coisas que o banco", () => {
+      const motivo = (etapa: string, ficha: string) =>
+        ler(etapa, ficha).erros[0]?.motivo;
+      expect(
+        motivo("Consulta realizada", "12/12/2026,,Hospital,Vaginal"),
+      ).toMatch(/vão juntas/);
+      expect(
+        motivo("Consulta realizada", "19/12/2026,15/01/2027,Hospital,Vaginal"),
+      ).toMatch(/entrevista inválida/);
+      expect(
+        motivo(
+          "Consulta realizada",
+          '12/12/2026,15/01/2027,Hospital,"Cesárea, entre 8 e 18/01/2027"',
+        ),
+      ).toMatch(/Tipo de parto: use/);
+      expect(
+        motivo("Consulta realizada", "12/12/2026,15/01/2027,Hospital,Fórceps"),
+      ).toMatch(/Tipo de parto: use Vaginal ou Cesárea/);
+      expect(
+        motivo(
+          "Aguardando consulta pré-natal",
+          "12/12/2026,15/01/2027,Hospital,Vaginal",
+        ),
+      ).toMatch(/Use Consulta realizada/);
+      expect(
+        motivo("Consulta realizada", "12/12/2026,31/01/2027,Hospital,Vaginal"),
+      ).toMatch(/DPP da ficha é diferente/);
+    });
+
+    it("a ficha gravada aparece no app pela leitura real do DOC 1", () => {
+      const l = ler(
+        "Aguardando nascimento",
+        "12/12/2026,15/01/2027,Hospital Exemplo,Cesárea",
+      ).linhas[0]!;
+      const texto = respostasEmTexto(
+        lerDefinicao(doc1),
+        respostasDaFicha(fichaImportada(l)),
+      );
+      expect(texto).toHaveLength(1);
+      expect(texto[0]!.bloco).toBe("B");
+      expect(
+        Object.fromEntries(texto[0]!.linhas.map((x) => [x.campo, x.texto])),
+      ).toEqual({
+        data_da_entrevista: "12/12/2026",
+        data_provavel_do_parto: "15/01/2027",
+        local_maternidade: "Hospital Exemplo",
+        tipo_de_parto_esperado: "Cesárea",
+      });
+    });
+
+    it("mensagem final cita a consulta", () => {
+      const l = ler(
+        "Consulta realizada",
+        "12/12/2026,15/01/2027,Hospital,Vaginal",
+      ).linhas[0]!;
+      expect(motivoImportada(l, { consulta_id: "c" })).toMatch(
+        /com a consulta pré-natal realizada\.$/,
+      );
+      expect(motivoImportada(l, { consulta_id: null })).toMatch(
+        /consulta pré-natal não foi criada/,
+      );
     });
   });
 });

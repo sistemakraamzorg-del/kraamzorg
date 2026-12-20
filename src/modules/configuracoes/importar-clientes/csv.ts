@@ -2,13 +2,15 @@ import { ROTULO_ESTAGIO_P2 } from "@/modules/crm/pipeline/estagios";
 import type { EstagioP2 } from "@/lib/dados/tipos";
 import { formatarMoeda } from "@/lib/formatacao/moeda";
 import { reaisParaCentavos } from "@/modules/financeiro/cobrancas/valor";
+import doc1 from "../../../../supabase/dados/instrumentos/doc1.json";
 
 /**
  * Planilha das clientes que já assinaram fora do sistema (0161, 0164, 0168):
  * colunas nome, telefone, dpp, etapa e, opcionais, data_nascimento,
  * data_alta, enfermeira e, juntas, primeira_visita, dias_atendimento e
  * periodo_visitas (visitas de quem já teve alta, 0168) e, da venda (0169),
- * valor, data_venda, pacote e forma_pagamento. Separador vírgula ou ponto e vírgula. O banco
+ * valor, data_venda, pacote e forma_pagamento e, da entrevista pré-natal já
+ * feita (0170), data_entrevista, dpp_ficha, maternidade e tipo_de_parto. Separador vírgula ou ponto e vírgula. O banco
  * (api.importar_cliente_legado) valida de novo (e é ele que acha a
  * enfermeira pelo nome ou e-mail); aqui é para a prévia dizer o problema de
  * cada linha antes de confirmar.
@@ -61,6 +63,12 @@ export interface LinhaCliente {
   pacote: string | null;
   formaPagamento: "pix" | "cartao" | null;
   parcelas: number;
+  /** 0170: entrevista pré-natal já feita (DOC 1, bloco B); as quatro juntas ou nenhuma */
+  dataEntrevista: string | null;
+  dppFicha: string | null;
+  maternidade: string | null;
+  /** valor da opção do DOC 1 (vaginal ou cesarea) */
+  tipoDeParto: string | null;
   /** a linha entra, mas a prévia avisa (ex.: visitas que não serão criadas) */
   aviso: string | null;
 }
@@ -175,6 +183,46 @@ export function lerValor(bruto: string): number | null {
   return c !== null && c <= MAX_CENTAVOS ? c : null;
 }
 
+/** Opções de tipo_de_parto_esperado lidas do DOC 1 aprovado (bloco B), nunca escritas aqui. */
+export const OPCOES_PARTO: readonly { valor: string; rotulo: string }[] =
+  (
+    doc1.blocos
+      .find((b) => b.id === "B")
+      ?.campos.find((c) => c.id === "tipo_de_parto_esperado") as
+      { opcoes?: { valor: string; rotulo: string }[] } | undefined
+  )?.opcoes ?? [];
+
+/** "Cesárea", "cesarea", "Vaginal": o valor da opção do DOC 1, ou null. */
+export function lerTipoDeParto(bruto: string): string | null {
+  const t = simples(bruto);
+  return (
+    OPCOES_PARTO.find((o) => simples(o.valor) === t || simples(o.rotulo) === t)
+      ?.valor ?? null
+  );
+}
+
+/** Etapas em que a consulta pré-natal já aconteceu (0170). */
+const ACEITAM_CONSULTA: readonly EstagioP2[] = [
+  "consulta_realizada",
+  "enfermeira_designada",
+  "aguardando_nascimento",
+  ...PEDEM_NASCIMENTO,
+];
+
+/** A ficha que a importação grava (0170): o formato {bloco: {campo}} que o app lê. */
+export function fichaImportada(l: LinhaCliente) {
+  return l.dataEntrevista
+    ? {
+        B: {
+          data_da_entrevista: l.dataEntrevista,
+          data_provavel_do_parto: l.dppFicha,
+          local_maternidade: l.maternidade,
+          tipo_de_parto_esperado: l.tipoDeParto,
+        },
+      }
+    : null;
+}
+
 const PERIODOS = new Map<string, "manha" | "tarde">([
   ["manha", "manha"],
   ["tarde", "tarde"],
@@ -213,30 +261,52 @@ export function lerCsvClientes(
     };
   }
   const [iNome, iTel, iDpp, iEtapa] = ordem as [number, number, number, number];
-  const [iNasc, iAlta, iEnf, iPrim, iDias, iPer, iValor, iVenda, iPac, iForma] =
-    [
-      "data_nascimento",
-      "data_alta",
-      "enfermeira",
-      "primeira_visita",
-      "dias_atendimento",
-      "periodo_visitas",
-      "valor",
-      "data_venda",
-      "pacote",
-      "forma_pagamento",
-    ].map((c) => cabecalho.indexOf(c)) as number[] as [
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-      number,
-    ];
+  const [
+    iNasc,
+    iAlta,
+    iEnf,
+    iPrim,
+    iDias,
+    iPer,
+    iValor,
+    iVenda,
+    iPac,
+    iForma,
+    iEnt,
+    iDppF,
+    iMat,
+    iTipo,
+  ] = [
+    "data_nascimento",
+    "data_alta",
+    "enfermeira",
+    "primeira_visita",
+    "dias_atendimento",
+    "periodo_visitas",
+    "valor",
+    "data_venda",
+    "pacote",
+    "forma_pagamento",
+    "data_entrevista",
+    "dpp_ficha",
+    "maternidade",
+    "tipo_de_parto",
+  ].map((c) => cabecalho.indexOf(c)) as number[] as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
   // 0169: planilha com a coluna pacote exige o pacote em toda linha (nunca o mais barato)
   const exigePacote = iPac >= 0;
   const listaDias = diasPacotes?.length
@@ -265,6 +335,15 @@ export function lerCsvClientes(
     const valor = brutoValor ? lerValor(brutoValor) : null;
     const venda = brutoVenda ? data(brutoVenda, dia, [-Infinity, 0]) : null;
     const pagamento = lerFormaPagamento(col[iForma] ?? "");
+    const brutoEnt = (col[iEnt] ?? "").trim();
+    const brutoDppF = (col[iDppF] ?? "").trim();
+    const maternidade = (col[iMat] ?? "").trim() || null;
+    const brutoTipo = (col[iTipo] ?? "").trim();
+    const entrevista = brutoEnt ? data(brutoEnt, dia, [-Infinity, 0]) : null;
+    const dppFicha = brutoDppF
+      ? data(brutoDppF, dia, [-Infinity, Infinity])
+      : null;
+    const tipoDeParto = brutoTipo ? lerTipoDeParto(brutoTipo) : null;
     const temVisitas = !!(brutoPrim || brutoDias || brutoPer);
     const visitasCompletas = !!(brutoPrim && brutoDias && brutoPer);
     const dias = /^\d{1,2}$/.test(brutoDias) ? Number(brutoDias) : null;
@@ -295,6 +374,23 @@ export function lerCsvClientes(
       if (!periodo) return 'Período das visitas: use "manhã" ou "tarde".';
       if (!enfermeira)
         return "As visitas são da enfermeira: preencha a coluna enfermeira ou deixe as colunas das visitas vazias.";
+      return null;
+    };
+    // 0170: as mesmas recusas do banco, antes de confirmar
+    const motivoPrenatal = (): string | null => {
+      const algum = !!(brutoEnt || brutoDppF || maternidade || brutoTipo);
+      if (!algum) return null;
+      if (!(brutoEnt && brutoDppF && maternidade && brutoTipo))
+        return "As colunas data_entrevista, dpp_ficha, maternidade e tipo_de_parto vão juntas: preencha as quatro ou deixe as quatro vazias.";
+      if (!entrevista)
+        return "Data da entrevista inválida. Use dia/mês/ano, até hoje.";
+      if (!dppFicha) return "DPP da ficha inválida. Use dia/mês/ano.";
+      if (!tipoDeParto)
+        return `Tipo de parto: use ${OPCOES_PARTO.map((o) => o.rotulo).join(" ou ")}.`;
+      if (!ACEITAM_CONSULTA.includes(etapa!))
+        return `Consulta pré-natal feita, mas a etapa é "${ROTULO_ESTAGIO_P2[etapa!]}". Use Consulta realizada ou uma etapa depois dela.`;
+      if (dppFicha !== dpp)
+        return "A DPP da ficha é diferente da DPP da linha. Confira qual vale antes de importar.";
       return null;
     };
     const motivo = !nome
@@ -334,7 +430,8 @@ export function lerCsvClientes(
                                     pagamento,
                                     pacote,
                                     exigePacote,
-                                  }));
+                                  }) ??
+                                  motivoPrenatal());
     if (motivo) {
       r.erros.push({ linha, motivo });
       return;
@@ -357,6 +454,10 @@ export function lerCsvClientes(
       pacote,
       formaPagamento: pagamento!.forma,
       parcelas: pagamento!.parcelas,
+      dataEntrevista: entrevista,
+      dppFicha,
+      maternidade,
+      tipoDeParto,
       aviso: comAlta
         ? visitasCompletas
           ? null
@@ -434,6 +535,10 @@ export function argumentosImportacao(l: LinhaCliente, versaoEsperada: string) {
     p_forma_pagamento: l.formaPagamento ?? undefined,
     p_parcelas: l.parcelas,
     p_versao_esperada: versaoEsperada,
+    p_data_entrevista: l.dataEntrevista ?? undefined,
+    p_dpp_ficha: l.dppFicha ?? undefined,
+    p_maternidade: l.maternidade ?? undefined,
+    p_tipo_de_parto: l.tipoDeParto ?? undefined,
   };
 }
 
@@ -461,8 +566,23 @@ export function alertasVenda(l: LinhaCliente, p: PacoteResolvido): string[] {
   return a;
 }
 
-/** 0168: diz se as visitas nasceram. Nulo com as colunas = automação alta desligada ou freio. */
+/** 0168: diz se as visitas nasceram. Nulo com as colunas = automação alta desligada ou freio. 0170: e a consulta. */
 export function motivoImportada(
+  l: {
+    primeiraVisita: string | null;
+    aviso: string | null;
+    dataEntrevista?: string | null;
+  },
+  r: unknown,
+): string {
+  const base = textoVisitas(l, r);
+  if (!l.dataEntrevista) return base;
+  return (r as { consulta_id?: unknown } | null)?.consulta_id
+    ? `${base.replace(/\.$/, "")}, com a consulta pré-natal realizada.`
+    : `${base} A consulta pré-natal não foi criada: confira.`;
+}
+
+function textoVisitas(
   l: { primeiraVisita: string | null; aviso: string | null },
   r: unknown,
 ): string {

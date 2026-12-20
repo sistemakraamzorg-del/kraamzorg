@@ -1,7 +1,7 @@
-nome,telefone,dpp,etapa,data_nascimento,data_alta,enfermeira,primeira_visita,dias_atendimento,periodo_visitas,valor,data_venda,pacote,forma_pagamento
-Cliente Exemplo Um,(11) 90000-0001,15/02/2027,Aguardando nascimento,,,,,,,"3.990,00",10/11/2026,Essencial,pix
-Cliente Exemplo Dois,(21) 90000-0002,03/03/2027,Venda realizada,,,,,,,"4.200,00",01/12/2026,Essencial,3x
-Cliente Exemplo Três,(31) 90000-0003,20/04/2027,Assinado,,,,,,,,,Essencial,
-Cliente Exemplo Quatro,(11) 90000-0004,20/12/2026,Bebê nasceu,17/12/2026,,Enfermeira Exemplo,,,,"8.100,00",21/10/2026,Continuado,4x
-Cliente Exemplo Cinco,(11) 90000-0005,14/12/2026,Atendimento liberado,12/12/2026,15/12/2026,enfermeira.exemplo@exemplo.invalid,16/12/2026,6,manhã,4200,30/09/2026,Essencial,1x
-Cliente Exemplo Seis,(11) 90000-0006,10/12/2026,Atendimento liberado,09/12/2026,12/12/2026,Enfermeira Exemplo,13/12/2026,12,tarde,"8.100,00",05/10/2026,Continuado,pix
+nome,telefone,dpp,etapa,data_nascimento,data_alta,enfermeira,primeira_visita,dias_atendimento,periodo_visitas,valor,data_venda,pacote,forma_pagamento,data_entrevista,dpp_ficha,maternidade,tipo_de_parto
+Cliente Exemplo Um,(11) 90000-0001,15/02/2027,Aguardando nascimento,,,,,,,"3.990,00",10/11/2026,Essencial,pix,10/12/2026,15/02/2027,Maternidade Exemplo,Vaginal
+Cliente Exemplo Dois,(21) 90000-0002,03/03/2027,Venda realizada,,,,,,,"4.200,00",01/12/2026,Essencial,3x,,,,
+Cliente Exemplo Três,(31) 90000-0003,20/04/2027,Assinado,,,,,,,,,Essencial,,,,,
+Cliente Exemplo Quatro,(11) 90000-0004,20/12/2026,Bebê nasceu,17/12/2026,,Enfermeira Exemplo,,,,"8.100,00",21/10/2026,Continuado,4x,20/11/2026,20/12/2026,Maternidade Exemplo,Cesárea
+Cliente Exemplo Cinco,(11) 90000-0005,14/12/2026,Atendimento liberado,12/12/2026,15/12/2026,enfermeira.exemplo@exemplo.invalid,16/12/2026,6,manhã,4200,30/09/2026,Essencial,1x,,,,
+Cliente Exemplo Seis,(11) 90000-0006,10/12/2026,Atendimento liberado,09/12/2026,12/12/2026,Enfermeira Exemplo,13/12/2026,12,tarde,"8.100,00",05/10/2026,Continuado,pix,,,,
