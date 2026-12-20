@@ -1,11 +1,14 @@
 import { ROTULO_ESTAGIO_P2 } from "@/modules/crm/pipeline/estagios";
 import type { EstagioP2 } from "@/lib/dados/tipos";
+import { formatarMoeda } from "@/lib/formatacao/moeda";
+import { reaisParaCentavos } from "@/modules/financeiro/cobrancas/valor";
 
 /**
  * Planilha das clientes que já assinaram fora do sistema (0161, 0164, 0168):
  * colunas nome, telefone, dpp, etapa e, opcionais, data_nascimento,
  * data_alta, enfermeira e, juntas, primeira_visita, dias_atendimento e
- * periodo_visitas (visitas de quem já teve alta, 0168). Separador vírgula ou ponto e vírgula. O banco
+ * periodo_visitas (visitas de quem já teve alta, 0168) e, da venda (0169),
+ * valor, data_venda, pacote e forma_pagamento. Separador vírgula ou ponto e vírgula. O banco
  * (api.importar_cliente_legado) valida de novo (e é ele que acha a
  * enfermeira pelo nome ou e-mail); aqui é para a prévia dizer o problema de
  * cada linha antes de confirmar.
@@ -51,6 +54,13 @@ export interface LinhaCliente {
   primeiraVisita: string | null;
   diasAtendimento: number | null;
   periodoVisitas: "manha" | "tarde" | null;
+  /** 0169: venda. Valor e data juntos; sem eles o contrato entra com 0 e hoje */
+  valorCentavos: number | null;
+  dataVenda: string | null;
+  /** nome exato do pacote; obrigatório quando a planilha tem a coluna */
+  pacote: string | null;
+  formaPagamento: "pix" | "cartao" | null;
+  parcelas: number;
   /** a linha entra, mas a prévia avisa (ex.: visitas que não serão criadas) */
   aviso: string | null;
 }
@@ -142,6 +152,29 @@ function colunas(linha: string): string[] {
   return r;
 }
 
+/** Teto do integer do banco (contrato.valor_centavos). */
+const MAX_CENTAVOS = 2_147_483_647;
+/** Teto de parcelas aceito pelo banco (0169). */
+export const MAX_PARCELAS = 12;
+
+/** forma_pagamento: pix = pix e 1; Nx = cartão e N (1 a 12); vazio = null e 1. */
+export function lerFormaPagamento(
+  bruto: string,
+): { forma: "pix" | "cartao" | null; parcelas: number } | null {
+  const t = simples(bruto).replace(/\s+/g, "");
+  if (!t) return { forma: null, parcelas: 1 };
+  if (t === "pix") return { forma: "pix", parcelas: 1 };
+  const m = /^(\d{1,2})x$/.exec(t);
+  const n = m ? Number(m[1]) : 0;
+  return n >= 1 && n <= MAX_PARCELAS ? { forma: "cartao", parcelas: n } : null;
+}
+
+/** Valor em reais (4.200,00, 4200, R$ 3.990) para centavos, por dígitos. Zero, fração de centavo e estouro: null. */
+export function lerValor(bruto: string): number | null {
+  const c = reaisParaCentavos(bruto);
+  return c !== null && c <= MAX_CENTAVOS ? c : null;
+}
+
 const PERIODOS = new Map<string, "manha" | "tarde">([
   ["manha", "manha"],
   ["tarde", "tarde"],
@@ -180,21 +213,32 @@ export function lerCsvClientes(
     };
   }
   const [iNome, iTel, iDpp, iEtapa] = ordem as [number, number, number, number];
-  const [iNasc, iAlta, iEnf, iPrim, iDias, iPer] = [
-    "data_nascimento",
-    "data_alta",
-    "enfermeira",
-    "primeira_visita",
-    "dias_atendimento",
-    "periodo_visitas",
-  ].map((c) => cabecalho.indexOf(c)) as [
-    number,
-    number,
-    number,
-    number,
-    number,
-    number,
-  ];
+  const [iNasc, iAlta, iEnf, iPrim, iDias, iPer, iValor, iVenda, iPac, iForma] =
+    [
+      "data_nascimento",
+      "data_alta",
+      "enfermeira",
+      "primeira_visita",
+      "dias_atendimento",
+      "periodo_visitas",
+      "valor",
+      "data_venda",
+      "pacote",
+      "forma_pagamento",
+    ].map((c) => cabecalho.indexOf(c)) as number[] as [
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+      number,
+    ];
+  // 0169: planilha com a coluna pacote exige o pacote em toda linha (nunca o mais barato)
+  const exigePacote = iPac >= 0;
   const listaDias = diasPacotes?.length
     ? [...new Set(diasPacotes)].sort((a, b) => a - b).join(" ou ")
     : null;
@@ -215,6 +259,12 @@ export function lerCsvClientes(
     const brutoPrim = (col[iPrim] ?? "").trim();
     const brutoDias = (col[iDias] ?? "").trim();
     const brutoPer = (col[iPer] ?? "").trim();
+    const brutoValor = (col[iValor] ?? "").trim();
+    const brutoVenda = (col[iVenda] ?? "").trim();
+    const pacote = (col[iPac] ?? "").trim() || null;
+    const valor = brutoValor ? lerValor(brutoValor) : null;
+    const venda = brutoVenda ? data(brutoVenda, dia, [-Infinity, 0]) : null;
+    const pagamento = lerFormaPagamento(col[iForma] ?? "");
     const temVisitas = !!(brutoPrim || brutoDias || brutoPer);
     const visitasCompletas = !!(brutoPrim && brutoDias && brutoPer);
     const dias = /^\d{1,2}$/.test(brutoDias) ? Number(brutoDias) : null;
@@ -275,7 +325,16 @@ export function lerCsvClientes(
                               ? "Enfermeira só entra depois do pagamento: mude a etapa ou tire a enfermeira."
                               : vistos.has(tel)
                                 ? "Telefone repetido nesta planilha."
-                                : motivoVisitas();
+                                : (motivoVisitas() ??
+                                  motivoVenda({
+                                    brutoValor,
+                                    valor,
+                                    brutoVenda,
+                                    venda,
+                                    pagamento,
+                                    pacote,
+                                    exigePacote,
+                                  }));
     if (motivo) {
       r.erros.push({ linha, motivo });
       return;
@@ -293,6 +352,11 @@ export function lerCsvClientes(
       primeiraVisita: comAlta && visitasCompletas ? prim : null,
       diasAtendimento: comAlta && visitasCompletas ? dias : null,
       periodoVisitas: comAlta && visitasCompletas ? periodo : null,
+      valorCentavos: valor,
+      dataVenda: venda,
+      pacote,
+      formaPagamento: pagamento!.forma,
+      parcelas: pagamento!.parcelas,
       aviso: comAlta
         ? visitasCompletas
           ? null
@@ -303,6 +367,98 @@ export function lerCsvClientes(
     });
   });
   return r;
+}
+
+/** 0169: as mesmas regras de venda do banco, com a frase para a prévia. */
+function motivoVenda(v: {
+  brutoValor: string;
+  valor: number | null;
+  brutoVenda: string;
+  venda: string | null;
+  pagamento: ReturnType<typeof lerFormaPagamento>;
+  pacote: string | null;
+  exigePacote: boolean;
+}): string | null {
+  if (v.brutoValor && v.valor === null)
+    return "Valor inválido. Use reais maior que zero, com até duas casas, por exemplo 4.200,00 ou 4200.";
+  if (v.brutoVenda && !v.venda)
+    return "Data da venda inválida. Use dia/mês/ano, até hoje.";
+  if ((v.valor === null) !== (v.venda === null))
+    return "Valor e data_venda vão juntos: preencha os dois ou deixe os dois vazios.";
+  if (!v.pagamento)
+    return `Forma de pagamento: use pix, ou o número de parcelas do cartão com x (de 1x a ${MAX_PARCELAS}x), ou deixe vazio.`;
+  if (v.pagamento.forma && v.valor === null)
+    return "Forma de pagamento sem valor: preencha valor e data_venda.";
+  if (v.exigePacote && !v.pacote)
+    return "Esta planilha tem a coluna pacote: preencha o nome do pacote (o sistema não escolhe o mais barato).";
+  return null;
+}
+
+/** 0169: o que a prévia do banco (api.previa_pacote_legado) devolve quando acha a versão. */
+export interface PacoteResolvido {
+  pacote_versao_id: string;
+  nome: string;
+  dias: number;
+  vigencia_inicio: string;
+  vigencia_fim: string | null;
+  valor_centavos: number;
+  parcelas_max_sem_juros: number;
+  escolha: "nome" | "mais_barato";
+}
+
+/** Argumentos da prévia: os mesmos que a gravação usa para achar o pacote. */
+export function argumentosPrevia(l: LinhaCliente) {
+  return {
+    p_pacote: l.pacote ?? undefined,
+    p_dias: l.diasAtendimento ?? undefined,
+    p_data_venda: l.dataVenda ?? undefined,
+  };
+}
+
+/** Argumentos de api.importar_cliente_legado (0169), com a versão mostrada na prévia. */
+export function argumentosImportacao(l: LinhaCliente, versaoEsperada: string) {
+  return {
+    nome: l.nome,
+    telefone_e164: l.telefoneE164,
+    dpp: l.dpp,
+    etapa: l.etapa,
+    data_nascimento: l.dataNascimento ?? undefined,
+    data_alta: l.dataAlta ?? undefined,
+    enfermeira: l.enfermeira ?? undefined,
+    primeira_visita: l.primeiraVisita ?? undefined,
+    dias_atendimento: l.diasAtendimento ?? undefined,
+    periodo_visitas: l.periodoVisitas ?? undefined,
+    p_valor_centavos: l.valorCentavos ?? undefined,
+    p_data_venda: l.dataVenda ?? undefined,
+    p_pacote: l.pacote ?? undefined,
+    p_forma_pagamento: l.formaPagamento ?? undefined,
+    p_parcelas: l.parcelas,
+    p_versao_esperada: versaoEsperada,
+  };
+}
+
+/** Alertas da prévia da venda: a linha entra, mas alguém confere. */
+export function alertasVenda(l: LinhaCliente, p: PacoteResolvido): string[] {
+  const a: string[] = [];
+  if (p.escolha === "mais_barato")
+    a.push(
+      `Sem pacote na planilha: entra no ${p.nome}, o mais barato vigente.`,
+    );
+  if (l.valorCentavos === null)
+    a.push("Sem valor: o contrato entra com valor 0 e a data de hoje.");
+  else if (l.valorCentavos !== p.valor_centavos) {
+    const dif = l.valorCentavos - p.valor_centavos;
+    // ponytail: % arredondado a inteiro só para exibir; nada é gravado daqui
+    const pct = Math.round((Math.abs(dif) * 100) / p.valor_centavos);
+    a.push(
+      `Venda ${dif < 0 ? `${pct}% abaixo` : `${pct}% acima`} da tabela (${formatarMoeda(p.valor_centavos)}): entra o valor vendido, sem recalcular.`,
+    );
+  }
+  if (l.formaPagamento === "cartao" && l.parcelas > p.parcelas_max_sem_juros)
+    a.push(
+      `${l.parcelas} parcelas, acima das ${p.parcelas_max_sem_juros} sem juros da tabela: fica como histórico, sem juros.`,
+    );
+  return a;
 }
 
 /** 0168: diz se as visitas nasceram. Nulo com as colunas = automação alta desligada ou freio. */

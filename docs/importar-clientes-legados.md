@@ -4,7 +4,8 @@ Respostas da Camila, 18/12, item 4. Aprovado pelo Gabriel em 18/12.
 Ampliado em 19/12 (pedido da Camila): bebê já nascido, enfermeira e chegada
 sem liberação manual (migration 0164). Visitas de quem já teve alta
 (migration 0168, ponto 3 da Camila): só vai ao ar com o "planilha" do Leo e o
-OK do Gabriel.
+OK do Gabriel. Venda (valor, data, pacote e pagamento): migration 0169, lote A
+do plano de 20/12.
 
 ## Para quem é
 
@@ -20,13 +21,16 @@ etapa em que já estão, sem que o sistema mande nada para elas.
    está no cadastro da equipe, ou o e-mail dela). Para quem já teve alta,
    preencha também `primeira_visita`, `dias_atendimento` e
    `periodo_visitas`, as três juntas: o sistema marca as visitas da
-   enfermeira. Planilha antiga, só com as quatro primeiras colunas, continua
-   valendo.
+   enfermeira. Da venda (0169): `valor`, `data_venda`, `pacote` e
+   `forma_pagamento`. Planilha antiga, só com as quatro primeiras colunas,
+   continua valendo.
 2. Salve como CSV.
 3. No sistema, entre em **Configurações → Importar clientes** e escolha o
    arquivo. A tela pede o código do aplicativo de verificação.
-4. Confira a prévia: cada linha mostra o que vai entrar, e as linhas com
-   problema dizem o que corrigir.
+4. Confira a prévia: cada linha mostra o que vai entrar (com o pacote que o
+   sistema achou, dias, vigência do preço, preço de tabela, valor vendido,
+   data, parcelas, etapa e alertas), e as linhas com problema dizem o que
+   corrigir.
 5. Clique em **Confirmar e importar**. A tela mostra o resultado de cada linha.
 
 ## Colunas
@@ -43,9 +47,20 @@ etapa em que já estão, sem que o sistema mande nada para elas.
 | `primeira_visita`  | não (\*)    | dia/mês/ano, da alta até 30 dias depois dela                                         |
 | `dias_atendimento` | não (\*)    | dias de um pacote ativo com preço vigente (hoje 6 ou 12)                             |
 | `periodo_visitas`  | não (\*)    | manhã ou tarde                                                                       |
+| `valor`            | não (\*\*)  | reais, maior que zero, até 2 casas: `4.200,00`, `4200` (com vírgula, entre aspas)    |
+| `data_venda`       | não (\*\*)  | dia/mês/ano, até hoje (Brasília)                                                     |
+| `pacote`           | (\*\*\*)    | nome exato do pacote em Pacotes e preços (ex.: `Essencial`)                          |
+| `forma_pagamento`  | não         | `pix` (à vista) ou parcelas do cartão com x, de `1x` a `12x`; vazio = não informado  |
 
 (\*) As três vão juntas, ou nenhuma, e só valem na etapa Atendimento
 liberado, com enfermeira. Ver "Visitas de quem já teve alta".
+
+(\*\*) `valor` e `data_venda` vão juntos, ou nenhum. `forma_pagamento` só
+com valor.
+
+(\*\*\*) Planilha com a coluna `pacote`: obrigatório em toda linha (o
+sistema não escolhe o mais barato). Planilha sem a coluna: como antes. Ver
+"Venda (0169)".
 
 ## Etapas aceitas e as datas que cada uma pede
 
@@ -106,6 +121,58 @@ Mensagens da prévia (a linha não entra):
 O período (manhã ou tarde) entra porque o sistema não marca visita sem ele: é
 dele a hora prevista.
 
+## Venda (0169)
+
+- **Valor**: o valor vendido, em centavos, como veio (sem recalcular
+  desconto). Convertido pelos dígitos, sem conta com vírgula flutuante. Zero,
+  fração de centavo e valor acima do limite do banco são recusados.
+- **Data da venda**: vira a data de assinatura do contrato, ao meio-dia de
+  São Paulo. É uma **convenção** da venda antiga: não comprova a hora nem a
+  data da assinatura jurídica do contrato.
+- **Sem valor e data**: como na 0168, valor 0 e a data da importação.
+- **Pagamento**: `pix` grava pix e 1 parcela; `3x` grava cartão e 3
+  parcelas; vazio grava sem forma e 1 parcela. Parcelas acima das sem juros
+  da tabela ficam como histórico (a prévia avisa), sem juros e sem mudar a
+  tabela. **Nenhuma cobrança ou recebível é criado.**
+- **Pacote**: o nome exato (sem espaços nas pontas) de um pacote ativo que
+  não seja sob medida (o pacote "teste" de 18/12 nunca entra), com os dias
+  das visitas quando vierem, e com preço vigente **na data da venda** (hoje,
+  sem data). Precisa achar exatamente uma versão; não achou, dias diferentes
+  ou duas versões: a linha não entra. Sem a coluna `pacote` (planilha
+  antiga), o sistema usa a versão vigente mais barata (como na 0168, agora sem
+  o pacote sob medida) e a prévia mostra qual foi.
+- **Prévia = gravação**: a prévia pergunta ao banco
+  (`api.previa_pacote_legado`, só leitura) com a mesma regra da gravação e
+  guarda a versão achada. Ao confirmar, a versão vai junto; se mudou no meio
+  tempo (outra versão de preço entrou), a linha não entra e pede nova prévia.
+
+Alertas da prévia (a linha entra, mas confira): venda acima ou abaixo da
+tabela, parcelas acima das sem juros, pacote escolhido pelo mais barato,
+sem valor.
+
+Mensagens novas (a linha não entra):
+
+| Situação                          | Mensagem                                                                                            |
+| --------------------------------- | --------------------------------------------------------------------------------------------------- |
+| valor zero, texto, 3 casas        | Valor inválido. Use reais maior que zero, com até duas casas, por exemplo 4.200,00 ou 4200.         |
+| data da venda inexistente/futura  | Data da venda inválida. Use dia/mês/ano, até hoje.                                                  |
+| só valor ou só data               | Valor e data_venda vão juntos: preencha os dois ou deixe os dois vazios.                            |
+| forma desconhecida, 0x, 2,5x, 13x | Forma de pagamento: use pix, ou o número de parcelas do cartão com x (de 1x a 12x), ou deixe vazio. |
+| forma sem valor                   | Forma de pagamento sem valor: preencha valor e data_venda.                                          |
+| coluna pacote vazia               | Esta planilha tem a coluna pacote: preencha o nome do pacote.                                       |
+| pacote desconhecido/sob medida    | Nenhum pacote ativo com esse nome exato.                                                            |
+| dias diferentes do pacote         | O pacote não tem esses dias de atendimento.                                                         |
+| sem preço na data da venda        | O pacote não tinha preço vigente na data da venda.                                                  |
+| duas versões na data              | Mais de uma versão do pacote vale nessa data.                                                       |
+| versão mudou desde a prévia       | O pacote mudou desde a prévia. Escolha a planilha de novo e confira.                                |
+
+Gerar a planilha das vendas antigas a partir da planilha macro:
+`python3 scripts/gerar-importacao-legados.py --xlsx <planilha.xlsx>
+--enfermeiras <ids-emails.csv> --nao-importar <ids> --saida-csv <csv>
+--saida-controle <controle.csv>` (teste com dados inventados:
+`python3 scripts/test_gerar_importacao_legados.py`). Arquivos reais só na
+pasta restrita do lote, nunca no git.
+
 ## O que o sistema faz com cada linha
 
 - Cria a família, a mãe (contato principal, com o telefone) e a oportunidade
@@ -113,8 +180,9 @@ dele a hora prevista.
   aparece a mudança de etapa com o motivo "importação".
 - Cria o contrato com situação **assinado**, a data da importação como data
   de assinatura e a marca **assinado fora do sistema**
-  (`contrato.assinado_fora_do_sistema`). Valor 0 e a versão de pacote vigente
-  mais barata, porque a planilha não traz o pacote nem o valor.
+  (`contrato.assinado_fora_do_sistema`). Com a venda (0169), valor, data
+  (meio-dia de São Paulo), pacote e pagamento da planilha; sem ela, valor 0,
+  a data da importação e a versão de pacote vigente mais barata.
 - Com nascimento e alta, grava as datas na família (como fato, sem disparar
   os efeitos de "nascimento registrado" e "alta registrada").
 - Com enfermeira, cria o acompanhamento (aguardando) e a designação da
@@ -160,8 +228,8 @@ designação ganham linhas.
 - **Bebês** (nome, peso, sexo, parto): não entram; a família só ganha a data
   do nascimento.
 - **Backup**: só a titular entra.
-- Pacote e valor reais do contrato: entram como 0 e a versão vigente mais
-  barata. Ajustar depois, se o relatório de vendas precisar.
+- Recebíveis e cobrança das vendas antigas: a 0169 grava valor e parcelas
+  no contrato como histórico, sem gerar parcelas a receber.
 
 ## Perguntas em aberto
 
@@ -174,8 +242,9 @@ designação ganham linhas.
 ## Técnico
 
 - Migrations: `supabase/migrations/0161_importar_cliente_legado.sql`,
-  `supabase/migrations/0164_importar_cliente_nascida_enfermeira.sql` e
-  `supabase/migrations/0168_importar_visitas_alta.sql` (voltas em
+  `supabase/migrations/0164_importar_cliente_nascida_enfermeira.sql`,
+  `supabase/migrations/0168_importar_visitas_alta.sql` e
+  `supabase/migrations/0169_importar_vendas.sql` (voltas em
   `supabase/voltas/`). Aplicar só depois de revisão.
 - 0168: `api.importar_cliente_legado` ganha `primeira_visita`,
   `dias_atendimento` e `periodo_visitas`; o pacote do contrato é o vigente
@@ -186,8 +255,20 @@ designação ganham linhas.
   `supabase/tests/168_importar_visitas_alta.sql`.
 - Função: `api.importar_cliente_legado(nome, telefone_e164, dpp, etapa,
 data_nascimento, data_alta, enfermeira, primeira_visita, dias_atendimento,
-periodo_visitas)` (da quinta em diante opcionais),
-  diretoria em AAL2.
+periodo_visitas, p_valor_centavos, p_data_venda, p_pacote, p_forma_pagamento,
+p_parcelas, p_versao_esperada)` (da quinta em diante opcionais),
+  diretoria em AAL2. Devolve `familia_id`, `oportunidade_id`, `contrato_id`,
+  `acompanhamento_id`, `designacao_id`, `visitas` e `pacote_versao_id`.
+- 0169: `privado.resolver_pacote_legado(pacote, dias, data)` é a regra do
+  pacote, usada por `api.previa_pacote_legado` (prévia, `stable`, diretoria
+  AAL2) e pela gravação. Erros 22023 novos: `valor_invalido`,
+  `venda_incompleta`, `data_venda_invalida`, `forma_pagamento_invalida`,
+  `parcelas_invalidas`, `pagamento_incoerente`, `pagamento_sem_valor`,
+  `pacote_desconhecido`, `pacote_dias_incompativeis`,
+  `pacote_sem_versao_vigente`, `pacote_ambiguo`, `versao_divergente`.
+  Teste: `supabase/tests/169_importar_vendas.sql`. Volta:
+  `supabase/voltas/0169_volta.sql` (restaura a função da 0168; contratos já
+  importados ficam).
 - Datas no INSERT da família: o gatilho `enfileirar_fato_operacao` é só de
   UPDATE, então nenhum fato vai para `privado.fato_operacao` e
   `aplicar_nascimento`/`aplicar_alta` não rodam. O cron

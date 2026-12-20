@@ -6,7 +6,14 @@ import { criarClienteServidor } from "@/lib/db/cliente-servidor";
 import { ErroRepositorio } from "@/lib/dados/erros";
 import { modoDados } from "@/lib/dados/modo";
 import { rpcPendente } from "@/lib/dados/supabase/comum";
-import { lerCsvClientes, motivoImportada } from "./csv";
+import {
+  argumentosImportacao,
+  argumentosPrevia,
+  lerCsvClientes,
+  motivoImportada,
+  type LinhaCliente,
+  type PacoteResolvido,
+} from "./csv";
 
 /**
  * Confirma a importação das clientes antigas (0161, 0164, 0168). A planilha é lida de
@@ -14,7 +21,10 @@ import { lerCsvClientes, motivoImportada } from "./csv";
  * para api.importar_cliente_legado, que confere diretoria + AAL2 e valida de
  * novo. Nada é enviado à família: o banco não cria mensagem, tarefa nem
  * cobrança. Com as colunas das visitas (0168), a família com alta ganha as
- * visitas pelo caminho da alta e a enfermeira é avisada.
+ * visitas pelo caminho da alta e a enfermeira é avisada. Com a venda (0169),
+ * a prévia pergunta ao banco a versão de pacote de cada linha
+ * (api.previa_pacote_legado, somente leitura) e a confirmação manda essa
+ * versão como p_versao_esperada: se mudou, a linha não entra.
  */
 
 const LIMITE_LINHAS = 1000;
@@ -66,19 +76,104 @@ const FRASES: Record<string, string> = {
     "As visitas são da enfermeira: preencha a coluna enfermeira.",
   sem_pacote_vigente:
     "Não há pacote ativo com preço vigente. Cadastre um em Pacotes e preços.",
+  // 0169: venda
+  valor_invalido: "Valor inválido: use reais maior que zero.",
+  venda_incompleta: "Valor e data_venda vão juntos.",
+  data_venda_invalida: "Data da venda inválida (não pode ser no futuro).",
+  forma_pagamento_invalida: "Forma de pagamento: use pix ou Nx (cartão).",
+  parcelas_invalidas: "Parcelas do cartão: de 1x a 12x.",
+  pagamento_incoerente:
+    "Pagamento incoerente: pix é à vista e parcelas só no cartão.",
+  pagamento_sem_valor:
+    "Forma de pagamento sem valor: preencha valor e data_venda.",
+  pacote_desconhecido:
+    "Nenhum pacote ativo com esse nome exato. Escreva como está em Pacotes e preços.",
+  pacote_dias_incompativeis:
+    "O pacote não tem esses dias de atendimento. Confira o pacote ou os dias.",
+  pacote_sem_versao_vigente:
+    "O pacote não tinha preço vigente na data da venda. Confira em Pacotes e preços.",
+  pacote_ambiguo:
+    "Mais de uma versão do pacote vale nessa data. Peça para conferir Pacotes e preços.",
+  versao_divergente:
+    "O pacote mudou desde a prévia. Escolha a planilha de novo e confira.",
 };
+
+const SEM_PREVIA =
+  "A prévia não confirmou o pacote desta linha. Escolha a planilha de novo.";
 
 function frase(erro: unknown): string {
   if (erro instanceof ErroRepositorio && erro.codigo === "sem_permissao") {
     return "Só a diretoria, com o código do aplicativo de verificação, importa clientes.";
   }
-  const codigo = /importar_cliente_legado: ([a-z_]+)/.exec(
+  // o detalhe vem como "api.importar_cliente_legado: importar_cliente_legado: <código>":
+  // o código é o último trecho (o primeiro casamento pegava o nome da função)
+  const codigo = /importar_cliente_legado: ([a-z_]+)\s*$/.exec(
     erro instanceof Error ? erro.message : "",
   )?.[1];
   return (
     (codigo && FRASES[codigo]) ??
     "Não deu para importar esta linha agora. Tente de novo."
   );
+}
+
+export type PreviaPacote =
+  { ok: true; pacote: PacoteResolvido } | { ok: false; motivo: string };
+
+/**
+ * Prévia do pacote de cada linha, pela mesma regra do banco
+ * (privado.resolver_pacote_legado). Só lê. Chave: número da linha.
+ */
+export async function acaoPreverPacotes(
+  linhas: readonly LinhaCliente[],
+): Promise<Record<number, PreviaPacote> | { erro: string }> {
+  const sessao = await exigirSessao("/configuracoes");
+  if (!sessao.papeis.includes("diretoria")) {
+    return { erro: "Só a diretoria importa clientes." };
+  }
+  if (modoDados() === "demonstracao") {
+    return { erro: "Na demonstração a importação não grava nada." };
+  }
+  if (linhas.length > LIMITE_LINHAS) {
+    return { erro: `Importe até ${LIMITE_LINHAS} linhas por vez.` };
+  }
+  const cliente = await criarClienteServidor();
+  const r: Record<number, PreviaPacote> = {};
+  for (const l of linhas) {
+    try {
+      const p = (await rpcPendente(
+        cliente,
+        "previa_pacote_legado",
+        argumentosPrevia(l),
+      )) as unknown as PacoteResolvido | { erro: string };
+      r[l.linha] =
+        "erro" in p
+          ? {
+              ok: false,
+              motivo: frase(new Error(`importar_cliente_legado: ${p.erro}`)),
+            }
+          : { ok: true, pacote: p };
+    } catch (erro) {
+      r[l.linha] = { ok: false, motivo: frase(erro) };
+    }
+  }
+  return r;
+}
+
+/** Versões da prévia que vieram no formulário: { "linha": "uuid" }. */
+function lerVersoes(bruto: FormDataEntryValue | null): Map<number, string> {
+  try {
+    const o = JSON.parse(typeof bruto === "string" ? bruto : "{}") as unknown;
+    return new Map(
+      Object.entries(o && typeof o === "object" ? o : {})
+        .filter(
+          (e): e is [string, string] =>
+            typeof e[1] === "string" && /^[0-9a-f-]{36}$/i.test(e[1]),
+        )
+        .map(([k, v]) => [Number(k), v]),
+    );
+  } catch {
+    return new Map();
+  }
 }
 
 export async function acaoImportarClientes(
@@ -107,6 +202,7 @@ export async function acaoImportarClientes(
   }
 
   const { linhas, erros } = lerCsvClientes(texto);
+  const versoes = lerVersoes(formulario.get("versoes"));
   // Teto para a importação inteira caber no tempo da página (maxDuration 300 s)
   // e sempre voltar com o relatório de cada linha.
   if (linhas.length > LIMITE_LINHAS) {
@@ -124,19 +220,22 @@ export async function acaoImportarClientes(
   const cliente = await criarClienteServidor();
   // ponytail: uma chamada por linha, em sequência; 1000 linhas cabem em 300 s
   for (const l of linhas) {
-    try {
-      const r = await rpcPendente(cliente, "importar_cliente_legado", {
+    const versao = versoes.get(l.linha);
+    if (!versao) {
+      resultados.push({
+        linha: l.linha,
         nome: l.nome,
-        telefone_e164: l.telefoneE164,
-        dpp: l.dpp,
-        etapa: l.etapa,
-        data_nascimento: l.dataNascimento ?? undefined,
-        data_alta: l.dataAlta ?? undefined,
-        enfermeira: l.enfermeira ?? undefined,
-        primeira_visita: l.primeiraVisita ?? undefined,
-        dias_atendimento: l.diasAtendimento ?? undefined,
-        periodo_visitas: l.periodoVisitas ?? undefined,
+        ok: false,
+        motivo: SEM_PREVIA,
       });
+      continue;
+    }
+    try {
+      const r = await rpcPendente(
+        cliente,
+        "importar_cliente_legado",
+        argumentosImportacao(l, versao),
+      );
       resultados.push({
         linha: l.linha,
         nome: l.nome,

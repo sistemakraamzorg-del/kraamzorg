@@ -1,21 +1,34 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useTransition } from "react";
 import { Botao } from "@/components/ui/botao";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
+import { formatarMoeda } from "@/lib/formatacao/moeda";
 import { ROTULO_ESTAGIO_P2 } from "@/modules/crm/pipeline/estagios";
-import { acaoImportarClientes, type EstadoImportacao } from "./acoes";
-import { lerCsvClientes, type LeituraCsv } from "./csv";
+import {
+  acaoImportarClientes,
+  acaoPreverPacotes,
+  type EstadoImportacao,
+  type PreviaPacote,
+} from "./acoes";
+import { alertasVenda, lerCsvClientes, type LeituraCsv } from "./csv";
 
 const CELULA = "border-borda border-b px-2 py-1.5 text-left";
 const dataBr = (iso: string | null) =>
   iso ? iso.split("-").reverse().join("/") : "Sem data";
+const pagamentoBr = (forma: "pix" | "cartao" | null, parcelas: number) =>
+  forma === "pix"
+    ? "Pix, à vista"
+    : forma === "cartao"
+      ? `Cartão em ${parcelas}x`
+      : "Não informado";
 
 /**
  * Importar clientes que já assinaram fora do sistema (0161, 0164, 0168):
  * escolhe a planilha, vê a prévia linha a linha (com os avisos das visitas),
  * confirma e vê o resultado de cada linha. Nenhuma mensagem sai para essas
- * famílias. `diasPacotes`: dias dos pacotes ativos, para a prévia conferir.
+ * famílias. 0169: a prévia pergunta ao banco o pacote de cada linha (nome,
+ * dias, vigência, preço de tabela) e a confirmação manda a versão vista. `diasPacotes`: dias dos pacotes ativos, para a prévia conferir.
  */
 export function SecaoImportarClientes({
   diasPacotes = [],
@@ -24,6 +37,10 @@ export function SecaoImportarClientes({
 }) {
   const [texto, setTexto] = useState("");
   const [previa, setPrevia] = useState<LeituraCsv | null>(null);
+  const [pacotes, setPacotes] = useState<
+    Record<number, PreviaPacote> | { erro: string } | null
+  >(null);
+  const [conferindo, iniciar] = useTransition();
   // A planilha já importada não mostra o botão de novo; outra planilha mostra.
   const [importado, setImportado] = useState<string | null>(null);
   const [estado, enviar, pendente] = useActionState<EstadoImportacao, FormData>(
@@ -34,9 +51,23 @@ export function SecaoImportarClientes({
   async function escolher(arquivo: File | undefined) {
     if (!arquivo) return;
     const t = await arquivo.text();
+    const leitura = lerCsvClientes(t, new Date(), diasPacotes);
     setTexto(t);
-    setPrevia(lerCsvClientes(t, new Date(), diasPacotes));
+    setPrevia(leitura);
+    setPacotes(null);
+    iniciar(async () => setPacotes(await acaoPreverPacotes(leitura.linhas)));
   }
+
+  const porLinha = pacotes && !("erro" in pacotes) ? pacotes : null;
+  const prontas = previa?.linhas.filter((l) => porLinha?.[l.linha]?.ok) ?? [];
+  const versoes = JSON.stringify(
+    Object.fromEntries(
+      prontas.map((l) => {
+        const p = porLinha![l.linha]!;
+        return [l.linha, p.ok ? p.pacote.pacote_versao_id : ""];
+      }),
+    ),
+  );
 
   return (
     <div className="flex max-w-[860px] flex-col gap-4">
@@ -49,7 +80,10 @@ export function SecaoImportarClientes({
         telefone, dpp, etapa e, se precisar, data_nascimento, data_alta e
         enfermeira (nome ou e-mail, como está no cadastro da equipe). Para quem
         já teve alta, primeira_visita, dias_atendimento e periodo_visitas (manhã
-        ou tarde), as três juntas, marcam as visitas da enfermeira.
+        ou tarde), as três juntas, marcam as visitas da enfermeira. Da venda:
+        valor (em reais), data_venda, pacote (nome como em Pacotes e preços) e
+        forma_pagamento (pix ou parcelas do cartão, como 3x). Nenhuma cobrança é
+        criada.
       </p>
       <label
         htmlFor="importar-clientes-arquivo"
@@ -68,10 +102,17 @@ export function SecaoImportarClientes({
       {previa ? (
         <>
           <p role="status" className="text-apoio text-texto">
-            {previa.linhas.length} linha(s) prontas para importar
-            {previa.erros.length ? `, ${previa.erros.length} com problema` : ""}
-            .
+            {conferindo || !pacotes
+              ? "Conferindo os pacotes no sistema..."
+              : `${prontas.length} linha(s) prontas para importar${
+                  previa.erros.length + previa.linhas.length - prontas.length
+                    ? `, ${previa.erros.length + previa.linhas.length - prontas.length} com problema`
+                    : ""
+                }.`}
           </p>
+          {pacotes && "erro" in pacotes ? (
+            <FaixaAlerta variante="erro" titulo={pacotes.erro} />
+          ) : null}
           <div className="overflow-x-auto">
             <table className="text-apoio w-full">
               <thead>
@@ -85,37 +126,80 @@ export function SecaoImportarClientes({
                   <th className={CELULA}>Alta</th>
                   <th className={CELULA}>Enfermeira</th>
                   <th className={CELULA}>Visitas</th>
+                  <th className={CELULA}>Pacote</th>
+                  <th className={CELULA}>Tabela</th>
+                  <th className={CELULA}>Venda</th>
+                  <th className={CELULA}>Data da venda</th>
+                  <th className={CELULA}>Pagamento</th>
+                  <th className={CELULA}>Alertas</th>
                 </tr>
               </thead>
               <tbody>
-                {previa.linhas.map((l) => (
-                  <tr key={l.linha}>
-                    <td className={CELULA}>{l.linha}</td>
-                    <td className={CELULA}>{l.nome}</td>
-                    <td className={CELULA}>{l.telefoneE164}</td>
-                    <td className={CELULA}>{dataBr(l.dpp)}</td>
-                    <td className={CELULA}>{ROTULO_ESTAGIO_P2[l.etapa]}</td>
-                    <td className={CELULA}>{dataBr(l.dataNascimento)}</td>
-                    <td className={CELULA}>{dataBr(l.dataAlta)}</td>
-                    <td className={CELULA}>
-                      {l.enfermeira ?? "Não informada"}
-                    </td>
-                    <td className={CELULA}>
-                      {l.primeiraVisita
-                        ? `${l.diasAtendimento} dias de ${dataBr(l.primeiraVisita)}, ${l.periodoVisitas === "manha" ? "manhã" : "tarde"}`
-                        : "Sem visitas"}
-                      {l.aviso ? (
-                        <span className="text-alerta block">
-                          Atenção: {l.aviso}
-                        </span>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
+                {previa.linhas.map((l) => {
+                  const p = porLinha?.[l.linha];
+                  const alertas = p?.ok ? alertasVenda(l, p.pacote) : [];
+                  return (
+                    <tr key={l.linha}>
+                      <td className={CELULA}>{l.linha}</td>
+                      <td className={CELULA}>{l.nome}</td>
+                      <td className={CELULA}>{l.telefoneE164}</td>
+                      <td className={CELULA}>{dataBr(l.dpp)}</td>
+                      <td className={CELULA}>{ROTULO_ESTAGIO_P2[l.etapa]}</td>
+                      <td className={CELULA}>{dataBr(l.dataNascimento)}</td>
+                      <td className={CELULA}>{dataBr(l.dataAlta)}</td>
+                      <td className={CELULA}>
+                        {l.enfermeira ?? "Não informada"}
+                      </td>
+                      <td className={CELULA}>
+                        {l.primeiraVisita
+                          ? `${l.diasAtendimento} dias de ${dataBr(l.primeiraVisita)}, ${l.periodoVisitas === "manha" ? "manhã" : "tarde"}`
+                          : "Sem visitas"}
+                        {l.aviso ? (
+                          <span className="text-alerta block">
+                            Atenção: {l.aviso}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className={CELULA}>
+                        {!p
+                          ? "Conferindo..."
+                          : p.ok
+                            ? `${p.pacote.nome}, ${p.pacote.dias} dias (preço de ${dataBr(p.pacote.vigencia_inicio)} a ${p.pacote.vigencia_fim ? dataBr(p.pacote.vigencia_fim) : "hoje"})`
+                            : null}
+                        {p && !p.ok ? (
+                          <span className="text-alerta block">
+                            Não entra: {p.motivo}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className={CELULA}>
+                        {p?.ok ? formatarMoeda(p.pacote.valor_centavos) : "-"}
+                      </td>
+                      <td className={CELULA}>
+                        {l.valorCentavos === null
+                          ? "Sem valor"
+                          : formatarMoeda(l.valorCentavos)}
+                      </td>
+                      <td className={CELULA}>{dataBr(l.dataVenda)}</td>
+                      <td className={CELULA}>
+                        {pagamentoBr(l.formaPagamento, l.parcelas)}
+                      </td>
+                      <td className={CELULA}>
+                        {alertas.length
+                          ? alertas.map((a) => (
+                              <span key={a} className="text-alerta block">
+                                {a}
+                              </span>
+                            ))
+                          : "-"}
+                      </td>
+                    </tr>
+                  );
+                })}
                 {previa.erros.map((e) => (
                   <tr key={`erro-${e.linha}`} className="text-alerta">
                     <td className={CELULA}>{e.linha}</td>
-                    <td className={CELULA} colSpan={8}>
+                    <td className={CELULA} colSpan={14}>
                       Não entra: {e.motivo}
                     </td>
                   </tr>
@@ -123,16 +207,18 @@ export function SecaoImportarClientes({
               </tbody>
             </table>
           </div>
-          {previa.linhas.length &&
+          {prontas.length &&
+          !conferindo &&
           !(estado.situacao === "feito" && importado === texto) ? (
             <form action={enviar} onSubmit={() => setImportado(texto)}>
               <input type="hidden" name="csv" value={texto} />
+              <input type="hidden" name="versoes" value={versoes} />
               <Botao
                 type="submit"
                 carregando={pendente}
                 rotuloCarregando="Importando"
               >
-                Confirmar e importar {previa.linhas.length} cliente(s)
+                Confirmar e importar {prontas.length} cliente(s)
               </Botao>
             </form>
           ) : null}

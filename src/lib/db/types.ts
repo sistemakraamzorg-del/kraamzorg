@@ -438,6 +438,12 @@ export type Database = {
           enfermeira?: string;
           etapa: string;
           nome: string;
+          p_data_venda?: string;
+          p_forma_pagamento?: string;
+          p_pacote?: string;
+          p_parcelas?: number;
+          p_valor_centavos?: number;
+          p_versao_esperada?: string;
           periodo_visitas?: Database["public"]["Enums"]["periodo_visita"];
           primeira_visita?: string;
           telefone_e164: string;
@@ -791,6 +797,10 @@ export type Database = {
           valor: Json;
           versao_base?: number;
         };
+        Returns: Json;
+      };
+      previa_pacote_legado: {
+        Args: { p_data_venda?: string; p_dias?: number; p_pacote?: string };
         Returns: Json;
       };
       previsao_recebimentos: {

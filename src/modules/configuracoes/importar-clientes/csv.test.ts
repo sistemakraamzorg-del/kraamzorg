@@ -1,10 +1,16 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  alertasVenda,
+  argumentosImportacao,
+  argumentosPrevia,
   AVISO_SEM_VISITAS,
   AVISO_VISITAS_IGNORADAS,
   diasDosPacotes,
   lerCsvClientes,
+  lerFormaPagamento,
+  lerValor,
+  type PacoteResolvido,
   motivoImportada,
 } from "./csv";
 
@@ -32,6 +38,11 @@ describe("planilha de clientes antigas", () => {
         primeiraVisita: null,
         diasAtendimento: null,
         periodoVisitas: null,
+        valorCentavos: null,
+        dataVenda: null,
+        pacote: null,
+        formaPagamento: null,
+        parcelas: 1,
         aviso: null,
       },
       {
@@ -46,6 +57,11 @@ describe("planilha de clientes antigas", () => {
         primeiraVisita: null,
         diasAtendimento: null,
         periodoVisitas: null,
+        valorCentavos: null,
+        dataVenda: null,
+        pacote: null,
+        formaPagamento: null,
+        parcelas: 1,
         aviso: null,
       },
     ]);
@@ -147,6 +163,22 @@ describe("planilha de clientes antigas", () => {
       [null, null, null],
       [6, "manha", null],
       [12, "tarde", null],
+    ]);
+    expect(
+      r.linhas.map((l) => [
+        l.valorCentavos,
+        l.dataVenda,
+        l.pacote,
+        l.formaPagamento,
+        l.parcelas,
+      ]),
+    ).toEqual([
+      [399000, "2026-11-10", "Essencial", "pix", 1],
+      [420000, "2026-12-01", "Essencial", "cartao", 3],
+      [null, null, "Essencial", null, 1],
+      [810000, "2026-10-21", "Continuado", "cartao", 4],
+      [420000, "2026-09-30", "Essencial", "cartao", 1],
+      [810000, "2026-10-05", "Continuado", "pix", 1],
     ]);
   });
 
@@ -374,6 +406,188 @@ describe("planilha de clientes antigas", () => {
           HOJE,
         ),
       ).toEqual([6, 12]);
+    });
+  });
+
+  describe("venda (0169)", () => {
+    const CAB_V =
+      "nome,telefone,dpp,etapa,data_nascimento,data_alta,enfermeira,primeira_visita,dias_atendimento,periodo_visitas,valor,data_venda,pacote,forma_pagamento\n";
+    const linha = (venda: string) =>
+      lerCsvClientes(
+        CAB_V +
+          `Cliente Exemplo,(11) 90000-0001,15/02/2027,Aguardando nascimento,,,,,,,${venda}\n`,
+        HOJE,
+      );
+    const PAC: PacoteResolvido = {
+      pacote_versao_id: "00000000-0000-4000-8000-000000000001",
+      nome: "Essencial",
+      dias: 6,
+      vigencia_inicio: "2026-10-30",
+      vigencia_fim: null,
+      valor_centavos: 420000,
+      parcelas_max_sem_juros: 4,
+      escolha: "nome",
+    };
+
+    it("valor em reais brasileiro, por dígitos", () => {
+      expect(lerValor("4.200,00")).toBe(420000);
+      expect(lerValor("R$ 3.990")).toBe(399000);
+      expect(lerValor("4200")).toBe(420000);
+      expect(lerValor("4370,5")).toBe(437050);
+      expect(lerValor("0,10")).toBe(10);
+      // ponto flutuante quebraria aqui: 0,29 * 100 = 28,999...
+      expect(lerValor("1.234.567,29")).toBe(123456729);
+    });
+
+    it("valor zero, negativo, fração de centavo, texto e estouro: recusa", () => {
+      for (const v of [
+        "0",
+        "0,00",
+        "-10",
+        "4.200,001",
+        "4,2,0",
+        "abc",
+        "21474837",
+        "99999999999",
+      ])
+        expect(lerValor(v), v).toBeNull();
+      expect(lerValor("21474836,47")).toBe(2147483647);
+    });
+
+    it("forma de pagamento: pix, Nx, vazio; fração, zero e estouro recusados", () => {
+      expect(lerFormaPagamento("pix")).toEqual({ forma: "pix", parcelas: 1 });
+      expect(lerFormaPagamento(" PIX ")).toEqual({ forma: "pix", parcelas: 1 });
+      expect(lerFormaPagamento("3x")).toEqual({ forma: "cartao", parcelas: 3 });
+      expect(lerFormaPagamento("6X")).toEqual({ forma: "cartao", parcelas: 6 });
+      expect(lerFormaPagamento("")).toEqual({ forma: null, parcelas: 1 });
+      for (const f of [
+        "0x",
+        "2,5x",
+        "2.5x",
+        "13x",
+        "100x",
+        "x",
+        "cartao",
+        "boleto",
+        "-1x",
+      ])
+        expect(lerFormaPagamento(f), f).toBeNull();
+    });
+
+    it("linha com a venda inteira entra", () => {
+      const r = linha('"4.200,00",01/12/2026,Essencial,3x');
+      expect(r.erros).toEqual([]);
+      expect(r.linhas[0]).toMatchObject({
+        valorCentavos: 420000,
+        dataVenda: "2026-12-01",
+        pacote: "Essencial",
+        formaPagamento: "cartao",
+        parcelas: 3,
+      });
+    });
+
+    it("data da venda: dd/mm/aaaa, até hoje em São Paulo", () => {
+      expect(linha("4200,18/12/2026,Essencial,pix").erros).toEqual([]);
+      expect(linha("4200,19/12/2026,Essencial,pix").erros[0]?.motivo).toMatch(
+        /Data da venda inválida/,
+      );
+      expect(linha("4200,31/11/2026,Essencial,pix").erros[0]?.motivo).toMatch(
+        /Data da venda inválida/,
+      );
+      expect(linha("4200,2026/12/01,Essencial,pix").erros[0]?.motivo).toMatch(
+        /Data da venda inválida/,
+      );
+      // 18/12 às 23h30 em São Paulo já é 19/12 em UTC: 19/12 ainda é futuro
+      expect(
+        lerCsvClientes(
+          CAB_V +
+            "Cliente Exemplo,(11) 90000-0001,15/02/2027,Aguardando nascimento,,,,,,,4200,19/12/2026,Essencial,pix\n",
+          new Date("2026-12-19T02:30:00Z"),
+        ).erros[0]?.motivo,
+      ).toMatch(/Data da venda inválida/);
+    });
+
+    it("combinações incoerentes e campos vazios", () => {
+      expect(linha("4200,,Essencial,pix").erros[0]?.motivo).toMatch(
+        /vão juntos/,
+      );
+      expect(linha(",01/12/2026,Essencial,").erros[0]?.motivo).toMatch(
+        /vão juntos/,
+      );
+      expect(linha(",,Essencial,pix").erros[0]?.motivo).toMatch(/sem valor/);
+      expect(linha("0,01/12/2026,Essencial,pix").erros[0]?.motivo).toMatch(
+        /Valor inválido/,
+      );
+      expect(linha("4200,01/12/2026,Essencial,2.5x").erros[0]?.motivo).toMatch(
+        /Forma de pagamento/,
+      );
+      expect(linha("4200,01/12/2026,,pix").erros[0]?.motivo).toMatch(
+        /coluna pacote/,
+      );
+      // sem venda nenhuma: entra com 0/hoje (0168), pacote ainda exigido pela coluna
+      expect(linha(",,Essencial,").linhas[0]).toMatchObject({
+        valorCentavos: null,
+        formaPagamento: null,
+        parcelas: 1,
+      });
+    });
+
+    it("planilha antiga (sem a coluna pacote): pacote não é exigido", () => {
+      const r = lerCsvClientes(
+        "nome,telefone,dpp,etapa\nCliente Exemplo,(11) 90000-0001,15/02/2027,Aguardando nascimento\n",
+        HOJE,
+      );
+      expect(r.erros).toEqual([]);
+      expect(r.linhas[0]!.pacote).toBeNull();
+    });
+
+    it("alertas da prévia: valor fora da tabela, parcelas acima das sem juros, mais barato, sem valor", () => {
+      const [l] = linha('"2.394,00",29/10/2026,Essencial,6x').linhas;
+      expect(alertasVenda(l!, PAC)).toEqual([
+        "Venda 43% abaixo da tabela (R$ 4.200): entra o valor vendido, sem recalcular.",
+        "6 parcelas, acima das 4 sem juros da tabela: fica como histórico, sem juros.",
+      ]);
+      const [igual] = linha("4200,01/12/2026,Essencial,3x").linhas;
+      expect(alertasVenda(igual!, PAC)).toEqual([]);
+      const [antiga] = lerCsvClientes(
+        "nome,telefone,dpp,etapa\nCliente Exemplo,(11) 90000-0001,15/02/2027,Aguardando nascimento\n",
+        HOJE,
+      ).linhas;
+      expect(alertasVenda(antiga!, { ...PAC, escolha: "mais_barato" })).toEqual(
+        [
+          "Sem pacote na planilha: entra no Essencial, o mais barato vigente.",
+          "Sem valor: o contrato entra com valor 0 e a data de hoje.",
+        ],
+      );
+    });
+
+    it("prévia igual ao envio: mesmo pacote, dias e data; a versão da prévia vai junto", () => {
+      const r = lerCsvClientes(
+        CAB_V +
+          "Cliente Exemplo,(11) 90000-0005,14/12/2026,Atendimento liberado,12/12/2026,15/12/2026,enf@exemplo.invalid,16/12/2026,6,manhã,4200,30/09/2026, Essencial ,pix\n",
+        HOJE,
+        [6, 12],
+      );
+      expect(r.erros).toEqual([]);
+      const l = r.linhas[0]!;
+      const previa = argumentosPrevia(l);
+      const envio = argumentosImportacao(l, PAC.pacote_versao_id);
+      expect(previa).toEqual({
+        p_pacote: "Essencial",
+        p_dias: 6,
+        p_data_venda: "2026-09-30",
+      });
+      expect({
+        p_pacote: envio.p_pacote,
+        p_dias: envio.dias_atendimento,
+        p_data_venda: envio.p_data_venda,
+      }).toEqual(previa);
+      expect(envio).toMatchObject({
+        p_valor_centavos: 420000,
+        p_forma_pagamento: "pix",
+        p_parcelas: 1,
+        p_versao_esperada: PAC.pacote_versao_id,
+      });
     });
   });
 });
