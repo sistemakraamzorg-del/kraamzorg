@@ -38,6 +38,7 @@ import {
   acaoSimularAssinatura,
 } from "../acoes";
 import { acaoGerarCobranca } from "@/modules/financeiro/cobrancas/acoes";
+import { EnvioPdf } from "@/modules/crm/ficha/componentes/envio-pdf";
 
 const ETAPAS = ["dados", "contrato", "envio", "assinatura", "cobranca"];
 const NOMES_ETAPAS = [
@@ -89,9 +90,12 @@ const ROTULO_COBRANCA: Record<string, string> = {
 export function PainelContrato({
   situacao,
   demonstracao,
+  podeAnexarAssinado = false,
 }: {
   situacao: SituacaoContrato;
   demonstracao: boolean;
+  /** Diretoria: anexa o PDF assinado da venda legada (0172). */
+  podeAnexarAssinado?: boolean;
 }) {
   const { contrato, familia } = situacao;
   const [erro, definirErro] = React.useState<string | null>(null);
@@ -395,19 +399,44 @@ export function PainelContrato({
                   ? ` em ${formatarData(contrato.assinadoEm)}`
                   : ""}
               </h2>
-              <p className="text-corpo text-texto-2">
-                O PDF assinado fica guardado em um lugar privado.
-              </p>
-              <Botao
-                asChild
-                variante="secundario"
-                tamanho="compacto"
-                className="self-start"
-              >
-                <a href={pdfHref} target="_blank" rel="noreferrer noopener">
-                  Abrir o PDF assinado
-                </a>
-              </Botao>
+              {contrato.pdfGerado ? (
+                <>
+                  <p className="text-corpo text-texto-2">
+                    O PDF assinado fica guardado em um lugar privado.
+                  </p>
+                  <Botao
+                    asChild
+                    variante="secundario"
+                    tamanho="compacto"
+                    className="self-start"
+                  >
+                    <a href={pdfHref} target="_blank" rel="noreferrer noopener">
+                      Abrir o PDF assinado
+                    </a>
+                  </Botao>
+                </>
+              ) : (
+                <div className="rounded-3 bg-superficie flex flex-col gap-2 p-4">
+                  <h3 className="text-corpo text-texto font-semibold">
+                    Anexar contrato assinado
+                  </h3>
+                  <p className="text-corpo text-texto-2">
+                    Este contrato foi assinado fora do sistema e o PDF ainda não
+                    está guardado.
+                    {podeAnexarAssinado
+                      ? " Anexe o PDF assinado; ele fica em um lugar privado e não substitui outro."
+                      : " A diretoria anexa o PDF assinado."}
+                  </p>
+                  {podeAnexarAssinado ? (
+                    <EnvioPdf
+                      url={`/api/contratos/${contrato.id}/assinado`}
+                      rotuloBotao="Anexar contrato assinado"
+                      campos={{ familiaId: familia.id }}
+                      confirmacao="Conferi no PDF as assinaturas e o nome da gestante."
+                    />
+                  ) : null}
+                </div>
+              )}
               <div className="rounded-3 bg-superficie flex flex-col gap-2 p-4">
                 <h3 className="text-corpo text-texto font-semibold">
                   Cobrança

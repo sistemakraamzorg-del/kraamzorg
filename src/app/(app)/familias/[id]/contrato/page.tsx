@@ -118,7 +118,13 @@ export default async function PaginaContrato({
             ) : null}
           </div>
         </header>
-        <PainelContrato situacao={situacao} demonstracao={demonstracao} />
+        <PainelContrato
+          situacao={situacao}
+          demonstracao={demonstracao}
+          podeAnexarAssinado={
+            !demonstracao && usuario.papeis.includes("diretoria")
+          }
+        />
       </div>
     </>
   );

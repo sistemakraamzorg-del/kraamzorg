@@ -1297,6 +1297,10 @@ export type Database = {
         Args: { anexo_id: string; familia_id: string };
         Returns: string;
       };
+      anexar_pdf_contrato_legado: {
+        Args: { p_contrato_id: string; p_familia_id: string; p_sha256: string };
+        Returns: string;
+      };
       talento_anexos: {
         Args: { candidata_id: string };
         Returns: Json;
@@ -2248,6 +2252,7 @@ export type Database = {
           pacote_versao_id: string;
           pagador_pessoa_id: string | null;
           parcelas: number;
+          pdf_assinado_sha256: string | null;
           pdf_path: string | null;
           status: Database["public"]["Enums"]["status_contrato"];
           taxa_deslocamento_centavos: number;
@@ -2272,6 +2277,7 @@ export type Database = {
           pacote_versao_id: string;
           pagador_pessoa_id?: string | null;
           parcelas?: number;
+          pdf_assinado_sha256?: string | null;
           pdf_path?: string | null;
           status?: Database["public"]["Enums"]["status_contrato"];
           taxa_deslocamento_centavos?: number;
@@ -2296,6 +2302,7 @@ export type Database = {
           pacote_versao_id?: string;
           pagador_pessoa_id?: string | null;
           parcelas?: number;
+          pdf_assinado_sha256?: string | null;
           pdf_path?: string | null;
           status?: Database["public"]["Enums"]["status_contrato"];
           taxa_deslocamento_centavos?: number;

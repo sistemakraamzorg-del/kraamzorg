@@ -8,7 +8,8 @@ import { exigir } from "@/lib/dados/supabase/comum";
 import type { ClienteServidor } from "@/lib/db/cliente-servidor";
 
 /**
- * PDFs anexados à família (0171): leitura da lista e as frases das recusas do banco
+ * PDFs anexados à família (0171) e o contrato assinado da venda legada
+ * (0172): leitura da lista e as frases das recusas do banco
  * ("<função>: <código>", 22023). Só diretoria, em AAL2.
  */
 export interface AnexoFamilia {
@@ -58,11 +59,22 @@ const FRASES: Record<string, string> = {
     "O PDF não pôde ser conferido. Nada foi guardado; tente de novo.",
   objeto_ausente:
     "O arquivo não foi guardado. Nada mudou; tente de novo em instantes.",
+  contrato_inexistente:
+    "Esse contrato não está mais disponível. Atualize a tela.",
+  familia_divergente: "Este contrato não é desta família. Nada foi guardado.",
+  contrato_nao_legado:
+    "Este contrato foi assinado pelo sistema: o PDF assinado vem da Autentique. Nada foi guardado.",
+  contrato_nao_assinado:
+    "O contrato ainda não está assinado. Nada foi guardado.",
+  contrato_com_autentique:
+    "Este contrato tem documento na Autentique: o PDF assinado vem de lá. Nada foi guardado.",
+  pdf_divergente:
+    "Este contrato já tem outro PDF guardado. Nada foi trocado; peça a revisão à equipe técnica.",
 };
 
 // A mensagem chega como "api.<função>: <função>: <código>"; o código é o fim.
 const RE_CODIGO =
-  /(?:registrar_familia_anexo|listar_familia_anexos|obter_familia_anexo): ([a-z_]+)$/;
+  /(?:registrar_familia_anexo|listar_familia_anexos|obter_familia_anexo|anexar_pdf_contrato_legado): ([a-z_]+)$/;
 
 /** Resposta JSON de erro para as rotas de anexo, com a frase da recusa. */
 export function respostaErroAnexo(erro: unknown): NextResponse {
