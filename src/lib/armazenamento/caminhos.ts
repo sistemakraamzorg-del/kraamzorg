@@ -1,3 +1,5 @@
+import type { ArmazenamentoPrivado } from "./tipos";
+
 /**
  * Caminhos do armazenamento privado (CLAUDE.md: "nome de paciente nunca em
  * nome de arquivo, caminho de storage, URL, query string..."). Só existem
@@ -13,6 +15,7 @@
  *   (0063: arquivo do documento da equipe)
  * - candidatas/<id da candidata>/<código>.<pdf|png|jpg|jpeg> (0063: currículo e
  *   diplomas do banco de talentos)
+ * - familias/<id da família>/<id do anexo>.pdf (0171: PDF anexado à família)
  *
  * O banco confere os mesmos formatos (0019_contrato_cobranca.sql); aqui a
  * checagem vem antes de qualquer gravação ou leitura no storage.
@@ -37,6 +40,7 @@ const RE_DOCUMENTO_PROFISSIONAL = new RegExp(
 const RE_ANEXO_CANDIDATA = new RegExp(
   `^candidatas/${UUID}/[a-z0-9]{16,32}\\.(pdf|png|jpg|jpeg)$`,
 );
+const RE_ANEXO_FAMILIA = new RegExp(`^familias/${UUID}/${UUID}\\.pdf$`);
 
 export type ExtensaoComprovante = "pdf" | "png" | "jpg";
 
@@ -69,6 +73,11 @@ export function caminhoAnexoCandidata(
   return `candidatas/${candidataId}/${codigo}.${extensao}`;
 }
 
+/** PDF anexado à família (0171): só ids; o banco deriva o mesmo caminho. */
+export function caminhoAnexoFamilia(familiaId: string, anexoId: string): string {
+  return `familias/${familiaId}/${anexoId}.pdf`;
+}
+
 /** Foto da profissional (0090): só o id dela e um uuid novo a cada envio. */
 export function caminhoFotoProfissional(
   profissionalId: string,
@@ -99,7 +108,8 @@ export function caminhoValido(caminho: string): boolean {
     RE_NOTA.test(caminho) ||
     RE_FOTO_PROFISSIONAL.test(caminho) ||
     RE_DOCUMENTO_PROFISSIONAL.test(caminho) ||
-    RE_ANEXO_CANDIDATA.test(caminho)
+    RE_ANEXO_CANDIDATA.test(caminho) ||
+    RE_ANEXO_FAMILIA.test(caminho)
   );
 }
 
@@ -211,4 +221,60 @@ export async function lerFotoEnviada(
 
 function erroTamanho(maxBytes: number): string {
   return `O arquivo é grande demais. Use um de até ${(maxBytes / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB.`;
+}
+
+/** Limite de um PDF enviado (0171, 0172): o mesmo do bucket `documentos`. */
+export const LIMITE_PDF_BYTES = 4 * 1024 * 1024;
+
+const CABECALHO_PDF = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
+
+/**
+ * Confere um PDF enviado pela tela (anexo da família, contrato assinado da
+ * venda legada): tamanho até 4 MB e conteúdo que começa com "%PDF-". A
+ * extensão e o tipo que o navegador diz não valem. Devolve o sha256 em hex.
+ */
+export async function lerPdfEnviado(
+  arquivo: File,
+): Promise<
+  | { ok: true; bytes: Uint8Array; sha256: string }
+  | { ok: false; erro: string }
+> {
+  if (arquivo.size < 1) return { ok: false, erro: "O arquivo está vazio." };
+  if (arquivo.size > LIMITE_PDF_BYTES) {
+    return { ok: false, erro: erroTamanho(LIMITE_PDF_BYTES) };
+  }
+  const bytes = new Uint8Array(await arquivo.arrayBuffer());
+  if (!CABECALHO_PDF.every((b, i) => bytes[i] === b)) {
+    return { ok: false, erro: "Envie um arquivo PDF." };
+  }
+  return { ok: true, bytes, sha256: await sha256Hex(bytes) };
+}
+
+/** Resumo sha256 em hex minúsculo (o formato que o banco confere). */
+export async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const resumo = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>),
+  );
+  return Array.from(resumo, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/**
+ * Grava um PDF sem sobrescrever e só então liga ao registro no banco. Se o
+ * banco recusa, apaga o objeto que acabou de criar (nunca um que já
+ * existia) e repassa o erro. Se o objeto já existia, `salvar` lança antes de
+ * qualquer coisa e nada é apagado.
+ */
+export async function gravarPdfEVincular<T>(
+  armazenamento: Pick<ArmazenamentoPrivado, "salvar" | "remover">,
+  caminho: string,
+  bytes: Uint8Array,
+  vincular: () => Promise<T>,
+): Promise<T> {
+  await armazenamento.salvar(caminho, bytes, "application/pdf", false);
+  try {
+    return await vincular();
+  } catch (erro) {
+    await armazenamento.remover(caminho).catch(() => undefined);
+    throw erro;
+  }
 }
