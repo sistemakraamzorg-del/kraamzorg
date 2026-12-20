@@ -154,4 +154,31 @@ describe("POST /api/familias/[id]/anexos (0171)", () => {
     ).toBe(false);
     expect(m.remover).not.toHaveBeenCalled();
   });
+
+  it("o banco registrou e a resposta se perdeu: confere a lista, mantém o PDF e dá sucesso", async () => {
+    let gravado: { id: string; sha256: string } | null = null;
+    m.rpc.mockImplementation(
+      async (nome: string, args: { anexo_id?: string; sha256?: string }) => {
+        if (nome === "listar_familia_anexos") {
+          return {
+            data: gravado
+              ? [
+                  {
+                    ...gravado,
+                    categoria: "ficha_entrevista",
+                    bytes: 1,
+                    criado_em: "",
+                  },
+                ]
+              : [],
+            error: null,
+          };
+        }
+        gravado = { id: args.anexo_id!, sha256: args.sha256! };
+        return { data: null, error: { code: "", message: "fetch failed" } };
+      },
+    );
+    expect((await pedido()).status).toBe(200);
+    expect(m.remover).not.toHaveBeenCalled();
+  });
 });

@@ -21,7 +21,8 @@ export const runtime = "nodejs";
  * Rota e não Server Action porque a ação corta o corpo em 1 MB. Ordem:
  * sessão e papel, PDF pelo conteúdo e tamanho, o banco autoriza (lista da
  * família), grava em familias/<família>/<anexo>.pdf sem sobrescrever e só
- * então registra; se o registro falha, o objeto novo sai do storage.
+ * então registra; se o registro falha, confere se o anexo ficou (resposta
+ * perdida) e só apaga o objeto novo quando tem certeza de que não ficou.
  */
 export async function POST(
   request: Request,
@@ -50,11 +51,12 @@ export async function POST(
   const anexoId = crypto.randomUUID();
   try {
     await listarAnexosFamilia(cliente, id);
-    await gravarPdfEVincular(
-      obterArmazenamento(),
-      caminhoAnexoFamilia(id, anexoId),
-      pdf.bytes,
-      async () =>
+    await gravarPdfEVincular({
+      armazenamento: obterArmazenamento(),
+      caminho: caminhoAnexoFamilia(id, anexoId),
+      bytes: pdf.bytes,
+      sha256: pdf.sha256,
+      vincular: async () =>
         exigir(
           await cliente.schema("api").rpc("registrar_familia_anexo", {
             familia_id: id,
@@ -64,7 +66,12 @@ export async function POST(
           }),
           "api.registrar_familia_anexo",
         ),
-    );
+      // o anexo com este id e este sha256 já está na família?
+      confirmarVinculo: async () =>
+        (await listarAnexosFamilia(cliente, id)).some(
+          (a) => a.id === anexoId && a.sha256 === pdf.sha256,
+        ),
+    });
   } catch (erro) {
     return respostaErroAnexo(erro);
   }

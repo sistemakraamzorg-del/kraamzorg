@@ -8,6 +8,7 @@ const m = vi.hoisted(() => ({
   salvar: vi.fn(),
   remover: vi.fn(),
   ler: vi.fn(),
+  contrato: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/sessao", () => ({ obterSessao: () => m.sessao() }));
@@ -15,6 +16,9 @@ vi.mock("@/lib/dados/modo", () => ({ modoDados: () => "supabase" }));
 vi.mock("@/lib/db/cliente-servidor", () => ({
   criarClienteServidor: async () => ({
     schema: () => ({ rpc: async (...a: unknown[]) => m.rpc(...a) }),
+    from: () => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => m.contrato() }) }),
+    }),
   }),
 }));
 vi.mock("@/lib/dados/fabrica", () => ({
@@ -80,6 +84,10 @@ beforeEach(() => {
   m.salvar.mockResolvedValue(undefined);
   m.remover.mockResolvedValue(undefined);
   m.ler.mockResolvedValue(null);
+  m.contrato.mockResolvedValue({
+    data: { pdf_path: null, pdf_assinado_sha256: null },
+    error: null,
+  });
   m.rpc.mockResolvedValue({ data: CONTRATO, error: null });
 });
 
@@ -188,5 +196,28 @@ describe("POST /api/contratos/[id]/assinado (0172, caminho manual)", () => {
     );
     expect((await pedido()).status).toBe(500);
     expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("o banco gravou e a resposta se perdeu: confere o contrato, mantém o PDF e dá sucesso", async () => {
+    m.rpc.mockResolvedValue({
+      data: null,
+      error: { code: "", message: "fetch failed" },
+    });
+    m.contrato.mockResolvedValue({
+      data: { pdf_path: CAMINHO, pdf_assinado_sha256: await sha256Hex(PDF) },
+      error: null,
+    });
+    expect((await pedido()).status).toBe(200);
+    expect(m.remover).not.toHaveBeenCalled();
+  });
+
+  it("falhou e não deu para conferir o contrato: erro, mas o PDF fica", async () => {
+    m.rpc.mockResolvedValue({
+      data: null,
+      error: { code: "", message: "fetch failed" },
+    });
+    m.contrato.mockResolvedValue({ data: null, error: { message: "rede" } });
+    expect((await pedido()).status).toBe(500);
+    expect(m.remover).not.toHaveBeenCalled();
   });
 });

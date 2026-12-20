@@ -258,23 +258,61 @@ export async function sha256Hex(bytes: Uint8Array): Promise<string> {
   return Array.from(resumo, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+/** Já existe outro arquivo (outro sha256) no caminho: nada foi trocado. */
+export class ErroPdfExistente extends Error {
+  constructor() {
+    super("armazenamento: já existe outro arquivo neste caminho");
+    this.name = "ErroPdfExistente";
+  }
+}
+
 /**
- * Grava um PDF sem sobrescrever e só então liga ao registro no banco. Se o
- * banco recusa, apaga o objeto que acabou de criar (nunca um que já
- * existia) e repassa o erro. Se o objeto já existia, `salvar` lança antes de
- * qualquer coisa e nada é apagado.
+ * Grava um PDF sem sobrescrever e só então liga ao registro no banco. Na
+ * dúvida, o PDF fica:
+ * - o caminho já tem um objeto (conflito do upsert false, ex.: dois envios ao
+ *   mesmo contratos/<id>-assinado.pdf): mesmo sha256 segue para o vínculo sem
+ *   regravar; outro sha256 lança ErroPdfExistente; sem objeto legível, o erro
+ *   do storage sobe e o banco nem é chamado;
+ * - o banco falhou: reconcilia com `confirmarVinculo` (o vínculo existe com
+ *   este caminho e este sha256?). Vinculado é sucesso (o banco gravou e a
+ *   resposta se perdeu). Só um "não" certo apaga, e só o objeto que esta
+ *   chamada criou. Se a conferência falha, nada é apagado.
  */
-export async function gravarPdfEVincular<T>(
-  armazenamento: Pick<ArmazenamentoPrivado, "salvar" | "remover">,
-  caminho: string,
-  bytes: Uint8Array,
-  vincular: () => Promise<T>,
-): Promise<T> {
-  await armazenamento.salvar(caminho, bytes, "application/pdf", false);
+export async function gravarPdfEVincular({
+  armazenamento,
+  caminho,
+  bytes,
+  sha256,
+  vincular,
+  confirmarVinculo,
+}: {
+  armazenamento: Pick<ArmazenamentoPrivado, "salvar" | "remover" | "ler">;
+  caminho: string;
+  bytes: Uint8Array;
+  sha256: string;
+  vincular: () => Promise<unknown>;
+  confirmarVinculo: () => Promise<boolean>;
+}): Promise<void> {
+  let criado = true;
   try {
-    return await vincular();
+    await armazenamento.salvar(caminho, bytes, "application/pdf", false);
+  } catch (erroGravar) {
+    const existente = await armazenamento.ler(caminho).catch(() => null);
+    if (!existente) throw erroGravar;
+    if ((await sha256Hex(existente)) !== sha256) throw new ErroPdfExistente();
+    criado = false;
+  }
+  try {
+    await vincular();
   } catch (erro) {
-    await armazenamento.remover(caminho).catch(() => undefined);
+    let vinculado: boolean;
+    try {
+      vinculado = await confirmarVinculo();
+    } catch {
+      throw erro;
+    }
+    if (vinculado) return;
+    if (criado) await armazenamento.remover(caminho).catch(() => undefined);
     throw erro;
   }
 }

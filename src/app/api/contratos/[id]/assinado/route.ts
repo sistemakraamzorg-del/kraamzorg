@@ -2,11 +2,10 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   caminhoContrato,
+  ErroPdfExistente,
   gravarPdfEVincular,
   obterArmazenamento,
-  sha256Hex,
 } from "@/lib/armazenamento";
-import { ErroRepositorio } from "@/lib/dados/erros";
 import { obterRepositorios } from "@/lib/dados/fabrica";
 import { exigir } from "@/lib/dados/supabase/comum";
 import { criarClienteServidor } from "@/lib/db/cliente-servidor";
@@ -26,8 +25,9 @@ export const runtime = "nodejs";
  * contrato tem de ser o da família e estar assinado. Grava em
  * contratos/<id>-assinado.pdf sem sobrescrever; o banco
  * (`api.anexar_pdf_contrato_legado`) trava o contrato e confere o resto.
- * Se ele recusa, o objeto novo sai do storage. Se o objeto já existia, só
- * liga quando é o mesmo arquivo (mesmo sha256); nunca troca. Não fala com
+ * Se ele falha, confere se o vínculo ficou (resposta perdida) e só apaga o
+ * objeto novo com certeza de que não ficou. Se o objeto já existia, só liga
+ * quando é o mesmo arquivo (mesmo sha256); nunca troca. Não fala com
  * a Autentique e não muda o webhook.
  */
 export async function POST(
@@ -97,17 +97,30 @@ export async function POST(
       }),
       "api.anexar_pdf_contrato_legado",
     );
-  const armazenamento = obterArmazenamento();
-  const caminho = caminhoContrato(id, true);
+  // o contrato já aponta para este caminho com este sha256? (leitura com RLS)
+  const confirmarVinculo = async () => {
+    const { data: k, error } = await cliente
+      .from("contrato")
+      .select("pdf_path, pdf_assinado_sha256")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) throw new Error("contrato: leitura falhou");
+    return (
+      k?.pdf_path === caminhoContrato(id, true) &&
+      k.pdf_assinado_sha256 === pdf.sha256
+    );
+  };
   try {
-    await gravarPdfEVincular(armazenamento, caminho, pdf.bytes, vincular);
+    await gravarPdfEVincular({
+      armazenamento: obterArmazenamento(),
+      caminho: caminhoContrato(id, true),
+      bytes: pdf.bytes,
+      sha256: pdf.sha256,
+      vincular,
+      confirmarVinculo,
+    });
   } catch (erro) {
-    if (erro instanceof ErroRepositorio) return respostaErroAnexo(erro);
-    // Não gravou: o objeto já existe (envio repetido ou tentativa anterior)
-    // ou o storage falhou. Só segue se o que está lá é este mesmo arquivo.
-    const existente = await armazenamento.ler(caminho).catch(() => null);
-    if (!existente) return respostaErroAnexo(erro);
-    if ((await sha256Hex(existente)) !== pdf.sha256) {
+    if (erro instanceof ErroPdfExistente) {
       return NextResponse.json(
         {
           erro: "Já existe outro PDF guardado para este contrato. Nada foi trocado; peça a revisão à equipe técnica.",
@@ -115,11 +128,7 @@ export async function POST(
         { status: 409 },
       );
     }
-    try {
-      await vincular();
-    } catch (erroBanco) {
-      return respostaErroAnexo(erroBanco);
-    }
+    return respostaErroAnexo(erro);
   }
   return NextResponse.json({ sucesso: "PDF assinado guardado no contrato." });
 }

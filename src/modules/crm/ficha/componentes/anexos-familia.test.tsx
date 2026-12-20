@@ -56,6 +56,7 @@ describe("AnexosFamilia (0171): estados", () => {
               id: ANEXO,
               categoria: "ficha_entrevista",
               bytes: 2048,
+              sha256: "a".repeat(64),
               criadoEm: "2026-12-20T12:00:00Z",
             },
           ],

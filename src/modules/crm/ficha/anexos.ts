@@ -16,6 +16,7 @@ export interface AnexoFamilia {
   id: string;
   categoria: "ficha_entrevista";
   bytes: number;
+  sha256: string;
   criadoEm: string;
 }
 
@@ -38,12 +39,14 @@ export async function listarAnexosFamilia(
     id: string;
     categoria: "ficha_entrevista";
     bytes: number;
+    sha256: string;
     criado_em: string;
   }[];
   return lista.map((a) => ({
     id: a.id,
     categoria: a.categoria,
     bytes: a.bytes,
+    sha256: a.sha256,
     criadoEm: a.criado_em,
   }));
 }

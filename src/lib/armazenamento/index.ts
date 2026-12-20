@@ -18,6 +18,7 @@ export {
   codigoAleatorio,
   ehComprovante,
   ehFotoProfissional,
+  ErroPdfExistente,
   gravarPdfEVincular,
   LIMITE_PDF_BYTES,
   lerAnexoEnviado,
