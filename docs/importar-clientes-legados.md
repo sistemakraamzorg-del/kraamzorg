@@ -175,10 +175,16 @@ Mensagens novas (a linha não entra):
 
 Gerar a planilha das vendas antigas a partir da planilha macro:
 `python3 scripts/gerar-importacao-legados.py --xlsx <planilha.xlsx>
---enfermeiras <ids-emails.csv> --nao-importar <ids> --saida-csv <csv>
+--enfermeiras <ids-emails.csv> --nao-importar <ids> --decisoes <decisoes.csv>
+--saida-csv <rascunho.csv> --saida-liberado <liberado.csv>
 --saida-controle <controle.csv>` (teste com dados inventados:
-`python3 scripts/test_gerar_importacao_legados.py`). Arquivos reais só na
-pasta restrita do lote, nunca no git.
+`python3 scripts/test_gerar_importacao_legados.py`). O rascunho traz todas as
+vendas para conferir; o liberado, só as com decisão `liberado` (arquivo
+`id_venda,decisao,origem,pacote,valor`) e pacote/valor iguais aos da linha.
+Faltou decisão ou o pacote diverge: o gerador recusa gerar o liberado. O
+controle traz, por venda, a decisão, a origem, a conferência do pacote e as
+pendências. Só o liberado vai para a tela de importação. Arquivos reais só
+na pasta restrita do lote, nunca no git.
 
 ## Entrevista pré-natal já feita (0170)
 
@@ -295,6 +301,12 @@ p_tipo_de_parto)` (da quinta em diante opcionais),
   diretoria em AAL2. Devolve `familia_id`, `oportunidade_id`, `contrato_id`,
   `acompanhamento_id`, `designacao_id`, `visitas`, `pacote_versao_id` e
   `consulta_id` (nulo sem entrevista).
+- Concorrência: a importação trava o telefone
+  (`pg_advisory_xact_lock(hashtextextended('importar_legado:' || telefone, 0))`)
+  antes de conferir se ele já existe. Duas importações do mesmo telefone ao
+  mesmo tempo: a segunda espera e recebe `telefone_ja_cadastrado` (0169,
+  0170 e a volta da 0170; teste
+  `supabase/tests/170_importar_concorrencia_telefone.sql`, com dblink).
 - 0170: `consulta_prenatal` com `status = 'realizada'`, `conduzida_por` nulo,
   `instrumento_versao` da única versão vigente de `DOC1_ENTREVISTA` e ficha
   no formato que o app lê e grava (`{"B": {campo: valor}}`, como

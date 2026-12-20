@@ -152,6 +152,10 @@ begin
     raise exception 'importar_cliente_legado: pagamento_sem_valor' using errcode = '22023';
   end if;
 
+  -- Duas importações do mesmo telefone ao mesmo tempo: a segunda espera a
+  -- primeira terminar e enxerga a família dela (sem a trava, as duas passam
+  -- pelo EXISTS e nascem duas famílias).
+  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('importar_legado:' || v_tel, 0));
   if exists (select 1 from public.pessoa p join public.familia f on f.id = p.familia_id
               where p.telefone_e164 = v_tel and f.mesclada_em_id is null) then
     raise exception 'importar_cliente_legado: telefone_ja_cadastrado' using errcode = '22023';
