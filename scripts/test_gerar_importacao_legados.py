@@ -54,8 +54,9 @@ V = [  # id, cor, nome, tel, dpp, etapa, enf, venda, valor, plano, K, L, M, N, O
     ["4", "vermelho", "Mae Inventada Quatro", "(11) 90000-1004", "20/01/2027", "Aguardando consulta pré-natal", "", "03/10/2026", 8100, "cuidado prol.", "x", "cartao", "6"],
     ["5", "vermelho", "Mae Inventada Cinco", "(11) 90000-1005", "05/03/2027", "Aguardando consulta pré-natal", "", "04/10/2026", "5130", "gemelar 6d", "x", "pix", ""],
     ["6", "vermelho", "Mae Inventada Seis", "(11) 90000-1006", "15/01/2027", "Aguardando consulta pré-natal", "", "05/10/2026", 3990, "acomp. Diário", "x", "pix", ""],
-    ["7", "vermelho", "Mae Inventada Sete", "(11) 90000-1007", "16/01/2027", "Aguardando nascimento", "", "06/10/2026", 3990, "acomp. Diário", "x", "pix", "", "SP", "sim", "01/11/2026", "", "", "16/01/27"],
-    ["8", "vermelho", "Mae Inventada Oito", "(11) 90000-1008", "17/01/2027", "Aguardando nascimento", "", "07/10/2026", 4200, "acomp. Diário", "x", "cartao", "3", "SP", "sim", "sem data na ficha", "", "", "17/01/27"],
+    ["7", "vermelho", "Mae Inventada Sete", "(11) 90000-1007", "16/01/2027", "Aguardando nascimento", "", "06/10/2026", 3990, "acomp. Diário", "x", "pix", "", "SP", "sim", "01/11/2026", "Maternidade Inventada", "Vaginal", "16/01/27"],
+    ["8", "vermelho", "Mae Inventada Oito", "(11) 90000-1008", "17/01/2027", "Aguardando nascimento", "", "07/10/2026", 4200, "acomp. Diário", "x", "cartao", "3", "SP", "sim", "sem data na ficha", "Maternidade Inventada", "Vaginal", "17/01/27"],
+    ["9", "vermelho", "Mae Inventada Nove", "(11) 90000-1009", "29/01/2027", "Aguardando nascimento", "", "08/10/2026", 4200, "acomp. Diário", "x", "cartao", "3", "SP", "sim", "16/12/2026", "Maternidade Inventada", "Cesárea, entre 8 e 18/01/2027", "29/01/27"],
 ]
 
 
@@ -85,17 +86,24 @@ def test():
         t, linhas, ctl = rodar(tmp)
         assert linhas[0] == gerador.CABECALHO, linhas[0]
         por_nome = {l[0]: l for l in linhas[1:]}
-        assert len(linhas) == 8 and "Mae Inventada Seis" not in por_nome, "id 6 (colisão) fica fora do CSV"
-        assert t == {**t, "ids": 7, "pix": 4, "cartoes": 3, "soma_centavos": 399000 + 420000 + 239400 + 810000 + 513000 + 399000 + 420000,
-                     "designacoes": 1, "visitas_previstas": 0, "fora": 1}, t
+        assert len(linhas) == 9 and "Mae Inventada Seis" not in por_nome, "id 6 (colisão) fica fora do CSV"
+        assert t == {**t, "ids": 8, "pix": 4, "cartoes": 4, "soma_centavos": 399000 + 420000 + 239400 + 810000 + 513000 + 399000 + 420000 + 420000,
+                     "designacoes": 1, "visitas_previstas": 0, "consultas": 2, "fora": 1}, t
         um, dois, tres, quatro, cinco = (por_nome[f"Mae Inventada {n}"] for n in ("Um", "Dois", "Tres", "Quatro", "Cinco"))
-        assert um[3] == "Consulta pré-natal agendada" and um[10:] == ["3990,00", "01/09/2026", "Essencial", "pix"], um
+        assert um[3] == "Consulta realizada" and um[10:14] == ["3990,00", "01/09/2026", "Essencial", "pix"], um
         assert tres[3] == "Aguardando consulta pré-natal", "DPP em fev/27 fica"
         assert tres[1] == "(11) 9000-1003", "telefone de 8 dígitos sem acrescentar o 9"
         assert dois[6] == "fulana@exemplo.invalid" and dois[2] == "10/12/2026" and dois[13] == "3x"
-        assert quatro[12:] == ["Continuado", "6x"] and quatro[3] == "Consulta pré-natal agendada"
+        assert quatro[12:14] == ["Continuado", "6x"] and quatro[3] == "Consulta realizada"
         assert cinco[12] == "Gemelar Essencial"
         assert all(l[4:6] == ["", ""] and l[7:10] == ["", "", ""] for l in linhas[1:]), "sem nascimento, alta ou visita inferidos"
+        # lote B: entrevista só com ficha completa e DPP igual
+        sete, oito, nove = (por_nome[f"Mae Inventada {n}"] for n in ("Sete", "Oito", "Nove"))
+        assert sete[14:] == ["01/11/2026", "16/01/2027", "Maternidade Inventada", "vaginal"], sete
+        assert nove[14:] == ["16/12/2026", "29/01/2027", "Maternidade Inventada", "cesarea"], "só a opção, sem data do texto"
+        assert oito[14:] == ["", "", "", ""], "sem data: sem consulta, nada inventado"
+        assert dois[14:] == ["", "", "", ""], "DPP conflitante: sem consulta"
+        assert all(l[14:] == ["", "", "", ""] for l in (um, tres, quatro, cinco)), "sem ficha, sem consulta"
 
         def pend(i):
             return [(c["pendencia"], c["decisao"]) for c in ctl if c["id_venda"] == i]
@@ -107,7 +115,10 @@ def test():
         assert any(d == gerador.NOTA_REGRA_DPP for _, d in pend("1"))
         assert not any(d == gerador.NOTA_REGRA_DPP for _, d in pend("7")), "com ficha, a etapa não muda"
         assert any("8 dígitos" in p for p, _ in pend("3")) and any("valor atípico" in p for p, _ in pend("3"))
-        assert any("já atingida" in p for p, _ in pend("2")) and any("diverge" in p for p, _ in pend("2"))
+        assert any("já atingida" in p for p, _ in pend("2"))
+        assert any("DPP conflitante" in p and gerador.SEM_CONSULTA in d for p, d in pend("2"))
+        assert any("Cesárea, entre 8 e 18/01/2027" in p and "cesarea" in d for p, d in pend("9")), "texto original no controle"
+        assert not any("tipo de parto" in p for p, _ in pend("7"))
         assert any("sem data de entrevista" in p for p, _ in pend("2"))
         assert any("sem data de entrevista" in p for p, _ in pend("8")), "texto no lugar da data também"
         assert not any("sem data de entrevista" in p for p, _ in pend("7"))
@@ -118,7 +129,7 @@ def test():
 
         # sem e-mail confirmado: enfermeira vazia e pendência
         t, linhas, ctl = rodar(tmp, "", "id_venda,email\n")
-        assert t["designacoes"] == 0 and t["ids"] == 8
+        assert t["designacoes"] == 0 and t["ids"] == 9
         assert any(c["pendencia"] == "enfermeira sem e-mail confirmado" for c in ctl if c["id_venda"] == "2")
     print("ok: gerador de importação (dados sintéticos)")
 

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """
-Gera o CSV de importação das vendas antigas (lote A, migration 0169) a partir
+Gera o CSV de importação das vendas antigas (lotes A e B, migrations 0169 e
+0170) a partir
 da planilha macro da Camila, e um controle separado com as pendências.
 
 Uso (arquivos reais só na pasta restrita do lote, nunca no git):
@@ -23,8 +24,15 @@ Regras (plano de 20/12, seção A, e ajustes da coordenação):
   cai no mais barato).
 - Enfermeira só pelo e-mail de login confirmado pela equipe (--enfermeiras).
 - Etapa: "Aguardando consulta pré-natal" sem ficha e com DPP até 31/01/2027
-  vai para a etapa seguinte do pipeline (regra da Camila de 19/12: quem tem
+  vai para "Consulta realizada" (regra da Camila de 19/12: quem tem
   DPP até jan/27 já fez a consulta). DPP de fev/27 em diante fica.
+- Entrevista pré-natal (lote B, 0170), só com ficha (O = sim): P/S/Q/R =
+  data_entrevista/dpp_ficha/maternidade/tipo_de_parto. Tipo vira a opção do
+  DOC 1 (vaginal ou cesarea) pelo começo do texto; texto além da opção (ex.:
+  intervalo de datas) fica só no controle, sem data artificial. Sem data da
+  entrevista, DPP da ficha diferente da venda (a importação recusa
+  dpp_conflitante), sem maternidade ou tipo ilegível: as quatro vazias (linha
+  sem consulta) e pendência no controle.
 - Nada é inventado: telefone com 8 dígitos fica como está (sem acrescentar o
   9), DPP já atingida não vira nascimento, cor da linha não vira alta, visita
   nem data. Isso vira pendência no controle.
@@ -53,6 +61,7 @@ CABECALHO = [
     "nome", "telefone", "dpp", "etapa", "data_nascimento", "data_alta",
     "enfermeira", "primeira_visita", "dias_atendimento", "periodo_visitas",
     "valor", "data_venda", "pacote", "forma_pagamento",
+    "data_entrevista", "dpp_ficha", "maternidade", "tipo_de_parto",
 ]
 
 # plano_na_planilha (J, simplificado) -> (pacote.nome exato, nota para a conferência)
@@ -65,8 +74,9 @@ PACOTES = {
 PARCELAS_SEM_JUROS = 4
 REGRA_DPP_ATE = date(2027, 1, 31)
 ETAPA_ESPERA = "aguardando consulta pre-natal"
-ETAPA_SEGUINTE = "Consulta pré-natal agendada"  # ordem do pipeline (0161/0164, ORDEM_P2)
-NOTA_REGRA_DPP = "etapa ajustada pela regra DPP≤jan/27 (Camila)"
+ETAPA_SEGUINTE = "Consulta realizada"  # decisão da coordenação 20/12: quem tem DPP até jan/27 já fez a consulta
+NOTA_REGRA_DPP = "etapa ajustada pela regra DPP≤jan/27 (Camila): Consulta realizada (decisão 20/12)"
+SEM_CONSULTA = "pendente: linha sem consulta pré-natal até a Camila decidir"
 PENDENCIA_COLISAO = "colisão: não importar sem decisão (telefone já em pessoa de família existente)"
 DECISAO_COLISAO = "não importar: família existente, conferência humana"
 CONFERIR = "pendente: conferência da Camila"
@@ -213,11 +223,28 @@ def gerar(xlsx, enfermeiras, nao_importar, hoje):
             pend.append(("telefone com 8 dígitos", "pendente: conferir DDD e número com a família, sem acrescentar o 9"))
         if dpp and dpp <= hoje:
             pend.append((f"DPP {br(dpp)} já atingida: bebê pode ter nascido", "pendente: rever nascimento antes de importar (não inferido)"))
-        dpp_ficha = ler_data(d.get("S"))
+        dpp_ficha = data_ou_nada(d.get("S"))
         if dpp_ficha and dpp and dpp_ficha != dpp:
-            pend.append((f"DPP da ficha {br(dpp_ficha)} diverge da venda {br(dpp)}", "usada a DPP da venda"))
-        if ficha and not data_ou_nada(d.get("P")):
-            pend.append(("ficha pré-natal sem data de entrevista", "pendente: lote B, confirmar com a Camila"))
+            pend.append((f"DPP da ficha {br(dpp_ficha)} diverge da venda {br(dpp)}: DPP conflitante",
+                         "usada a DPP da venda; " + SEM_CONSULTA if ficha else "usada a DPP da venda"))
+        prenatal = ["", "", "", ""]
+        if ficha:
+            entrevista = data_ou_nada(d.get("P"))
+            mat = (d.get("Q") or "").strip()
+            bruto_tipo = (d.get("R") or "").strip()
+            tipo = next((o for o in ("cesarea", "vaginal") if simples(bruto_tipo).startswith(o)), "")
+            if tipo and simples(bruto_tipo) != tipo:
+                pend.append((f"tipo de parto original: {bruto_tipo!r}", f"observação: tipo lido como {tipo!r} (só a opção do DOC 1), sem data artificial"))
+            if not entrevista:
+                pend.append(("ficha pré-natal sem data de entrevista", "pendente: linha sem consulta, data não inventada"))
+            elif not mat:
+                pend.append(("ficha pré-natal sem maternidade", SEM_CONSULTA))
+            elif not tipo:
+                pend.append((f"tipo de parto ilegível ({bruto_tipo!r})", SEM_CONSULTA))
+            elif dpp_ficha and dpp and dpp_ficha == dpp:
+                prenatal = [br(entrevista), br(dpp_ficha), mat, tipo]
+            elif not dpp_ficha:
+                pend.append(("ficha pré-natal sem DPP", SEM_CONSULTA))
 
         if simples(etapa) == ETAPA_ESPERA and not ficha and dpp and dpp <= REGRA_DPP_ATE:
             pend.append((f"{etapa} -> {ETAPA_SEGUINTE}", NOTA_REGRA_DPP))
@@ -234,7 +261,7 @@ def gerar(xlsx, enfermeiras, nao_importar, hoje):
         vendas.append(dict(id=idv, linha_aba2=n, pend=pend, pacote=pacote, fp=fp, valor=valor,
                            fora=idv in nao_importar,
                            csv=[(d.get("C") or "").strip(), tel, br(dpp), etapa, "", "", enf, "", "", "",
-                                reais(valor), br(venda), pacote, fp]))
+                                reais(valor), br(venda), pacote, fp, *prenatal]))
 
     # valor fora do comum do mesmo pacote e forma (grupos de 3 ou mais vendas)
     grupos = {}
@@ -280,6 +307,7 @@ def escrever(vendas, saida_csv, saida_controle):
         soma_centavos=sum(v["valor"] for v in dentro),
         designacoes=sum(bool(v["csv"][6]) for v in dentro),
         visitas_previstas=sum(bool(v["csv"][7]) for v in dentro),
+        consultas=sum(bool(v["csv"][14]) for v in dentro),
         fora=len(vendas) - len(dentro),
         sha256=sha,
     )
