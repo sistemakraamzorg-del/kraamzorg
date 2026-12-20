@@ -8,11 +8,19 @@ import { Botao } from "@/components/ui/botao";
 import type { Papel } from "@/lib/auth/papeis";
 import { exigirSessao } from "@/lib/auth/sessao";
 import { obterRepositorios } from "@/lib/dados/fabrica";
+import { ErroRepositorio } from "@/lib/dados/erros";
+import { modoDados } from "@/lib/dados/modo";
+import { criarClienteServidor } from "@/lib/db/cliente-servidor";
 import type { MedicoDaFamilia } from "@/lib/dados/tipos-relacao";
 import {
   AbasFicha,
   type AbaFicha,
 } from "@/modules/crm/ficha/componentes/abas-ficha";
+import {
+  listarAnexosFamilia,
+  type AnexosFamiliaTela,
+} from "@/modules/crm/ficha/anexos";
+import { AnexosFamilia } from "@/modules/crm/ficha/componentes/anexos-familia";
 import { CabecalhoFicha } from "@/modules/crm/ficha/componentes/cabecalho-ficha";
 import { LinhaDoTempo } from "@/modules/crm/ficha/componentes/linha-do-tempo";
 import {
@@ -143,6 +151,24 @@ export default async function PaginaFicha({
           .then((r) => r.relacao.medicos.daFamilia(id))
           .catch(() => null)
       : null;
+
+  // Lote C (0171): PDFs anexados à família, só diretoria; sem AAL2 o
+  // cartão pede o código. Na demonstração não há storage, o cartão some.
+  const anexos: AnexosFamiliaTela | null =
+    !tem("diretoria") || modoDados() === "demonstracao"
+      ? null
+      : sessao.aal !== "aal2"
+        ? { situacao: "sem_permissao" }
+        : await criarClienteServidor()
+            .then((cliente) => listarAnexosFamilia(cliente, id))
+            .then(
+              (itens): AnexosFamiliaTela => ({ situacao: "ok", itens }),
+              (erro): AnexosFamiliaTela =>
+                erro instanceof ErroRepositorio &&
+                erro.codigo === "sem_permissao"
+                  ? { situacao: "sem_permissao" }
+                  : { situacao: "erro" },
+            );
 
   const abas: AbaFicha[] = [{ chave: "tempo", rotulo: "Linha do tempo" }];
   if (vePainelComercial) abas.push({ chave: "comercial", rotulo: "Comercial" });
@@ -345,6 +371,9 @@ export default async function PaginaFicha({
             <PainelPessoas pessoas={ficha.pessoas} semTom={semTom} />
             {medicos ? (
               <MedicosDaFamilia familiaId={ficha.familiaId} medicos={medicos} />
+            ) : null}
+            {anexos ? (
+              <AnexosFamilia familiaId={ficha.familiaId} anexos={anexos} />
             ) : null}
             <PainelEstadoSensivel estado={ficha.estadoSensivel} />
           </aside>

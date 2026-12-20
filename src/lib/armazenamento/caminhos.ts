@@ -1,3 +1,6 @@
+import type { ArmazenamentoPrivado } from "./tipos";
+import { ErroRepositorio } from "@/lib/dados/erros";
+
 /**
  * Caminhos do armazenamento privado (CLAUDE.md: "nome de paciente nunca em
  * nome de arquivo, caminho de storage, URL, query string..."). Só existem
@@ -13,6 +16,7 @@
  *   (0063: arquivo do documento da equipe)
  * - candidatas/<id da candidata>/<código>.<pdf|png|jpg|jpeg> (0063: currículo e
  *   diplomas do banco de talentos)
+ * - familias/<id da família>/<id do anexo>.pdf (0171: PDF anexado à família)
  *
  * O banco confere os mesmos formatos (0019_contrato_cobranca.sql); aqui a
  * checagem vem antes de qualquer gravação ou leitura no storage.
@@ -37,6 +41,7 @@ const RE_DOCUMENTO_PROFISSIONAL = new RegExp(
 const RE_ANEXO_CANDIDATA = new RegExp(
   `^candidatas/${UUID}/[a-z0-9]{16,32}\\.(pdf|png|jpg|jpeg)$`,
 );
+const RE_ANEXO_FAMILIA = new RegExp(`^familias/${UUID}/${UUID}\\.pdf$`);
 
 export type ExtensaoComprovante = "pdf" | "png" | "jpg";
 
@@ -69,6 +74,11 @@ export function caminhoAnexoCandidata(
   return `candidatas/${candidataId}/${codigo}.${extensao}`;
 }
 
+/** PDF anexado à família (0171): só ids; o banco deriva o mesmo caminho. */
+export function caminhoAnexoFamilia(familiaId: string, anexoId: string): string {
+  return `familias/${familiaId}/${anexoId}.pdf`;
+}
+
 /** Foto da profissional (0090): só o id dela e um uuid novo a cada envio. */
 export function caminhoFotoProfissional(
   profissionalId: string,
@@ -99,7 +109,8 @@ export function caminhoValido(caminho: string): boolean {
     RE_NOTA.test(caminho) ||
     RE_FOTO_PROFISSIONAL.test(caminho) ||
     RE_DOCUMENTO_PROFISSIONAL.test(caminho) ||
-    RE_ANEXO_CANDIDATA.test(caminho)
+    RE_ANEXO_CANDIDATA.test(caminho) ||
+    RE_ANEXO_FAMILIA.test(caminho)
   );
 }
 
@@ -211,4 +222,147 @@ export async function lerFotoEnviada(
 
 function erroTamanho(maxBytes: number): string {
   return `O arquivo é grande demais. Use um de até ${(maxBytes / 1024 / 1024).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB.`;
+}
+
+/** Limite de um PDF enviado (0171, 0172): o mesmo do bucket `documentos`. */
+export const LIMITE_PDF_BYTES = 4 * 1024 * 1024;
+
+const CABECALHO_PDF = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
+
+/**
+ * Confere um PDF enviado pela tela (anexo da família, contrato assinado da
+ * venda legada): tamanho até 4 MB, conteúdo que começa com "%PDF-", inteiro
+ * (%%EOF e xref) e com páginas. A extensão e o tipo que o navegador diz não
+ * valem. Devolve o sha256 em hex.
+ */
+export async function lerPdfEnviado(
+  arquivo: File,
+): Promise<
+  | { ok: true; bytes: Uint8Array; sha256: string }
+  | { ok: false; erro: string }
+> {
+  if (arquivo.size < 1) return { ok: false, erro: "O arquivo está vazio." };
+  if (arquivo.size > LIMITE_PDF_BYTES) {
+    return { ok: false, erro: erroTamanho(LIMITE_PDF_BYTES) };
+  }
+  const bytes = new Uint8Array(await arquivo.arrayBuffer());
+  if (!CABECALHO_PDF.every((b, i) => bytes[i] === b)) {
+    return { ok: false, erro: "Envie um arquivo PDF." };
+  }
+  // Corte no download: sem %%EOF no fim ou sem tabela/stream de xref.
+  const fim = new TextDecoder("latin1").decode(bytes.subarray(-1024));
+  const temXref = /startxref/.test(
+    new TextDecoder("latin1").decode(bytes.subarray(-4096)),
+  );
+  if (!fim.includes("%%EOF") || !temXref) {
+    return {
+      ok: false,
+      erro: "O PDF está incompleto (cortado). Baixe o arquivo de novo e envie.",
+    };
+  }
+  // Abre de verdade (pdf-lib) e resolve a árvore de páginas real.
+  let paginas = 0;
+  try {
+    const { PDFDocument } = await import("pdf-lib");
+    const doc = await PDFDocument.load(bytes, {
+      ignoreEncryption: true,
+      updateMetadata: false,
+      throwOnInvalidObject: true,
+    });
+    paginas = doc.getPages().length;
+  } catch {
+    return {
+      ok: false,
+      erro: "O PDF não abre. Baixe o arquivo de novo e envie.",
+    };
+  }
+  if (paginas < 1) {
+    return { ok: false, erro: "O PDF não tem páginas. Confira o arquivo." };
+  }
+  return { ok: true, bytes, sha256: await sha256Hex(bytes) };
+}
+
+/** Resumo sha256 em hex minúsculo (o formato que o banco confere). */
+export async function sha256Hex(bytes: Uint8Array): Promise<string> {
+  const resumo = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>),
+  );
+  return Array.from(resumo, (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** Já existe outro arquivo (outro sha256) no caminho: nada foi trocado. */
+export class ErroPdfExistente extends Error {
+  constructor() {
+    super("armazenamento: já existe outro arquivo neste caminho");
+    this.name = "ErroPdfExistente";
+  }
+}
+
+/**
+ * Grava um PDF sem sobrescrever e só então liga ao registro no banco. Na
+ * dúvida, o PDF fica:
+ * - o caminho já tem um objeto (conflito do upsert false, ex.: dois envios ao
+ *   mesmo contratos/<id>-assinado.pdf): mesmo sha256 segue para o vínculo sem
+ *   regravar; outro sha256 lança ErroPdfExistente; sem objeto legível, o erro
+ *   do storage sobe e o banco nem é chamado;
+ * - o banco falhou: reconcilia com `confirmarVinculo` (o vínculo existe com
+ *   este caminho e este sha256?). Vinculado é sucesso (o banco gravou e a
+ *   resposta se perdeu). Só um "não" certo apaga, e só o objeto que esta
+ *   chamada criou. Se a conferência falha, nada é apagado.
+ */
+export async function gravarPdfEVincular({
+  armazenamento,
+  caminho,
+  caminhoExclusivo = false,
+  bytes,
+  sha256,
+  vincular,
+  confirmarVinculo,
+}: {
+  armazenamento: Pick<ArmazenamentoPrivado, "salvar" | "remover" | "ler">;
+  caminho: string;
+  /** true só quando o caminho traz um id novo, que nenhum outro envio conhece. */
+  caminhoExclusivo?: boolean;
+  bytes: Uint8Array;
+  sha256: string;
+  vincular: () => Promise<unknown>;
+  confirmarVinculo: () => Promise<boolean>;
+}): Promise<void> {
+  let criado = true;
+  try {
+    await armazenamento.salvar(caminho, bytes, "application/pdf", false);
+  } catch (erroGravar) {
+    const existente = await armazenamento.ler(caminho).catch(() => null);
+    if (!existente) throw erroGravar;
+    if ((await sha256Hex(existente)) !== sha256) throw new ErroPdfExistente();
+    criado = false;
+  }
+  try {
+    await vincular();
+  } catch (erro) {
+    let vinculado: boolean;
+    try {
+      vinculado = await confirmarVinculo();
+    } catch {
+      throw erro;
+    }
+    if (vinculado) return;
+    // Apaga só com certeza: caminho que ninguém mais conhece e recusa
+    // respondida pelo banco (a transação terminou sem commit). Caminho fixo
+    // (outro envio pode ter vinculado os mesmos bytes) ou falha de rede
+    // (commit tardio): o objeto fica para reconciliação.
+    if (criado && caminhoExclusivo && recusaRespondida(erro)) {
+      await armazenamento.remover(caminho).catch(() => undefined);
+    }
+    throw erro;
+  }
+}
+
+function recusaRespondida(erro: unknown): boolean {
+  return (
+    erro instanceof ErroRepositorio &&
+    ["recusado", "sem_permissao", "nao_encontrado", "funcao_pendente"].includes(
+      erro.codigo,
+    )
+  );
 }

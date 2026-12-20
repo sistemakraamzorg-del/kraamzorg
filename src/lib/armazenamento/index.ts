@@ -7,6 +7,7 @@ import type { ArmazenamentoPrivado } from "./tipos";
 export type { ArmazenamentoPrivado } from "./tipos";
 export {
   caminhoAnexoCandidata,
+  caminhoAnexoFamilia,
   caminhoComprovante,
   caminhoContrato,
   caminhoDocumentoProfissional,
@@ -17,8 +18,13 @@ export {
   codigoAleatorio,
   ehComprovante,
   ehFotoProfissional,
+  ErroPdfExistente,
+  gravarPdfEVincular,
+  LIMITE_PDF_BYTES,
   lerAnexoEnviado,
   lerFotoEnviada,
+  lerPdfEnviado,
+  sha256Hex,
   tipoDoArquivo,
   tipoDoArquivoNota,
 } from "./caminhos";

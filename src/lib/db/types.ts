@@ -1294,6 +1294,27 @@ export type Database = {
         Args: { caminho: string; documento_id: string };
         Returns: Json;
       };
+      registrar_familia_anexo: {
+        Args: {
+          anexo_id: string;
+          bytes: number;
+          familia_id: string;
+          sha256: string;
+        };
+        Returns: string;
+      };
+      listar_familia_anexos: {
+        Args: { familia_id: string };
+        Returns: Json;
+      };
+      obter_familia_anexo: {
+        Args: { anexo_id: string; familia_id: string };
+        Returns: string;
+      };
+      anexar_pdf_contrato_legado: {
+        Args: { p_contrato_id: string; p_familia_id: string; p_sha256: string };
+        Returns: string;
+      };
       talento_anexos: {
         Args: { candidata_id: string };
         Returns: Json;
@@ -2245,6 +2266,7 @@ export type Database = {
           pacote_versao_id: string;
           pagador_pessoa_id: string | null;
           parcelas: number;
+          pdf_assinado_sha256: string | null;
           pdf_path: string | null;
           status: Database["public"]["Enums"]["status_contrato"];
           taxa_deslocamento_centavos: number;
@@ -2269,6 +2291,7 @@ export type Database = {
           pacote_versao_id: string;
           pagador_pessoa_id?: string | null;
           parcelas?: number;
+          pdf_assinado_sha256?: string | null;
           pdf_path?: string | null;
           status?: Database["public"]["Enums"]["status_contrato"];
           taxa_deslocamento_centavos?: number;
@@ -2293,6 +2316,7 @@ export type Database = {
           pacote_versao_id?: string;
           pagador_pessoa_id?: string | null;
           parcelas?: number;
+          pdf_assinado_sha256?: string | null;
           pdf_path?: string | null;
           status?: Database["public"]["Enums"]["status_contrato"];
           taxa_deslocamento_centavos?: number;
@@ -2764,6 +2788,57 @@ export type Database = {
             columns: ["regiao_id"];
             isOneToOne: false;
             referencedRelation: "regiao";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      familia_anexo: {
+        Row: {
+          bytes: number;
+          caminho: string;
+          categoria: string;
+          criado_em: string;
+          criado_por: string;
+          familia_id: string;
+          id: string;
+          mime: string;
+          sha256: string;
+        };
+        Insert: {
+          bytes: number;
+          caminho: string;
+          categoria?: string;
+          criado_em?: string;
+          criado_por: string;
+          familia_id: string;
+          id: string;
+          mime?: string;
+          sha256: string;
+        };
+        Update: {
+          bytes?: number;
+          caminho?: string;
+          categoria?: string;
+          criado_em?: string;
+          criado_por?: string;
+          familia_id?: string;
+          id?: string;
+          mime?: string;
+          sha256?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "familia_anexo_criado_por_fkey";
+            columns: ["criado_por"];
+            isOneToOne: false;
+            referencedRelation: "perfil";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "familia_anexo_familia_id_fkey";
+            columns: ["familia_id"];
+            isOneToOne: false;
+            referencedRelation: "familia";
             referencedColumns: ["id"];
           },
         ];
