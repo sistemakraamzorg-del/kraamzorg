@@ -20,10 +20,11 @@ vi.mock("@/lib/armazenamento", async (original) => ({
   obterArmazenamento: () => ({ salvar: m.salvar, remover: m.remover }),
 }));
 
+import { textoPdfSintetico } from "@/lib/armazenamento/__fixtures__/pdf-sintetico";
 import { POST } from "./route";
 
 const FAMILIA = "b1710000-0000-4000-8000-000000000001";
-const PDF = "%PDF-1.7\n%sintetico\n%%EOF\n";
+const PDF = textoPdfSintetico();
 const DIRETORIA = {
   usuarioId: "u1",
   ativo: true,

@@ -34,12 +34,13 @@ vi.mock("@/lib/armazenamento", async (original) => ({
 }));
 
 import { sha256Hex } from "@/lib/armazenamento/caminhos";
+import { pdfSintetico } from "@/lib/armazenamento/__fixtures__/pdf-sintetico";
 import { POST } from "./route";
 
 const CONTRATO = "c1720000-0000-4000-8000-000000000001";
 const FAMILIA = "f1720000-0000-4000-8000-000000000001";
 const CAMINHO = `contratos/${CONTRATO}-assinado.pdf`;
-const PDF = new TextEncoder().encode("%PDF-1.7\n%assinado sintetico\n%%EOF\n");
+const PDF = pdfSintetico("assinado sintetico");
 const DIRETORIA = {
   usuarioId: "u1",
   ativo: true,
@@ -180,9 +181,7 @@ describe("POST /api/contratos/[id]/assinado (0172, caminho manual)", () => {
     m.salvar.mockRejectedValue(
       new Error("armazenamento: não gravou o arquivo"),
     );
-    m.ler.mockResolvedValue(
-      new TextEncoder().encode("%PDF-1.4\noutro\n%%EOF\n"),
-    );
+    m.ler.mockResolvedValue(pdfSintetico("outro"));
     const r = await pedido();
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toMatch(/outro PDF/);

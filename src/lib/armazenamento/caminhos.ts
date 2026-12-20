@@ -230,8 +230,9 @@ const CABECALHO_PDF = [0x25, 0x50, 0x44, 0x46, 0x2d]; // "%PDF-"
 
 /**
  * Confere um PDF enviado pela tela (anexo da família, contrato assinado da
- * venda legada): tamanho até 4 MB e conteúdo que começa com "%PDF-". A
- * extensão e o tipo que o navegador diz não valem. Devolve o sha256 em hex.
+ * venda legada): tamanho até 4 MB, conteúdo que começa com "%PDF-", inteiro
+ * (%%EOF e xref) e com páginas. A extensão e o tipo que o navegador diz não
+ * valem. Devolve o sha256 em hex.
  */
 export async function lerPdfEnviado(
   arquivo: File,
@@ -247,7 +248,63 @@ export async function lerPdfEnviado(
   if (!CABECALHO_PDF.every((b, i) => bytes[i] === b)) {
     return { ok: false, erro: "Envie um arquivo PDF." };
   }
+  // ponytail: sem pdf-lib/pdfjs no projeto, a conferência é de estrutura
+  // (não renderiza): %%EOF no fim, tabela xref e ao menos um /Type /Page, às
+  // claras ou dentro de object stream comprimido (FlateDecode).
+  const texto = new TextDecoder("latin1").decode(bytes);
+  if (
+    !texto.slice(-1024).includes("%%EOF") ||
+    !/startxref|(^|\s)xref\s/.test(texto)
+  ) {
+    return {
+      ok: false,
+      erro: "O PDF está incompleto (cortado). Baixe o arquivo de novo e envie.",
+    };
+  }
+  if (!RE_PAGINA.test(texto) && !(await paginaComprimida(bytes, texto))) {
+    return { ok: false, erro: "O PDF não tem páginas. Confira o arquivo." };
+  }
   return { ok: true, bytes, sha256: await sha256Hex(bytes) };
+}
+
+const RE_PAGINA = /\/Type\s*\/Page(?![A-Za-z])/;
+
+/** Procura /Type /Page nos object streams (PDF 1.5+), até 50 deles. */
+async function paginaComprimida(
+  bytes: Uint8Array,
+  texto: string,
+): Promise<boolean> {
+  let desde = 0;
+  for (let n = 0; n < 50; n++) {
+    const marca = texto.indexOf("/ObjStm", desde);
+    if (marca < 0) return false;
+    const palavra = texto.indexOf("stream", marca);
+    let fim = texto.indexOf("endstream", palavra);
+    if (palavra < 0 || fim < 0) return false;
+    desde = fim;
+    // o fim de linha antes de endstream não é do stream; o inflate recusa sobra
+    if (texto[fim - 1] === "\n") fim--;
+    if (texto[fim - 1] === "\r") fim--;
+    let inicio = palavra + "stream".length;
+    if (texto[inicio] === "\r") inicio++;
+    if (texto[inicio] === "\n") inicio++;
+    // /Length direto manda; sem ele (ou indireto), vale o corte pelo endstream
+    const tamanho = /\/Length\s+(\d+)(?!\s+\d+\s+R)/.exec(
+      texto.slice(texto.lastIndexOf("obj", marca), palavra),
+    );
+    if (tamanho && inicio + Number(tamanho[1]) <= fim) fim = inicio + Number(tamanho[1]);
+    try {
+      const aberto = await new Response(
+        new Blob([bytes.slice(inicio, fim)])
+          .stream()
+          .pipeThrough(new DecompressionStream("deflate")),
+      ).arrayBuffer();
+      if (RE_PAGINA.test(new TextDecoder("latin1").decode(aberto))) return true;
+    } catch {
+      // stream que não abre: segue para o próximo
+    }
+  }
+  return false;
 }
 
 /** Resumo sha256 em hex minúsculo (o formato que o banco confere). */

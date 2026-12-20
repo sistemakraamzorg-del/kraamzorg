@@ -9,10 +9,11 @@ import {
   lerPdfEnviado,
   sha256Hex,
 } from "./caminhos";
+import { pdfSintetico, textoPdfSintetico } from "./__fixtures__/pdf-sintetico";
 
 const FAMILIA = "b1710000-0000-4000-8000-000000000001";
 const ANEXO = "b1710000-0000-4000-8000-000000000002";
-const PDF = new TextEncoder().encode("%PDF-1.7\n%sintetico\n%%EOF\n");
+const PDF = pdfSintetico();
 
 describe("PDF enviado (0171, 0172)", () => {
   it("caminho da família só com ids, aceito pelo armazenamento", () => {
@@ -65,16 +66,73 @@ describe("PDF enviado (0171, 0172)", () => {
       erro: expect.stringMatching(/grande demais.*4 MB/),
     });
     const noLimite = new Uint8Array(LIMITE_PDF_BYTES);
-    noLimite.set(PDF);
+    noLimite.set(PDF.subarray(0, 9));
+    noLimite.set(PDF.subarray(9), noLimite.length - (PDF.length - 9));
     expect((await lerPdfEnviado(new File([noLimite], "limite.pdf"))).ok).toBe(
       true,
     );
   });
 });
 
+describe("PDF que abre e tem páginas (sem dependência: checagens de estrutura)", () => {
+  const enc = (t: string) => new TextEncoder().encode(t);
+  const ler = (b: Uint8Array) =>
+    lerPdfEnviado(new File([b as BlobPart], "x.pdf"));
+
+  it("PDF truncado (cortado no meio, sem %%EOF) é recusado", async () => {
+    const inteiro = pdfSintetico();
+    const r = await ler(inteiro.subarray(0, Math.floor(inteiro.length / 2)));
+    expect(r).toEqual({ ok: false, erro: expect.stringMatching(/incompleto/) });
+  });
+
+  it("sem xref nem startxref é recusado", async () => {
+    const t = textoPdfSintetico()
+      .replace(/startxref/g, "fim")
+      .replace(/\nxref\n/, "\ntabela\n");
+    expect((await ler(enc(t))).ok).toBe(false);
+  });
+
+  it("sem /Type /Page (só /Pages) é recusado", async () => {
+    const t = textoPdfSintetico().replace(
+      "/Type /Page /Parent",
+      "/Type /Outro /Parent",
+    );
+    const r = await ler(enc(t));
+    expect(r).toEqual({ ok: false, erro: expect.stringMatching(/páginas/) });
+  });
+
+  it("%%EOF seguido de lixo curto no fim ainda passa; PDF com a página dentro de object stream comprimido passa", async () => {
+    expect((await ler(enc(textoPdfSintetico() + "\n\0\0"))).ok).toBe(true);
+    const comprimido = new Uint8Array(
+      await new Response(
+        new Blob([enc("3 0 << /Type /Page /Parent 2 0 R >>")])
+          .stream()
+          .pipeThrough(new CompressionStream("deflate")),
+      ).arrayBuffer(),
+    );
+    const antes = enc(
+      textoPdfSintetico()
+        .replace(/3 0 obj\n<< \/Type \/Page [^\n]*\nendobj\n/, "")
+        .split("xref\n")[0] +
+        "4 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length " +
+        comprimido.length +
+        " >>\nstream\n",
+    );
+    const depois = enc(
+      "\nendstream\nendobj\nxref\n0 1\ntrailer\n<< /Root 1 0 R >>\nstartxref\n9\n%%EOF\n",
+    );
+    const pdf = new Uint8Array([...antes, ...comprimido, ...depois]);
+    expect(new TextDecoder("latin1").decode(pdf)).not.toMatch(
+      /\/Type \/Page(?!s)/,
+    );
+    const r = await ler(pdf);
+    expect(r.ok ? "ok" : r.erro).toBe("ok");
+  });
+});
+
 describe("gravarPdfEVincular: na dúvida preserva o PDF", () => {
   const caminho = `contratos/${ANEXO}-assinado.pdf`;
-  const OUTRO = new TextEncoder().encode("%PDF-1.4\noutro arquivo\n%%EOF\n");
+  const OUTRO = pdfSintetico("outro arquivo");
 
   /** Storage e banco de mentira: o objeto e o vínculo (caminho + sha256). */
   function cenario() {
