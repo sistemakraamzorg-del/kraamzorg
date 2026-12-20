@@ -6,7 +6,7 @@
 -- valida o PDF (%PDF-, 4 MB), grava em documentos/contratos/<id>-assinado.pdf
 -- sem sobrescrever e chama api.anexar_pdf_contrato_legado, que trava o
 -- contrato, confere tudo e só então preenche pdf_path. Se a função recusa,
--- o servidor apaga o objeto que acabou de criar.
+-- o servidor apaga o objeto que criou, só com certeza de que não há vínculo.
 --
 -- Sem conciliação automática nem consulta à Autentique (D1 sem prova de
 -- ambiente real, D2 fora). O webhook normal (public.contrato_registrar_assinatura)
@@ -18,6 +18,8 @@
 -- resumo em contrato.pdf_assinado_sha256 (coluna nova, nula para os demais).
 --
 -- Usa privado.objeto_documento_existe (0171). Não depende da 0169 nem da 0170.
+--
+-- Volta (ordem): 1) app antigo; 2) voltas/0172_volta.sql; 3) voltas/0171_volta.sql.
 -- =============================================================================
 
 alter table public.contrato add column if not exists pdf_assinado_sha256 text;

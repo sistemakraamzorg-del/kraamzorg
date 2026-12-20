@@ -7,7 +7,8 @@
 --     diretoria e AAL2, valida o PDF pelo conteúdo (%PDF-), tamanho (4 MB, o
 --     limite do bucket) e grava em documentos/familias/<familia>/<anexo>.pdf
 --     sem sobrescrever; só depois api.registrar_familia_anexo liga o arquivo
---     à família. Se o registro falha, o servidor apaga o objeto recém-criado.
+--     à família. Se o registro falha, o servidor só apaga o objeto que criou
+--     quando confirma que o vínculo não existe; na dúvida o PDF fica.
 --   * a tabela não tem leitura direta (RLS ligado, sem política, sem grant):
 --     só as três funções api, que conferem o vínculo família/anexo em cada
 --     chamada. Nada do portal da família.
@@ -15,6 +16,8 @@
 -- Erros de regra: 22023 "<função>: <código>". Permissão: 42501 (autorizar).
 -- Não depende da 0169 nem da 0170. Idempotente para rodar de novo depois de
 -- uma volta que preservou a tabela preenchida.
+--
+-- Volta (ordem): 1) app antigo; 2) voltas/0172_volta.sql; 3) voltas/0171_volta.sql.
 -- =============================================================================
 
 -- 1. Tabela
