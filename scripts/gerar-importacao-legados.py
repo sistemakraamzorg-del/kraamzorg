@@ -10,8 +10,15 @@ Uso (arquivos reais só na pasta restrita do lote, nunca no git):
       --xlsx <planilha-macro.xlsx> \\
       --enfermeiras <id_venda,email.csv> \\
       --nao-importar 36,53 \\
-      --saida-csv <importacao-v2.csv> \\
+      --decisoes <id_venda,decisao,origem,pacote,valor.csv> \\
+      --saida-csv <rascunho.csv> \\
+      --saida-liberado <liberado.csv> \\
       --saida-controle <controle.csv>
+
+Rascunho (--saida-csv): todas as vendas fora do --nao-importar, para conferir.
+Liberado (--saida-liberado): só as vendas com decisão "liberado" no arquivo
+de decisões, com o pacote (e o valor, se vier) igual ao da linha. Venda sem
+decisão, ou com pacote/valor diferente: o gerador recusa gerar o liberado.
 
 Regras (plano de 20/12, seção A, e ajustes da coordenação):
 - Aba 2 ("Conferência completa"), uma venda por id_venda (coluna A, único).
@@ -279,44 +286,107 @@ def gerar(xlsx, enfermeiras, nao_importar, hoje):
     return vendas
 
 
-def escrever(vendas, saida_csv, saida_controle):
+def ler_decisoes(caminho):
+    """CSV id_venda,decisao,origem,pacote,valor: decisao liberado ou pendente; valor (reais) opcional."""
+    dec = {}
+    with open(caminho, encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            idv = (r.get("id_venda") or "").strip()
+            d = simples(r.get("decisao"))
+            if not idv:
+                continue
+            if d not in ("liberado", "pendente") or not (r.get("origem") or "").strip():
+                raise SystemExit(f"id {idv}: decisão precisa ser liberado ou pendente, com origem")
+            if idv in dec:
+                raise SystemExit(f"id {idv}: decisão repetida")
+            dec[idv] = dict(decisao=d, origem=r["origem"].strip(), pacote=(r.get("pacote") or "").strip(),
+                            valor=ler_valor(r["valor"]) if (r.get("valor") or "").strip() else None)
+    return dec
+
+
+def decidir(vendas, decisoes, exigir):
+    """Marca cada venda com a decisão e a conferência do pacote; com exigir, recusa o que faltar."""
+    faltam, divergem = [], []
+    for v in vendas:
+        if v["fora"]:
+            v.update(decisao=DECISAO_COLISAO, origem="--nao-importar", conferencia="")
+            continue
+        d = (decisoes or {}).get(v["id"])
+        if d is None:
+            faltam.append(v["id"])
+            v.update(decisao="sem decisão", origem="", conferencia="sem conferência")
+            continue
+        erros = []
+        if d["pacote"] and d["pacote"] != v["pacote"]:
+            erros.append(f"pacote da decisão {d['pacote']!r} diferente da linha {v['pacote']!r}")
+        if d["valor"] is not None and d["valor"] != v["valor"]:
+            erros.append(f"valor da decisão R$ {reais(d['valor'])} diferente da linha R$ {reais(v['valor'])}")
+        if d["decisao"] == "liberado" and not d["pacote"]:
+            erros.append("liberado sem o pacote conferido")
+        if erros:
+            divergem.append(f"{v['id']} ({'; '.join(erros)})")
+        v.update(decisao=d["decisao"], origem=d["origem"],
+                 conferencia="; ".join(erros) or (f"{v['pacote']} conferido pela decisão"
+                                                   + (f", R$ {reais(v['valor'])}" if d["valor"] is not None else "")
+                                                   if d["pacote"] else "sem pacote na decisão"))
+    if exigir and (faltam or divergem):
+        raise SystemExit("liberado recusado: " + "; ".join(
+            ([f"sem decisão: {', '.join(faltam)}"] if faltam else []) + ([f"divergem: {', '.join(divergem)}"] if divergem else [])))
+
+
+def escrever_csv(caminho, linhas, chave):
     buf = io.StringIO()
     w = csv.writer(buf, lineterminator="\n")
     w.writerow(CABECALHO)
-    linha = 1
-    for v in vendas:
-        if not v["fora"]:
-            linha += 1
-            v["linha_csv"] = linha
-            w.writerow(v["csv"])
+    n = 1
+    for v in linhas:
+        n += 1
+        v[chave] = n
+        w.writerow(v["csv"])
     dados = buf.getvalue().encode("utf-8")
-    with open(saida_csv, "wb") as f:
+    with open(caminho, "wb") as f:
         f.write(dados)
-    sha = hashlib.sha256(dados).hexdigest()
+    return hashlib.sha256(dados).hexdigest()
+
+
+def resumo(linhas):
+    return dict(
+        ids=len(linhas),
+        pix=sum(v["fp"] == "pix" for v in linhas),
+        cartoes=sum(v["fp"] not in ("", "pix") for v in linhas),
+        soma_centavos=sum(v["valor"] for v in linhas),
+        designacoes=sum(bool(v["csv"][6]) for v in linhas),
+        visitas_previstas=sum(bool(v["csv"][7]) for v in linhas),
+        consultas=sum(bool(v["csv"][14]) for v in linhas),
+    )
+
+
+def escrever(vendas, saida_csv, saida_controle, saida_liberado=None, decisoes=None):
+    decidir(vendas, decisoes, exigir=saida_liberado is not None)
+    dentro = [v for v in vendas if not v["fora"]]
+    sha = escrever_csv(saida_csv, dentro, "linha_csv")
+    liberadas = [v for v in dentro if v["decisao"] == "liberado"]
+    sha_lib = escrever_csv(saida_liberado, liberadas, "linha_liberado") if saida_liberado else ""
     with open(saida_controle, "w", encoding="utf-8", newline="") as f:
         c = csv.writer(f, lineterminator="\n")
-        c.writerow(["id_venda", "linha_aba2", "linha_csv", "pendencia", "decisao", "sha256_csv"])
+        c.writerow(["id_venda", "linha_aba2", "linha_rascunho", "linha_liberado", "decisao_venda", "origem_decisao",
+                    "conferencia_pacote", "pendencia", "decisao", "sha256_rascunho", "sha256_liberado"])
         for v in vendas:
             for p, dec in v["pend"] or [("sem pendência", "importar")]:
-                c.writerow([v["id"], v["linha_aba2"], v.get("linha_csv", ""), p, dec, sha])
-    dentro = [v for v in vendas if not v["fora"]]
-    return dict(
-        ids=len(dentro),
-        pix=sum(v["fp"] == "pix" for v in dentro),
-        cartoes=sum(v["fp"] not in ("", "pix") for v in dentro),
-        soma_centavos=sum(v["valor"] for v in dentro),
-        designacoes=sum(bool(v["csv"][6]) for v in dentro),
-        visitas_previstas=sum(bool(v["csv"][7]) for v in dentro),
-        consultas=sum(bool(v["csv"][14]) for v in dentro),
-        fora=len(vendas) - len(dentro),
-        sha256=sha,
-    )
+                c.writerow([v["id"], v["linha_aba2"], v.get("linha_csv", ""), v.get("linha_liberado", ""),
+                            v["decisao"], v["origem"], v["conferencia"], p, dec, sha, sha_lib])
+    t = dict(resumo(dentro), fora=len(vendas) - len(dentro), sha256=sha)
+    if saida_liberado:
+        t.update({f"liberado_{k}": x for k, x in resumo(liberadas).items()}, sha256_liberado=sha_lib)
+    return t
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--xlsx", required=True)
-    ap.add_argument("--saida-csv", required=True)
+    ap.add_argument("--saida-csv", required=True, help="rascunho: todas as vendas fora do --nao-importar")
+    ap.add_argument("--saida-liberado", help="só as vendas liberadas (exige --decisoes completo)")
+    ap.add_argument("--decisoes", help="CSV id_venda,decisao,origem,pacote,valor")
     ap.add_argument("--saida-controle", required=True)
     ap.add_argument("--enfermeiras", help="CSV id_venda,email (e-mail de login confirmado pela equipe)")
     ap.add_argument("--nao-importar", default="", help="IDs com família existente, separados por vírgula")
@@ -330,7 +400,10 @@ def main(argv=None):
                     enf[r[0].strip()] = r[1].strip()
     fora = {i.strip() for i in a.nao_importar.split(",") if i.strip()}
     hoje = date.fromisoformat(a.hoje) if a.hoje else hoje_sp()
-    totais = escrever(gerar(a.xlsx, enf, fora, hoje), a.saida_csv, a.saida_controle)
+    if a.saida_liberado and not a.decisoes:
+        raise SystemExit("--saida-liberado exige --decisoes")
+    decisoes = ler_decisoes(a.decisoes) if a.decisoes else None
+    totais = escrever(gerar(a.xlsx, enf, fora, hoje), a.saida_csv, a.saida_controle, a.saida_liberado, decisoes)
     # só contagens: nenhum dado pessoal na saída
     print(" ".join(f"{k}={v}" for k, v in totais.items()))
     return totais

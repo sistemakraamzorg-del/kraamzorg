@@ -60,16 +60,35 @@ V = [  # id, cor, nome, tel, dpp, etapa, enf, venda, valor, plano, K, L, M, N, O
 ]
 
 
-def rodar(tmp, nao_importar="6", enf="id_venda,email\n2,fulana@exemplo.invalid\n"):
+def rodar(tmp, nao_importar="6", enf="id_venda,email\n2,fulana@exemplo.invalid\n", decisoes=None):
     caminho = os.path.join(tmp, "p.xlsx")
     aba1 = [["nome", "telefone"]] + [[v[2], v[3]] for v in reversed(V)]  # ordem diferente da aba 2
     xlsx(caminho, aba1, [CAB2] + V)
     with open(os.path.join(tmp, "enf.csv"), "w") as f:
         f.write(enf)
-    out, ctl = os.path.join(tmp, "o.csv"), os.path.join(tmp, "c.csv")
+    out, ctl, lib = (os.path.join(tmp, n) for n in ("o.csv", "c.csv", "l.csv"))
+    extra = []
+    if decisoes is not None:
+        with open(os.path.join(tmp, "d.csv"), "w") as f:
+            f.write("id_venda,decisao,origem,pacote,valor\n" + decisoes)
+        extra = ["--decisoes", os.path.join(tmp, "d.csv"), "--saida-liberado", lib]
     t = gerador.main(["--xlsx", caminho, "--enfermeiras", os.path.join(tmp, "enf.csv"), "--nao-importar", nao_importar,
-                      "--saida-csv", out, "--saida-controle", ctl, "--hoje", "2026-12-20"])
+                      "--saida-csv", out, "--saida-controle", ctl, "--hoje", "2026-12-20", *extra])
     return t, list(csv.reader(open(out, encoding="utf-8"))), list(csv.DictReader(open(ctl, encoding="utf-8")))
+
+
+DEC = "".join(f"{i},liberado,plano inventado,{p},{v}\n" for i, p, v in (
+    ("1", "Essencial", ""), ("2", "Essencial", ""), ("4", "Continuado", "8100"), ("5", "Gemelar Essencial", ""),
+    ("7", "Essencial", ""), ("8", "Essencial", ""), ("9", "Essencial", ""))) + "3,pendente,valor atípico sem regra,,\n"
+
+
+def recusa(tmp, decisoes, trecho):
+    try:
+        rodar(tmp, decisoes=decisoes)
+    except SystemExit as e:
+        assert trecho in str(e), e
+        return
+    raise AssertionError(f"devia recusar: {trecho}")
 
 
 def test():
@@ -107,11 +126,11 @@ def test():
 
         def pend(i):
             return [(c["pendencia"], c["decisao"]) for c in ctl if c["id_venda"] == i]
-        assert len({c["sha256_csv"] for c in ctl}) == 1
+        assert len({c["sha256_rascunho"] for c in ctl}) == 1
         import hashlib
-        assert ctl[0]["sha256_csv"] == hashlib.sha256(open(os.path.join(tmp, "o.csv"), "rb").read()).hexdigest()
+        assert ctl[0]["sha256_rascunho"] == hashlib.sha256(open(os.path.join(tmp, "o.csv"), "rb").read()).hexdigest()
         assert (gerador.PENDENCIA_COLISAO, gerador.DECISAO_COLISAO) in pend("6")
-        assert all(c["linha_csv"] == "" for c in ctl if c["id_venda"] == "6")
+        assert all(c["linha_rascunho"] == "" for c in ctl if c["id_venda"] == "6")
         assert any(d == gerador.NOTA_REGRA_DPP for _, d in pend("1"))
         assert not any(d == gerador.NOTA_REGRA_DPP for _, d in pend("7")), "com ficha, a etapa não muda"
         assert any("8 dígitos" in p for p, _ in pend("3")) and any("valor atípico" in p for p, _ in pend("3"))
@@ -125,7 +144,28 @@ def test():
         assert any("acima de 4" in p for p, _ in pend("4"))
         assert all(any(d == gerador.CONFERIR for _, d in pend(str(i))) for i in range(1, 9)), "pacote sempre para conferência"
         assert not any("valor atípico" in p for i in ("1", "6", "7") for p, _ in pend(i))
-        assert {c["linha_csv"] for c in ctl if c["id_venda"] == "7"} == {"7"}
+        assert {c["linha_rascunho"] for c in ctl if c["id_venda"] == "7"} == {"7"}
+
+        # decisões: liberado só com decisão e pacote/valor conferidos; rascunho continua com todas
+        assert all(c["decisao_venda"] == "sem decisão" for c in ctl if c["id_venda"] != "6")
+        t, linhas, ctl = rodar(tmp, decisoes=DEC)
+        lib = list(csv.reader(open(os.path.join(tmp, "l.csv"), encoding="utf-8")))
+        assert lib[0] == gerador.CABECALHO and len(linhas) == 9 and len(lib) == 8, (len(linhas), len(lib))
+        assert "Mae Inventada Tres" not in {l[0] for l in lib}, "pendente fica fora do liberado"
+        assert t["liberado_ids"] == 7 and t["ids"] == 8 and t["sha256_liberado"] == ctl[0]["sha256_liberado"]
+        import hashlib as h
+        assert ctl[0]["sha256_liberado"] == h.sha256(open(os.path.join(tmp, "l.csv"), "rb").read()).hexdigest()
+        porid = {c["id_venda"]: c for c in ctl}
+        assert porid["3"]["decisao_venda"] == "pendente" and porid["3"]["linha_liberado"] == ""
+        assert porid["4"]["decisao_venda"] == "liberado" and porid["4"]["origem_decisao"] == "plano inventado"
+        assert porid["4"]["conferencia_pacote"] == "Continuado conferido pela decisão, R$ 8100,00"
+        assert porid["6"]["decisao_venda"] == gerador.DECISAO_COLISAO
+        recusa(tmp, DEC.replace("8,liberado,plano inventado,Essencial,\n", ""), "sem decisão: 8")
+        recusa(tmp, DEC.replace("5,liberado,plano inventado,Gemelar Essencial", "5,liberado,plano inventado,Essencial"),
+               "divergem: 5")
+        recusa(tmp, DEC.replace("8100", "4200"), "divergem: 4")
+        recusa(tmp, DEC.replace("1,liberado,plano inventado,Essencial", "1,liberado,plano inventado,"), "liberado sem o pacote")
+        recusa(tmp, DEC + "1,pendente,de novo,,\n", "decisão repetida")
 
         # sem e-mail confirmado: enfermeira vazia e pendência
         t, linhas, ctl = rodar(tmp, "", "id_venda,email\n")
