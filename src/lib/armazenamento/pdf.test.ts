@@ -9,6 +9,7 @@ import {
   lerPdfEnviado,
   sha256Hex,
 } from "./caminhos";
+import { ErroRepositorio } from "@/lib/dados/erros";
 import { pdfSintetico, textoPdfSintetico } from "./__fixtures__/pdf-sintetico";
 
 const FAMILIA = "b1710000-0000-4000-8000-000000000001";
@@ -198,9 +199,9 @@ describe("gravarPdfEVincular: na dúvida preserva o PDF", () => {
     expect(c.armazenamento.remover).not.toHaveBeenCalled();
   });
 
-  it("recusa certa (sem vínculo confirmado): remove só o objeto novo e repassa o erro", async () => {
+  it("caminho fixo (contrato): nem a recusa do banco apaga o objeto; fica para reconciliar", async () => {
     const c = cenario();
-    const recusa = new Error("anexar_pdf_contrato_legado: contrato_nao_legado");
+    const recusa = new ErroRepositorio("recusado", "contrato_nao_legado");
     await expect(
       gravarPdfEVincular({
         armazenamento: c.armazenamento,
@@ -213,7 +214,46 @@ describe("gravarPdfEVincular: na dúvida preserva o PDF", () => {
         confirmarVinculo: async () => false,
       }),
     ).rejects.toBe(recusa);
+    expect(c.estado()).toEqual({ objeto: true, vinculo: false });
+    expect(c.armazenamento.remover).not.toHaveBeenCalled();
+  });
+
+  it("caminho exclusivo (id novo da família): recusa respondida pelo banco remove o objeto novo", async () => {
+    const c = cenario();
+    const recusa = new ErroRepositorio("recusado", "anexo_duplicado");
+    await expect(
+      gravarPdfEVincular({
+        armazenamento: c.armazenamento,
+        caminho,
+        caminhoExclusivo: true,
+        bytes: PDF,
+        sha256: await sha256Hex(PDF),
+        vincular: async () => {
+          throw recusa;
+        },
+        confirmarVinculo: async () => false,
+      }),
+    ).rejects.toBe(recusa);
     expect(c.estado()).toEqual({ objeto: false, vinculo: false });
+  });
+
+  it("caminho exclusivo, falha de rede e leitura 'sem vínculo': preserva (pode haver commit tardio)", async () => {
+    const c = cenario();
+    await expect(
+      gravarPdfEVincular({
+        armazenamento: c.armazenamento,
+        caminho,
+        caminhoExclusivo: true,
+        bytes: PDF,
+        sha256: await sha256Hex(PDF),
+        vincular: async () => {
+          throw new ErroRepositorio("indisponivel", "fetch failed");
+        },
+        confirmarVinculo: async () => false,
+      }),
+    ).rejects.toThrow("fetch failed");
+    expect(c.estado().objeto).toBe(true);
+    expect(c.armazenamento.remover).not.toHaveBeenCalled();
   });
 
   it("não deu para conferir o vínculo: preserva o objeto e repassa o erro", async () => {
@@ -305,5 +345,31 @@ describe("gravarPdfEVincular: na dúvida preserva o PDF", () => {
       }),
     ).rejects.toThrow("não gravou");
     expect(vincular).not.toHaveBeenCalled();
+  });
+
+  it("corrida no caminho fixo: A lê 'sem vínculo', B vincula os mesmos bytes, A não apaga o PDF", async () => {
+    const c = cenario();
+    const sha256 = await sha256Hex(PDF);
+    const envio = (confirmar: () => Promise<boolean>, falhar: boolean) =>
+      gravarPdfEVincular({
+        armazenamento: c.armazenamento,
+        caminho,
+        bytes: PDF,
+        sha256,
+        vincular: async () => {
+          if (falhar) throw new Error("fetch failed");
+          c.banco.vinculo = sha256;
+        },
+        confirmarVinculo: confirmar,
+      });
+    const confirmarB = async () => c.banco.vinculo === sha256;
+    const a = envio(async () => {
+      const lido = c.banco.vinculo === sha256; // false
+      await envio(confirmarB, false); // B roda inteiro aqui
+      return lido;
+    }, true);
+    await expect(a).rejects.toThrow("fetch failed");
+    expect(c.estado()).toEqual({ objeto: true, vinculo: true });
+    expect(c.armazenamento.remover).not.toHaveBeenCalled();
   });
 });

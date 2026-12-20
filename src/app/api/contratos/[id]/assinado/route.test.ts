@@ -125,7 +125,7 @@ describe("POST /api/contratos/[id]/assinado (0172, caminho manual)", () => {
       error: { code: "42501", message: "acesso negado" },
     });
     expect((await pedido()).status).toBe(403);
-    expect(m.remover).toHaveBeenCalledWith(CAMINHO);
+    expect(m.remover).not.toHaveBeenCalled(); // caminho fixo: fica para reconciliar
   });
 
   it("sem conferir assinaturas e titular: 400 e nada gravado", async () => {
@@ -159,12 +159,12 @@ describe("POST /api/contratos/[id]/assinado (0172, caminho manual)", () => {
     expect(m.salvar).not.toHaveBeenCalled();
   });
 
-  it("falha parcial: o banco recusa (contrato comum) e o objeto novo sai do storage", async () => {
+  it("falha parcial: o banco recusa (contrato comum); caminho fixo, o objeto fica para reconciliar", async () => {
     m.rpc.mockResolvedValue(recusa("contrato_nao_legado"));
     const r = await pedido();
     expect(r.status).toBe(409);
     expect((await r.json()).erro).toMatch(/Autentique/);
-    expect(m.remover).toHaveBeenCalledWith(CAMINHO);
+    expect(m.remover).not.toHaveBeenCalled(); // caminho fixo: fica para reconciliar
   });
 
   it("repetição: o objeto já existe com o mesmo arquivo, liga (o banco devolve sucesso) sem apagar nem trocar", async () => {

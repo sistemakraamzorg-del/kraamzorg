@@ -54,6 +54,7 @@ export async function POST(
     await gravarPdfEVincular({
       armazenamento: obterArmazenamento(),
       caminho: caminhoAnexoFamilia(id, anexoId),
+      caminhoExclusivo: true,
       bytes: pdf.bytes,
       sha256: pdf.sha256,
       vincular: async () =>

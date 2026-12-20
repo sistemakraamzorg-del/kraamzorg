@@ -1,4 +1,5 @@
 import type { ArmazenamentoPrivado } from "./tipos";
+import { ErroRepositorio } from "@/lib/dados/erros";
 
 /**
  * Caminhos do armazenamento privado (CLAUDE.md: "nome de paciente nunca em
@@ -338,6 +339,7 @@ export class ErroPdfExistente extends Error {
 export async function gravarPdfEVincular({
   armazenamento,
   caminho,
+  caminhoExclusivo = false,
   bytes,
   sha256,
   vincular,
@@ -345,6 +347,8 @@ export async function gravarPdfEVincular({
 }: {
   armazenamento: Pick<ArmazenamentoPrivado, "salvar" | "remover" | "ler">;
   caminho: string;
+  /** true só quando o caminho traz um id novo, que nenhum outro envio conhece. */
+  caminhoExclusivo?: boolean;
   bytes: Uint8Array;
   sha256: string;
   vincular: () => Promise<unknown>;
@@ -369,7 +373,22 @@ export async function gravarPdfEVincular({
       throw erro;
     }
     if (vinculado) return;
-    if (criado) await armazenamento.remover(caminho).catch(() => undefined);
+    // Apaga só com certeza: caminho que ninguém mais conhece e recusa
+    // respondida pelo banco (a transação terminou sem commit). Caminho fixo
+    // (outro envio pode ter vinculado os mesmos bytes) ou falha de rede
+    // (commit tardio): o objeto fica para reconciliação.
+    if (criado && caminhoExclusivo && recusaRespondida(erro)) {
+      await armazenamento.remover(caminho).catch(() => undefined);
+    }
     throw erro;
   }
+}
+
+function recusaRespondida(erro: unknown): boolean {
+  return (
+    erro instanceof ErroRepositorio &&
+    ["recusado", "sem_permissao", "nao_encontrado", "funcao_pendente"].includes(
+      erro.codigo,
+    )
+  );
 }

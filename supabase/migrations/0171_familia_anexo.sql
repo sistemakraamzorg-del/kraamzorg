@@ -8,7 +8,8 @@
 --     limite do bucket) e grava em documentos/familias/<familia>/<anexo>.pdf
 --     sem sobrescrever; só depois api.registrar_familia_anexo liga o arquivo
 --     à família. Se o registro falha, o servidor só apaga o objeto que criou
---     quando confirma que o vínculo não existe; na dúvida o PDF fica.
+--     quando o banco respondeu a recusa (o caminho tem id novo, ninguém mais
+--     o conhece); falha de rede ou dúvida: o PDF fica para reconciliação.
 --   * a tabela não tem leitura direta (RLS ligado, sem política, sem grant):
 --     só as três funções api, que conferem o vínculo família/anexo em cada
 --     chamada. Nada do portal da família.
