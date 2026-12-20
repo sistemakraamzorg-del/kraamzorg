@@ -13,7 +13,7 @@
 -- =============================================================================
 
 begin;
-select plan(26);
+select plan(27);
 
 insert into auth.users (id, email) values
   ('a1710000-0000-4000-8000-000000000001', 'dir.p171@exemplo.invalid'),
@@ -25,9 +25,15 @@ insert into usuario_papel (usuario_id, papel) values
   ('a1710000-0000-4000-8000-000000000001', 'diretoria'),
   ('a1710000-0000-4000-8000-000000000002', 'comercial');
 
+create schema if not exists storage;
+-- sem storage.objects não há como conferir: recusa (item 3)
+alter schema storage rename to storage_p171;
+select is(privado.objeto_documento_existe('familias/x/y.pdf'), false,
+  'sem storage.objects a conferência recusa');
+alter schema storage_p171 rename to storage;
+
 -- storage mínimo para provar a conferência do objeto (o pg isolado não tem)
-create schema storage;
-create table storage.objects (bucket_id text not null, name text not null, primary key (bucket_id, name));
+create table if not exists storage.objects (bucket_id text not null, name text not null, primary key (bucket_id, name));
 
 create function testes.p171_erro(p_sql text) returns text language plpgsql as $$
 begin

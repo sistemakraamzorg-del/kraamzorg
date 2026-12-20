@@ -46,15 +46,14 @@ create or replace function privado.objeto_documento_existe(p_caminho text) retur
   set search_path = ''
   as $$
 begin
-  -- ponytail: banco sem o schema storage (pg isolado, sem Docker) não tem como
-  -- conferir e responde que sim; no Supabase a conferência é de verdade.
+  -- sem storage.objects não há como conferir: recusa (os testes criam um mínimo)
   if pg_catalog.to_regclass('storage.objects') is null then
-    return true;
+    return false;
   end if;
   return exists (select 1 from storage.objects o where o.bucket_id = 'documentos' and o.name = p_caminho);
 end;
 $$;
-comment on function privado.objeto_documento_existe(text) is '[0171] Confere que o objeto existe no bucket privado documentos antes de ligá-lo a um registro. Sem o schema storage (ambiente sem Docker) responde true. Sem grant.';
+comment on function privado.objeto_documento_existe(text) is '[0171] Confere que o objeto existe no bucket privado documentos antes de ligá-lo a um registro. Sem storage.objects recusa (false). Sem grant.';
 revoke execute on function privado.objeto_documento_existe(text) from public, anon, authenticated, service_role;
 
 -- 3. Registrar

@@ -27,8 +27,8 @@ insert into usuario_papel (usuario_id, papel) values
   ('a1720000-0000-4000-8000-000000000001', 'diretoria'),
   ('a1720000-0000-4000-8000-000000000002', 'comercial');
 
-create schema storage;
-create table storage.objects (bucket_id text not null, name text not null, primary key (bucket_id, name));
+create schema if not exists storage;
+create table if not exists storage.objects (bucket_id text not null, name text not null, primary key (bucket_id, name));
 
 create function testes.p172_erro(p_sql text) returns text language plpgsql as $$
 begin
