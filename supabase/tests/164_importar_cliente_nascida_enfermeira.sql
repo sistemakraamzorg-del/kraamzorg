@@ -198,8 +198,8 @@ select ok(not coalesce((select ativa from automacao where id = 'nascimento'), fa
 select ok(not exists (select 1 from tarefa t, res where res.k in ('alta', 'nasceu') and t.familia_id = (r ->> 'familia_id')::uuid),
   'importadas com nascimento e enfermeira: nenhuma tarefa (nem a dos parabéns)');
 
-select ok(has_function_privilege('authenticated', 'api.importar_cliente_legado(text,text,date,text,date,date,text,date,integer,periodo_visita,integer,date,text,text,integer,uuid)', 'EXECUTE')
-          and not has_function_privilege('anon', 'api.importar_cliente_legado(text,text,date,text,date,date,text,date,integer,periodo_visita,integer,date,text,text,integer,uuid)', 'EXECUTE'),
+select ok(has_function_privilege('authenticated', 'api.importar_cliente_legado(text,text,date,text,date,date,text,date,integer,periodo_visita,integer,date,text,text,integer,uuid,date,date,text,text)', 'EXECUTE')
+          and not has_function_privilege('anon', 'api.importar_cliente_legado(text,text,date,text,date,date,text,date,integer,periodo_visita,integer,date,text,text,integer,uuid,date,date,text,text)', 'EXECUTE'),
   'importar_cliente_legado: só authenticated executa');
 
 select * from finish();

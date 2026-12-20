@@ -137,8 +137,8 @@ select ok(not coalesce((select ativa from automacao where id = 'alta'), false)
                        and e.status::text like 'abortada%'),
   'gerar_visitas normal: a tarefa que avisa a família continua nascendo (ou o freio a barrou)');
 
-select ok(has_function_privilege('authenticated', 'api.importar_cliente_legado(text,text,date,text,date,date,text,date,integer,periodo_visita,integer,date,text,text,integer,uuid)', 'EXECUTE')
-          and not has_function_privilege('anon', 'api.importar_cliente_legado(text,text,date,text,date,date,text,date,integer,periodo_visita,integer,date,text,text,integer,uuid)', 'EXECUTE'),
+select ok(has_function_privilege('authenticated', 'api.importar_cliente_legado(text,text,date,text,date,date,text,date,integer,periodo_visita,integer,date,text,text,integer,uuid,date,date,text,text)', 'EXECUTE')
+          and not has_function_privilege('anon', 'api.importar_cliente_legado(text,text,date,text,date,date,text,date,integer,periodo_visita,integer,date,text,text,integer,uuid,date,date,text,text)', 'EXECUTE'),
   'importar_cliente_legado: só authenticated executa');
 
 select * from finish();

@@ -88,9 +88,9 @@ select 'continuado_atual', pv.id from pacote_versao pv join pacote p on p.id = p
 grant all on ids to authenticated;
 
 -- 1. permissões
-select ok(has_function_privilege('authenticated', 'api.importar_cliente_legado(text,text,date,text,date,date,text,date,integer,periodo_visita,integer,date,text,text,integer,uuid)', 'EXECUTE')
-          and not has_function_privilege('anon', 'api.importar_cliente_legado(text,text,date,text,date,date,text,date,integer,periodo_visita,integer,date,text,text,integer,uuid)', 'EXECUTE')
-          and not has_function_privilege('service_role', 'api.importar_cliente_legado(text,text,date,text,date,date,text,date,integer,periodo_visita,integer,date,text,text,integer,uuid)', 'EXECUTE'),
+select ok(has_function_privilege('authenticated', 'api.importar_cliente_legado(text,text,date,text,date,date,text,date,integer,periodo_visita,integer,date,text,text,integer,uuid,date,date,text,text)', 'EXECUTE')
+          and not has_function_privilege('anon', 'api.importar_cliente_legado(text,text,date,text,date,date,text,date,integer,periodo_visita,integer,date,text,text,integer,uuid,date,date,text,text)', 'EXECUTE')
+          and not has_function_privilege('service_role', 'api.importar_cliente_legado(text,text,date,text,date,date,text,date,integer,periodo_visita,integer,date,text,text,integer,uuid,date,date,text,text)', 'EXECUTE'),
   'importar_cliente_legado: só authenticated executa (nem anon nem service_role)');
 select ok(has_function_privilege('authenticated', 'api.previa_pacote_legado(text,integer,date)', 'EXECUTE')
           and not has_function_privilege('anon', 'api.previa_pacote_legado(text,integer,date)', 'EXECUTE')
