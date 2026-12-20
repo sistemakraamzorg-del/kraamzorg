@@ -249,63 +249,37 @@ export async function lerPdfEnviado(
   if (!CABECALHO_PDF.every((b, i) => bytes[i] === b)) {
     return { ok: false, erro: "Envie um arquivo PDF." };
   }
-  // ponytail: sem pdf-lib/pdfjs no projeto, a conferência é de estrutura
-  // (não renderiza): %%EOF no fim, tabela xref e ao menos um /Type /Page, às
-  // claras ou dentro de object stream comprimido (FlateDecode).
-  const texto = new TextDecoder("latin1").decode(bytes);
-  if (
-    !texto.slice(-1024).includes("%%EOF") ||
-    !/startxref|(^|\s)xref\s/.test(texto)
-  ) {
+  // Corte no download: sem %%EOF no fim ou sem tabela/stream de xref.
+  const fim = new TextDecoder("latin1").decode(bytes.subarray(-1024));
+  const temXref = /startxref/.test(
+    new TextDecoder("latin1").decode(bytes.subarray(-4096)),
+  );
+  if (!fim.includes("%%EOF") || !temXref) {
     return {
       ok: false,
       erro: "O PDF está incompleto (cortado). Baixe o arquivo de novo e envie.",
     };
   }
-  if (!RE_PAGINA.test(texto) && !(await paginaComprimida(bytes, texto))) {
+  // Abre de verdade (pdf-lib) e resolve a árvore de páginas real.
+  let paginas = 0;
+  try {
+    const { PDFDocument } = await import("pdf-lib");
+    const doc = await PDFDocument.load(bytes, {
+      ignoreEncryption: true,
+      updateMetadata: false,
+      throwOnInvalidObject: true,
+    });
+    paginas = doc.getPages().length;
+  } catch {
+    return {
+      ok: false,
+      erro: "O PDF não abre. Baixe o arquivo de novo e envie.",
+    };
+  }
+  if (paginas < 1) {
     return { ok: false, erro: "O PDF não tem páginas. Confira o arquivo." };
   }
   return { ok: true, bytes, sha256: await sha256Hex(bytes) };
-}
-
-const RE_PAGINA = /\/Type\s*\/Page(?![A-Za-z])/;
-
-/** Procura /Type /Page nos object streams (PDF 1.5+), até 50 deles. */
-async function paginaComprimida(
-  bytes: Uint8Array,
-  texto: string,
-): Promise<boolean> {
-  let desde = 0;
-  for (let n = 0; n < 50; n++) {
-    const marca = texto.indexOf("/ObjStm", desde);
-    if (marca < 0) return false;
-    const palavra = texto.indexOf("stream", marca);
-    let fim = texto.indexOf("endstream", palavra);
-    if (palavra < 0 || fim < 0) return false;
-    desde = fim;
-    // o fim de linha antes de endstream não é do stream; o inflate recusa sobra
-    if (texto[fim - 1] === "\n") fim--;
-    if (texto[fim - 1] === "\r") fim--;
-    let inicio = palavra + "stream".length;
-    if (texto[inicio] === "\r") inicio++;
-    if (texto[inicio] === "\n") inicio++;
-    // /Length direto manda; sem ele (ou indireto), vale o corte pelo endstream
-    const tamanho = /\/Length\s+(\d+)(?!\s+\d+\s+R)/.exec(
-      texto.slice(texto.lastIndexOf("obj", marca), palavra),
-    );
-    if (tamanho && inicio + Number(tamanho[1]) <= fim) fim = inicio + Number(tamanho[1]);
-    try {
-      const aberto = await new Response(
-        new Blob([bytes.slice(inicio, fim)])
-          .stream()
-          .pipeThrough(new DecompressionStream("deflate")),
-      ).arrayBuffer();
-      if (RE_PAGINA.test(new TextDecoder("latin1").decode(aberto))) return true;
-    } catch {
-      // stream que não abre: segue para o próximo
-    }
-  }
-  return false;
 }
 
 /** Resumo sha256 em hex minúsculo (o formato que o banco confere). */

@@ -9,6 +9,7 @@ import {
   lerPdfEnviado,
   sha256Hex,
 } from "./caminhos";
+import { PDFDocument } from "pdf-lib";
 import { ErroRepositorio } from "@/lib/dados/erros";
 import { pdfSintetico, textoPdfSintetico } from "./__fixtures__/pdf-sintetico";
 
@@ -66,19 +67,26 @@ describe("PDF enviado (0171, 0172)", () => {
       ok: false,
       erro: expect.stringMatching(/grande demais.*4 MB/),
     });
-    const noLimite = new Uint8Array(LIMITE_PDF_BYTES);
-    noLimite.set(PDF.subarray(0, 9));
-    noLimite.set(PDF.subarray(9), noLimite.length - (PDF.length - 9));
+    // o número do startxref cresce com o recheio: mede e acerta a diferença
+    const recheio = (n: number) => pdfSintetico("x".repeat(n));
+    const base = LIMITE_PDF_BYTES - PDF.length + "sintetico".length;
+    const noLimite = recheio(base - (recheio(base).length - LIMITE_PDF_BYTES));
+    expect(noLimite.length).toBe(LIMITE_PDF_BYTES);
     expect((await lerPdfEnviado(new File([noLimite], "limite.pdf"))).ok).toBe(
       true,
     );
   });
 });
 
-describe("PDF que abre e tem páginas (sem dependência: checagens de estrutura)", () => {
+describe("PDF que abre e tem páginas (pdf-lib resolve a árvore real)", () => {
   const enc = (t: string) => new TextEncoder().encode(t);
   const ler = (b: Uint8Array) =>
     lerPdfEnviado(new File([b as BlobPart], "x.pdf"));
+
+  it("41 bytes com as palavras certas mas sem documento (pdfinfo recusa) é recusado", async () => {
+    const r = await ler(enc("%PDF-1.4\n% /Type /Page\nstartxref\n0\n%%EOF\n"));
+    expect(r).toEqual({ ok: false, erro: expect.stringMatching(/não abre/) });
+  });
 
   it("PDF truncado (cortado no meio, sem %%EOF) é recusado", async () => {
     const inteiro = pdfSintetico();
@@ -87,47 +95,27 @@ describe("PDF que abre e tem páginas (sem dependência: checagens de estrutura)
   });
 
   it("sem xref nem startxref é recusado", async () => {
-    const t = textoPdfSintetico()
-      .replace(/startxref/g, "fim")
-      .replace(/\nxref\n/, "\ntabela\n");
+    const t = textoPdfSintetico().replace(/xref\n[\s\S]*$/, "%%EOF\n");
+    expect(t).not.toMatch(/xref/);
     expect((await ler(enc(t))).ok).toBe(false);
   });
 
-  it("sem /Type /Page (só /Pages) é recusado", async () => {
-    const t = textoPdfSintetico().replace(
-      "/Type /Page /Parent",
-      "/Type /Outro /Parent",
-    );
-    const r = await ler(enc(t));
+  it("sem página (árvore vazia, xref certo) é recusado", async () => {
+    const r = await ler(enc(textoPdfSintetico("vazio", { paginas: 0 })));
     expect(r).toEqual({ ok: false, erro: expect.stringMatching(/páginas/) });
   });
 
-  it("%%EOF seguido de lixo curto no fim ainda passa; PDF com a página dentro de object stream comprimido passa", async () => {
+  it("PDF válido de 1 página passa, também com lixo curto depois do %%EOF", async () => {
+    expect(await ler(pdfSintetico())).toMatchObject({ ok: true });
     expect((await ler(enc(textoPdfSintetico() + "\n\0\0"))).ok).toBe(true);
-    const comprimido = new Uint8Array(
-      await new Response(
-        new Blob([enc("3 0 << /Type /Page /Parent 2 0 R >>")])
-          .stream()
-          .pipeThrough(new CompressionStream("deflate")),
-      ).arrayBuffer(),
-    );
-    const antes = enc(
-      textoPdfSintetico()
-        .replace(/3 0 obj\n<< \/Type \/Page [^\n]*\nendobj\n/, "")
-        .split("xref\n")[0] +
-        "4 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length " +
-        comprimido.length +
-        " >>\nstream\n",
-    );
-    const depois = enc(
-      "\nendstream\nendobj\nxref\n0 1\ntrailer\n<< /Root 1 0 R >>\nstartxref\n9\n%%EOF\n",
-    );
-    const pdf = new Uint8Array([...antes, ...comprimido, ...depois]);
-    expect(new TextDecoder("latin1").decode(pdf)).not.toMatch(
-      /\/Type \/Page(?!s)/,
-    );
-    const r = await ler(pdf);
-    expect(r.ok ? "ok" : r.erro).toBe("ok");
+  });
+
+  it("PDF com object streams e xref stream (PDF 1.5, gerado pelo pdf-lib) passa", async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([595, 842]);
+    const bytes = await doc.save({ useObjectStreams: true });
+    expect(new TextDecoder("latin1").decode(bytes)).toMatch(/\/ObjStm/);
+    expect(await ler(bytes)).toMatchObject({ ok: true });
   });
 });
 
