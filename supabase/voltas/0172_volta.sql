@@ -1,10 +1,11 @@
 -- =============================================================================
--- supabase/voltas/0172_volta.sql · desfaz a 0172. Ordem: app antigo primeiro
--- (sem o botão "Anexar contrato assinado"), banco depois, antes da volta da 0171.
+-- supabase/voltas/0172_volta.sql · desfaz a 0172.
+-- ORDEM DA VOLTA: 1) app antigo (sem o botão "Anexar contrato assinado" e sem
+-- a tela de anexos); 2) esta volta (0172); 3) voltas/0171_volta.sql.
 --
 -- Manifesto = log_auditoria 'contrato_pdf_legado_anexado'. Só os contratos
--- ainda como a função deixou (pdf_path e sha256 iguais aos do log, legado,
--- sem Autentique) voltam a pdf_path nulo; qualquer outro fica como está e a
+-- ainda como a função deixou (pdf_path, sha256 e família iguais aos do log,
+-- status assinado, legado, sem Autentique) voltam a pdf_path nulo; qualquer outro fica como está e a
 -- volta avisa quantos. Os PDFs continuam privados no storage, sem apagar,
 -- até a reconciliação. A coluna sai só se nenhum contrato ainda a usa.
 -- =============================================================================
@@ -31,12 +32,14 @@ begin
      and exists (select 1 from public.log_auditoria l
                  where l.acao = 'contrato_pdf_legado_anexado' and l.entidade = 'contrato'
                    and l.entidade_id = k.id::text
-                   and l.valor_depois ->> 'sha256' = k.pdf_assinado_sha256);
+                   and l.valor_depois ->> 'sha256' = k.pdf_assinado_sha256
+                   and l.valor_depois ->> 'familia_id' = k.familia_id::text)
+     and k.status = 'assinado';
   get diagnostics v_restaurados = row_count;
   select count(*) into v_mantidos from public.contrato k where k.pdf_assinado_sha256 is not null;
   raise notice '0172_volta: % contrato(s) voltaram a pdf_path nulo', v_restaurados;
   if v_mantidos > 0 then
-    raise warning '0172_volta: % contrato(s) mudaram depois do anexo e ficaram como estão; a coluna pdf_assinado_sha256 fica', v_mantidos;
+    raise warning '0172_volta: % contrato(s) divergem do manifesto (família, status, caminho ou sha256 mudaram depois do anexo) e ficaram como estão; a coluna pdf_assinado_sha256 fica', v_mantidos;
   else
     alter table public.contrato drop constraint if exists contrato_pdf_assinado_sha256_ck;
     alter table public.contrato drop column pdf_assinado_sha256;
