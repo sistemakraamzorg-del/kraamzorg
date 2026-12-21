@@ -214,6 +214,23 @@ export function detalheCanonico(doc: DocumentoAutentique): string {
   });
 }
 
+/**
+ * 12ª rodada (autorizada por Gabriel): na conta real, todo documento lista o
+ * usuário conectado como assinatura sem ação, que nunca assina. É a única
+ * pendência tolerada: exatamente uma, sem ação, não assinada nem recusada, do
+ * e-mail da conta conectada. Sem esse e-mail, nada é tolerado. Isso não
+ * comprova quem representa a empresa (a conferência humana segue).
+ */
+export function pendenciaDaContaConectada(
+  doc: DocumentoAutentique,
+  emailConta: string | null,
+): DocumentoAutentique["signatarios"][number] | null {
+  if (!emailConta || doc.concluido) return null;
+  const pendentes = doc.signatarios.filter((s) => !s.assinadoEm && !s.recusadoEm);
+  const p = pendentes.length === 1 ? pendentes[0]! : null;
+  return p && !p.acao && p.email?.trim().toLowerCase() === emailConta.trim().toLowerCase() ? p : null;
+}
+
 function assinaturasDaMae(doc: DocumentoAutentique, nome: string) {
   return doc.signatarios.filter(
     (s) => s.papel === "assinar" && normalizarNome(nomeDaAssinatura(s)) === nome,
@@ -223,6 +240,7 @@ function assinaturasDaMae(doc: DocumentoAutentique, nome: string) {
 export function casarLote(
   lote: ContratoDoLote[],
   documentos: DocumentoAutentique[],
+  emailConta: string | null = null,
 ): ResultadoCasamento[] {
   const nomes = lote.map((k) => normalizarNome(k.nomeMae));
   // mãe homônima dentro do lote: ninguém com esse nome casa sozinho
@@ -269,12 +287,14 @@ export function casarLote(
     if (doc.signatarios.some((x) => x.recusadoEm !== null)) {
       return r("incompleto", "Alguém recusou a assinatura.");
     }
-    if (!doc.concluido) return r("incompleto", "Falta assinatura no documento.");
-    if (doc.signatarios.some((x) => !x.acao || !ACOES_CONHECIDAS.has(x.acao))) {
+    const tolerada = pendenciaDaContaConectada(doc, emailConta);
+    if (!doc.concluido && !tolerada) return r("incompleto", "Falta assinatura no documento.");
+    const partes = doc.signatarios.filter((x) => x !== tolerada);
+    if (partes.some((x) => !x.acao || !ACOES_CONHECIDAS.has(x.acao))) {
       return r("conferir", "Assinatura com ação desconhecida.");
     }
     if (s.acao !== "SIGN") return r("conferir", "A mãe não assina como parte (SIGN).");
-    if (!doc.signatarios.some((x) => x !== s && x.acao === "SIGN")) {
+    if (!partes.some((x) => x !== s && x.acao === "SIGN")) {
       return r("conferir", "Só a mãe assina; falta a parte da Kraamzorg.");
     }
     if (k.emailMae && s.email?.trim().toLowerCase() !== k.emailMae.trim().toLowerCase()) {
@@ -285,7 +305,8 @@ export function casarLote(
     }
     return r(
       "candidato",
-      "Nome completo único, assinado no dia da venda; falta conferir o PDF (titular, contrato e representante).",
+      "Nome completo único, assinado no dia da venda; falta conferir o PDF (titular, contrato e representante)." +
+        (tolerada ? " Só a assinatura sem ação da conta conectada ficou pendente." : ""),
     );
   });
 }

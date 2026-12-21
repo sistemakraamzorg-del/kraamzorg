@@ -236,3 +236,42 @@ describe("10ª/11ª rodada: pendências dos incompletos, só números", () => {
     expect(p.vendas.every((v) => v.pendentesContaConectada === null)).toBe(true);
   });
 });
+
+describe("12ª rodada: única pendência tolerada é a assinatura sem ação da conta conectada", () => {
+  const CONTA = "conta@exemplo.invalid";
+  const criador = (extra = {}) => assinou("Criador", null, { publicId: "zz", acao: undefined, email: "CONTA@exemplo.invalid", ...extra });
+  const lote = [k(51, "Ana Lima")];
+
+  it("mãe e outra parte SIGN assinadas, só falta a conta conectada sem ação: candidato", () => {
+    const [r] = casarLote(lote, [doc("d1", [assinou("Ana Lima"), kraam, criador()])], CONTA);
+    expect(r).toMatchObject({ estado: "candidato", documentos: ["d1"] });
+    expect(r!.motivo).toMatch(/conta conectada/);
+  });
+
+  it("sem e-mail da conta conectada: continua incompleto", () => {
+    expect(casarLote(lote, [doc("d1", [assinou("Ana Lima"), kraam, criador()])], null)[0]!.estado).toBe("incompleto");
+    expect(casarLote(lote, [doc("d1", [assinou("Ana Lima"), kraam, criador()])])[0]!.estado).toBe("incompleto");
+  });
+
+  it("pendente com ação conhecida ou desconhecida, ou de outro e-mail: incompleto", () => {
+    for (const extra of [{ acao: "APPROVE" }, { acao: "SIGN" }, { acao: "SIGN_AS_A_WITNESS", papel: "testemunha" }, { email: "outra@exemplo.invalid" }]) {
+      expect(casarLote(lote, [doc("d1", [assinou("Ana Lima"), kraam, criador(extra)])], CONTA)[0]!.estado).toBe("incompleto");
+    }
+  });
+
+  it("duas pendências (a da conta e uma parte): incompleto", () => {
+    const parte = assinou("Rep 2", null, { publicId: "r2" });
+    expect(casarLote(lote, [doc("d1", [assinou("Ana Lima"), kraam, parte, criador()])], CONTA)[0]!.estado).toBe("incompleto");
+  });
+
+  it("as outras travas seguem: sem outra parte SIGN vai para conferência; recusa é incompleto", () => {
+    expect(casarLote(lote, [doc("d1", [assinou("Ana Lima"), criador()])], CONTA)[0]!.estado).toBe("conferir");
+    const recusou = assinou("Rep", "2026-11-10T15:00:00Z", { recusadoEm: "2026-11-10T16:00:00Z" });
+    expect(casarLote(lote, [doc("d1", [assinou("Ana Lima"), recusou, criador()])], CONTA)[0]!.estado).toBe("incompleto");
+  });
+
+  it("assinatura sem ação já assinada (documento concluído) continua em conferência", () => {
+    const assinadoSemAcao = assinou("Criador", undefined, { publicId: "zz", acao: undefined, email: CONTA });
+    expect(casarLote(lote, [doc("d1", [assinou("Ana Lima"), kraam, assinadoSemAcao])], CONTA)[0]!.estado).toBe("conferir");
+  });
+});

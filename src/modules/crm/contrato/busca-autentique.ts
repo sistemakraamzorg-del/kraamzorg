@@ -17,6 +17,7 @@ import {
   detalheCanonico,
   diaEmSaoPaulo,
   diagnosticoIndice,
+  pendenciaDaContaConectada,
   pendenciasDosIncompletos,
   type DiagnosticoIndice,
   type PendenciasIncompletos,
@@ -162,21 +163,27 @@ export async function indiceCompleto(
   return todos;
 }
 
-export async function previaBusca(
-  fetchImpl?: typeof fetch,
-): Promise<{ resultados: ResultadoCasamento[]; diagnostico: DiagnosticoIndice; pendencias: PendenciasIncompletos }> {
-  const lote = await naEtapa("lote", carregarLote);
-  const indice = await naEtapa("indice", () => indiceCompleto(fetchImpl));
-  // ponytail: conta conectada só para o diagnóstico; se a Autentique não
-  // responder, segue sem ela (indeterminada) em vez de derrubar a prévia
-  const emailConta = await naEtapa("indice", () =>
+/**
+ * E-mail da conta conectada (`me`). Se a Autentique não responder, segue sem
+ * ele: nada é tolerado (regra estrita) e o diagnóstico fica indeterminado.
+ */
+async function contaConectada(fetchImpl?: typeof fetch): Promise<string | null> {
+  return naEtapa("indice", () =>
     emailDaContaConectada({ token: tokenAutentique(), fetchImpl }).catch((erro) => {
       if (erro instanceof ErroApiAutentique) return null;
       throw erro;
     }),
   );
+}
+
+export async function previaBusca(
+  fetchImpl?: typeof fetch,
+): Promise<{ resultados: ResultadoCasamento[]; diagnostico: DiagnosticoIndice; pendencias: PendenciasIncompletos }> {
+  const lote = await naEtapa("lote", carregarLote);
+  const indice = await naEtapa("indice", () => indiceCompleto(fetchImpl));
+  const emailConta = await contaConectada(fetchImpl);
   return naEtapa("casamento", () => {
-    const resultados = casarLote(lote, indice);
+    const resultados = casarLote(lote, indice, emailConta);
     return {
       resultados,
       diagnostico: diagnosticoIndice(lote, indice),
@@ -208,17 +215,21 @@ async function conferirPar(
   const item = lote.find((k) => k.venda === venda);
   if (!item) throw new ErroBusca("venda_fora_do_lote");
   const indice = await naEtapa("indice", () => indiceCompleto(fetchImpl));
-  const resultado = (await naEtapa("casamento", () => casarLote(lote, indice))).find((r) => r.venda === venda)!;
+  const emailConta = await contaConectada(fetchImpl);
+  const resultado = (await naEtapa("casamento", () => casarLote(lote, indice, emailConta))).find(
+    (r) => r.venda === venda,
+  )!;
   if (resultado.estado !== "candidato" || resultado.documentos[0] !== documentoId) {
     throw new ErroBusca("par_nao_confirmado");
   }
   const documento = await naEtapa("documento", () =>
     comTentativas(() => buscarDocumento({ token: tokenAutentique(), fetchImpl }, documentoId)),
   );
-  if (documento.id !== documentoId || !documento.concluido || !documento.arquivoAssinadoUrl) {
+  const concluidoOuTolerado = documento.concluido || pendenciaDaContaConectada(documento, emailConta) !== null;
+  if (documento.id !== documentoId || !concluidoOuTolerado || !documento.arquivoAssinadoUrl) {
     throw new ErroBusca("documento_incompleto");
   }
-  const deNovo = (await naEtapa("casamento", () => casarLote([item], [documento])))[0]!;
+  const deNovo = (await naEtapa("casamento", () => casarLote([item], [documento], emailConta)))[0]!;
   if (deNovo.estado !== "candidato" || deNovo.documentos[0] !== documentoId) {
     throw new ErroBusca("detalhe_divergente");
   }

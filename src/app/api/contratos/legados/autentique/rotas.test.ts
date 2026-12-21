@@ -70,11 +70,13 @@ const docBruto = (id: string, mae: string, signed = true) => ({
 let indice: ReturnType<typeof docBruto>[] = [];
 let chamadasGraphQL: string[] = [];
 let totalInstavel = false;
+let contaConectada: string | null = null;
 
 function fetchFalso(url: string, init?: RequestInit): Promise<Response> {
   if (url.endsWith("/v2/graphql")) {
     const corpo = JSON.parse(String(init!.body));
     chamadasGraphQL.push(corpo.query);
+    if (/\bme\s*\{/.test(corpo.query)) return Promise.resolve(Response.json({ data: { me: contaConectada ? { email: contaConectada } : null } }));
     if (/documents\(/.test(corpo.query)) {
       const total = totalInstavel && chamadasGraphQL.length > 1 ? indice.length + 1 : indice.length;
       const ini = (corpo.variables.page - 1) * corpo.variables.limit;
@@ -113,6 +115,7 @@ beforeEach(() => {
   indice = [docBruto(DOC, "Mae Sintetica 51")];
   chamadasGraphQL = [];
   totalInstavel = false;
+  contaConectada = null;
   vi.stubGlobal("fetch", vi.fn(fetchFalso));
 });
 afterEach(() => {
@@ -271,10 +274,32 @@ describe("busca dos PDFs na Autentique: revisar um par", () => {
     indice = [{ ...d, signatures: [{ ...d.signatures[0]!, name: null, user: { name: "Mae Sintetica 51" } } as never, d.signatures[1]!] }];
     const r = await pedir(revisar, { venda: 51, documentoId: DOC });
     expect(r.status).toBe(200);
-    const detalhe = chamadasGraphQL.filter((q) => !/documents\(/.test(q));
+    const detalhe = chamadasGraphQL.filter((q) => /document\(/.test(q));
     expect(detalhe.length).toBeGreaterThan(0);
     expect(detalhe.every((q) => /user\s*\{\s*name/.test(q))).toBe(true);
     expect(m.anexar).not.toHaveBeenCalled();
+  });
+
+  it("12ª rodada: só falta a assinatura sem ação da conta conectada: prévia candidato e revisar reserva", async () => {
+    const d = docBruto(DOC, "Mae Sintetica 51");
+    const criador = { public_id: "3", name: null, email: "conta@exemplo.invalid", user: { name: "Criador" }, action: null, signed: null, rejected: null };
+    indice = [{ ...d, signatures: [...d.signatures, criador as never] }];
+    contaConectada = "Conta@Exemplo.invalid";
+    const p = await (await pedir(previa)).json();
+    expect(p.resultados.find((x: { venda: number }) => x.venda === 51)).toMatchObject({ estado: "candidato", documento: DOC });
+    const r = await pedir(revisar, { venda: 51, documentoId: DOC });
+    expect(r.status).toBe(200);
+    expect(r.headers.get("x-reserva-id")).toBe(RESERVA);
+    expect(m.anexar).not.toHaveBeenCalled();
+  });
+
+  it("12ª rodada: sem a conta conectada, o mesmo documento não é revisado", async () => {
+    const d = docBruto(DOC, "Mae Sintetica 51");
+    const criador = { public_id: "3", name: null, email: "conta@exemplo.invalid", user: null, action: null, signed: null, rejected: null };
+    indice = [{ ...d, signatures: [...d.signatures, criador as never] }];
+    const r = await pedir(revisar, { venda: 51, documentoId: DOC });
+    expect(r.status).toBe(409);
+    expect(m.rpc).not.toHaveBeenCalledWith("reservar_pdf_legado_autentique", expect.anything());
   });
 
   it("candidato: reserva e devolve o PDF para conferência, sem ligar", async () => {
