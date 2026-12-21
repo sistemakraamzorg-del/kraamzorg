@@ -126,8 +126,10 @@ export function SecaoPdfsAutentique() {
       // gravou: o sucesso fica; falha ao atualizar a lista é outro aviso
       setAviso({ tipo: "sucesso", texto: `PDF ligado ao contrato da venda ${revisao.venda}.` });
       fecharRevisao();
+      // texto fixo: a mensagem de erro da prévia diz "Nada foi gravado", o que
+      // contradiria o vínculo que acabou de ser feito
       const erroLista = await lerPrevia();
-      setAvisoLista(erroLista ? `A lista não atualizou: ${erroLista} Toque em Buscar candidatos de novo.` : null);
+      setAvisoLista(erroLista ? "A lista não atualizou. Toque em Buscar candidatos de novo." : null);
     } finally {
       setOcupado(false);
     }

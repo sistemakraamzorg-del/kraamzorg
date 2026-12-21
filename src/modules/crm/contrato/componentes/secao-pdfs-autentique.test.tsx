@@ -93,4 +93,26 @@ describe("SecaoPdfsAutentique", () => {
     expect(screen.queryByText("Nada foi gravado")).toBeNull();
     expect(screen.getByText(/lista não atualizou/i)).toBeInTheDocument();
   });
+
+  it.each([
+    ["502 sem JSON", () => new Response("Bad Gateway", { status: 502, statusText: "Bad Gateway" })],
+    ["resposta real da Autentique (resposta.ts)", () => Response.json(
+      { erro: "A Autentique não respondeu como esperado. Nada foi gravado.", codigo: "autentique", detalhe: "Autentique: resposta HTTP 500" },
+      { status: 502 },
+    )],
+    ["rede caiu", () => { throw new TypeError("Failed to fetch"); }],
+  ])("ligou e a lista falhou (%s): aviso fixo, nenhuma negativa de gravação na tela", async (_nome, falha) => {
+    const { container } = render(<SecaoPdfsAutentique />);
+    fireEvent.click(screen.getByRole("button", { name: "Buscar candidatos" }));
+    fireEvent.click((await screen.findAllByRole("button", { name: "Revisar PDF" }))[0]!);
+    fireEvent.click(await screen.findByRole("link", { name: /Abrir o PDF/ }));
+    screen.getAllByRole("checkbox").forEach((c) => fireEvent.click(c));
+    const original = fetch as unknown as ReturnType<typeof vi.fn>;
+    const impl = original.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+    original.mockImplementation(async (url: string, init?: RequestInit) => (url.endsWith("/previa") ? falha() : impl(url, init)));
+    fireEvent.click(screen.getByRole("button", { name: "Ligar este PDF ao contrato" }));
+    expect(await screen.findByText("A lista não atualizou. Toque em Buscar candidatos de novo.")).toBeInTheDocument();
+    expect(screen.getByText("PDF ligado ao contrato da venda 51.")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/Nada foi gravado/i);
+  });
 });
