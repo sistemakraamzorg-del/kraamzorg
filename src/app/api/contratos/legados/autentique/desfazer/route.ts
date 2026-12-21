@@ -10,7 +10,7 @@ const Corpo = z.object({ reservaId: z.uuid() });
 
 /**
  * `POST /api/contratos/legados/autentique/desfazer`: volta seletiva de UMA
- * ligação do manifesto (0174). Desliga no banco e apaga o objeto.
+ * ligação do manifesto (0174). Só desliga no banco; o objeto privado fica.
  */
 export async function POST(request: Request): Promise<Response> {
   if (!buscaLigada()) return new NextResponse(null, { status: 404 });

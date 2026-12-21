@@ -1,0 +1,196 @@
+"use client";
+
+import { useState } from "react";
+import { Botao } from "@/components/ui/botao";
+import { FaixaAlerta } from "@/components/ui/faixa-alerta";
+
+interface Linha {
+  venda: number;
+  familiaId: string;
+  estado: string;
+  motivo: string;
+  documento: string | null;
+}
+
+interface Revisao {
+  venda: number;
+  documento: string;
+  reservaId: string;
+  sha256: string;
+  expiraEm: string;
+  url: string;
+}
+
+const BASE = "/api/contratos/legados/autentique";
+const CONFERENCIAS = [
+  { chave: "titular", texto: "A titular que assina o PDF é a mãe desta venda (confira na ficha)." },
+  { chave: "contrato", texto: "É o contrato de serviço desta venda, não distrato, proposta ou outro serviço." },
+  { chave: "representante", texto: "O representante da Kraamzorg assinou como parte." },
+] as const;
+type Chave = (typeof CONFERENCIAS)[number]["chave"];
+
+async function erroDe(r: Response): Promise<string> {
+  const corpo = (await r.json().catch(() => null)) as { erro?: string } | null;
+  return corpo?.erro ?? `Não deu certo (HTTP ${r.status}). Nada foi gravado.`;
+}
+
+/**
+ * Busca dos PDFs assinados das vendas antigas na Autentique (0174). Só a
+ * diretoria, com a busca ligada. A tela só mostra candidatos: quem confere
+ * abre o PDF aqui (nunca sai do navegador), marca as três conferências e
+ * só então liga. Um par por vez; a reserva vale 15 minutos nesta sessão.
+ */
+export function SecaoPdfsAutentique() {
+  const [linhas, setLinhas] = useState<Linha[] | null>(null);
+  const [revisao, setRevisao] = useState<Revisao | null>(null);
+  const [marcadas, setMarcadas] = useState<Record<Chave, boolean>>({ titular: false, contrato: false, representante: false });
+  const [aviso, setAviso] = useState<{ tipo: "erro" | "sucesso"; texto: string } | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+
+  const post = (rota: string, corpo?: unknown) =>
+    fetch(`${BASE}/${rota}`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: corpo === undefined ? undefined : JSON.stringify(corpo),
+    });
+
+  function fecharRevisao() {
+    if (revisao) URL.revokeObjectURL(revisao.url);
+    setRevisao(null);
+    setMarcadas({ titular: false, contrato: false, representante: false });
+  }
+
+  async function buscar() {
+    setOcupado(true);
+    setAviso(null);
+    fecharRevisao();
+    try {
+      const r = await post("previa");
+      if (!r.ok) return setAviso({ tipo: "erro", texto: await erroDe(r) });
+      setLinhas(((await r.json()) as { resultados: Linha[] }).resultados);
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function revisar(l: Linha) {
+    setOcupado(true);
+    setAviso(null);
+    fecharRevisao();
+    try {
+      const r = await post("revisar", { venda: l.venda, documentoId: l.documento });
+      if (!r.ok) return setAviso({ tipo: "erro", texto: await erroDe(r) });
+      setRevisao({
+        venda: l.venda,
+        documento: l.documento!,
+        reservaId: r.headers.get("x-reserva-id")!,
+        sha256: r.headers.get("x-pdf-sha256")!,
+        expiraEm: r.headers.get("x-reserva-expira")!,
+        url: URL.createObjectURL(await r.blob()),
+      });
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  async function ligar() {
+    if (!revisao) return;
+    setOcupado(true);
+    setAviso(null);
+    try {
+      const r = await post("aplicar", {
+        venda: revisao.venda,
+        documentoId: revisao.documento,
+        reservaId: revisao.reservaId,
+        sha256: revisao.sha256,
+        conferencia: { titular: "sim", contrato: "sim", representante: "sim" },
+      });
+      if (!r.ok) return setAviso({ tipo: "erro", texto: await erroDe(r) });
+      setAviso({ tipo: "sucesso", texto: `PDF ligado ao contrato da venda ${revisao.venda}.` });
+      fecharRevisao();
+      await buscar();
+    } finally {
+      setOcupado(false);
+    }
+  }
+
+  const tudoConferido = CONFERENCIAS.every((c) => marcadas[c.chave]);
+
+  return (
+    <div className="flex flex-col gap-3.5">
+      <p className="text-apoio text-texto-2">
+        Procura na Autentique o PDF assinado das vendas antigas. Nada é ligado sem a sua conferência, e nada é
+        enviado, reenviado ou cancelado na Autentique.
+      </p>
+      <div>
+        <Botao type="button" onClick={buscar} disabled={ocupado}>
+          Buscar candidatos
+        </Botao>
+      </div>
+      {aviso ? (
+        <FaixaAlerta variante={aviso.tipo} titulo={aviso.tipo === "erro" ? "Nada foi gravado" : "Feito"}>
+          {aviso.texto}
+        </FaixaAlerta>
+      ) : null}
+      {linhas ? (
+        <table className="text-apoio w-full border-collapse">
+          <thead>
+            <tr>
+              <th className="border-borda border-b px-2 py-1.5 text-left">Venda</th>
+              <th className="border-borda border-b px-2 py-1.5 text-left">Situação</th>
+              <th className="border-borda border-b px-2 py-1.5 text-left">Motivo</th>
+              <th className="border-borda border-b px-2 py-1.5 text-left" />
+            </tr>
+          </thead>
+          <tbody>
+            {linhas.map((l) => (
+              <tr key={l.venda}>
+                <td className="border-borda border-b px-2 py-1.5">
+                  <a href={`/familias/${l.familiaId}/contrato`} target="_blank" rel="noreferrer" className="underline">
+                    {l.venda}
+                  </a>
+                </td>
+                <td className="border-borda border-b px-2 py-1.5">{l.estado}</td>
+                <td className="border-borda border-b px-2 py-1.5">{l.motivo}</td>
+                <td className="border-borda border-b px-2 py-1.5">
+                  {l.estado === "candidato" && l.documento ? (
+                    <Botao type="button" variante="secundario" tamanho="compacto" disabled={ocupado} onClick={() => revisar(l)}>
+                      Revisar PDF
+                    </Botao>
+                  ) : null}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      ) : null}
+      {revisao ? (
+        <section aria-label={`Conferência da venda ${revisao.venda}`} className="flex flex-col gap-2.5">
+          <h3 className="font-medium">Venda {revisao.venda}: confira o PDF</h3>
+          <p className="text-apoio text-texto-2">
+            Reservado para você até {new Date(revisao.expiraEm).toLocaleTimeString("pt-BR")}.
+          </p>
+          <iframe title={`PDF da venda ${revisao.venda}`} src={revisao.url} className="border-borda h-[70vh] w-full border" />
+          {CONFERENCIAS.map((c) => (
+            <label key={c.chave} className="flex items-start gap-2">
+              <input
+                type="checkbox"
+                checked={marcadas[c.chave]}
+                onChange={(e) => setMarcadas((m) => ({ ...m, [c.chave]: e.target.checked }))}
+              />
+              <span>{c.texto}</span>
+            </label>
+          ))}
+          <div className="flex gap-2">
+            <Botao type="button" onClick={ligar} disabled={ocupado || !tudoConferido}>
+              Ligar este PDF ao contrato
+            </Botao>
+            <Botao type="button" variante="fantasma" onClick={fecharRevisao} disabled={ocupado}>
+              Não ligar
+            </Botao>
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}

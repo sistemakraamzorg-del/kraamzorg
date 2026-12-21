@@ -16,9 +16,9 @@ import { criarClienteServidor } from "@/lib/db/cliente-servidor";
  * liga se for o mesmo arquivo. Lança ErroPdfExistente quando há outro PDF.
  *
  * Com `reserva` (busca na Autentique, 0174): liga pela reserva conferida
- * (api.ligar_pdf_legado_autentique). A reserva já segura o contrato, então
- * o caminho é exclusivo e uma recusa respondida apaga o objeto que este
- * envio criou (sem órfão).
+ * (api.ligar_pdf_legado_autentique). O caminho continua o mesmo do anexo
+ * manual (0172), que não conhece a reserva: nunca apaga o objeto depois de
+ * uma recusa; ele fica privado para reconciliação.
  */
 export async function anexarPdfLegado(entrada: {
   contratoId: string;
@@ -67,7 +67,6 @@ export async function anexarPdfLegado(entrada: {
   await gravarPdfEVincular({
     armazenamento: obterArmazenamento(),
     caminho: caminhoContrato(contratoId, true),
-    caminhoExclusivo: reserva !== undefined,
     bytes,
     sha256,
     vincular,

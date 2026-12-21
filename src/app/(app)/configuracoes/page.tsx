@@ -24,6 +24,8 @@ import { diasDosPacotes } from "@/modules/configuracoes/importar-clientes/csv";
 import { SecaoImportarClientes } from "@/modules/configuracoes/importar-clientes/secao-importar-clientes";
 import { obterRepositorioModulo } from "@/modules/configuracoes/dados";
 import { SecaoColunasPipeline } from "@/modules/crm/pipeline/componentes/secao-colunas-pipeline";
+import { SecaoPdfsAutentique } from "@/modules/crm/contrato/componentes/secao-pdfs-autentique";
+import { buscaLigada } from "@/modules/crm/contrato/busca-autentique";
 
 export const metadata: Metadata = { title: "Configurações · Kraamzorg OS" };
 // A importação de clientes (ação desta página) faz uma chamada por linha.
@@ -92,7 +94,12 @@ export default async function PaginaConfiguracoes({
 }) {
   const sessao = await exigirSessao("/configuracoes");
   const vePreco = podeVerTudo(sessao.papeis);
-  const abas = vePreco ? ABAS_DIRETORIA : ABAS_COORDENACAO;
+  // [0174] aba temporária: só com a busca na Autentique ligada
+  const abas = vePreco
+    ? buscaLigada()
+      ? [...ABAS_DIRETORIA, { chave: "pdfs-autentique", rotulo: "PDFs na Autentique" }]
+      : ABAS_DIRETORIA
+    : ABAS_COORDENACAO;
 
   const pedida = (await searchParams).aba;
   const abaPedida = Array.isArray(pedida) ? pedida[0] : pedida;
@@ -207,6 +214,10 @@ export default async function PaginaConfiguracoes({
                 ).listarPacotesComVersoes(),
               )}
             />
+          </div>
+        ) : aba === "pdfs-autentique" && vePreco && buscaLigada() ? (
+          <div className="rounded-3 bg-superficie shadow-1 p-4 lg:p-5">
+            <SecaoPdfsAutentique />
           </div>
         ) : aba === "whatsapp" && vePreco ? (
           <div className="rounded-3 bg-superficie shadow-1 p-4 lg:p-5">

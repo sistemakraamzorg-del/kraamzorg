@@ -20,10 +20,13 @@ create unique index if not exists contrato_pdf_assinado_sha256_unico
 --    Guarda o hash do detalhe do documento e o da mãe do cadastro.
 -- 2. api.ligar_pdf_legado_autentique: com p_so_conferir = true só confere
 --    (antes do upload); com false liga, sob trava da reserva e do contrato,
---    exigindo a mesma sessão, dentro do prazo, e tudo igual ao reservado.
--- 3. api.desfazer_pdf_legado_autentique: volta de uma ligação do manifesto,
---    só se o contrato ainda aponta para o mesmo PDF. Devolve o caminho do
---    objeto para o servidor apagar.
+--    exigindo o mesmo usuário e a mesma sessão autenticada (claim session_id
+--    do JWT), dentro do prazo, e tudo igual ao reservado.
+-- 3. api.desfazer_pdf_legado_autentique: volta de uma ligação do manifesto.
+--    Revalida família, mãe do cadastro, estado do contrato, origem (auditoria
+--    da ligação por esta reserva), caminho e hash. Só desliga no banco: o
+--    objeto privado fica para reconciliação (o caminho é o mesmo do anexo
+--    manual da 0172). O manifesto guarda os dados da ligação desfeita.
 -- Nenhuma cria cobrança, tarefa, mensagem ou aviso, nem muda status.
 -- -----------------------------------------------------------------------------
 create table privado.reserva_pdf_legado (
@@ -35,6 +38,7 @@ create table privado.reserva_pdf_legado (
   detalhe_sha256     text not null check (detalhe_sha256 ~ '^[0-9a-f]{64}$'),
   mae_sha256         text not null,
   usuario_id         uuid not null,
+  sessao_id          text not null,
   estado             text not null check (estado in ('revisada', 'ligada', 'expirada', 'desfeita')),
   criada_em          timestamptz not null default pg_catalog.now(),
   expira_em          timestamptz not null,
@@ -56,6 +60,12 @@ create function privado.reserva_pdf_mae(p_familia_id uuid) returns text
     from public.pessoa p where p.familia_id = p_familia_id and p.papel = 'mae'
   $$;
 revoke execute on function privado.reserva_pdf_mae(uuid) from public, anon, authenticated, service_role;
+
+-- sessão autenticada do Supabase (claim session_id), não só o usuário
+create function privado.reserva_pdf_sessao() returns text
+  language sql stable set search_path = ''
+  as $$ select nullif(auth.jwt() ->> 'session_id', '') $$;
+revoke execute on function privado.reserva_pdf_sessao() from public, anon, authenticated, service_role;
 
 -- contrato travado e ainda apto a receber o PDF legado
 create function privado.reserva_pdf_contrato(p_contrato_id uuid, p_familia_id uuid) returns public.contrato
@@ -91,6 +101,9 @@ begin
   if v_k.pdf_path is not null or v_k.pdf_assinado_sha256 is not null then
     raise exception 'reserva_pdf_legado: contrato_com_pdf' using errcode = '22023';
   end if;
+  if privado.reserva_pdf_sessao() is null then
+    raise exception 'reserva_pdf_legado: sessao_indefinida' using errcode = '22023';
+  end if;
   v_mae := privado.reserva_pdf_mae(p_familia_id);
   if v_mae is null then raise exception 'reserva_pdf_legado: mae_indefinida' using errcode = '22023'; end if;
   -- reservas vencidas não seguram nada; a mesma pessoa pode revisar de novo o mesmo contrato
@@ -100,8 +113,9 @@ begin
      and (r.contrato_id = p_contrato_id or r.documento_externo = p_documento or r.sha256 = p_sha256);
   begin
     insert into privado.reserva_pdf_legado (contrato_id, familia_id, documento_externo, sha256, detalhe_sha256,
-                                           mae_sha256, usuario_id, estado, expira_em)
-    values (p_contrato_id, p_familia_id, p_documento, p_sha256, p_detalhe_sha256, v_mae, auth.uid(), 'revisada',
+                                           mae_sha256, usuario_id, sessao_id, estado, expira_em)
+    values (p_contrato_id, p_familia_id, p_documento, p_sha256, p_detalhe_sha256, v_mae, auth.uid(),
+            privado.reserva_pdf_sessao(), 'revisada',
             pg_catalog.now() + interval '15 minutes')
     returning * into v_r;
   exception when unique_violation then
@@ -127,7 +141,8 @@ begin
   perform privado.autorizar(array['diretoria']::public.papel_usuario[], true);
   if privado.origem_atual() is null then perform pg_catalog.set_config('app.origem', 'app', true); end if;
   select r.* into v_r from privado.reserva_pdf_legado r where r.id = p_reserva_id for update;
-  if not found or v_r.usuario_id is distinct from auth.uid() then
+  if not found or v_r.usuario_id is distinct from auth.uid()
+     or v_r.sessao_id is distinct from privado.reserva_pdf_sessao() then
     raise exception 'reserva_pdf_legado: reserva_inexistente' using errcode = '22023';
   end if;
   if v_r.contrato_id is distinct from p_contrato_id or v_r.familia_id is distinct from p_familia_id
@@ -177,7 +192,18 @@ begin
   if not found or v_r.estado <> 'ligada' then
     raise exception 'reserva_pdf_legado: fora_do_manifesto' using errcode = '22023';
   end if;
-  select k.* into v_k from public.contrato k where k.id = v_r.contrato_id for update;
+  v_k := privado.reserva_pdf_contrato(v_r.contrato_id, v_r.familia_id);
+  if privado.reserva_pdf_mae(v_r.familia_id) is distinct from v_r.mae_sha256 then
+    raise exception 'reserva_pdf_legado: cadastro_mudou' using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.log_auditoria l
+                  where l.acao = 'contrato_pdf_legado_anexado' and l.entidade = 'contrato'
+                    and l.entidade_id = v_k.id::text
+                    and l.valor_depois ->> 'reserva_id' = v_r.id::text
+                    and l.valor_depois ->> 'origem' = 'busca_autentique'
+                    and l.valor_depois ->> 'sha256' = v_r.sha256) then
+    raise exception 'reserva_pdf_legado: origem_divergente' using errcode = '22023';
+  end if;
   v_caminho := privado.contrato_caminho_pdf(v_k.id, true);
   if v_k.pdf_path is distinct from v_caminho or v_k.pdf_assinado_sha256 is distinct from v_r.sha256 then
     raise exception 'reserva_pdf_legado: pdf_mudou' using errcode = '22023';
@@ -192,7 +218,7 @@ $$;
 
 comment on function api.reservar_pdf_legado_autentique(uuid, uuid, text, text, text) is '[0174] Reserva documento externo, contrato e sha256 do PDF legado para a sessão, por 15 min, antes da conferência humana e do upload. 22023 "reserva_pdf_legado: <código>". Diretoria, AAL2.';
 comment on function api.ligar_pdf_legado_autentique(uuid, uuid, uuid, text, text, text, boolean) is '[0174] Confere (p_so_conferir) ou liga o PDF da reserva: mesma sessão, no prazo, tudo igual ao reservado, mãe do cadastro igual, contrato sem PDF, objeto no storage. Não muda status nem cria cobrança, tarefa, mensagem ou aviso. Diretoria, AAL2.';
-comment on function api.desfazer_pdf_legado_autentique(uuid) is '[0174] Volta seletiva de uma ligação do manifesto, só se o contrato ainda aponta para o mesmo PDF; devolve o caminho do objeto. Diretoria, AAL2.';
+comment on function api.desfazer_pdf_legado_autentique(uuid) is '[0174] Volta seletiva de uma ligação do manifesto: revalida família, mãe, estado do contrato, origem na auditoria, caminho e hash; só desliga no banco (o objeto privado fica para reconciliação) e devolve o caminho. Diretoria, AAL2.';
 revoke execute on function api.reservar_pdf_legado_autentique(uuid, uuid, text, text, text) from public, anon, service_role;
 revoke execute on function api.ligar_pdf_legado_autentique(uuid, uuid, uuid, text, text, text, boolean) from public, anon, service_role;
 revoke execute on function api.desfazer_pdf_legado_autentique(uuid) from public, anon, service_role;

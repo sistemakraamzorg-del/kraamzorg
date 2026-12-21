@@ -8,8 +8,8 @@ export const maxDuration = 60;
 
 /**
  * `POST /api/contratos/legados/autentique/previa`: só lê. Diretoria em AAL2,
- * mesma origem. Devolve as 14 vendas com estado e motivo, sem nome, contato,
- * link ou PDF (ids de documento abreviados). Desligada por padrão.
+ * mesma origem. Devolve as 14 vendas com estado e motivo (e o id da família,
+ * para abrir a ficha na conferência), sem nome, contato, link ou PDF. Desligada por padrão.
  */
 export async function POST(request: Request): Promise<Response> {
   if (!buscaLigada()) return new NextResponse(null, { status: 404 });
@@ -22,6 +22,7 @@ export async function POST(request: Request): Promise<Response> {
         total: resultados.length,
         resultados: resultados.map((r) => ({
           venda: r.venda,
+          familiaId: r.familiaId,
           estado: r.estado,
           motivo: r.motivo,
           candidatos: r.documentos.length,

@@ -38,10 +38,10 @@ describe("anexarPdfLegado com reserva (0174)", () => {
     });
   });
 
-  it("recusa respondida depois do upload: apaga o objeto que criou (sem órfão)", async () => {
+  it("corrida (Analisador): recusa depois do upload não apaga o caminho fixo, que o anexo manual pode ter ligado", async () => {
     m.rpc.mockResolvedValue(recusa);
     await expect(anexarPdfLegado({ ...ENTRADA, reserva: RESERVA })).rejects.toThrow();
-    expect(m.remover).toHaveBeenCalledWith("contratos/k1-assinado.pdf");
+    expect(m.remover).not.toHaveBeenCalled();
   });
 
   it("sem reserva (anexo manual): comportamento antigo, não apaga caminho fixo", async () => {

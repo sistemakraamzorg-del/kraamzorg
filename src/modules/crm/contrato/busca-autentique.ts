@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { LIMITE_PDF_BYTES, lerPdfEnviado, obterArmazenamento } from "@/lib/armazenamento";
+import { LIMITE_PDF_BYTES, lerPdfEnviado } from "@/lib/armazenamento";
 import { exigir } from "@/lib/dados/supabase/comum";
 import { criarClienteServidor } from "@/lib/db/cliente-servidor";
 import {
@@ -254,12 +254,14 @@ export async function aplicarPar(
   return { sha256: par.sha256 };
 }
 
-/** Volta seletiva de uma ligação do manifesto: desliga no banco e apaga o objeto. */
+/**
+ * Volta seletiva de uma ligação do manifesto: só desliga no banco. O objeto
+ * privado fica (o caminho é o mesmo do anexo manual) para reconciliação.
+ */
 export async function desfazerPar(reservaId: string): Promise<void> {
   const cliente = await criarClienteServidor();
-  const caminho = exigir(
+  exigir(
     await cliente.schema("api").rpc("desfazer_pdf_legado_autentique", { p_reserva_id: reservaId }),
     "api.desfazer_pdf_legado_autentique",
-  ) as string;
-  await obterArmazenamento().remover(caminho);
+  );
 }

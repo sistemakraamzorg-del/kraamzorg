@@ -308,11 +308,11 @@ describe("busca dos PDFs na Autentique: aplicar um par", () => {
 });
 
 describe("busca dos PDFs na Autentique: desfazer", () => {
-  it("desliga no banco e apaga o objeto", async () => {
+  it("corrida (Analisador): desliga no banco e preserva o objeto privado para reconciliação", async () => {
     const r = await pedir(desfazer, { reservaId: RESERVA });
     expect(r.status).toBe(200);
     expect(m.rpc).toHaveBeenCalledWith("desfazer_pdf_legado_autentique", { p_reserva_id: RESERVA });
-    expect(m.remover).toHaveBeenCalledWith("contratos/x-assinado.pdf");
+    expect(m.remover).not.toHaveBeenCalled();
   });
 
   it("fora do manifesto: 409 e não apaga nada", async () => {
