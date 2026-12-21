@@ -1,14 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import {
-  caminhoContrato,
-  ErroPdfExistente,
-  gravarPdfEVincular,
-  obterArmazenamento,
-} from "@/lib/armazenamento";
+import { ErroPdfExistente } from "@/lib/armazenamento";
 import { obterRepositorios } from "@/lib/dados/fabrica";
-import { exigir } from "@/lib/dados/supabase/comum";
-import { criarClienteServidor } from "@/lib/db/cliente-servidor";
+import { anexarPdfLegado } from "@/modules/crm/contrato/anexar-legado";
 import {
   lerPdfDoFormulario,
   recusarSemDiretoria,
@@ -87,37 +81,12 @@ export async function POST(
     return respostaErroAnexo(erro);
   }
 
-  const cliente = await criarClienteServidor();
-  const vincular = async () =>
-    exigir(
-      await cliente.schema("api").rpc("anexar_pdf_contrato_legado", {
-        p_contrato_id: id,
-        p_familia_id: familiaId.data,
-        p_sha256: pdf.sha256,
-      }),
-      "api.anexar_pdf_contrato_legado",
-    );
-  // o contrato já aponta para este caminho com este sha256? (leitura com RLS)
-  const confirmarVinculo = async () => {
-    const { data: k, error } = await cliente
-      .from("contrato")
-      .select("pdf_path, pdf_assinado_sha256")
-      .eq("id", id)
-      .maybeSingle();
-    if (error) throw new Error("contrato: leitura falhou");
-    return (
-      k?.pdf_path === caminhoContrato(id, true) &&
-      k.pdf_assinado_sha256 === pdf.sha256
-    );
-  };
   try {
-    await gravarPdfEVincular({
-      armazenamento: obterArmazenamento(),
-      caminho: caminhoContrato(id, true),
+    await anexarPdfLegado({
+      contratoId: id,
+      familiaId: familiaId.data,
       bytes: pdf.bytes,
       sha256: pdf.sha256,
-      vincular,
-      confirmarVinculo,
     });
   } catch (erro) {
     if (erro instanceof ErroPdfExistente) {

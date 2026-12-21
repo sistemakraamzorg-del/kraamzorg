@@ -165,7 +165,7 @@ export class ErroApiAutentique extends Error {
   }
 }
 
-async function chamarGraphQL<T>(
+export async function chamarGraphQL<T>(
   opcoes: Omit<ClienteAutentiqueOpcoes, "sandbox">,
   query: string,
   variables: Record<string, unknown>,
@@ -311,4 +311,129 @@ export async function baixarPdfAssinado(
     throw new Error("Autentique: o arquivo assinado não é um PDF");
   }
   return bytes;
+}
+
+// ---------------------------------------------------------------------------
+// Leitura para a busca dos PDFs das vendas antigas (lote de 20/12). Só duas
+// consultas fixas (documents e document) e GET do PDF: nada cria, reenvia,
+// cancela ou fala com signatário. A listagem da Autentique não traz
+// documentos de sandbox por padrão (docs: "Sandbox/testes").
+// ---------------------------------------------------------------------------
+
+const QUERY_LISTAR_DOCUMENTOS = `
+  query ListarDocumentos($limit: Int!, $page: Int!) {
+    documents(limit: $limit, page: $page) {
+      total
+      data {
+        id
+        name
+        created_at
+        signatures {
+          public_id
+          name
+          email
+          action { name }
+          signed { created_at }
+          rejected { created_at }
+        }
+      }
+    }
+  }
+`;
+
+export interface PaginaDocumentosAutentique {
+  total: number;
+  documentos: DocumentoAutentique[];
+}
+
+export async function listarDocumentos(
+  opcoes: Omit<ClienteAutentiqueOpcoes, "sandbox">,
+  pagina: number,
+  limite: number,
+): Promise<PaginaDocumentosAutentique> {
+  const data = await chamarGraphQL<{
+    documents: { total: number; data: DocumentoBruto[] | null } | null;
+  }>(opcoes, QUERY_LISTAR_DOCUMENTOS, { limit: limite, page: pagina });
+  if (!data.documents || typeof data.documents.total !== "number") {
+    throw new ErroApiAutentique("Autentique: listagem sem total", false);
+  }
+  return {
+    total: data.documents.total,
+    documentos: (data.documents.data ?? []).map(mapearDocumento),
+  };
+}
+
+const HOSTS_PDF = [
+  /(^|\.)autentique\.com\.br$/,
+  /(^|\.)amazonaws\.com$/,
+  /(^|\.)googleapis\.com$/,
+  /(^|\.)cloudfront\.net$/,
+  /(^|\.)digitaloceanspaces\.com$/,
+];
+
+/**
+ * Download estrito do PDF assinado (lote das vendas antigas): só https em
+ * host conhecido, redirecionamento seguido à mão (no máximo 3, cada destino
+ * conferido), sem credencial, 20 s e corte real em `limiteBytes` durante a
+ * leitura, mesmo sem Content-Length. Os bytes voltam intactos.
+ */
+export async function baixarPdfAssinadoEstrito(
+  url: string,
+  limiteBytes: number,
+  fetchImpl: typeof fetch = fetch,
+): Promise<Uint8Array> {
+  let atual = url;
+  for (let salto = 0; salto <= 3; salto++) {
+    let destino: URL;
+    try {
+      destino = new URL(atual);
+    } catch {
+      throw new Error("Autentique: link do PDF inválido");
+    }
+    if (
+      destino.protocol !== "https:" ||
+      destino.username ||
+      destino.password ||
+      !HOSTS_PDF.some((h) => h.test(destino.hostname))
+    ) {
+      throw new Error(`Autentique: host do PDF não permitido (${destino.hostname})`);
+    }
+    const resposta = await fetchImpl(destino.toString(), {
+      method: "GET",
+      redirect: "manual",
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (resposta.status >= 300 && resposta.status < 400) {
+      const proximo = resposta.headers.get("location");
+      if (!proximo) throw new Error("Autentique: redirecionamento sem destino");
+      atual = new URL(proximo, destino).toString();
+      continue;
+    }
+    if (!resposta.ok || !resposta.body) {
+      throw new Error(
+        `Autentique: resposta HTTP ${resposta.status} ao baixar o PDF assinado`,
+      );
+    }
+    const partes: Uint8Array[] = [];
+    let total = 0;
+    const leitor = resposta.body.getReader();
+    for (;;) {
+      const { done, value } = await leitor.read();
+      if (done) break;
+      total += value.length;
+      if (total > limiteBytes) {
+        await leitor.cancel();
+        throw new Error("Autentique: o PDF assinado passa do limite");
+      }
+      partes.push(value);
+    }
+    const bytes = new Uint8Array(total);
+    let pos = 0;
+    for (const p of partes) {
+      bytes.set(p, pos);
+      pos += p.length;
+    }
+    return bytes;
+  }
+  throw new Error("Autentique: redirecionamentos demais");
 }

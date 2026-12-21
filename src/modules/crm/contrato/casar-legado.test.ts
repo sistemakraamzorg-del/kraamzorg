@@ -1,0 +1,111 @@
+import { describe, expect, it } from "vitest";
+import type { DocumentoAutentique } from "@/lib/integracoes/autentique/tipos";
+import { casarLote, diaEmSaoPaulo, normalizarNome, type ContratoDoLote } from "./casar-legado";
+
+const k = (venda: number, nomeMae: string, extra: Partial<ContratoDoLote> = {}): ContratoDoLote => ({
+  venda,
+  contratoId: `c-${venda}`,
+  familiaId: `f-${venda}`,
+  nomeMae,
+  emailMae: null,
+  dataVenda: "2026-11-10",
+  jaTemPdf: false,
+  ...extra,
+});
+
+const assinou = (nome: string, quando: string | null = "2026-11-10T15:00:00Z", extra = {}) => ({
+  publicId: nome,
+  nome,
+  papel: "assinar" as const,
+  assinadoEm: quando,
+  recusadoEm: null,
+  ...extra,
+});
+
+const doc = (id: string, signatarios: DocumentoAutentique["signatarios"]): DocumentoAutentique => ({
+  id,
+  nome: "Contrato",
+  criadoEm: "2026-11-09T12:00:00Z",
+  signatarios,
+  concluido: signatarios.length > 0 && signatarios.every((s) => s.assinadoEm && !s.recusadoEm),
+});
+
+const kraam = assinou("Representante Teste");
+
+describe("casarLote: só casa sem dúvida", () => {
+  it("nome completo igual sem acento e caixa, assinado no dia, com a Kraamzorg: pronto", () => {
+    const [r] = casarLote([k(51, "Maria  José da Silva")], [doc("d1", [assinou("MARIA JOSÉ DA SILVA"), kraam])]);
+    expect(r).toMatchObject({ venda: 51, estado: "pronto", documentos: ["d1"], assinaturaMae: "2026-11-10" });
+  });
+
+  it("primeiro nome ou nome parcial não casa", () => {
+    const [r] = casarLote([k(51, "Maria José da Silva")], [doc("d1", [assinou("Maria José"), kraam])]);
+    expect(r!.estado).toBe("nao_encontrado");
+  });
+
+  it("partícula e ordem contam", () => {
+    const [r] = casarLote([k(51, "Maria da Silva")], [doc("d1", [assinou("Maria Silva"), kraam])]);
+    expect(r!.estado).toBe("nao_encontrado");
+  });
+
+  it("dois documentos com o nome: conferir", () => {
+    const [r] = casarLote([k(51, "Ana Lima")], [doc("d1", [assinou("Ana Lima"), kraam]), doc("d2", [assinou("Ana Lima"), kraam])]);
+    expect(r).toMatchObject({ estado: "conferir", documentos: ["d1", "d2"] });
+  });
+
+  it("homônimas no lote: as duas vão para conferência", () => {
+    const rs = casarLote([k(51, "Ana Lima"), k(52, "Ana  Lima")], [doc("d1", [assinou("Ana Lima"), kraam])]);
+    expect(rs.map((r) => r.estado)).toEqual(["conferir", "conferir"]);
+  });
+
+  it("um documento com duas mães do lote: bloqueia as duas", () => {
+    const rs = casarLote([k(51, "Ana Lima"), k(52, "Bia Rocha")], [doc("d1", [assinou("Ana Lima"), assinou("Bia Rocha"), kraam])]);
+    expect(rs.map((r) => r.estado)).toEqual(["conferir", "conferir"]);
+  });
+
+  it("assinatura faltando ou recusa: incompleto", () => {
+    const falta = casarLote([k(51, "Ana Lima")], [doc("d1", [assinou("Ana Lima"), assinou("Representante Teste", null)])]);
+    const recusa = casarLote([k(51, "Ana Lima")], [doc("d1", [assinou("Ana Lima"), assinou("Rep", null, { recusadoEm: "2026-11-10T16:00:00Z" })])]);
+    expect(falta[0]!.estado).toBe("incompleto");
+    expect(recusa[0]!.estado).toBe("incompleto");
+  });
+
+  it("só a mãe assina: conferir", () => {
+    const [r] = casarLote([k(51, "Ana Lima")], [doc("d1", [assinou("Ana Lima")])]);
+    expect(r!.estado).toBe("conferir");
+  });
+
+  it("mãe como testemunha não conta", () => {
+    const [r] = casarLote([k(51, "Ana Lima")], [doc("d1", [{ ...assinou("Ana Lima"), papel: "testemunha" }, kraam])]);
+    expect(r!.estado).toBe("nao_encontrado");
+  });
+
+  it("assinou em outro dia, inclusive na virada em São Paulo: conferir", () => {
+    // 02:30 UTC do dia 11 ainda é dia 10 em São Paulo
+    const virada = casarLote([k(51, "Ana Lima")], [doc("d1", [assinou("Ana Lima", "2026-11-11T02:30:00Z"), kraam])]);
+    expect(virada[0]!.estado).toBe("pronto");
+    const outro = casarLote([k(51, "Ana Lima")], [doc("d1", [assinou("Ana Lima", "2026-11-11T15:00:00Z"), kraam])]);
+    expect(outro[0]).toMatchObject({ estado: "conferir", assinaturaMae: "2026-11-11" });
+  });
+
+  it("e-mail do cadastro diferente do da signatária: conferir; igual: pronto", () => {
+    const docs = [doc("d1", [assinou("Ana Lima", undefined, { email: "Ana@Exemplo.invalid " }), kraam])];
+    expect(casarLote([k(51, "Ana Lima", { emailMae: "outra@exemplo.invalid" })], docs)[0]!.estado).toBe("conferir");
+    expect(casarLote([k(51, "Ana Lima", { emailMae: "ana@exemplo.invalid" })], docs)[0]!.estado).toBe("pronto");
+  });
+
+  it("contrato que já tem PDF não muda", () => {
+    const [r] = casarLote([k(51, "Ana Lima", { jaTemPdf: true })], [doc("d1", [assinou("Ana Lima"), kraam])]);
+    expect(r!.estado).toBe("ja_anexado");
+  });
+
+  it("devolve um resultado por venda, na ordem do lote", () => {
+    const rs = casarLote([k(1, "A B"), k(2, "C D"), k(3, "E F")], []);
+    expect(rs.map((r) => [r.venda, r.estado])).toEqual([[1, "nao_encontrado"], [2, "nao_encontrado"], [3, "nao_encontrado"]]);
+  });
+
+  it("normaliza e converte o dia", () => {
+    expect(normalizarNome("  Mária   SINTÉTICA-Silva ")).toBe("maria sintetica-silva");
+    expect(diaEmSaoPaulo("2026-12-01T01:00:00Z")).toBe("2026-11-30");
+  });
+});

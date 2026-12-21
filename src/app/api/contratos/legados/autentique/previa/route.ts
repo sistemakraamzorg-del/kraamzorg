@@ -1,0 +1,37 @@
+import { NextResponse } from "next/server";
+import { buscaLigada, previaBusca } from "@/modules/crm/contrato/busca-autentique";
+import { recusarSemDiretoria } from "@/modules/crm/ficha/anexos";
+import { respostaErroBusca, SEM_CACHE } from "../resposta";
+
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+/**
+ * `POST /api/contratos/legados/autentique/previa`: só lê. Diretoria em AAL2,
+ * mesma origem. Devolve as 14 vendas com estado e motivo, sem nome, contato,
+ * link ou PDF (ids de documento abreviados). Desligada por padrão.
+ */
+export async function POST(request: Request): Promise<Response> {
+  if (!buscaLigada()) return new NextResponse(null, { status: 404 });
+  const recusa = await recusarSemDiretoria(request);
+  if (recusa) return recusa;
+  try {
+    const resultados = await previaBusca();
+    return NextResponse.json(
+      {
+        total: resultados.length,
+        resultados: resultados.map((r) => ({
+          venda: r.venda,
+          estado: r.estado,
+          motivo: r.motivo,
+          candidatos: r.documentos.length,
+          documento: r.documentos.length === 1 ? r.documentos[0] : null,
+          assinaturaMae: r.assinaturaMae,
+        })),
+      },
+      { headers: SEM_CACHE },
+    );
+  } catch (erro) {
+    return respostaErroBusca(erro);
+  }
+}
