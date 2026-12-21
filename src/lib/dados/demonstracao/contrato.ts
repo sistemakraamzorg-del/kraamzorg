@@ -608,6 +608,8 @@ export function criarContratoDemonstracao(
               formularioRecebidoEm: formularioRecebido(k) ? k.expiraEm : null,
               enviadoEm: k.enviadoEm ?? null,
               assinadoEm: k.assinadoEm ?? null,
+              // ponytail: a demonstração não tem venda antiga importada
+              assinadoForaDoSistema: false,
             }
           : null,
         assinantes,

@@ -82,6 +82,7 @@ describe("contrato: do banco para a tela", () => {
         formulario_recebido_em: "2026-09-29T15:00:00Z",
         enviado_em: null,
         assinado_em: null,
+        assinado_fora_do_sistema: true,
       },
       assinantes: [
         { papel: "gestante", nome: "Marina", email: "m***@exemplo.invalid", tem_contato: true },
@@ -102,6 +103,7 @@ describe("contrato: do banco para a tela", () => {
       variante: "presente",
       pdfGerado: false,
       formularioRecebidoEm: "2026-09-29T15:00:00Z",
+      assinadoForaDoSistema: true,
     });
     expect(s.contrato?.conta?.totalCentavos).toBe(455000);
     expect(s.assinantes[0]).toEqual({
@@ -373,5 +375,16 @@ describe("cobrança: do banco para a tela e de volta", () => {
         },
       },
     ]);
+  });
+});
+
+describe("cobrança de venda antiga (0173)", () => {
+  it("a recusa do banco vira frase que diz que nenhuma cobrança sai", async () => {
+    const { fraseErroContrato } = await import("@/modules/crm/contrato/mensagens");
+    expect(
+      fraseErroContrato(new Error("venda:contrato_assinado_fora_do_sistema"), "gerar a cobrança"),
+    ).toBe(
+      "Este contrato foi assinado fora do sistema e a venda já foi paga. Nenhuma cobrança sai por aqui.",
+    );
   });
 });

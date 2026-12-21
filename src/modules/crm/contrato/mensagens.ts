@@ -41,6 +41,8 @@ const FRASES: Record<string, string> = {
     "A Autentique devolveu um identificador que não conferiu. Avise a equipe técnica.",
   contrato_nao_assinado:
     "O contrato ainda não foi assinado. A cobrança sai depois da assinatura.",
+  contrato_assinado_fora_do_sistema:
+    "Este contrato foi assinado fora do sistema e a venda já foi paga. Nenhuma cobrança sai por aqui.",
   cobranca_sem_parametro:
     "O vencimento da cobrança ainda não está nos parâmetros. Avise a diretoria; nenhuma cobrança foi criada.",
   cobranca_inexistente:

@@ -70,6 +70,8 @@ export interface SituacaoContrato {
     formularioRecebidoEm: string | null;
     enviadoEm: string | null;
     assinadoEm: string | null;
+    /** Venda antiga assinada fora do sistema (0161): não gera cobrança (0173). */
+    assinadoForaDoSistema: boolean;
   } | null;
   assinantes: Assinante[];
   modelo: { versao: string | null; aprovado: boolean };

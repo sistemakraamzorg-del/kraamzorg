@@ -465,6 +465,11 @@ export function PainelContrato({
                       .
                     </span>
                   </p>
+                ) : contrato.assinadoForaDoSistema ? (
+                  <p className="text-corpo text-texto-2">
+                    Venda assinada fora do sistema. Nenhuma cobrança sai por
+                    aqui.
+                  </p>
                 ) : (
                   <p className="text-corpo text-texto-2">
                     A cobrança ainda não foi gerada.
@@ -473,7 +478,9 @@ export function PainelContrato({
                       : " O financeiro ou a diretoria geram."}
                   </p>
                 )}
-                {situacao.podeVerCobranca && !cobranca ? (
+                {situacao.podeVerCobranca &&
+                !cobranca &&
+                !contrato.assinadoForaDoSistema ? (
                   <Botao
                     variante="secundario"
                     tamanho="compacto"

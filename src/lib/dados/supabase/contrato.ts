@@ -88,6 +88,7 @@ export function situacaoDoBanco(valor: Json): SituacaoContrato {
           formularioRecebidoEm: texto(k.formulario_recebido_em),
           enviadoEm: texto(k.enviado_em),
           assinadoEm: texto(k.assinado_em),
+          assinadoForaDoSistema: k.assinado_fora_do_sistema === true,
         }
       : null,
     assinantes: lista(r.assinantes).map((a): Assinante => {

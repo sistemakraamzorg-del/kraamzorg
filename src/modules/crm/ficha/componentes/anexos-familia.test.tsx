@@ -255,3 +255,68 @@ describe("PainelContrato (0172): Anexar contrato assinado", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("PainelContrato (0173): Gerar a cobrança", () => {
+  const situacao = (assinadoForaDoSistema: boolean, pdfGerado = false) =>
+    ({
+      familia: {
+        id: FAMILIA,
+        nome: "Família Teste",
+        estadoSensivel: "normal",
+        naoContatar: false,
+      },
+      oportunidade: null,
+      contrato: {
+        id: "c1730000-0000-4000-8000-000000000001",
+        status: "assinado",
+        etapa: "assinado",
+        templateVersao: "v-teste",
+        variante: "padrao",
+        conta: null,
+        pdfGerado,
+        formularioRecebidoEm: null,
+        enviadoEm: null,
+        assinadoEm: "2026-12-01T15:00:00Z",
+        assinadoForaDoSistema,
+      },
+      assinantes: [],
+      modelo: { versao: "v-teste", aprovado: true },
+      cobrancas: [],
+      podeGerar: false,
+      podeEnviar: false,
+      podeVerCobranca: true,
+      sensivel: false,
+    }) as unknown as SituacaoContrato;
+
+  it("assinado no sistema e sem cobrança: o financeiro vê o botão", () => {
+    render(<PainelContrato situacao={situacao(false, true)} demonstracao={false} />);
+    expect(
+      screen.getByRole("button", { name: "Gerar a cobrança" }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["sem PDF", false],
+    ["com o PDF assinado anexado", true],
+  ])("venda antiga (%s): sem botão, diz que nenhuma cobrança sai", (_n, pdf) => {
+    render(<PainelContrato situacao={situacao(true, pdf)} demonstracao={false} />);
+    expect(
+      screen.queryByRole("button", { name: "Gerar a cobrança" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Nenhuma cobrança sai por\s+aqui/),
+    ).toBeInTheDocument();
+  });
+
+  it("assinado e pago: mostra Paga e não oferece gerar outra", () => {
+    const s = situacao(false, true);
+    s.cobrancas = [
+      { id: "c1730000-0000-4000-8000-000000000002", status: "paga", vencimento: "2026-12-05", valorCentavos: 100, pagoEm: "2026-12-02" },
+    ] as unknown as SituacaoContrato["cobrancas"];
+    render(<PainelContrato situacao={s} demonstracao={false} />);
+    expect(screen.getByText("Paga")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Gerar a cobrança" }),
+    ).not.toBeInTheDocument();
+  });
+});
