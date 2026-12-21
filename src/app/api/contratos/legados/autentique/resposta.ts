@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ErroPdfExistente } from "@/lib/armazenamento";
 import { ErroRepositorio } from "@/lib/dados/erros";
 import { ErroApiAutentique } from "@/lib/integracoes/autentique/cliente";
-import { ErroBusca } from "@/modules/crm/contrato/busca-autentique";
+import { ErroBusca, etapaDoErro } from "@/modules/crm/contrato/busca-autentique";
 import { respostaErroAnexo } from "@/modules/crm/ficha/anexos";
 
 const FRASES: Record<string, string> = {
@@ -62,13 +62,9 @@ export function respostaErroBusca(erro: unknown): Response {
       { status: 502, headers: SEM_CACHE },
     );
   }
-  // inesperado: só tipo, mensagem curta e o primeiro ponto do código, para
-  // achar a causa no log da Vercel (nunca o objeto inteiro nem dado de pessoa)
-  if (erro instanceof Error) {
-    const ponto = erro.stack?.split("\n").find((l) => l.includes("/src/") || l.includes("webpack")) ?? "";
-    console.error(`[busca-autentique] ${erro.name}: ${erro.message.slice(0, 160)} ${ponto.trim().slice(0, 160)}`);
-  } else {
-    console.error("[busca-autentique] erro sem tipo");
-  }
+  // inesperado: no log só valores fixos (etapa interna e categoria), nunca
+  // mensagem, nome ou stack da exceção, que podem ter dado de pessoa ou link
+  const categoria = erro instanceof TypeError ? "tipo" : erro instanceof RangeError ? "intervalo" : "outro";
+  console.error(`[busca-autentique] falha_inesperada etapa=${etapaDoErro(erro)} categoria=${categoria}`);
   return respostaErroAnexo(erro);
 }

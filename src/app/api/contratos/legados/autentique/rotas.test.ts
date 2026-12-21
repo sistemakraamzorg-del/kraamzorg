@@ -159,12 +159,26 @@ describe("busca dos PDFs na Autentique: prévia", () => {
     expect(corpo.resultados.find((x: { venda: number }) => x.venda === 51)).toMatchObject({ estado: "candidato", documento: DOC });
   });
 
-  it("erro inesperado: registra no log só o tipo e a mensagem curta, sem dado de pessoa", async () => {
+  it("erro inesperado: log só com categoria fixa e etapa, nada da exceção (marcadores fictícios)", async () => {
     const espiao = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    m.maes.mockRejectedValue(new TypeError("Cannot read properties of null (reading 'normalize')"));
+    const erro = new TypeError("mae.ficticia@exemplo.invalid token=MARCADOR_FICTICIO");
+    erro.name = "Nome_MARCADOR_FICTICIO@exemplo.invalid";
+    erro.stack = "TypeError: x\n    at f (/src/arquivo?token=MARCADOR_FICTICIO:1:1)";
+    m.maes.mockRejectedValue(erro);
     const r = await pedir(previa);
     expect(r.status).toBe(500);
-    expect(espiao.mock.calls.flat().join(" ")).toMatch(/busca-autentique.*TypeError: Cannot read properties of null/);
+    const registrado = espiao.mock.calls.map((c) => c.map(String).join(" "));
+    expect(registrado).toEqual(["[busca-autentique] falha_inesperada etapa=lote categoria=tipo"]);
+    expect(registrado.join(" ")).not.toMatch(/MARCADOR|@|exemplo|src\//);
+    espiao.mockRestore();
+  });
+
+  it("erro inesperado na lista da Autentique: etapa indice", async () => {
+    const espiao = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ data: { documents: { total: 1, data: [null] } } })));
+    const r = await pedir(previa);
+    expect(r.status).toBe(500);
+    expect(espiao.mock.calls.map((c) => c.map(String).join(" "))).toEqual(["[busca-autentique] falha_inesperada etapa=indice categoria=tipo"]);
     espiao.mockRestore();
   });
 

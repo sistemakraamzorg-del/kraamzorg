@@ -40,6 +40,27 @@ export function buscaLigada(): boolean {
   return process.env.AUTENTIQUE_BUSCA_LEGADOS === "ligada";
 }
 
+/**
+ * Etapa interna onde um erro inesperado nasceu. Vai para o log da rota no
+ * lugar da mensagem, do nome ou do stack da exceção (que podem ter dado de
+ * pessoa ou link). A etapa mais interna vence.
+ */
+export type EtapaBusca = "lote" | "indice" | "casamento" | "documento" | "download" | "reserva" | "ligar" | "desfazer";
+const ETAPA_DO_ERRO = new WeakMap<object, EtapaBusca>();
+
+async function naEtapa<T>(etapa: EtapaBusca, chamada: () => T | Promise<T>): Promise<T> {
+  try {
+    return await chamada();
+  } catch (erro) {
+    if (typeof erro === "object" && erro !== null && !ETAPA_DO_ERRO.has(erro)) ETAPA_DO_ERRO.set(erro, etapa);
+    throw erro;
+  }
+}
+
+export function etapaDoErro(erro: unknown): EtapaBusca | "fora" {
+  return (typeof erro === "object" && erro !== null && ETAPA_DO_ERRO.get(erro)) || "fora";
+}
+
 function tokenAutentique(): string {
   const token = process.env.AUTENTIQUE_API_TOKEN?.trim();
   if (!token) throw new ErroBusca("autentique_sem_token");
@@ -137,8 +158,9 @@ export async function indiceCompleto(
 }
 
 export async function previaBusca(fetchImpl?: typeof fetch): Promise<ResultadoCasamento[]> {
-  const lote = await carregarLote();
-  return casarLote(lote, await indiceCompleto(fetchImpl));
+  const lote = await naEtapa("lote", carregarLote);
+  const indice = await naEtapa("indice", () => indiceCompleto(fetchImpl));
+  return naEtapa("casamento", () => casarLote(lote, indice));
 }
 
 interface ParConferido {
@@ -160,36 +182,39 @@ async function conferirPar(
   documentoId: string,
   fetchImpl?: typeof fetch,
 ): Promise<ParConferido> {
-  const lote = await carregarLote();
+  const lote = await naEtapa("lote", carregarLote);
   const item = lote.find((k) => k.venda === venda);
   if (!item) throw new ErroBusca("venda_fora_do_lote");
-  const resultado = casarLote(lote, await indiceCompleto(fetchImpl)).find((r) => r.venda === venda)!;
+  const indice = await naEtapa("indice", () => indiceCompleto(fetchImpl));
+  const resultado = (await naEtapa("casamento", () => casarLote(lote, indice))).find((r) => r.venda === venda)!;
   if (resultado.estado !== "candidato" || resultado.documentos[0] !== documentoId) {
     throw new ErroBusca("par_nao_confirmado");
   }
-  const documento = await comTentativas(() =>
-    buscarDocumento({ token: tokenAutentique(), fetchImpl }, documentoId),
+  const documento = await naEtapa("documento", () =>
+    comTentativas(() => buscarDocumento({ token: tokenAutentique(), fetchImpl }, documentoId)),
   );
   if (documento.id !== documentoId || !documento.concluido || !documento.arquivoAssinadoUrl) {
     throw new ErroBusca("documento_incompleto");
   }
-  const deNovo = casarLote([item], [documento])[0]!;
+  const deNovo = (await naEtapa("casamento", () => casarLote([item], [documento])))[0]!;
   if (deNovo.estado !== "candidato" || deNovo.documentos[0] !== documentoId) {
     throw new ErroBusca("detalhe_divergente");
   }
-  const baixado = await baixarPdfAssinadoEstrito(
-    documento.arquivoAssinadoUrl,
-    LIMITE_PDF_BYTES,
-    fetchImpl,
-  );
-  const pdf = await lerPdfEnviado(
-    new File([baixado as Uint8Array<ArrayBuffer>], "assinado.pdf", { type: "application/pdf" }),
-  );
+  const url = documento.arquivoAssinadoUrl;
+  const pdf = await naEtapa("download", async () => {
+    const baixado = await baixarPdfAssinadoEstrito(url, LIMITE_PDF_BYTES, fetchImpl);
+    return lerPdfEnviado(
+      new File([baixado as Uint8Array<ArrayBuffer>], "assinado.pdf", { type: "application/pdf" }),
+    );
+  });
   if (!pdf.ok) throw new ErroBusca("pdf_invalido");
+  const detalheSha256 = await naEtapa("documento", () =>
+    createHash("sha256").update(detalheCanonico(documento)).digest("hex"),
+  );
   return {
     item,
     documento,
-    detalheSha256: createHash("sha256").update(detalheCanonico(documento)).digest("hex"),
+    detalheSha256,
     bytes: pdf.bytes,
     sha256: pdf.sha256,
   };
@@ -206,17 +231,19 @@ export async function revisarPar(
   fetchImpl?: typeof fetch,
 ): Promise<{ bytes: Uint8Array; sha256: string; reservaId: string; expiraEm: string }> {
   const par = await conferirPar(venda, documentoId, fetchImpl);
-  const cliente = await criarClienteServidor();
-  const r = exigir(
-    await cliente.schema("api").rpc("reservar_pdf_legado_autentique", {
-      p_contrato_id: par.item.contratoId,
-      p_familia_id: par.item.familiaId,
-      p_documento: documentoId,
-      p_sha256: par.sha256,
-      p_detalhe_sha256: par.detalheSha256,
-    }),
-    "api.reservar_pdf_legado_autentique",
-  ) as unknown as { reserva_id: string; expira_em: string };
+  const r = await naEtapa("reserva", async () => {
+    const cliente = await criarClienteServidor();
+    return exigir(
+      await cliente.schema("api").rpc("reservar_pdf_legado_autentique", {
+        p_contrato_id: par.item.contratoId,
+        p_familia_id: par.item.familiaId,
+        p_documento: documentoId,
+        p_sha256: par.sha256,
+        p_detalhe_sha256: par.detalheSha256,
+      }),
+      "api.reservar_pdf_legado_autentique",
+    ) as unknown as { reserva_id: string; expira_em: string };
+  });
   return { bytes: par.bytes, sha256: par.sha256, reservaId: r.reserva_id, expiraEm: r.expira_em };
 }
 
@@ -232,25 +259,27 @@ export async function aplicarPar(
   const par = await conferirPar(entrada.venda, entrada.documentoId, fetchImpl);
   if (par.sha256 !== entrada.sha256) throw new ErroBusca("pdf_mudou");
   const reserva = { id: entrada.reservaId, documento: entrada.documentoId, detalheSha256: par.detalheSha256 };
-  const cliente = await criarClienteServidor();
-  exigir(
-    await cliente.schema("api").rpc("ligar_pdf_legado_autentique", {
-      p_reserva_id: reserva.id,
-      p_contrato_id: par.item.contratoId,
-      p_familia_id: par.item.familiaId,
-      p_documento: reserva.documento,
-      p_sha256: par.sha256,
-      p_detalhe_sha256: reserva.detalheSha256,
-      p_so_conferir: true,
-    }),
-    "api.ligar_pdf_legado_autentique",
-  );
-  await anexarPdfLegado({
-    contratoId: par.item.contratoId,
-    familiaId: par.item.familiaId,
-    bytes: par.bytes,
-    sha256: par.sha256,
-    reserva,
+  await naEtapa("ligar", async () => {
+    const cliente = await criarClienteServidor();
+    exigir(
+      await cliente.schema("api").rpc("ligar_pdf_legado_autentique", {
+        p_reserva_id: reserva.id,
+        p_contrato_id: par.item.contratoId,
+        p_familia_id: par.item.familiaId,
+        p_documento: reserva.documento,
+        p_sha256: par.sha256,
+        p_detalhe_sha256: reserva.detalheSha256,
+        p_so_conferir: true,
+      }),
+      "api.ligar_pdf_legado_autentique",
+    );
+    await anexarPdfLegado({
+      contratoId: par.item.contratoId,
+      familiaId: par.item.familiaId,
+      bytes: par.bytes,
+      sha256: par.sha256,
+      reserva,
+    });
   });
   return { sha256: par.sha256 };
 }
@@ -260,9 +289,11 @@ export async function aplicarPar(
  * privado fica (o caminho é o mesmo do anexo manual) para reconciliação.
  */
 export async function desfazerPar(reservaId: string): Promise<void> {
-  const cliente = await criarClienteServidor();
-  exigir(
-    await cliente.schema("api").rpc("desfazer_pdf_legado_autentique", { p_reserva_id: reservaId }),
-    "api.desfazer_pdf_legado_autentique",
-  );
+  await naEtapa("desfazer", async () => {
+    const cliente = await criarClienteServidor();
+    exigir(
+      await cliente.schema("api").rpc("desfazer_pdf_legado_autentique", { p_reserva_id: reservaId }),
+      "api.desfazer_pdf_legado_autentique",
+    );
+  });
 }
