@@ -118,6 +118,7 @@ interface DocumentoBruto {
     name: string | null;
     email: string | null;
     action?: { name: string } | null;
+    user?: { name: string | null } | null;
     link?: { short_link: string | null } | null;
     signed?: { created_at: string } | null;
     rejected?: { created_at: string } | null;
@@ -131,6 +132,7 @@ function mapearDocumento(bruto: DocumentoBruto): DocumentoAutentique {
     email: s.email ?? undefined,
     papel: papelDaAcao(s.action?.name),
     ...(s.action?.name ? { acao: s.action.name } : {}),
+    ...(s.user?.name ? { nomeUsuario: s.user.name } : {}),
     assinadoEm: s.signed?.created_at ?? null,
     recusadoEm: s.rejected?.created_at ?? null,
     linkCurto: s.link?.short_link ?? undefined,
@@ -334,6 +336,7 @@ const QUERY_LISTAR_DOCUMENTOS = `
           public_id
           name
           email
+          user { name }
           action { name }
           signed { created_at }
           rejected { created_at }

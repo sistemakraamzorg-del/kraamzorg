@@ -61,6 +61,71 @@ export function normalizarNome(nome: string): string {
     .trim();
 }
 
+/**
+ * Diagnóstico da busca (8ª rodada, autorizada por Gabriel): só números, para
+ * separar "a lista vem sem nome" de "o nome vem em outro campo". Conta as
+ * assinaturas SIGN por campo preenchido e as coincidências exatas com o lote
+ * (mesma normalização do casamento). Não muda o critério de casamento.
+ */
+export interface DiagnosticoIndice {
+  documentos: number;
+  documentosSemAssinatura: number;
+  assinaturasSign: number;
+  signComNome: number;
+  signSoNomeUsuario: number;
+  signSemNome: number;
+  signComEmail: number;
+  coincidemNome: number;
+  coincidemNomeUsuario: number;
+  coincidemEmail: number;
+  vendasPorNome: number;
+  vendasPorNomeUsuario: number;
+  vendasPorEmail: number;
+}
+
+export function diagnosticoIndice(lote: ContratoDoLote[], documentos: DocumentoAutentique[]): DiagnosticoIndice {
+  const nomes = new Map(lote.map((k) => [normalizarNome(k.nomeMae), k.venda]));
+  const emails = new Map(
+    lote.filter((k) => k.emailMae).map((k) => [k.emailMae!.trim().toLowerCase(), k.venda]),
+  );
+  const porNome = new Set<number>();
+  const porUsuario = new Set<number>();
+  const porEmail = new Set<number>();
+  const d: DiagnosticoIndice = {
+    documentos: documentos.length,
+    documentosSemAssinatura: documentos.filter((x) => x.signatarios.length === 0).length,
+    assinaturasSign: 0,
+    signComNome: 0,
+    signSoNomeUsuario: 0,
+    signSemNome: 0,
+    signComEmail: 0,
+    coincidemNome: 0,
+    coincidemNomeUsuario: 0,
+    coincidemEmail: 0,
+    vendasPorNome: 0,
+    vendasPorNomeUsuario: 0,
+    vendasPorEmail: 0,
+  };
+  for (const s of documentos.flatMap((x) => x.signatarios)) {
+    if (s.acao !== "SIGN") continue;
+    d.assinaturasSign++;
+    const nome = normalizarNome(s.nome);
+    const usuario = normalizarNome(s.nomeUsuario ?? "");
+    const email = s.email?.trim().toLowerCase() ?? "";
+    if (nome) d.signComNome++;
+    else if (usuario) d.signSoNomeUsuario++;
+    else d.signSemNome++;
+    if (email) d.signComEmail++;
+    if (nome && nomes.has(nome)) (d.coincidemNome++, porNome.add(nomes.get(nome)!));
+    if (usuario && nomes.has(usuario)) (d.coincidemNomeUsuario++, porUsuario.add(nomes.get(usuario)!));
+    if (email && emails.has(email)) (d.coincidemEmail++, porEmail.add(emails.get(email)!));
+  }
+  d.vendasPorNome = porNome.size;
+  d.vendasPorNomeUsuario = porUsuario.size;
+  d.vendasPorEmail = porEmail.size;
+  return d;
+}
+
 export function diaEmSaoPaulo(iso: string): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo",

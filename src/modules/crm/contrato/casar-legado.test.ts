@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentoAutentique } from "@/lib/integracoes/autentique/tipos";
-import { casarLote, diaEmSaoPaulo, normalizarNome, type ContratoDoLote } from "./casar-legado";
+import { casarLote, diaEmSaoPaulo, diagnosticoIndice, normalizarNome, type ContratoDoLote } from "./casar-legado";
 
 const k = (venda: number, nomeMae: string, extra: Partial<ContratoDoLote> = {}): ContratoDoLote => ({
   venda,
@@ -141,5 +141,37 @@ describe("casarLote: revisão do Analisador (21/12)", () => {
   it("mãe sem ação SIGN explícita: conferir", () => {
     const [r] = casarLote([k(51, "Ana Lima")], [doc("d1", [assinou("Ana Lima", undefined, { acao: undefined }), kraam])]);
     expect(r!.estado).toBe("conferir");
+  });
+});
+
+describe("diagnosticoIndice: só números, por campo, sem mudar o critério", () => {
+  it("separa nome da assinatura, nome do usuário e e-mail; conta coincidências exatas com o lote", () => {
+    const lote = [k(51, "Ana Lima", { emailMae: "ana@exemplo.invalid" }), k(52, "Bia Souza")];
+    const docs = [
+      doc("d1", [assinou("ANA LIMA"), kraam]),
+      doc("d2", [assinou("", undefined, { nomeUsuario: "Bia Souza" }), assinou("", undefined, { publicId: "x" })]),
+      doc("d3", [assinou("Outra", undefined, { email: "ANA@exemplo.invalid", nomeUsuario: "Ana Lima" })]),
+      doc("d4", [assinou("Ana Lima", undefined, { acao: "SIGN_AS_A_WITNESS", papel: "testemunha" })]),
+      doc("d5", []),
+    ];
+    const d = diagnosticoIndice(lote, docs);
+    expect(d).toEqual({
+      documentos: 5,
+      documentosSemAssinatura: 1,
+      assinaturasSign: 5,
+      signComNome: 3,
+      signSoNomeUsuario: 1,
+      signSemNome: 1,
+      signComEmail: 1,
+      coincidemNome: 1,
+      coincidemNomeUsuario: 2,
+      coincidemEmail: 1,
+      vendasPorNome: 1,
+      vendasPorNomeUsuario: 2,
+      vendasPorEmail: 1,
+    });
+    expect(JSON.stringify(d)).not.toMatch(/Ana|Bia|exemplo/);
+    // critério não muda: nome só no usuário não vira candidato
+    expect(casarLote(lote, docs).find((r) => r.venda === 52)!.estado).toBe("nao_encontrado");
   });
 });

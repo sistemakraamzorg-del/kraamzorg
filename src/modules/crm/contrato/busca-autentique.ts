@@ -15,6 +15,8 @@ import {
   casarLote,
   detalheCanonico,
   diaEmSaoPaulo,
+  diagnosticoIndice,
+  type DiagnosticoIndice,
   type ContratoDoLote,
   type ResultadoCasamento,
 } from "./casar-legado";
@@ -157,10 +159,15 @@ export async function indiceCompleto(
   return todos;
 }
 
-export async function previaBusca(fetchImpl?: typeof fetch): Promise<ResultadoCasamento[]> {
+export async function previaBusca(
+  fetchImpl?: typeof fetch,
+): Promise<{ resultados: ResultadoCasamento[]; diagnostico: DiagnosticoIndice }> {
   const lote = await naEtapa("lote", carregarLote);
   const indice = await naEtapa("indice", () => indiceCompleto(fetchImpl));
-  return naEtapa("casamento", () => casarLote(lote, indice));
+  return naEtapa("casamento", () => ({
+    resultados: casarLote(lote, indice),
+    diagnostico: diagnosticoIndice(lote, indice),
+  }));
 }
 
 interface ParConferido {

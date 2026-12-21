@@ -53,6 +53,9 @@ export interface SignatarioAutentique {
   /** Ação crua da API (`SIGN`, `SIGN_AS_A_WITNESS`, ...). Ausente quando a
    * API não mandou; `papel` cai em "assinar" nesse caso, `acao` não. */
   acao?: string;
+  /** `signatures.user.name` da listagem (só para o diagnóstico da busca de
+   * legados; o casamento continua só por `nome`). */
+  nomeUsuario?: string;
   assinadoEm: string | null;
   recusadoEm: string | null;
   /** Link individual de assinatura, usado quando a entrega é por link. */

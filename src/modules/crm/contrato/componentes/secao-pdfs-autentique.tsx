@@ -4,6 +4,22 @@ import { useState } from "react";
 import { Botao } from "@/components/ui/botao";
 import { FaixaAlerta } from "@/components/ui/faixa-alerta";
 
+const ROTULOS_DIAGNOSTICO: Record<string, string> = {
+  documentos: "Documentos na conta",
+  documentosSemAssinatura: "Documentos sem assinaturas",
+  assinaturasSign: "Assinaturas como parte (SIGN)",
+  signComNome: "…com nome na assinatura",
+  signSoNomeUsuario: "…só com nome no usuário",
+  signSemNome: "…sem nenhum nome",
+  signComEmail: "…com e-mail",
+  coincidemNome: "Iguais a uma mãe do lote pelo nome da assinatura",
+  coincidemNomeUsuario: "Iguais a uma mãe do lote pelo nome do usuário",
+  coincidemEmail: "Iguais a uma mãe do lote pelo e-mail",
+  vendasPorNome: "Vendas achadas pelo nome da assinatura",
+  vendasPorNomeUsuario: "Vendas achadas pelo nome do usuário",
+  vendasPorEmail: "Vendas achadas pelo e-mail",
+};
+
 interface Linha {
   venda: number;
   familiaId: string;
@@ -44,6 +60,7 @@ async function erroDe(r: Response): Promise<string> {
  */
 export function SecaoPdfsAutentique() {
   const [linhas, setLinhas] = useState<Linha[] | null>(null);
+  const [diagnostico, setDiagnostico] = useState<Record<string, number> | null>(null);
   const [revisao, setRevisao] = useState<Revisao | null>(null);
   const [marcadas, setMarcadas] = useState<Record<Chave, boolean>>({ titular: false, contrato: false, representante: false });
   const [aviso, setAviso] = useState<{ tipo: "erro" | "sucesso"; texto: string } | null>(null);
@@ -70,7 +87,9 @@ export function SecaoPdfsAutentique() {
     try {
       const r = await post("previa");
       if (!r.ok) return await erroDe(r);
-      setLinhas(((await r.json()) as { resultados: Linha[] }).resultados);
+      const corpo = (await r.json()) as { resultados: Linha[]; diagnostico?: Record<string, number> };
+      setLinhas(corpo.resultados);
+      setDiagnostico(corpo.diagnostico ?? null);
       return null;
     } catch {
       return "A Autentique ou o app não responderam.";
@@ -189,6 +208,19 @@ export function SecaoPdfsAutentique() {
             ))}
           </tbody>
         </table>
+      ) : null}
+      {diagnostico ? (
+        <details className="text-apoio">
+          <summary>Diagnóstico da lista da Autentique (só números)</summary>
+          <dl className="mt-1.5 grid grid-cols-[1fr_auto] gap-x-4 gap-y-0.5">
+            {Object.entries(ROTULOS_DIAGNOSTICO).map(([chave, rotulo]) => (
+              <div key={chave} className="contents">
+                <dt>{rotulo}</dt>
+                <dd className="text-right tabular-nums">{diagnostico[chave] ?? "sem dado"}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
       ) : null}
       {revisao ? (
         <section aria-label={`Conferência da venda ${revisao.venda}`} className="flex flex-col gap-2.5">

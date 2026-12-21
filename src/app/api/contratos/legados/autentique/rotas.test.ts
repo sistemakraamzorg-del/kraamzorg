@@ -149,6 +149,18 @@ describe("busca dos PDFs na Autentique: prévia", () => {
     expect(m.anexar).not.toHaveBeenCalled();
   });
 
+  it("prévia devolve o diagnóstico só com números, lendo também signatures.user.name", async () => {
+    const soUsuario = { ...docBruto("3".repeat(64), "x"), signatures: [{ public_id: "7", name: null, email: null, user: { name: "Mae Sintetica 52" }, action: { name: "SIGN" }, signed: { created_at: "2026-11-10T16:00:00Z" }, rejected: null }] };
+    indice = [docBruto(DOC, "Mae Sintetica 51"), soUsuario as never];
+    const r = await pedir(previa);
+    const corpo = await r.json();
+    expect(chamadasGraphQL.some((q) => /user\s*\{\s*name/.test(q))).toBe(true);
+    expect(corpo.diagnostico).toMatchObject({ documentos: 2, signSoNomeUsuario: 1, coincidemNome: 1, coincidemNomeUsuario: 1, vendasPorNomeUsuario: 1 });
+    expect(Object.values(corpo.diagnostico).every((v) => typeof v === "number")).toBe(true);
+    expect(corpo.resultados.find((x: { venda: number }) => x.venda === 52)).toMatchObject({ estado: "nao_encontrado" });
+    expect(JSON.stringify(corpo)).not.toMatch(/Mae Sintetica/);
+  });
+
   it("documento da conta com signatário sem nome, sem e-mail ou sem lista de assinaturas: prévia segue", async () => {
     const semNome = { ...docBruto("1".repeat(64), "x"), name: null, signatures: [{ public_id: "9", name: null, email: null, action: null, signed: null, rejected: null }] };
     const semLista = { ...docBruto("2".repeat(64), "x"), signatures: null };
