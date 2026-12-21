@@ -57,7 +57,7 @@ describe("baixarPdfAssinadoEstrito", () => {
   it("segue redirecionamento só para host conhecido", async () => {
     const f = vi
       .fn()
-      .mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: "https://bucket.s3.amazonaws.com/a.pdf?sig=1" } }))
+      .mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: "https://arquivos.autentique.com.br/a.pdf?sig=1" } }))
       .mockResolvedValueOnce(new Response(pdf, { status: 200 }));
     await baixarPdfAssinadoEstrito("https://api.autentique.com.br/x.pdf", 1000, f as unknown as typeof fetch);
     expect(f).toHaveBeenCalledTimes(2);
@@ -89,5 +89,21 @@ describe("baixarPdfAssinadoEstrito", () => {
     await expect(baixarPdfAssinadoEstrito("https://api.autentique.com.br/x.pdf", 1000, erro as unknown as typeof fetch)).rejects.toThrow(/HTTP 403/);
     const laco = vi.fn(async () => new Response(null, { status: 302, headers: { location: "https://api.autentique.com.br/y.pdf" } }));
     await expect(baixarPdfAssinadoEstrito("https://api.autentique.com.br/x.pdf", 1000, laco as unknown as typeof fetch)).rejects.toThrow(/demais/);
+  });
+});
+
+describe("download estrito: revisão do Analisador (21/12)", () => {
+  it("só origem da Autentique: provedor de nuvem inteiro não vale, nem por redirecionamento", async () => {
+    for (const url of ["https://bucket.s3.amazonaws.com/a.pdf", "https://storage.googleapis.com/x/a.pdf", "https://d1.cloudfront.net/a.pdf"]) {
+      await expect(baixarPdfAssinadoEstrito(url, 1000, vi.fn())).rejects.toThrow(/não permitido/);
+    }
+    const f = vi.fn().mockResolvedValueOnce(new Response(null, { status: 302, headers: { location: "https://bucket.s3.amazonaws.com/a.pdf" } }));
+    await expect(baixarPdfAssinadoEstrito("https://api.autentique.com.br/a.pdf", 1000, f)).rejects.toThrow(/não permitido/);
+  });
+
+  it("mapeia a ação crua da assinatura", async () => {
+    const f = vi.fn().mockResolvedValue(Response.json({ data: { documents: { total: 1, data: [{ id: "d", name: "n", created_at: "x", signatures: [{ public_id: "1", name: "A", email: null, action: { name: "APPROVE" }, signed: null, rejected: null }] }] } } }));
+    const r = await listarDocumentos({ token: "t", fetchImpl: f }, 1, 60);
+    expect(r.documentos[0]!.signatarios[0]!.acao).toBe("APPROVE");
   });
 });

@@ -6,12 +6,15 @@ const m = vi.hoisted(() => ({
   contratos: vi.fn(),
   maes: vi.fn(),
   anexar: vi.fn(),
+  rpc: vi.fn(),
+  remover: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/auth/sessao", () => ({ obterSessao: () => m.sessao() }));
 vi.mock("@/lib/dados/modo", () => ({ modoDados: () => "supabase" }));
 vi.mock("@/lib/db/cliente-servidor", () => ({
   criarClienteServidor: async () => ({
+    schema: () => ({ rpc: (nome: string, args: unknown) => m.rpc(nome, args) }),
     from: (tabela: string) => ({
       select: () =>
         tabela === "contrato"
@@ -20,16 +23,24 @@ vi.mock("@/lib/db/cliente-servidor", () => ({
     }),
   }),
 }));
+vi.mock("@/lib/armazenamento", async (original) => ({
+  ...(await original<typeof import("@/lib/armazenamento")>()),
+  obterArmazenamento: () => ({ remover: m.remover }),
+}));
 vi.mock("@/modules/crm/contrato/anexar-legado", () => ({ anexarPdfLegado: (...a: unknown[]) => m.anexar(...a) }));
 
 import { pdfSintetico } from "@/lib/armazenamento/__fixtures__/pdf-sintetico";
 import { LOTE_LEGADO_2012 } from "@/modules/crm/contrato/lote-legado-2012";
 import { POST as aplicar } from "./aplicar/route";
+import { POST as desfazer } from "./desfazer/route";
+import { POST as revisar } from "./revisar/route";
 import { POST as previa } from "./previa/route";
 
 const DIRETORIA = { usuarioId: "u1", ativo: true, papeis: ["diretoria"], aal: "aal2" };
 const DOC = "a".repeat(64);
 const PDF = pdfSintetico("assinado sintetico");
+const RESERVA = "0b0b0b0b-0b0b-4b0b-8b0b-0b0b0b0b0b0b";
+const SIM = { titular: "sim", contrato: "sim", representante: "sim" };
 
 const contratosOk = () =>
   LOTE_LEGADO_2012.map((x) => ({
@@ -91,6 +102,14 @@ beforeEach(() => {
   m.contratos.mockResolvedValue({ data: contratosOk(), error: null });
   m.maes.mockResolvedValue({ data: maesOk(), error: null });
   m.anexar.mockResolvedValue(undefined);
+  m.rpc.mockImplementation(async (nome: string) =>
+    nome === "reservar_pdf_legado_autentique"
+      ? { data: { reserva_id: RESERVA, expira_em: "2026-12-21T12:15:00Z" }, error: null }
+      : nome === "desfazer_pdf_legado_autentique"
+        ? { data: "contratos/x-assinado.pdf", error: null }
+        : { data: "ok", error: null },
+  );
+  m.remover.mockResolvedValue(undefined);
   indice = [docBruto(DOC, "Mae Sintetica 51")];
   chamadasGraphQL = [];
   totalInstavel = false;
@@ -123,7 +142,7 @@ describe("busca dos PDFs na Autentique: prévia", () => {
     const corpo = await r.json();
     expect(r.headers.get("cache-control")).toBe("no-store");
     expect(corpo.total).toBe(14);
-    expect(corpo.resultados.find((x: { venda: number }) => x.venda === 51)).toMatchObject({ estado: "pronto", documento: DOC });
+    expect(corpo.resultados.find((x: { venda: number }) => x.venda === 51)).toMatchObject({ estado: "candidato", documento: DOC });
     expect(corpo.resultados.filter((x: { estado: string }) => x.estado === "nao_encontrado")).toHaveLength(13);
     expect(JSON.stringify(corpo)).not.toMatch(/Mae Sintetica|https:/);
     expect(chamadasGraphQL.every((q) => !/mutation/i.test(q))).toBe(true);
@@ -151,35 +170,122 @@ describe("busca dos PDFs na Autentique: prévia", () => {
   });
 });
 
-describe("busca dos PDFs na Autentique: aplicar um par", () => {
-  it("sem conferido=sim: 400", async () => {
-    expect((await pedir(aplicar, { venda: 51, documentoId: DOC })).status).toBe(400);
-  });
-
-  it("par pronto: refaz a prévia, baixa, confere e liga pelo caminho manual", async () => {
-    const r = await pedir(aplicar, { venda: 51, documentoId: DOC, conferido: "sim" });
-    expect(r.status).toBe(200);
-    expect(m.anexar).toHaveBeenCalledTimes(1);
-    const [entrada] = m.anexar.mock.calls[0]! as [{ contratoId: string; familiaId: string; sha256: string }];
-    const item = LOTE_LEGADO_2012.find((x) => x.venda === 51)!;
-    expect(entrada).toMatchObject({ contratoId: item.contratoId, familiaId: item.familiaId });
-    expect(entrada.sha256).toMatch(/^[0-9a-f]{64}$/);
-  });
-
-  it("par que não é pronto (outro documento ou outra venda): nada grava", async () => {
-    for (const corpo of [
-      { venda: 51, documentoId: "b".repeat(64), conferido: "sim" },
-      { venda: 52, documentoId: DOC, conferido: "sim" },
-      { venda: 999, documentoId: DOC, conferido: "sim" },
-    ]) {
-      expect((await pedir(aplicar, corpo)).status).toBe(409);
+const outraTitularNoDetalhe = () =>
+  vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
+    const q = url.endsWith("/v2/graphql") ? String(JSON.parse(String(init!.body)).query) : "";
+    if (/document\(/.test(q) && !/documents\(/.test(q)) {
+      return Promise.resolve(Response.json({ data: { document: docBruto(DOC, "Outra Titular") } }));
     }
+    return fetchFalso(url, init);
+  }));
+
+async function shaDoPdf(): Promise<string> {
+  const r = await pedir(revisar, { venda: 51, documentoId: DOC });
+  return r.headers.get("x-pdf-sha256")!;
+}
+
+describe("busca dos PDFs na Autentique: revisar um par", () => {
+  it("desligada: 404", async () => {
+    delete process.env.AUTENTIQUE_BUSCA_LEGADOS;
+    expect((await pedir(revisar, { venda: 51, documentoId: DOC })).status).toBe(404);
+  });
+
+  it("candidato: reserva e devolve o PDF para conferência, sem ligar", async () => {
+    const r = await pedir(revisar, { venda: 51, documentoId: DOC });
+    expect(r.status).toBe(200);
+    expect(r.headers.get("content-type")).toBe("application/pdf");
+    expect(r.headers.get("x-reserva-id")).toBe(RESERVA);
+    expect(r.headers.get("x-pdf-sha256")).toMatch(/^[0-9a-f]{64}$/);
+    expect(new Uint8Array(await r.arrayBuffer())).toEqual(PDF);
+    const item = LOTE_LEGADO_2012.find((x) => x.venda === 51)!;
+    expect(m.rpc).toHaveBeenCalledWith("reservar_pdf_legado_autentique", expect.objectContaining({
+      p_contrato_id: item.contratoId, p_familia_id: item.familiaId, p_documento: DOC,
+      p_detalhe_sha256: expect.stringMatching(/^[0-9a-f]{64}$/),
+    }));
+    expect(m.anexar).not.toHaveBeenCalled();
+  });
+
+  it("outra titular no detalhe: não reserva", async () => {
+    outraTitularNoDetalhe();
+    const r = await pedir(revisar, { venda: 51, documentoId: DOC });
+    expect((await r.json()).codigo).toBe("detalhe_divergente");
+    expect(m.rpc).not.toHaveBeenCalled();
+  });
+
+  it("já reservado no banco: 409 com o código", async () => {
+    m.rpc.mockResolvedValue({ data: null, error: { code: "22023", message: "reserva_pdf_legado: ja_reservado" } });
+    const r = await pedir(revisar, { venda: 51, documentoId: DOC });
+    expect(r.status).toBe(409);
+    expect((await r.json()).codigo).toBe("ja_reservado");
+  });
+});
+
+describe("busca dos PDFs na Autentique: aplicar um par", () => {
+  it("sem as três conferências (só conferido=sim não basta): 400", async () => {
+    const sha = "f".repeat(64);
+    for (const corpo of [
+      { venda: 51, documentoId: DOC, conferido: "sim" },
+      { venda: 51, documentoId: DOC, reservaId: RESERVA, sha256: sha, conferencia: { titular: "sim", contrato: "sim" } },
+      { venda: 51, documentoId: DOC, sha256: sha, conferencia: SIM },
+    ]) {
+      expect((await pedir(aplicar, corpo)).status).toBe(400);
+    }
+    expect(m.anexar).not.toHaveBeenCalled();
+  });
+
+  it("par conferido: confere a reserva no banco antes do upload e liga pela reserva", async () => {
+    const sha = await shaDoPdf();
+    m.rpc.mockClear();
+    const r = await pedir(aplicar, { venda: 51, documentoId: DOC, reservaId: RESERVA, sha256: sha, conferencia: SIM });
+    expect(r.status).toBe(200);
+    expect(m.rpc).toHaveBeenCalledWith("ligar_pdf_legado_autentique", expect.objectContaining({ p_reserva_id: RESERVA, p_sha256: sha, p_so_conferir: true }));
+    expect(m.rpc.mock.invocationCallOrder[0]!).toBeLessThan(m.anexar.mock.invocationCallOrder[0]!);
+    const item = LOTE_LEGADO_2012.find((x) => x.venda === 51)!;
+    expect(m.anexar).toHaveBeenCalledWith(expect.objectContaining({
+      contratoId: item.contratoId, familiaId: item.familiaId, sha256: sha,
+      reserva: expect.objectContaining({ id: RESERVA, documento: DOC }),
+    }));
+  });
+
+  it("bytes diferentes dos revisados: nada grava", async () => {
+    const r = await pedir(aplicar, { venda: 51, documentoId: DOC, reservaId: RESERVA, sha256: "e".repeat(64), conferencia: SIM });
+    expect((await r.json()).codigo).toBe("pdf_mudou");
+    expect(m.rpc).not.toHaveBeenCalled();
+    expect(m.anexar).not.toHaveBeenCalled();
+  });
+
+  it("revisão do Analisador: mesmo ID volta com outra titular no detalhe, nada grava", async () => {
+    const sha = await shaDoPdf();
+    outraTitularNoDetalhe();
+    const r = await pedir(aplicar, { venda: 51, documentoId: DOC, reservaId: RESERVA, sha256: sha, conferencia: SIM });
+    expect((await r.json()).codigo).toBe("detalhe_divergente");
+    expect(m.anexar).not.toHaveBeenCalled();
+  });
+
+  it("reserva vencida ou de outra sessão no banco: nada sobe", async () => {
+    const sha = await shaDoPdf();
+    m.rpc.mockResolvedValue({ data: null, error: { code: "22023", message: "reserva_pdf_legado: reserva_vencida" } });
+    const r = await pedir(aplicar, { venda: 51, documentoId: DOC, reservaId: RESERVA, sha256: sha, conferencia: SIM });
+    expect(r.status).toBe(409);
+    expect((await r.json()).codigo).toBe("reserva_vencida");
+    expect(m.anexar).not.toHaveBeenCalled();
+  });
+
+  it("par que não é candidato (outro documento ou outra venda): nada grava", async () => {
+    for (const corpo of [
+      { venda: 51, documentoId: "b".repeat(64) },
+      { venda: 52, documentoId: DOC },
+      { venda: 999, documentoId: DOC },
+    ]) {
+      expect((await pedir(aplicar, { ...corpo, reservaId: RESERVA, sha256: "f".repeat(64), conferencia: SIM })).status).toBe(409);
+    }
+    expect(m.rpc).not.toHaveBeenCalled();
     expect(m.anexar).not.toHaveBeenCalled();
   });
 
   it("documento sem PDF assinado na releitura: nada grava", async () => {
     indice = [docBruto(DOC, "Mae Sintetica 51", false)];
-    const r = await pedir(aplicar, { venda: 51, documentoId: DOC, conferido: "sim" });
+    const r = await pedir(aplicar, { venda: 51, documentoId: DOC, reservaId: RESERVA, sha256: "f".repeat(64), conferencia: SIM });
     expect((await r.json()).codigo).toBe("documento_incompleto");
     expect(m.anexar).not.toHaveBeenCalled();
   });
@@ -188,8 +294,31 @@ describe("busca dos PDFs na Autentique: aplicar um par", () => {
     vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) =>
       url.endsWith("/v2/graphql") ? fetchFalso(url, init) : Promise.resolve(new Response("%PDF-1.7 truncado", { status: 200 })),
     ));
-    const r = await pedir(aplicar, { venda: 51, documentoId: DOC, conferido: "sim" });
+    const r = await pedir(aplicar, { venda: 51, documentoId: DOC, reservaId: RESERVA, sha256: "f".repeat(64), conferencia: SIM });
     expect((await r.json()).codigo).toBe("pdf_invalido");
     expect(m.anexar).not.toHaveBeenCalled();
+  });
+
+  it("nenhuma chamada de escrita à Autentique em todo o fluxo", async () => {
+    const sha = await shaDoPdf();
+    await pedir(aplicar, { venda: 51, documentoId: DOC, reservaId: RESERVA, sha256: sha, conferencia: SIM });
+    expect(chamadasGraphQL.length).toBeGreaterThan(0);
+    expect(chamadasGraphQL.every((q) => !/mutation/i.test(q))).toBe(true);
+  });
+});
+
+describe("busca dos PDFs na Autentique: desfazer", () => {
+  it("desliga no banco e apaga o objeto", async () => {
+    const r = await pedir(desfazer, { reservaId: RESERVA });
+    expect(r.status).toBe(200);
+    expect(m.rpc).toHaveBeenCalledWith("desfazer_pdf_legado_autentique", { p_reserva_id: RESERVA });
+    expect(m.remover).toHaveBeenCalledWith("contratos/x-assinado.pdf");
+  });
+
+  it("fora do manifesto: 409 e não apaga nada", async () => {
+    m.rpc.mockResolvedValue({ data: null, error: { code: "22023", message: "reserva_pdf_legado: fora_do_manifesto" } });
+    const r = await pedir(desfazer, { reservaId: RESERVA });
+    expect((await r.json()).codigo).toBe("fora_do_manifesto");
+    expect(m.remover).not.toHaveBeenCalled();
   });
 });

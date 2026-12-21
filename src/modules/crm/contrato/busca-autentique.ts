@@ -1,5 +1,7 @@
 import "server-only";
-import { LIMITE_PDF_BYTES, lerPdfEnviado } from "@/lib/armazenamento";
+import { createHash } from "node:crypto";
+import { LIMITE_PDF_BYTES, lerPdfEnviado, obterArmazenamento } from "@/lib/armazenamento";
+import { exigir } from "@/lib/dados/supabase/comum";
 import { criarClienteServidor } from "@/lib/db/cliente-servidor";
 import {
   baixarPdfAssinadoEstrito,
@@ -11,6 +13,7 @@ import type { DocumentoAutentique } from "@/lib/integracoes/autentique/tipos";
 import { anexarPdfLegado } from "./anexar-legado";
 import {
   casarLote,
+  detalheCanonico,
   diaEmSaoPaulo,
   type ContratoDoLote,
   type ResultadoCasamento,
@@ -19,9 +22,11 @@ import { LOTE_LEGADO_2012 } from "./lote-legado-2012";
 
 /**
  * Busca dos PDFs assinados das 14 vendas antigas na Autentique (plano do
- * Analisador, 21/12). Só lê a Autentique (documents, document e GET do PDF)
- * e só grava pelo mesmo caminho do anexo manual (0172), um contrato por vez.
- * Desligada sem AUTENTIQUE_BUSCA_LEGADOS=ligada.
+ * Analisador, 21/12). Só lê a Autentique (documents, document e GET do PDF).
+ * Nada liga sozinho: prévia aponta candidatos; revisar baixa o PDF, reserva
+ * (0174) e devolve o PDF para conferência humana; aplicar exige a mesma
+ * sessão, a reserva no prazo, o mesmo detalhe e os mesmos bytes, e só então
+ * grava. Desligada sem AUTENTIQUE_BUSCA_LEGADOS=ligada.
  */
 
 export class ErroBusca extends Error {
@@ -135,44 +140,126 @@ export async function previaBusca(fetchImpl?: typeof fetch): Promise<ResultadoCa
   return casarLote(lote, await indiceCompleto(fetchImpl));
 }
 
+interface ParConferido {
+  item: ContratoDoLote;
+  documento: DocumentoAutentique;
+  detalheSha256: string;
+  bytes: Uint8Array;
+  sha256: string;
+}
+
 /**
- * Liga um par confirmado. Refaz a prévia inteira no servidor: o par tem de
- * continuar "pronto" com o mesmo documento. Relê o documento, baixa o PDF
- * assinado com o download estrito, confere o PDF e grava pelo caminho do
- * anexo manual. Não preenche autentique_doc_id nem muda status ou etapa.
+ * Refaz tudo no servidor: a prévia inteira (o par continua candidato com o
+ * mesmo documento), o detalhe do documento casado de novo contra a mãe do
+ * cadastro (outra titular no detalhe recusa), o download estrito e a
+ * conferência do PDF.
  */
-export async function aplicarPar(
+async function conferirPar(
   venda: number,
   documentoId: string,
   fetchImpl?: typeof fetch,
-): Promise<{ sha256: string }> {
-  const resultado = (await previaBusca(fetchImpl)).find((r) => r.venda === venda);
-  if (!resultado) throw new ErroBusca("venda_fora_do_lote");
-  if (resultado.estado !== "pronto" || resultado.documentos[0] !== documentoId) {
+): Promise<ParConferido> {
+  const lote = await carregarLote();
+  const item = lote.find((k) => k.venda === venda);
+  if (!item) throw new ErroBusca("venda_fora_do_lote");
+  const resultado = casarLote(lote, await indiceCompleto(fetchImpl)).find((r) => r.venda === venda)!;
+  if (resultado.estado !== "candidato" || resultado.documentos[0] !== documentoId) {
     throw new ErroBusca("par_nao_confirmado");
   }
-  const doc = await comTentativas(() =>
+  const documento = await comTentativas(() =>
     buscarDocumento({ token: tokenAutentique(), fetchImpl }, documentoId),
   );
-  if (doc.id !== documentoId || !doc.concluido || !doc.arquivoAssinadoUrl) {
+  if (documento.id !== documentoId || !documento.concluido || !documento.arquivoAssinadoUrl) {
     throw new ErroBusca("documento_incompleto");
   }
-  const bytes = await baixarPdfAssinadoEstrito(
-    doc.arquivoAssinadoUrl,
+  const deNovo = casarLote([item], [documento])[0]!;
+  if (deNovo.estado !== "candidato" || deNovo.documentos[0] !== documentoId) {
+    throw new ErroBusca("detalhe_divergente");
+  }
+  const baixado = await baixarPdfAssinadoEstrito(
+    documento.arquivoAssinadoUrl,
     LIMITE_PDF_BYTES,
     fetchImpl,
   );
   const pdf = await lerPdfEnviado(
-    new File([bytes as Uint8Array<ArrayBuffer>], "assinado.pdf", {
-      type: "application/pdf",
-    }),
+    new File([baixado as Uint8Array<ArrayBuffer>], "assinado.pdf", { type: "application/pdf" }),
   );
   if (!pdf.ok) throw new ErroBusca("pdf_invalido");
-  await anexarPdfLegado({
-    contratoId: resultado.contratoId,
-    familiaId: resultado.familiaId,
+  return {
+    item,
+    documento,
+    detalheSha256: createHash("sha256").update(detalheCanonico(documento)).digest("hex"),
     bytes: pdf.bytes,
     sha256: pdf.sha256,
+  };
+}
+
+/**
+ * Passo 1 do par: confere, reserva no banco (documento, contrato e sha256,
+ * 15 min, só esta sessão) e devolve os bytes para a conferência humana da
+ * titular, do contrato e do representante da Kraamzorg. Não grava PDF.
+ */
+export async function revisarPar(
+  venda: number,
+  documentoId: string,
+  fetchImpl?: typeof fetch,
+): Promise<{ bytes: Uint8Array; sha256: string; reservaId: string; expiraEm: string }> {
+  const par = await conferirPar(venda, documentoId, fetchImpl);
+  const cliente = await criarClienteServidor();
+  const r = exigir(
+    await cliente.schema("api").rpc("reservar_pdf_legado_autentique", {
+      p_contrato_id: par.item.contratoId,
+      p_familia_id: par.item.familiaId,
+      p_documento: documentoId,
+      p_sha256: par.sha256,
+      p_detalhe_sha256: par.detalheSha256,
+    }),
+    "api.reservar_pdf_legado_autentique",
+  ) as unknown as { reserva_id: string; expira_em: string };
+  return { bytes: par.bytes, sha256: par.sha256, reservaId: r.reserva_id, expiraEm: r.expira_em };
+}
+
+/**
+ * Passo 2 do par, depois da conferência humana: refaz a conferência, exige
+ * os mesmos bytes revisados, confere a reserva no banco antes do upload e
+ * liga pela reserva. Não preenche autentique_doc_id nem muda status.
+ */
+export async function aplicarPar(
+  entrada: { venda: number; documentoId: string; reservaId: string; sha256: string },
+  fetchImpl?: typeof fetch,
+): Promise<{ sha256: string }> {
+  const par = await conferirPar(entrada.venda, entrada.documentoId, fetchImpl);
+  if (par.sha256 !== entrada.sha256) throw new ErroBusca("pdf_mudou");
+  const reserva = { id: entrada.reservaId, documento: entrada.documentoId, detalheSha256: par.detalheSha256 };
+  const cliente = await criarClienteServidor();
+  exigir(
+    await cliente.schema("api").rpc("ligar_pdf_legado_autentique", {
+      p_reserva_id: reserva.id,
+      p_contrato_id: par.item.contratoId,
+      p_familia_id: par.item.familiaId,
+      p_documento: reserva.documento,
+      p_sha256: par.sha256,
+      p_detalhe_sha256: reserva.detalheSha256,
+      p_so_conferir: true,
+    }),
+    "api.ligar_pdf_legado_autentique",
+  );
+  await anexarPdfLegado({
+    contratoId: par.item.contratoId,
+    familiaId: par.item.familiaId,
+    bytes: par.bytes,
+    sha256: par.sha256,
+    reserva,
   });
-  return { sha256: pdf.sha256 };
+  return { sha256: par.sha256 };
+}
+
+/** Volta seletiva de uma ligação do manifesto: desliga no banco e apaga o objeto. */
+export async function desfazerPar(reservaId: string): Promise<void> {
+  const cliente = await criarClienteServidor();
+  const caminho = exigir(
+    await cliente.schema("api").rpc("desfazer_pdf_legado_autentique", { p_reserva_id: reservaId }),
+    "api.desfazer_pdf_legado_autentique",
+  ) as string;
+  await obterArmazenamento().remover(caminho);
 }

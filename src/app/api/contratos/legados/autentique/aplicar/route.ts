@@ -10,13 +10,20 @@ export const maxDuration = 60;
 const Corpo = z.object({
   venda: z.number().int().positive(),
   documentoId: z.uuid().or(z.string().regex(/^[0-9a-f]{64}$/)),
-  conferido: z.literal("sim"),
+  reservaId: z.uuid(),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  conferencia: z.object({
+    titular: z.literal("sim"),
+    contrato: z.literal("sim"),
+    representante: z.literal("sim"),
+  }),
 });
 
 /**
- * `POST /api/contratos/legados/autentique/aplicar`: liga UM par que a prévia
- * deu como pronto. JSON { venda, documentoId, conferido: "sim" }. O servidor
- * refaz a prévia e só grava se o par continua pronto com o mesmo documento.
+ * `POST /api/contratos/legados/autentique/aplicar`: liga UM par já revisado.
+ * JSON { venda, documentoId, reservaId, sha256, conferencia: { titular,
+ * contrato, representante: "sim" } }. O servidor refaz tudo e só grava com a
+ * reserva desta sessão no prazo, o mesmo detalhe e os mesmos bytes.
  */
 export async function POST(request: Request): Promise<Response> {
   if (!buscaLigada()) return new NextResponse(null, { status: 404 });
@@ -32,7 +39,7 @@ export async function POST(request: Request): Promise<Response> {
     );
   }
   try {
-    const { sha256 } = await aplicarPar(corpo.venda, corpo.documentoId);
+    const { sha256 } = await aplicarPar(corpo);
     return NextResponse.json(
       { sucesso: "PDF assinado ligado ao contrato.", venda: corpo.venda, sha256 },
       { headers: SEM_CACHE },

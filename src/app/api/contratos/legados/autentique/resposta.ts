@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { ErroPdfExistente } from "@/lib/armazenamento";
+import { ErroRepositorio } from "@/lib/dados/erros";
 import { ErroApiAutentique } from "@/lib/integracoes/autentique/cliente";
 import { ErroBusca } from "@/modules/crm/contrato/busca-autentique";
 import { respostaErroAnexo } from "@/modules/crm/ficha/anexos";
@@ -10,7 +11,17 @@ const FRASES: Record<string, string> = {
   indice_instavel: "A lista da Autentique mudou durante a leitura. Tente de novo; nada foi gravado.",
   indice_grande_demais: "A conta tem documentos demais para esta busca. Nada foi feito.",
   venda_fora_do_lote: "Esta venda não está no lote. Nada foi feito.",
-  par_nao_confirmado: "Este par não está mais pronto na prévia. Refaça a prévia; nada foi gravado.",
+  par_nao_confirmado: "Este par não é mais candidato na prévia. Refaça a prévia; nada foi gravado.",
+  detalhe_divergente: "O documento da Autentique não confere com a mãe do cadastro. Nada foi gravado.",
+  pdf_mudou: "O PDF da Autentique não é o mesmo que foi conferido. Revise de novo; nada foi gravado.",
+  ja_reservado: "Este documento, contrato ou PDF já está reservado. Nada foi feito.",
+  contrato_com_pdf: "O contrato já tem PDF. Nada foi trocado.",
+  reserva_inexistente: "Reserva não encontrada para esta sessão. Revise o par de novo.",
+  reserva_divergente: "O par não é o mesmo que foi conferido. Revise de novo; nada foi gravado.",
+  reserva_vencida: "A conferência venceu (15 minutos). Revise o par de novo.",
+  cadastro_mudou: "O cadastro da mãe mudou depois da conferência. Revise de novo.",
+  fora_do_manifesto: "Esta reserva não tem ligação ativa para desfazer.",
+  pdf_mudou_no_contrato: "O contrato aponta para outro PDF. Nada foi desfeito.",
   documento_incompleto: "O documento não está concluído ou não tem PDF assinado. Nada foi gravado.",
   pdf_invalido: "O PDF da Autentique não passou na conferência. Nada foi gravado.",
 };
@@ -21,6 +32,14 @@ export function respostaErroBusca(erro: unknown): Response {
   if (erro instanceof ErroBusca) {
     return NextResponse.json(
       { erro: FRASES[erro.codigo] ?? "Não deu certo. Nada foi gravado.", codigo: erro.codigo },
+      { status: 409, headers: SEM_CACHE },
+    );
+  }
+  const reserva = erro instanceof ErroRepositorio ? /reserva_pdf_legado: ([a-z_]+)/.exec(erro.message)?.[1] : undefined;
+  if (reserva) {
+    const codigo = reserva === "pdf_mudou" ? "pdf_mudou_no_contrato" : reserva;
+    return NextResponse.json(
+      { erro: FRASES[codigo] ?? "O banco recusou. Nada foi gravado.", codigo },
       { status: 409, headers: SEM_CACHE },
     );
   }

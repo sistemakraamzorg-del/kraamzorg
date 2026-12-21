@@ -50,6 +50,9 @@ export interface SignatarioAutentique {
   nome: string;
   email?: string;
   papel: PapelSignatarioAutentique;
+  /** Ação crua da API (`SIGN`, `SIGN_AS_A_WITNESS`, ...). Ausente quando a
+   * API não mandou; `papel` cai em "assinar" nesse caso, `acao` não. */
+  acao?: string;
   assinadoEm: string | null;
   recusadoEm: string | null;
   /** Link individual de assinatura, usado quando a entrega é por link. */

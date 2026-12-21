@@ -5,13 +5,17 @@ import type { DocumentoAutentique } from "@/lib/integracoes/autentique/tipos";
  * documento assinado na Autentique. Função pura: recebe o lote inteiro e o
  * índice completo da conta e devolve um resultado por venda, com motivo.
  *
- * "pronto" só quando não há dúvida:
+ * Nada liga sozinho (revisão do Analisador, 21/12): sem e-mail das mães, nome
+ * e dia só apontam um "candidato", que ainda passa pela conferência humana
+ * do PDF (titular, contrato e representante da Kraamzorg). Candidato só quando:
+ *   - o título não é distrato, proposta, teste ou cancelamento;
+ *   - toda assinatura tem ação conhecida e a da mãe é SIGN explícito;
  *   - uma única signatária (ação de assinar) com o nome completo da mãe,
  *     igual depois de tirar acentos, caixa e espaços extras (sobrenomes,
  *     partículas, ordem e hífens contam; nada de primeiro nome ou aproximação);
  *   - esse documento é o único candidato da venda e não é candidato de outra;
  *   - todas as assinaturas concluídas, nenhuma recusa, com outra parte
- *     assinando além da mãe (a Kraamzorg);
+ *     assinando (SIGN) além da mãe;
  *   - a mãe assinou no mesmo dia (America/Sao_Paulo) da venda;
  *   - se a mãe tem e-mail no cadastro, o da signatária é o mesmo.
  * Qualquer outra coisa vai para conferência humana. Nunca usa telefone,
@@ -31,7 +35,7 @@ export interface ContratoDoLote {
 
 export type EstadoCasamento =
   | "ja_anexado"
-  | "pronto"
+  | "candidato"
   | "conferir"
   | "nao_encontrado"
   | "incompleto";
@@ -66,6 +70,20 @@ export function diaEmSaoPaulo(iso: string): string {
   }).format(new Date(iso));
 }
 
+const TITULO_EXCLUIDO = /distrato|proposta|teste|cancel/i;
+const ACOES_CONHECIDAS = new Set(["SIGN", "SIGN_AS_A_WITNESS"]);
+
+/** Texto estável do detalhe do documento (sem o link do PDF, que muda). */
+export function detalheCanonico(doc: DocumentoAutentique): string {
+  return JSON.stringify({
+    id: doc.id,
+    nome: doc.nome,
+    assinaturas: [...doc.signatarios]
+      .sort((a, b) => (a.publicId < b.publicId ? -1 : a.publicId > b.publicId ? 1 : 0))
+      .map((x) => [x.publicId, x.nome, x.email ?? null, x.acao ?? null, x.assinadoEm, x.recusadoEm]),
+  });
+}
+
 function assinaturasDaMae(doc: DocumentoAutentique, nome: string) {
   return doc.signatarios.filter(
     (s) => s.papel === "assinar" && normalizarNome(s.nome) === nome,
@@ -79,9 +97,10 @@ export function casarLote(
   const nomes = lote.map((k) => normalizarNome(k.nomeMae));
   // mãe homônima dentro do lote: ninguém com esse nome casa sozinho
   const homonimos = new Set(nomes.filter((n, i) => nomes.indexOf(n) !== i));
-  const candidatos = lote.map((_, i) =>
+  const comNome = lote.map((_, i) =>
     documentos.filter((d) => assinaturasDaMae(d, nomes[i]!).length > 0),
   );
+  const candidatos = comNome.map((l) => l.filter((d) => !TITULO_EXCLUIDO.test(d.nome)));
   const vendasPorDoc = new Map<string, number>();
   for (const lista of candidatos) {
     for (const d of lista) vendasPorDoc.set(d.id, (vendasPorDoc.get(d.id) ?? 0) + 1);
@@ -99,7 +118,13 @@ export function casarLote(
     const r = (estado: EstadoCasamento, motivo: string) => ({ ...base, estado, motivo });
     if (k.jaTemPdf) return r("ja_anexado", "O contrato já tem PDF; nada muda.");
     if (lista.length === 0) {
-      return r("nao_encontrado", "Nenhum documento com o nome completo da mãe como signatária.");
+      const excluidos = comNome[i]!.length;
+      return r(
+        "nao_encontrado",
+        excluidos > 0
+          ? `Só ${excluidos} documento(s) com título excluído (distrato, proposta, teste ou cancelamento).`
+          : "Nenhum documento com o nome completo da mãe como signatária.",
+      );
     }
     if (homonimos.has(nomes[i]!)) return r("conferir", "Mãe com o mesmo nome em outra venda do lote.");
     if (lista.length > 1) return r("conferir", `${lista.length} documentos com o nome da mãe.`);
@@ -115,7 +140,11 @@ export function casarLote(
       return r("incompleto", "Alguém recusou a assinatura.");
     }
     if (!doc.concluido) return r("incompleto", "Falta assinatura no documento.");
-    if (!doc.signatarios.some((x) => x !== s && x.papel === "assinar")) {
+    if (doc.signatarios.some((x) => !x.acao || !ACOES_CONHECIDAS.has(x.acao))) {
+      return r("conferir", "Assinatura com ação desconhecida.");
+    }
+    if (s.acao !== "SIGN") return r("conferir", "A mãe não assina como parte (SIGN).");
+    if (!doc.signatarios.some((x) => x !== s && x.acao === "SIGN")) {
       return r("conferir", "Só a mãe assina; falta a parte da Kraamzorg.");
     }
     if (k.emailMae && s.email?.trim().toLowerCase() !== k.emailMae.trim().toLowerCase()) {
@@ -124,6 +153,9 @@ export function casarLote(
     if (base.assinaturaMae !== k.dataVenda) {
       return r("conferir", "A mãe não assinou no dia da venda.");
     }
-    return r("pronto", "Nome completo único, assinado no dia da venda, todas as assinaturas.");
+    return r(
+      "candidato",
+      "Nome completo único, assinado no dia da venda; falta conferir o PDF (titular, contrato e representante).",
+    );
   });
 }

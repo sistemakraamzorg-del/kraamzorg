@@ -14,24 +14,43 @@ import { criarClienteServidor } from "@/lib/db/cliente-servidor";
  * Autentique. Se o banco falha, confere se o vínculo ficou (resposta
  * perdida) e só apaga o objeto novo com certeza; objeto que já existia só
  * liga se for o mesmo arquivo. Lança ErroPdfExistente quando há outro PDF.
+ *
+ * Com `reserva` (busca na Autentique, 0174): liga pela reserva conferida
+ * (api.ligar_pdf_legado_autentique). A reserva já segura o contrato, então
+ * o caminho é exclusivo e uma recusa respondida apaga o objeto que este
+ * envio criou (sem órfão).
  */
 export async function anexarPdfLegado(entrada: {
   contratoId: string;
   familiaId: string;
   bytes: Uint8Array;
   sha256: string;
+  reserva?: { id: string; documento: string; detalheSha256: string };
 }): Promise<void> {
-  const { contratoId, familiaId, bytes, sha256 } = entrada;
+  const { contratoId, familiaId, bytes, sha256, reserva } = entrada;
   const cliente = await criarClienteServidor();
   const vincular = async () =>
-    exigir(
-      await cliente.schema("api").rpc("anexar_pdf_contrato_legado", {
-        p_contrato_id: contratoId,
-        p_familia_id: familiaId,
-        p_sha256: sha256,
-      }),
-      "api.anexar_pdf_contrato_legado",
-    );
+    reserva
+      ? exigir(
+          await cliente.schema("api").rpc("ligar_pdf_legado_autentique", {
+            p_reserva_id: reserva.id,
+            p_contrato_id: contratoId,
+            p_familia_id: familiaId,
+            p_documento: reserva.documento,
+            p_sha256: sha256,
+            p_detalhe_sha256: reserva.detalheSha256,
+            p_so_conferir: false,
+          }),
+          "api.ligar_pdf_legado_autentique",
+        )
+      : exigir(
+          await cliente.schema("api").rpc("anexar_pdf_contrato_legado", {
+            p_contrato_id: contratoId,
+            p_familia_id: familiaId,
+            p_sha256: sha256,
+          }),
+          "api.anexar_pdf_contrato_legado",
+        );
   // o contrato já aponta para este caminho com este sha256? (leitura com RLS)
   const confirmarVinculo = async () => {
     const { data: k, error } = await cliente
@@ -48,6 +67,7 @@ export async function anexarPdfLegado(entrada: {
   await gravarPdfEVincular({
     armazenamento: obterArmazenamento(),
     caminho: caminhoContrato(contratoId, true),
+    caminhoExclusivo: reserva !== undefined,
     bytes,
     sha256,
     vincular,

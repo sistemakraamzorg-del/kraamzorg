@@ -1315,6 +1315,32 @@ export type Database = {
         Args: { p_contrato_id: string; p_familia_id: string; p_sha256: string };
         Returns: string;
       };
+      reservar_pdf_legado_autentique: {
+        Args: {
+          p_contrato_id: string;
+          p_familia_id: string;
+          p_documento: string;
+          p_sha256: string;
+          p_detalhe_sha256: string;
+        };
+        Returns: Json;
+      };
+      ligar_pdf_legado_autentique: {
+        Args: {
+          p_reserva_id: string;
+          p_contrato_id: string;
+          p_familia_id: string;
+          p_documento: string;
+          p_sha256: string;
+          p_detalhe_sha256: string;
+          p_so_conferir: boolean;
+        };
+        Returns: string;
+      };
+      desfazer_pdf_legado_autentique: {
+        Args: { p_reserva_id: string };
+        Returns: string;
+      };
       talento_anexos: {
         Args: { candidata_id: string };
         Returns: Json;

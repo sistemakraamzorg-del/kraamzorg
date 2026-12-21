@@ -129,6 +129,7 @@ function mapearDocumento(bruto: DocumentoBruto): DocumentoAutentique {
     nome: s.name,
     email: s.email ?? undefined,
     papel: papelDaAcao(s.action?.name),
+    ...(s.action?.name ? { acao: s.action.name } : {}),
     assinadoEm: s.signed?.created_at ?? null,
     recusadoEm: s.rejected?.created_at ?? null,
     linkCurto: s.link?.short_link ?? undefined,
@@ -363,13 +364,10 @@ export async function listarDocumentos(
   };
 }
 
-const HOSTS_PDF = [
-  /(^|\.)autentique\.com\.br$/,
-  /(^|\.)amazonaws\.com$/,
-  /(^|\.)googleapis\.com$/,
-  /(^|\.)cloudfront\.net$/,
-  /(^|\.)digitaloceanspaces\.com$/,
-];
+// ponytail: só a própria Autentique. Se o link real redirecionar para um
+// armazenamento de terceiro, o download recusa com o host no erro; aí o host
+// exato entra aqui depois de conferido, nunca o provedor inteiro.
+const HOSTS_PDF = [/(^|\.)autentique\.com\.br$/];
 
 /**
  * Download estrito do PDF assinado (lote das vendas antigas): só https em

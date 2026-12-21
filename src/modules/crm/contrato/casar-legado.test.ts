@@ -17,6 +17,7 @@ const assinou = (nome: string, quando: string | null = "2026-11-10T15:00:00Z", e
   publicId: nome,
   nome,
   papel: "assinar" as const,
+  acao: "SIGN",
   assinadoEm: quando,
   recusadoEm: null,
   ...extra,
@@ -33,9 +34,9 @@ const doc = (id: string, signatarios: DocumentoAutentique["signatarios"]): Docum
 const kraam = assinou("Representante Teste");
 
 describe("casarLote: só casa sem dúvida", () => {
-  it("nome completo igual sem acento e caixa, assinado no dia, com a Kraamzorg: pronto", () => {
+  it("nome completo igual sem acento e caixa, assinado no dia, com a Kraamzorg: candidato", () => {
     const [r] = casarLote([k(51, "Maria  José da Silva")], [doc("d1", [assinou("MARIA JOSÉ DA SILVA"), kraam])]);
-    expect(r).toMatchObject({ venda: 51, estado: "pronto", documentos: ["d1"], assinaturaMae: "2026-11-10" });
+    expect(r).toMatchObject({ venda: 51, estado: "candidato", documentos: ["d1"], assinaturaMae: "2026-11-10" });
   });
 
   it("primeiro nome ou nome parcial não casa", () => {
@@ -83,15 +84,15 @@ describe("casarLote: só casa sem dúvida", () => {
   it("assinou em outro dia, inclusive na virada em São Paulo: conferir", () => {
     // 02:30 UTC do dia 11 ainda é dia 10 em São Paulo
     const virada = casarLote([k(51, "Ana Lima")], [doc("d1", [assinou("Ana Lima", "2026-11-11T02:30:00Z"), kraam])]);
-    expect(virada[0]!.estado).toBe("pronto");
+    expect(virada[0]!.estado).toBe("candidato");
     const outro = casarLote([k(51, "Ana Lima")], [doc("d1", [assinou("Ana Lima", "2026-11-11T15:00:00Z"), kraam])]);
     expect(outro[0]).toMatchObject({ estado: "conferir", assinaturaMae: "2026-11-11" });
   });
 
-  it("e-mail do cadastro diferente do da signatária: conferir; igual: pronto", () => {
+  it("e-mail do cadastro diferente do da signatária: conferir; igual: candidato", () => {
     const docs = [doc("d1", [assinou("Ana Lima", undefined, { email: "Ana@Exemplo.invalid " }), kraam])];
     expect(casarLote([k(51, "Ana Lima", { emailMae: "outra@exemplo.invalid" })], docs)[0]!.estado).toBe("conferir");
-    expect(casarLote([k(51, "Ana Lima", { emailMae: "ana@exemplo.invalid" })], docs)[0]!.estado).toBe("pronto");
+    expect(casarLote([k(51, "Ana Lima", { emailMae: "ana@exemplo.invalid" })], docs)[0]!.estado).toBe("candidato");
   });
 
   it("contrato que já tem PDF não muda", () => {
@@ -107,5 +108,38 @@ describe("casarLote: só casa sem dúvida", () => {
   it("normaliza e converte o dia", () => {
     expect(normalizarNome("  Mária   SINTÉTICA-Silva ")).toBe("maria sintetica-silva");
     expect(diaEmSaoPaulo("2026-12-01T01:00:00Z")).toBe("2026-11-30");
+  });
+});
+
+describe("casarLote: revisão do Analisador (21/12)", () => {
+  it("nada sai pronto sozinho: o melhor estado é candidato, para conferência humana", () => {
+    const [r] = casarLote([k(51, "Ana Lima")], [doc("d1", [assinou("Ana Lima"), kraam])]);
+    expect(r!.estado).toBe("candidato");
+  });
+
+  it("distrato de outro serviço, mãe sem e-mail e outra empresa: não é candidato", () => {
+    const d = { ...doc("d1", [assinou("Ana Lima"), assinou("Empresa Outra")]), nome: "Distrato de outro serviço" };
+    const [r] = casarLote([k(51, "Ana Lima")], [d]);
+    expect(r!.estado).not.toBe("candidato");
+    expect(r!.estado).not.toBe("pronto");
+  });
+
+  it.each(["Proposta comercial", "TESTE contrato", "Cancelamento do contrato", "Distrato"])(
+    "título excluído (%s): fora dos candidatos",
+    (nome) => {
+      const [r] = casarLote([k(51, "Ana Lima")], [{ ...doc("d1", [assinou("Ana Lima"), kraam]), nome }]);
+      expect(r!.estado).toBe("nao_encontrado");
+      expect(r!.motivo).toMatch(/exclu/i);
+    },
+  );
+
+  it("ação desconhecida em qualquer assinatura: conferir", () => {
+    const [r] = casarLote([k(51, "Ana Lima")], [doc("d1", [assinou("Ana Lima", undefined, { acao: "SIGN" }), assinou("Rep", undefined, { acao: "APPROVE" })])]);
+    expect(r!.estado).toBe("conferir");
+  });
+
+  it("mãe sem ação SIGN explícita: conferir", () => {
+    const [r] = casarLote([k(51, "Ana Lima")], [doc("d1", [assinou("Ana Lima", undefined, { acao: undefined }), kraam])]);
+    expect(r!.estado).toBe("conferir");
   });
 });
