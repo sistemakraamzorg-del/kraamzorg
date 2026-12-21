@@ -127,20 +127,24 @@ export function diagnosticoIndice(lote: ContratoDoLote[], documentos: DocumentoA
 }
 
 /**
- * Pendências dos incompletos (10ª rodada, autorizada por Gabriel): por venda
- * com um único documento incompleto, quem falta assinar, só em números.
- * `donoConhecido` 0 quando o e-mail do dono da conta não veio.
+ * Pendências dos incompletos (10ª e 11ª rodadas, autorizadas por Gabriel):
+ * por venda com um único documento incompleto, quem falta assinar, só em
+ * números. Parte é só ação SIGN, testemunha só SIGN_AS_A_WITNESS; ação
+ * ausente ou desconhecida conta à parte. A "conta conectada" é o usuário do
+ * token (`me`), não prova quem representa a empresa; sem ela, a contagem por
+ * conta fica null (indeterminada), nunca zero.
  */
 export interface PendenciasIncompletos {
   documentosConcluidos: number;
-  donoConhecido: number;
+  contaConectadaConhecida: number;
   vendas: Array<{
     venda: number;
     assinaturas: number;
     assinadas: number;
     pendentesParte: number;
     pendentesTestemunha: number;
-    pendentesDono: number;
+    pendentesAcaoIndefinida: number;
+    pendentesContaConectada: number | null;
     pendentesSemNome: number;
     recusadas: number;
   }>;
@@ -149,7 +153,7 @@ export interface PendenciasIncompletos {
 export function pendenciasDosIncompletos(
   resultados: ResultadoCasamento[],
   documentos: DocumentoAutentique[],
-  emailDono: string | null,
+  emailConta: string | null,
 ): PendenciasIncompletos {
   const porId = new Map(documentos.map((d) => [d.id, d]));
   const vendas = resultados
@@ -161,16 +165,19 @@ export function pendenciasDosIncompletos(
         venda: r.venda,
         assinaturas: ss.length,
         assinadas: ss.filter((s) => s.assinadoEm).length,
-        pendentesParte: pendentes.filter((s) => s.papel === "assinar").length,
-        pendentesTestemunha: pendentes.filter((s) => s.papel === "testemunha").length,
-        pendentesDono: emailDono ? pendentes.filter((s) => s.email?.trim().toLowerCase() === emailDono).length : 0,
+        pendentesParte: pendentes.filter((s) => s.acao === "SIGN").length,
+        pendentesTestemunha: pendentes.filter((s) => s.acao === "SIGN_AS_A_WITNESS").length,
+        pendentesAcaoIndefinida: pendentes.filter((s) => !ACOES_CONHECIDAS.has(s.acao ?? "")).length,
+        pendentesContaConectada: emailConta
+          ? pendentes.filter((s) => s.email?.trim().toLowerCase() === emailConta).length
+          : null,
         pendentesSemNome: pendentes.filter((s) => !nomeDaAssinatura(s).trim()).length,
         recusadas: ss.filter((s) => s.recusadoEm).length,
       };
     });
   return {
     documentosConcluidos: documentos.filter((d) => d.concluido).length,
-    donoConhecido: emailDono ? 1 : 0,
+    contaConectadaConhecida: emailConta ? 1 : 0,
     vendas,
   };
 }

@@ -22,8 +22,8 @@ const ROTULOS_DIAGNOSTICO: Record<string, string> = {
 
 interface Pendencias {
   documentosConcluidos: number;
-  donoConhecido: number;
-  vendas: Array<Record<string, number>>;
+  contaConectadaConhecida: number;
+  vendas: Array<Record<string, number | null>>;
 }
 
 interface Linha {
@@ -231,15 +231,16 @@ export function SecaoPdfsAutentique() {
           {pendencias ? (
             <div className="mt-2.5">
               <p>
-                Documentos concluídos na conta: {pendencias.documentosConcluidos}. Dono da conta identificado:{" "}
-                {pendencias.donoConhecido ? "sim" : "não"}.
+                Documentos concluídos na conta: {pendencias.documentosConcluidos}. E-mail da conta conectada:{" "}
+                {pendencias.contaConectadaConhecida ? "identificado" : "indeterminado"}.
               </p>
               <ul className="mt-1">
                 {pendencias.vendas.map((v) => (
                   <li key={v.venda}>
                     Venda {v.venda}: {v.assinadas} de {v.assinaturas} assinadas; faltam {v.pendentesParte} parte(s),{" "}
-                    {v.pendentesTestemunha} testemunha(s); {v.pendentesDono} do dono da conta, {v.pendentesSemNome} sem
-                    nome; {v.recusadas} recusa(s).
+                    {v.pendentesTestemunha} testemunha(s), {v.pendentesAcaoIndefinida} com ação indefinida; da conta
+                    conectada: {v.pendentesContaConectada ?? "indeterminado"}; {v.pendentesSemNome} sem nome;{" "}
+                    {v.recusadas} recusa(s).
                   </li>
                 ))}
               </ul>

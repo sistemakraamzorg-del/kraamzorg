@@ -201,30 +201,38 @@ describe("9ª rodada: nome do usuário da Autentique quando a assinatura vem sem
   });
 });
 
-describe("10ª rodada: pendências dos incompletos, só números", () => {
-  it("conta por venda quem falta assinar: parte, testemunha, dono da conta, sem nome; e concluídos da conta", () => {
-    const lote = [k(51, "Ana Lima"), k(52, "Bia Souza"), k(53, "Cris Dias")];
-    const docs = [
-      doc("d1", [assinou("", undefined, { nomeUsuario: "Ana Lima" }), assinou("Rep", null, { email: "DONO@exemplo.invalid" })]),
-      doc("d2", [
-        assinou("", undefined, { nomeUsuario: "Bia Souza" }),
-        assinou("", null, { publicId: "y" }),
-        assinou("Test", null, { acao: "SIGN_AS_A_WITNESS", papel: "testemunha" }),
-      ]),
-      doc("d3", [assinou("Cris Dias"), kraam]),
-    ];
+describe("10ª/11ª rodada: pendências dos incompletos, só números", () => {
+  const lote = [k(51, "Ana Lima"), k(52, "Bia Souza"), k(53, "Cris Dias")];
+  const docs = [
+    doc("d1", [assinou("", undefined, { nomeUsuario: "Ana Lima" }), assinou("Rep", null, { email: "CONTA@exemplo.invalid" })]),
+    doc("d2", [
+      assinou("", undefined, { nomeUsuario: "Bia Souza" }),
+      assinou("", null, { publicId: "y" }),
+      assinou("Test", null, { acao: "SIGN_AS_A_WITNESS", papel: "testemunha" }),
+      assinou("Sem", null, { publicId: "z", acao: undefined }),
+      assinou("Outra", null, { publicId: "w", acao: "APPROVE" }),
+    ]),
+    doc("d3", [assinou("Cris Dias"), kraam]),
+  ];
+
+  it("parte só SIGN, testemunha só SIGN_AS_A_WITNESS, ação ausente ou desconhecida à parte", () => {
     const resultados = casarLote(lote, docs);
     expect(resultados.map((r) => r.estado)).toEqual(["incompleto", "incompleto", "candidato"]);
-    const p = pendenciasDosIncompletos(resultados, docs, "dono@exemplo.invalid");
+    const p = pendenciasDosIncompletos(resultados, docs, "conta@exemplo.invalid");
     expect(p).toEqual({
       documentosConcluidos: 1,
-      donoConhecido: 1,
+      contaConectadaConhecida: 1,
       vendas: [
-        { venda: 51, assinaturas: 2, assinadas: 1, pendentesParte: 1, pendentesTestemunha: 0, pendentesDono: 1, pendentesSemNome: 0, recusadas: 0 },
-        { venda: 52, assinaturas: 3, assinadas: 1, pendentesParte: 1, pendentesTestemunha: 1, pendentesDono: 0, pendentesSemNome: 1, recusadas: 0 },
+        { venda: 51, assinaturas: 2, assinadas: 1, pendentesParte: 1, pendentesTestemunha: 0, pendentesAcaoIndefinida: 0, pendentesContaConectada: 1, pendentesSemNome: 0, recusadas: 0 },
+        { venda: 52, assinaturas: 5, assinadas: 1, pendentesParte: 1, pendentesTestemunha: 1, pendentesAcaoIndefinida: 2, pendentesContaConectada: 0, pendentesSemNome: 1, recusadas: 0 },
       ],
     });
-    expect(JSON.stringify(p)).not.toMatch(/Ana|Bia|exemplo|"Rep"|"Test"|"d1"|"d2"/);
-    expect(pendenciasDosIncompletos(resultados, docs, null).donoConhecido).toBe(0);
+    expect(JSON.stringify(p)).not.toMatch(/Ana|Bia|exemplo|"Rep"|"Test"|"Sem"|"Outra"|"d1"|"d2"/);
+  });
+
+  it("sem e-mail da conta conectada: indeterminado (null), nunca zero", () => {
+    const p = pendenciasDosIncompletos(casarLote(lote, docs), docs, null);
+    expect(p.contaConectadaConhecida).toBe(0);
+    expect(p.vendas.every((v) => v.pendentesContaConectada === null)).toBe(true);
   });
 });

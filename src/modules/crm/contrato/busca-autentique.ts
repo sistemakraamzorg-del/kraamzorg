@@ -6,7 +6,7 @@ import { criarClienteServidor } from "@/lib/db/cliente-servidor";
 import {
   baixarPdfAssinadoEstrito,
   buscarDocumento,
-  emailDoDonoDaConta,
+  emailDaContaConectada,
   ErroApiAutentique,
   listarDocumentos,
 } from "@/lib/integracoes/autentique/cliente";
@@ -167,10 +167,10 @@ export async function previaBusca(
 ): Promise<{ resultados: ResultadoCasamento[]; diagnostico: DiagnosticoIndice; pendencias: PendenciasIncompletos }> {
   const lote = await naEtapa("lote", carregarLote);
   const indice = await naEtapa("indice", () => indiceCompleto(fetchImpl));
-  // ponytail: dono da conta só para o diagnóstico; se a Autentique não
-  // responder, segue sem ele (donoConhecido 0) em vez de derrubar a prévia
-  const emailDono = await naEtapa("indice", () =>
-    emailDoDonoDaConta({ token: tokenAutentique(), fetchImpl }).catch((erro) => {
+  // ponytail: conta conectada só para o diagnóstico; se a Autentique não
+  // responder, segue sem ela (indeterminada) em vez de derrubar a prévia
+  const emailConta = await naEtapa("indice", () =>
+    emailDaContaConectada({ token: tokenAutentique(), fetchImpl }).catch((erro) => {
       if (erro instanceof ErroApiAutentique) return null;
       throw erro;
     }),
@@ -180,7 +180,7 @@ export async function previaBusca(
     return {
       resultados,
       diagnostico: diagnosticoIndice(lote, indice),
-      pendencias: pendenciasDosIncompletos(resultados, indice, emailDono),
+      pendencias: pendenciasDosIncompletos(resultados, indice, emailConta),
     };
   });
 }

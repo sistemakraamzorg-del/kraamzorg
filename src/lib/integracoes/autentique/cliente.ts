@@ -369,8 +369,8 @@ export async function listarDocumentos(
   };
 }
 
-/** E-mail do dono da conta (`me`), só leitura. Sem resposta legível: null. */
-export async function emailDoDonoDaConta(
+/** E-mail do usuário do token (`me`), só leitura. Sem resposta legível: null. */
+export async function emailDaContaConectada(
   opcoes: Omit<ClienteAutentiqueOpcoes, "sandbox">,
 ): Promise<string | null> {
   const data = await chamarGraphQL<{ me?: { email?: string | null } | null }>(opcoes, "query { me { email } }", {});

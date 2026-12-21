@@ -162,19 +162,34 @@ describe("busca dos PDFs na Autentique: prévia", () => {
     expect(JSON.stringify(corpo)).not.toMatch(/Mae Sintetica/);
   });
 
-  it("prévia devolve as pendências dos incompletos só com números e consulta o dono da conta só por leitura", async () => {
+  it("prévia devolve as pendências dos incompletos só com números e consulta a conta conectada só por leitura", async () => {
     const d = docBruto(DOC, "Mae Sintetica 51");
     indice = [{ ...d, signatures: [d.signatures[0]!, { ...d.signatures[1]!, signed: null } as never] }];
     const r = await pedir(previa);
     const corpo = await r.json();
     expect(corpo.resultados.find((x: { venda: number }) => x.venda === 51)).toMatchObject({ estado: "incompleto" });
     expect(corpo.pendencias.vendas).toEqual([
-      { venda: 51, assinaturas: 2, assinadas: 1, pendentesParte: 1, pendentesTestemunha: 0, pendentesDono: 0, pendentesSemNome: 0, recusadas: 0 },
+      { venda: 51, assinaturas: 2, assinadas: 1, pendentesParte: 1, pendentesTestemunha: 0, pendentesAcaoIndefinida: 0, pendentesContaConectada: null, pendentesSemNome: 0, recusadas: 0 },
     ]);
-    expect(typeof corpo.pendencias.donoConhecido).toBe("number");
+    expect(corpo.pendencias.contaConectadaConhecida).toBe(0);
     expect(chamadasGraphQL.some((q) => /\bme\s*\{/.test(q))).toBe(true);
     expect(chamadasGraphQL.every((q) => !/mutation/i.test(q))).toBe(true);
     expect(JSON.stringify(corpo)).not.toMatch(/Mae Sintetica|@/);
+  });
+
+  it("consulta da conta conectada indisponível: prévia segue e a conta fica indeterminada", async () => {
+    const d = docBruto(DOC, "Mae Sintetica 51");
+    indice = [{ ...d, signatures: [d.signatures[0]!, { ...d.signatures[1]!, signed: null } as never] }];
+    const base = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) => {
+      if (/\bme\s*\{/.test(String(init?.body))) return Response.json({ errors: [{ message: "indisponivel" }] });
+      return base(url, init);
+    });
+    const r = await pedir(previa);
+    expect(r.status).toBe(200);
+    const corpo = await r.json();
+    expect(corpo.pendencias.contaConectadaConhecida).toBe(0);
+    expect(corpo.pendencias.vendas[0].pendentesContaConectada).toBeNull();
   });
 
   it("documento da conta com signatário sem nome, sem e-mail ou sem lista de assinaturas: prévia segue", async () => {
