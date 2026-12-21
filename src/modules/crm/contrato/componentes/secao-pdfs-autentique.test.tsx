@@ -62,12 +62,17 @@ describe("SecaoPdfsAutentique", () => {
     vi.stubGlobal("fetch", vi.fn(async () => Response.json({
       resultados: [{ venda: 52, familiaId: "f52", estado: "nao_encontrado", motivo: "Nenhum", documento: null }],
       diagnostico: { documentos: 812, signSoNomeUsuario: 37 },
+      pendencias: { documentosConcluidos: 5, donoConhecido: 1, vendas: [
+        { venda: 52, assinaturas: 2, assinadas: 1, pendentesParte: 1, pendentesTestemunha: 0, pendentesDono: 1, pendentesSemNome: 0, recusadas: 0 },
+      ] },
     })));
     render(<SecaoPdfsAutentique />);
     fireEvent.click(screen.getByRole("button", { name: "Buscar candidatos" }));
     expect(await screen.findByText("Diagnóstico da lista da Autentique (só números)")).toBeInTheDocument();
     expect(screen.getByText("812")).toBeInTheDocument();
     expect(screen.getByText("37")).toBeInTheDocument();
+    expect(screen.getByText(/Documentos concluídos na conta: 5\. Dono da conta identificado: sim\./)).toBeInTheDocument();
+    expect(screen.getByText(/Venda 52: 1 de 2 assinadas; faltam 1 parte\(s\), 0 testemunha\(s\); 1 do dono da conta/)).toBeInTheDocument();
   });
 
   it("não ligar descarta a revisão sem chamar aplicar", async () => {

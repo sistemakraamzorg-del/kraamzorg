@@ -369,6 +369,14 @@ export async function listarDocumentos(
   };
 }
 
+/** E-mail do dono da conta (`me`), só leitura. Sem resposta legível: null. */
+export async function emailDoDonoDaConta(
+  opcoes: Omit<ClienteAutentiqueOpcoes, "sandbox">,
+): Promise<string | null> {
+  const data = await chamarGraphQL<{ me?: { email?: string | null } | null }>(opcoes, "query { me { email } }", {});
+  return data.me?.email?.trim().toLowerCase() || null;
+}
+
 // ponytail: só a própria Autentique. Se o link real redirecionar para um
 // armazenamento de terceiro, o download recusa com o host no erro; aí o host
 // exato entra aqui depois de conferido, nunca o provedor inteiro.

@@ -16,7 +16,7 @@ export async function POST(request: Request): Promise<Response> {
   const recusa = await recusarSemDiretoria(request);
   if (recusa) return recusa;
   try {
-    const { resultados, diagnostico } = await previaBusca();
+    const { resultados, diagnostico, pendencias } = await previaBusca();
     return NextResponse.json(
       {
         total: resultados.length,
@@ -31,6 +31,8 @@ export async function POST(request: Request): Promise<Response> {
         })),
         // só contagens (8ª rodada): nenhum nome, e-mail ou id
         diagnostico,
+        // 10ª rodada: quem falta assinar nos incompletos, só números
+        pendencias,
       },
       { headers: SEM_CACHE },
     );

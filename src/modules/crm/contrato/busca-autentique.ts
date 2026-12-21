@@ -6,6 +6,7 @@ import { criarClienteServidor } from "@/lib/db/cliente-servidor";
 import {
   baixarPdfAssinadoEstrito,
   buscarDocumento,
+  emailDoDonoDaConta,
   ErroApiAutentique,
   listarDocumentos,
 } from "@/lib/integracoes/autentique/cliente";
@@ -16,7 +17,9 @@ import {
   detalheCanonico,
   diaEmSaoPaulo,
   diagnosticoIndice,
+  pendenciasDosIncompletos,
   type DiagnosticoIndice,
+  type PendenciasIncompletos,
   type ContratoDoLote,
   type ResultadoCasamento,
 } from "./casar-legado";
@@ -161,13 +164,25 @@ export async function indiceCompleto(
 
 export async function previaBusca(
   fetchImpl?: typeof fetch,
-): Promise<{ resultados: ResultadoCasamento[]; diagnostico: DiagnosticoIndice }> {
+): Promise<{ resultados: ResultadoCasamento[]; diagnostico: DiagnosticoIndice; pendencias: PendenciasIncompletos }> {
   const lote = await naEtapa("lote", carregarLote);
   const indice = await naEtapa("indice", () => indiceCompleto(fetchImpl));
-  return naEtapa("casamento", () => ({
-    resultados: casarLote(lote, indice),
-    diagnostico: diagnosticoIndice(lote, indice),
-  }));
+  // ponytail: dono da conta só para o diagnóstico; se a Autentique não
+  // responder, segue sem ele (donoConhecido 0) em vez de derrubar a prévia
+  const emailDono = await naEtapa("indice", () =>
+    emailDoDonoDaConta({ token: tokenAutentique(), fetchImpl }).catch((erro) => {
+      if (erro instanceof ErroApiAutentique) return null;
+      throw erro;
+    }),
+  );
+  return naEtapa("casamento", () => {
+    const resultados = casarLote(lote, indice);
+    return {
+      resultados,
+      diagnostico: diagnosticoIndice(lote, indice),
+      pendencias: pendenciasDosIncompletos(resultados, indice, emailDono),
+    };
+  });
 }
 
 interface ParConferido {

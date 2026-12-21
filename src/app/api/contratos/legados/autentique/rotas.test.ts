@@ -162,6 +162,21 @@ describe("busca dos PDFs na Autentique: prévia", () => {
     expect(JSON.stringify(corpo)).not.toMatch(/Mae Sintetica/);
   });
 
+  it("prévia devolve as pendências dos incompletos só com números e consulta o dono da conta só por leitura", async () => {
+    const d = docBruto(DOC, "Mae Sintetica 51");
+    indice = [{ ...d, signatures: [d.signatures[0]!, { ...d.signatures[1]!, signed: null } as never] }];
+    const r = await pedir(previa);
+    const corpo = await r.json();
+    expect(corpo.resultados.find((x: { venda: number }) => x.venda === 51)).toMatchObject({ estado: "incompleto" });
+    expect(corpo.pendencias.vendas).toEqual([
+      { venda: 51, assinaturas: 2, assinadas: 1, pendentesParte: 1, pendentesTestemunha: 0, pendentesDono: 0, pendentesSemNome: 0, recusadas: 0 },
+    ]);
+    expect(typeof corpo.pendencias.donoConhecido).toBe("number");
+    expect(chamadasGraphQL.some((q) => /\bme\s*\{/.test(q))).toBe(true);
+    expect(chamadasGraphQL.every((q) => !/mutation/i.test(q))).toBe(true);
+    expect(JSON.stringify(corpo)).not.toMatch(/Mae Sintetica|@/);
+  });
+
   it("documento da conta com signatário sem nome, sem e-mail ou sem lista de assinaturas: prévia segue", async () => {
     const semNome = { ...docBruto("1".repeat(64), "x"), name: null, signatures: [{ public_id: "9", name: null, email: null, action: null, signed: null, rejected: null }] };
     const semLista = { ...docBruto("2".repeat(64), "x"), signatures: null };

@@ -53,8 +53,8 @@ export interface SignatarioAutentique {
   /** Ação crua da API (`SIGN`, `SIGN_AS_A_WITNESS`, ...). Ausente quando a
    * API não mandou; `papel` cai em "assinar" nesse caso, `acao` não. */
   acao?: string;
-  /** `signatures.user.name` da listagem (só para o diagnóstico da busca de
-   * legados; o casamento continua só por `nome`). */
+  /** `signatures.user.name`. Na busca de legados entra no casamento só
+   * quando `nome` vem vazio (a conta real manda o nome só aqui). */
   nomeUsuario?: string;
   assinadoEm: string | null;
   recusadoEm: string | null;

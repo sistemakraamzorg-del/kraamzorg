@@ -20,6 +20,12 @@ const ROTULOS_DIAGNOSTICO: Record<string, string> = {
   vendasPorEmail: "Vendas achadas pelo e-mail",
 };
 
+interface Pendencias {
+  documentosConcluidos: number;
+  donoConhecido: number;
+  vendas: Array<Record<string, number>>;
+}
+
 interface Linha {
   venda: number;
   familiaId: string;
@@ -61,6 +67,7 @@ async function erroDe(r: Response): Promise<string> {
 export function SecaoPdfsAutentique() {
   const [linhas, setLinhas] = useState<Linha[] | null>(null);
   const [diagnostico, setDiagnostico] = useState<Record<string, number> | null>(null);
+  const [pendencias, setPendencias] = useState<Pendencias | null>(null);
   const [revisao, setRevisao] = useState<Revisao | null>(null);
   const [marcadas, setMarcadas] = useState<Record<Chave, boolean>>({ titular: false, contrato: false, representante: false });
   const [aviso, setAviso] = useState<{ tipo: "erro" | "sucesso"; texto: string } | null>(null);
@@ -87,9 +94,10 @@ export function SecaoPdfsAutentique() {
     try {
       const r = await post("previa");
       if (!r.ok) return await erroDe(r);
-      const corpo = (await r.json()) as { resultados: Linha[]; diagnostico?: Record<string, number> };
+      const corpo = (await r.json()) as { resultados: Linha[]; diagnostico?: Record<string, number>; pendencias?: Pendencias };
       setLinhas(corpo.resultados);
       setDiagnostico(corpo.diagnostico ?? null);
+      setPendencias(corpo.pendencias ?? null);
       return null;
     } catch {
       return "A Autentique ou o app não responderam.";
@@ -220,6 +228,23 @@ export function SecaoPdfsAutentique() {
               </div>
             ))}
           </dl>
+          {pendencias ? (
+            <div className="mt-2.5">
+              <p>
+                Documentos concluídos na conta: {pendencias.documentosConcluidos}. Dono da conta identificado:{" "}
+                {pendencias.donoConhecido ? "sim" : "não"}.
+              </p>
+              <ul className="mt-1">
+                {pendencias.vendas.map((v) => (
+                  <li key={v.venda}>
+                    Venda {v.venda}: {v.assinadas} de {v.assinaturas} assinadas; faltam {v.pendentesParte} parte(s),{" "}
+                    {v.pendentesTestemunha} testemunha(s); {v.pendentesDono} do dono da conta, {v.pendentesSemNome} sem
+                    nome; {v.recusadas} recusa(s).
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </details>
       ) : null}
       {revisao ? (

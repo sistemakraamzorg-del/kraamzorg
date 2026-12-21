@@ -126,6 +126,55 @@ export function diagnosticoIndice(lote: ContratoDoLote[], documentos: DocumentoA
   return d;
 }
 
+/**
+ * Pendências dos incompletos (10ª rodada, autorizada por Gabriel): por venda
+ * com um único documento incompleto, quem falta assinar, só em números.
+ * `donoConhecido` 0 quando o e-mail do dono da conta não veio.
+ */
+export interface PendenciasIncompletos {
+  documentosConcluidos: number;
+  donoConhecido: number;
+  vendas: Array<{
+    venda: number;
+    assinaturas: number;
+    assinadas: number;
+    pendentesParte: number;
+    pendentesTestemunha: number;
+    pendentesDono: number;
+    pendentesSemNome: number;
+    recusadas: number;
+  }>;
+}
+
+export function pendenciasDosIncompletos(
+  resultados: ResultadoCasamento[],
+  documentos: DocumentoAutentique[],
+  emailDono: string | null,
+): PendenciasIncompletos {
+  const porId = new Map(documentos.map((d) => [d.id, d]));
+  const vendas = resultados
+    .filter((r) => r.estado === "incompleto" && r.documentos.length === 1)
+    .map((r) => {
+      const ss = porId.get(r.documentos[0]!)?.signatarios ?? [];
+      const pendentes = ss.filter((s) => !s.assinadoEm && !s.recusadoEm);
+      return {
+        venda: r.venda,
+        assinaturas: ss.length,
+        assinadas: ss.filter((s) => s.assinadoEm).length,
+        pendentesParte: pendentes.filter((s) => s.papel === "assinar").length,
+        pendentesTestemunha: pendentes.filter((s) => s.papel === "testemunha").length,
+        pendentesDono: emailDono ? pendentes.filter((s) => s.email?.trim().toLowerCase() === emailDono).length : 0,
+        pendentesSemNome: pendentes.filter((s) => !nomeDaAssinatura(s).trim()).length,
+        recusadas: ss.filter((s) => s.recusadoEm).length,
+      };
+    });
+  return {
+    documentosConcluidos: documentos.filter((d) => d.concluido).length,
+    donoConhecido: emailDono ? 1 : 0,
+    vendas,
+  };
+}
+
 export function diaEmSaoPaulo(iso: string): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Sao_Paulo",

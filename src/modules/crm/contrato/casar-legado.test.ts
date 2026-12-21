@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentoAutentique } from "@/lib/integracoes/autentique/tipos";
-import { casarLote, detalheCanonico, diaEmSaoPaulo, diagnosticoIndice, normalizarNome, type ContratoDoLote } from "./casar-legado";
+import { casarLote, detalheCanonico, diaEmSaoPaulo, diagnosticoIndice, normalizarNome, pendenciasDosIncompletos, type ContratoDoLote } from "./casar-legado";
 
 const k = (venda: number, nomeMae: string, extra: Partial<ContratoDoLote> = {}): ContratoDoLote => ({
   venda,
@@ -198,5 +198,33 @@ describe("9ª rodada: nome do usuário da Autentique quando a assinatura vem sem
     const a = doc("d1", [assinou("", undefined, { nomeUsuario: "Ana Lima" }), kraam]);
     const b = doc("d1", [assinou("", undefined, { nomeUsuario: "Ana Lima Souza" }), kraam]);
     expect(detalheCanonico(a)).not.toBe(detalheCanonico(b));
+  });
+});
+
+describe("10ª rodada: pendências dos incompletos, só números", () => {
+  it("conta por venda quem falta assinar: parte, testemunha, dono da conta, sem nome; e concluídos da conta", () => {
+    const lote = [k(51, "Ana Lima"), k(52, "Bia Souza"), k(53, "Cris Dias")];
+    const docs = [
+      doc("d1", [assinou("", undefined, { nomeUsuario: "Ana Lima" }), assinou("Rep", null, { email: "DONO@exemplo.invalid" })]),
+      doc("d2", [
+        assinou("", undefined, { nomeUsuario: "Bia Souza" }),
+        assinou("", null, { publicId: "y" }),
+        assinou("Test", null, { acao: "SIGN_AS_A_WITNESS", papel: "testemunha" }),
+      ]),
+      doc("d3", [assinou("Cris Dias"), kraam]),
+    ];
+    const resultados = casarLote(lote, docs);
+    expect(resultados.map((r) => r.estado)).toEqual(["incompleto", "incompleto", "candidato"]);
+    const p = pendenciasDosIncompletos(resultados, docs, "dono@exemplo.invalid");
+    expect(p).toEqual({
+      documentosConcluidos: 1,
+      donoConhecido: 1,
+      vendas: [
+        { venda: 51, assinaturas: 2, assinadas: 1, pendentesParte: 1, pendentesTestemunha: 0, pendentesDono: 1, pendentesSemNome: 0, recusadas: 0 },
+        { venda: 52, assinaturas: 3, assinadas: 1, pendentesParte: 1, pendentesTestemunha: 1, pendentesDono: 0, pendentesSemNome: 1, recusadas: 0 },
+      ],
+    });
+    expect(JSON.stringify(p)).not.toMatch(/Ana|Bia|exemplo|"Rep"|"Test"|"d1"|"d2"/);
+    expect(pendenciasDosIncompletos(resultados, docs, null).donoConhecido).toBe(0);
   });
 });
