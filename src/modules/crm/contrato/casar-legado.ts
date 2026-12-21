@@ -138,6 +138,15 @@ export function diaEmSaoPaulo(iso: string): string {
 const TITULO_EXCLUIDO = /distrato|proposta|teste|cancel/i;
 const ACOES_CONHECIDAS = new Set(["SIGN", "SIGN_AS_A_WITNESS"]);
 
+/**
+ * Nome de quem assina (9ª rodada, autorizada por Gabriel): a conta real manda
+ * o nome só em `signatures.user.name`. Vale o da assinatura quando vier; o do
+ * usuário só entra quando o da assinatura está vazio.
+ */
+function nomeDaAssinatura(s: DocumentoAutentique["signatarios"][number]): string {
+  return s.nome.trim() ? s.nome : (s.nomeUsuario ?? "");
+}
+
 /** Texto estável do detalhe do documento (sem o link do PDF, que muda). */
 export function detalheCanonico(doc: DocumentoAutentique): string {
   return JSON.stringify({
@@ -145,13 +154,13 @@ export function detalheCanonico(doc: DocumentoAutentique): string {
     nome: doc.nome,
     assinaturas: [...doc.signatarios]
       .sort((a, b) => (a.publicId < b.publicId ? -1 : a.publicId > b.publicId ? 1 : 0))
-      .map((x) => [x.publicId, x.nome, x.email ?? null, x.acao ?? null, x.assinadoEm, x.recusadoEm]),
+      .map((x) => [x.publicId, x.nome, x.nomeUsuario ?? null, x.email ?? null, x.acao ?? null, x.assinadoEm, x.recusadoEm]),
   });
 }
 
 function assinaturasDaMae(doc: DocumentoAutentique, nome: string) {
   return doc.signatarios.filter(
-    (s) => s.papel === "assinar" && normalizarNome(s.nome) === nome,
+    (s) => s.papel === "assinar" && normalizarNome(nomeDaAssinatura(s)) === nome,
   );
 }
 

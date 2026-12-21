@@ -59,6 +59,7 @@ const QUERY_BUSCAR_DOCUMENTO = `
         public_id
         name
         email
+        user { name }
         action { name }
         link { short_link }
         signed { created_at }

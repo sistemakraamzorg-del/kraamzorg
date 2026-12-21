@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DocumentoAutentique } from "@/lib/integracoes/autentique/tipos";
-import { casarLote, diaEmSaoPaulo, diagnosticoIndice, normalizarNome, type ContratoDoLote } from "./casar-legado";
+import { casarLote, detalheCanonico, diaEmSaoPaulo, diagnosticoIndice, normalizarNome, type ContratoDoLote } from "./casar-legado";
 
 const k = (venda: number, nomeMae: string, extra: Partial<ContratoDoLote> = {}): ContratoDoLote => ({
   venda,
@@ -171,7 +171,32 @@ describe("diagnosticoIndice: só números, por campo, sem mudar o critério", ()
       vendasPorEmail: 1,
     });
     expect(JSON.stringify(d)).not.toMatch(/Ana|Bia|exemplo/);
-    // critério não muda: nome só no usuário não vira candidato
-    expect(casarLote(lote, docs).find((r) => r.venda === 52)!.estado).toBe("nao_encontrado");
+    // 9ª rodada: nome só no usuário vale quando o da assinatura vem vazio
+    expect(casarLote(lote, docs).find((r) => r.venda === 52)!.estado).toBe("candidato");
+  });
+});
+
+describe("9ª rodada: nome do usuário da Autentique quando a assinatura vem sem nome", () => {
+  it("assinatura sem nome e usuário com o nome completo da mãe: candidato, com as mesmas travas", () => {
+    const [r] = casarLote([k(51, "Ana Lima")], [doc("d1", [assinou("", undefined, { nomeUsuario: "ANA  LIMA" }), kraam])]);
+    expect(r).toMatchObject({ estado: "candidato", documentos: ["d1"] });
+  });
+
+  it("nome da assinatura preenchido vence: usuário com o nome da mãe não basta", () => {
+    const [r] = casarLote([k(51, "Ana Lima")], [doc("d1", [assinou("Outra Pessoa", undefined, { nomeUsuario: "Ana Lima" }), kraam])]);
+    expect(r!.estado).toBe("nao_encontrado");
+  });
+
+  it("as outras travas seguem: dia diferente vai para conferência; sem outra parte, conferência", () => {
+    const outroDia = casarLote([k(51, "Ana Lima")], [doc("d1", [assinou("", "2026-11-12T15:00:00Z", { nomeUsuario: "Ana Lima" }), kraam])]);
+    expect(outroDia[0]!.estado).toBe("conferir");
+    const sozinha = casarLote([k(51, "Ana Lima")], [doc("d1", [assinou("", undefined, { nomeUsuario: "Ana Lima" })])]);
+    expect(sozinha[0]!.estado).toBe("conferir");
+  });
+
+  it("o detalhe conferido inclui o nome do usuário (troca muda o hash)", () => {
+    const a = doc("d1", [assinou("", undefined, { nomeUsuario: "Ana Lima" }), kraam]);
+    const b = doc("d1", [assinou("", undefined, { nomeUsuario: "Ana Lima Souza" }), kraam]);
+    expect(detalheCanonico(a)).not.toBe(detalheCanonico(b));
   });
 });

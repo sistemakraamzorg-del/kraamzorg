@@ -157,7 +157,8 @@ describe("busca dos PDFs na Autentique: prévia", () => {
     expect(chamadasGraphQL.some((q) => /user\s*\{\s*name/.test(q))).toBe(true);
     expect(corpo.diagnostico).toMatchObject({ documentos: 2, signSoNomeUsuario: 1, coincidemNome: 1, coincidemNomeUsuario: 1, vendasPorNomeUsuario: 1 });
     expect(Object.values(corpo.diagnostico).every((v) => typeof v === "number")).toBe(true);
-    expect(corpo.resultados.find((x: { venda: number }) => x.venda === 52)).toMatchObject({ estado: "nao_encontrado" });
+    // só a mãe assina (sem outra parte): conferência, não candidato
+    expect(corpo.resultados.find((x: { venda: number }) => x.venda === 52)).toMatchObject({ estado: "conferir" });
     expect(JSON.stringify(corpo)).not.toMatch(/Mae Sintetica/);
   });
 
@@ -233,6 +234,17 @@ describe("busca dos PDFs na Autentique: revisar um par", () => {
   it("desligada: 404", async () => {
     delete process.env.AUTENTIQUE_BUSCA_LEGADOS;
     expect((await pedir(revisar, { venda: 51, documentoId: DOC })).status).toBe(404);
+  });
+
+  it("assinatura sem nome e nome da mãe só em user.name: revisa, e o detalhe também lê user.name", async () => {
+    const d = docBruto(DOC, "x");
+    indice = [{ ...d, signatures: [{ ...d.signatures[0]!, name: null, user: { name: "Mae Sintetica 51" } } as never, d.signatures[1]!] }];
+    const r = await pedir(revisar, { venda: 51, documentoId: DOC });
+    expect(r.status).toBe(200);
+    const detalhe = chamadasGraphQL.filter((q) => !/documents\(/.test(q));
+    expect(detalhe.length).toBeGreaterThan(0);
+    expect(detalhe.every((q) => /user\s*\{\s*name/.test(q))).toBe(true);
+    expect(m.anexar).not.toHaveBeenCalled();
   });
 
   it("candidato: reserva e devolve o PDF para conferência, sem ligar", async () => {
