@@ -109,24 +109,25 @@ interface RespostaGraphQL<T> {
 
 interface DocumentoBruto {
   id: string;
-  name: string;
+  name: string | null;
   created_at: string;
   files?: { signed?: string | null } | null;
+  // a listagem real traz documento sem assinaturas e signatário sem nome
   signatures: Array<{
     public_id: string;
-    name: string;
+    name: string | null;
     email: string | null;
     action?: { name: string } | null;
     link?: { short_link: string | null } | null;
     signed?: { created_at: string } | null;
     rejected?: { created_at: string } | null;
-  }>;
+  }> | null;
 }
 
 function mapearDocumento(bruto: DocumentoBruto): DocumentoAutentique {
-  const signatarios: SignatarioAutentique[] = bruto.signatures.map((s) => ({
+  const signatarios: SignatarioAutentique[] = (bruto.signatures ?? []).map((s) => ({
     publicId: s.public_id,
-    nome: s.name,
+    nome: s.name ?? "",
     email: s.email ?? undefined,
     papel: papelDaAcao(s.action?.name),
     ...(s.action?.name ? { acao: s.action.name } : {}),
@@ -141,7 +142,7 @@ function mapearDocumento(bruto: DocumentoBruto): DocumentoAutentique {
     signatarios.every((s) => s.assinadoEm !== null && s.recusadoEm === null);
   return {
     id: bruto.id,
-    nome: bruto.name,
+    nome: bruto.name ?? "",
     criadoEm: bruto.created_at,
     signatarios,
     concluido,

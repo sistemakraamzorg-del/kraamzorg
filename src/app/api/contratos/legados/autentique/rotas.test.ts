@@ -149,6 +149,25 @@ describe("busca dos PDFs na Autentique: prévia", () => {
     expect(m.anexar).not.toHaveBeenCalled();
   });
 
+  it("documento da conta com signatário sem nome, sem e-mail ou sem lista de assinaturas: prévia segue", async () => {
+    const semNome = { ...docBruto("1".repeat(64), "x"), name: null, signatures: [{ public_id: "9", name: null, email: null, action: null, signed: null, rejected: null }] };
+    const semLista = { ...docBruto("2".repeat(64), "x"), signatures: null };
+    indice = [docBruto(DOC, "Mae Sintetica 51"), semNome as never, semLista as never];
+    const r = await pedir(previa);
+    expect(r.status).toBe(200);
+    const corpo = await r.json();
+    expect(corpo.resultados.find((x: { venda: number }) => x.venda === 51)).toMatchObject({ estado: "candidato", documento: DOC });
+  });
+
+  it("erro inesperado: registra no log só o tipo e a mensagem curta, sem dado de pessoa", async () => {
+    const espiao = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    m.maes.mockRejectedValue(new TypeError("Cannot read properties of null (reading 'normalize')"));
+    const r = await pedir(previa);
+    expect(r.status).toBe(500);
+    expect(espiao.mock.calls.flat().join(" ")).toMatch(/busca-autentique.*TypeError: Cannot read properties of null/);
+    espiao.mockRestore();
+  });
+
   it("lote fora do esperado (contrato com documento da Autentique): recusa", async () => {
     m.contratos.mockResolvedValue({ data: contratosOk().map((k, i) => (i === 0 ? { ...k, autentique_doc_id: "x" } : k)), error: null });
     const r = await pedir(previa);

@@ -102,8 +102,9 @@ async function comTentativas<T>(chamada: () => Promise<T>): Promise<T> {
     try {
       return await chamada();
     } catch (erro) {
-      const definitivo = erro instanceof ErroApiAutentique && erro.definitivo;
-      if (definitivo || tentativa >= 2) throw erro;
+      // só falha passageira da Autentique tenta de novo; erro de código não
+      const passageiro = erro instanceof ErroApiAutentique && !erro.definitivo;
+      if (!passageiro || tentativa >= 2) throw erro;
       await new Promise((r) => setTimeout(r, 2000 * (tentativa + 1)));
     }
   }

@@ -62,5 +62,13 @@ export function respostaErroBusca(erro: unknown): Response {
       { status: 502, headers: SEM_CACHE },
     );
   }
+  // inesperado: só tipo, mensagem curta e o primeiro ponto do código, para
+  // achar a causa no log da Vercel (nunca o objeto inteiro nem dado de pessoa)
+  if (erro instanceof Error) {
+    const ponto = erro.stack?.split("\n").find((l) => l.includes("/src/") || l.includes("webpack")) ?? "";
+    console.error(`[busca-autentique] ${erro.name}: ${erro.message.slice(0, 160)} ${ponto.trim().slice(0, 160)}`);
+  } else {
+    console.error("[busca-autentique] erro sem tipo");
+  }
   return respostaErroAnexo(erro);
 }
