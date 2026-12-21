@@ -37,14 +37,18 @@ async function erroDe(r: Response): Promise<string> {
 /**
  * Busca dos PDFs assinados das vendas antigas na Autentique (0174). Só a
  * diretoria, com a busca ligada. A tela só mostra candidatos: quem confere
- * abre o PDF aqui (nunca sai do navegador), marca as três conferências e
- * só então liga. Um par por vez; a reserva vale 15 minutos nesta sessão.
+ * abre o PDF em outra aba (blob do próprio navegador; a política da tela só
+ * aceita quadros da Cloudflare, então nada de iframe), e as três conferências
+ * só destravam depois de abrir. Um par por vez; a reserva vale 15 minutos
+ * nesta sessão.
  */
 export function SecaoPdfsAutentique() {
   const [linhas, setLinhas] = useState<Linha[] | null>(null);
   const [revisao, setRevisao] = useState<Revisao | null>(null);
   const [marcadas, setMarcadas] = useState<Record<Chave, boolean>>({ titular: false, contrato: false, representante: false });
   const [aviso, setAviso] = useState<{ tipo: "erro" | "sucesso"; texto: string } | null>(null);
+  const [avisoLista, setAvisoLista] = useState<string | null>(null);
+  const [aberto, setAberto] = useState(false);
   const [ocupado, setOcupado] = useState(false);
 
   const post = (rota: string, corpo?: unknown) =>
@@ -57,17 +61,30 @@ export function SecaoPdfsAutentique() {
   function fecharRevisao() {
     if (revisao) URL.revokeObjectURL(revisao.url);
     setRevisao(null);
+    setAberto(false);
     setMarcadas({ titular: false, contrato: false, representante: false });
+  }
+
+  /** Lê a prévia. Devolve a mensagem de erro, sem mexer no aviso da gravação. */
+  async function lerPrevia(): Promise<string | null> {
+    try {
+      const r = await post("previa");
+      if (!r.ok) return await erroDe(r);
+      setLinhas(((await r.json()) as { resultados: Linha[] }).resultados);
+      return null;
+    } catch {
+      return "A Autentique ou o app não responderam.";
+    }
   }
 
   async function buscar() {
     setOcupado(true);
     setAviso(null);
+    setAvisoLista(null);
     fecharRevisao();
     try {
-      const r = await post("previa");
-      if (!r.ok) return setAviso({ tipo: "erro", texto: await erroDe(r) });
-      setLinhas(((await r.json()) as { resultados: Linha[] }).resultados);
+      const erro = await lerPrevia();
+      if (erro) setAviso({ tipo: "erro", texto: erro });
     } finally {
       setOcupado(false);
     }
@@ -106,9 +123,11 @@ export function SecaoPdfsAutentique() {
         conferencia: { titular: "sim", contrato: "sim", representante: "sim" },
       });
       if (!r.ok) return setAviso({ tipo: "erro", texto: await erroDe(r) });
+      // gravou: o sucesso fica; falha ao atualizar a lista é outro aviso
       setAviso({ tipo: "sucesso", texto: `PDF ligado ao contrato da venda ${revisao.venda}.` });
       fecharRevisao();
-      await buscar();
+      const erroLista = await lerPrevia();
+      setAvisoLista(erroLista ? `A lista não atualizou: ${erroLista} Toque em Buscar candidatos de novo.` : null);
     } finally {
       setOcupado(false);
     }
@@ -130,6 +149,11 @@ export function SecaoPdfsAutentique() {
       {aviso ? (
         <FaixaAlerta variante={aviso.tipo} titulo={aviso.tipo === "erro" ? "Nada foi gravado" : "Feito"}>
           {aviso.texto}
+        </FaixaAlerta>
+      ) : null}
+      {avisoLista ? (
+        <FaixaAlerta variante="info" titulo="Lista desatualizada">
+          {avisoLista}
         </FaixaAlerta>
       ) : null}
       {linhas ? (
@@ -170,12 +194,24 @@ export function SecaoPdfsAutentique() {
           <p className="text-apoio text-texto-2">
             Reservado para você até {new Date(revisao.expiraEm).toLocaleTimeString("pt-BR")}.
           </p>
-          <iframe title={`PDF da venda ${revisao.venda}`} src={revisao.url} className="border-borda h-[70vh] w-full border" />
+          <p>
+            <a
+              href={revisao.url}
+              target="_blank"
+              rel="noopener"
+              onClick={() => setAberto(true)}
+              className="text-dourado-texto font-medium underline underline-offset-2"
+            >
+              Abrir o PDF da venda {revisao.venda} em outra aba
+            </a>
+          </p>
+          {!aberto ? <p className="text-apoio text-texto-2">Abra o PDF para liberar a conferência.</p> : null}
           {CONFERENCIAS.map((c) => (
             <label key={c.chave} className="flex items-start gap-2">
               <input
                 type="checkbox"
                 checked={marcadas[c.chave]}
+                disabled={!aberto}
                 onChange={(e) => setMarcadas((m) => ({ ...m, [c.chave]: e.target.checked }))}
               />
               <span>{c.texto}</span>

@@ -35,12 +35,15 @@ describe("SecaoPdfsAutentique", () => {
     const revisar = await screen.findAllByRole("button", { name: "Revisar PDF" });
     expect(revisar).toHaveLength(1);
     fireEvent.click(revisar[0]!);
-    await screen.findByTitle("PDF da venda 51");
+    const abrir = await screen.findByRole("link", { name: /Abrir o PDF da venda 51/ });
     const ligar = screen.getByRole("button", { name: "Ligar este PDF ao contrato" });
     expect(ligar).toBeDisabled();
     const caixas = screen.getAllByRole("checkbox");
     expect(caixas).toHaveLength(3);
     caixas.forEach((c) => expect(c).not.toBeChecked());
+    caixas.forEach((c) => expect(c).toBeDisabled());
+    fireEvent.click(abrir);
+    caixas.forEach((c) => expect(c).toBeEnabled());
     fireEvent.click(caixas[0]!);
     fireEvent.click(caixas[1]!);
     expect(ligar).toBeDisabled();
@@ -60,7 +63,34 @@ describe("SecaoPdfsAutentique", () => {
     fireEvent.click(screen.getByRole("button", { name: "Buscar candidatos" }));
     fireEvent.click((await screen.findAllByRole("button", { name: "Revisar PDF" }))[0]!);
     fireEvent.click(await screen.findByRole("button", { name: "Não ligar" }));
-    expect(screen.queryByTitle("PDF da venda 51")).toBeNull();
+    expect(screen.queryByRole("link", { name: /Abrir o PDF/ })).toBeNull();
     expect(chamadas.some((c) => c.rota === "aplicar")).toBe(false);
+  });
+
+  it("PDF abre em outra aba, sem quadro na página (a política da tela só aceita quadros da Cloudflare)", async () => {
+    const { container } = render(<SecaoPdfsAutentique />);
+    fireEvent.click(screen.getByRole("button", { name: "Buscar candidatos" }));
+    fireEvent.click((await screen.findAllByRole("button", { name: "Revisar PDF" }))[0]!);
+    const abrir = await screen.findByRole("link", { name: /Abrir o PDF da venda 51/ });
+    expect(abrir).toHaveAttribute("href", "blob:pdf");
+    expect(abrir).toHaveAttribute("target", "_blank");
+    expect(container.querySelector("iframe, object, embed")).toBeNull();
+  });
+
+  it("ligou mas a lista não atualizou: mantém o sucesso e avisa só da lista", async () => {
+    render(<SecaoPdfsAutentique />);
+    fireEvent.click(screen.getByRole("button", { name: "Buscar candidatos" }));
+    fireEvent.click((await screen.findAllByRole("button", { name: "Revisar PDF" }))[0]!);
+    fireEvent.click(await screen.findByRole("link", { name: /Abrir o PDF/ }));
+    screen.getAllByRole("checkbox").forEach((c) => fireEvent.click(c));
+    const original = fetch as unknown as ReturnType<typeof vi.fn>;
+    const impl = original.getMockImplementation() as (url: string, init?: RequestInit) => Promise<Response>;
+    original.mockImplementation(async (url: string, init?: RequestInit) =>
+      url.endsWith("/previa") ? Response.json({ erro: "falhou" }, { status: 502 }) : impl(url, init),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Ligar este PDF ao contrato" }));
+    expect(await screen.findByText("PDF ligado ao contrato da venda 51.")).toBeInTheDocument();
+    expect(screen.queryByText("Nada foi gravado")).toBeNull();
+    expect(screen.getByText(/lista não atualizou/i)).toBeInTheDocument();
   });
 });
